@@ -128,10 +128,10 @@ export type UpcomingLesson = {
 };
 
 /**
- * Parents may cancel a lesson until 24 hours before it starts (Figma "Parent Dashboard", 14 ·
- * Sessions: "Free cancellation up to 24 hours before", and Cancel disabled within 24 h).
+ * The parent and the teacher may cancel a session anytime until 15 minutes before it starts (the
+ * API's `CANCEL_CLOSES_MINUTES`); then Cancel is disabled.
  */
-export const CANCEL_CLOSES_MINUTES = 24 * 60;
+export const CANCEL_CLOSES_MINUTES = 15;
 
 /** Whether the lesson can still be cancelled. */
 export const canCancel = (lesson: Pick<UpcomingLesson, "until">) =>
@@ -202,15 +202,19 @@ export function upcomingFirst(
     .sort((a, b) => a.until - b.until);
 }
 
+/** The last moment a session can be cancelled, in milliseconds. */
+export const cancelClosesAt = (startsAt: string) =>
+  Date.parse(startsAt) - CANCEL_CLOSES_MINUTES * MINUTE_MS;
+
 /**
- * The moment Cancel closes for each lesson (24 hours before it starts), the soonest still to come,
+ * The moment Cancel closes for each lesson (15 minutes before it starts), the soonest still to come,
  * so the page can look again right then (Dev note · Cancel session availability).
  */
 export function nextCancelClose(bookings: Booking[], now: Date): Date | undefined {
   const closes = bookings
     .map((booking) => booking.nextLesson?.startsAt)
     .filter((startsAt): startsAt is string => Boolean(startsAt))
-    .map((startsAt) => Date.parse(startsAt) - CANCEL_CLOSES_MINUTES * MINUTE_MS)
+    .map(cancelClosesAt)
     .filter((close) => close > now.getTime())
     .sort((a, b) => a - b);
   return closes[0] === undefined ? undefined : new Date(closes[0]);

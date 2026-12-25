@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { assertChildInFamily } from "../utils/assertChildInFamily.js";
+import { indexVoices, voiceSchema } from "./voiceSchema.js";
 
 export const MESSAGE_MAX_LENGTH = 1000;
 
@@ -33,22 +34,8 @@ const teacherMessageSchema = new mongoose.Schema(
     // "" for a message that is only a voice
     text: { type: String, trim: true, default: "", maxlength: MESSAGE_MAX_LENGTH, immutable: true },
 
-    // A voice message. The sound is an encrypted file in the recording store, with the same delete
-    // date as a recitation (SEC-006). Once the file is gone storageKey is too, and the rest stays.
-    voice: {
-      type: new mongoose.Schema(
-        {
-          storageKey: { type: String, maxlength: 100, select: false },
-          contentType: { type: String, required: true, maxlength: 100 },
-          bytes: { type: Number, required: true, min: 1 },
-          sha256: { type: String, required: true, match: /^[0-9a-f]{64}$/, select: false },
-          expiresAt: { type: Date, required: true },
-          removedAt: { type: Date, default: null },
-        },
-        { _id: false },
-      ),
-      default: undefined,
-    },
+    // A voice message (voiceSchema.js)
+    voice: { type: voiceSchema, default: undefined },
 
     // When the other side saw it
     readAt: { type: Date, default: null },
@@ -62,11 +49,7 @@ teacherMessageSchema.pre("validate", async function () {
 });
 
 teacherMessageSchema.index({ childId: 1, teacherId: 1, _id: -1 });
-// Finding the voices that must be deleted
-teacherMessageSchema.index(
-  { "voice.expiresAt": 1 },
-  { partialFilterExpression: { "voice.storageKey": { $exists: true } } },
-);
+indexVoices(teacherMessageSchema);
 
 const TeacherMessage = mongoose.model("TeacherMessage", teacherMessageSchema);
 export default TeacherMessage;

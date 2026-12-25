@@ -293,7 +293,7 @@ export async function createBooking(
 /**
  * Cancels a session for good (PATCH /api/v1/children/:id/bookings/:bookingId/cancel): the weekly
  * lesson ends, or a request the teacher has not accepted is withdrawn. The teacher and the parent
- * are both told. Until 24 hours before the next lesson (409 `too_late` after); a request any time.
+ * are both told. Until 15 minutes before the next lesson (409 `too_late` after); a request any time.
  */
 export async function cancelBooking(
   token: string,

@@ -18,45 +18,14 @@ export type WeeklyInsight = {
   /** The week in a few words ("A Week of Consistent Learning") and a sentence about the child. */
   summaryTitle: Words | null;
   summary: Words | null;
-  /** The week's seven days, Monday first, and whether the child learned on each; null in older reports. */
-  dailyActivity: DayActivity[] | null;
-  /** Each domain's percentage and its change from the week before (#175); null in older reports. */
-  subjectPercentages: SubjectPercentage[] | null;
   progress: Words[];
-  consistency: Words[];
-  reinforcement: Reinforcement[];
   /** About how many minutes a day, over the days with learning (#173); null when there were none. */
   averageMinutes: number | null;
-  /** Something to do together, with the activity it points to, its minutes and its domain. */
-  recommendedActions: RecommendedAction[];
   /** The "limited evidence" note, or null. */
   message: Words | null;
 };
 
 export type DayActivity = { date: string; active: boolean };
-
-/**
- * Something to practise: the design's bold line ("Telling ث from س when reading") and the line under
- * it ("Layla mixed them up in 4 of 10 words"). The API sends only the first for now (asked of Maya).
- */
-export type Reinforcement = Words & { detail: Words | null };
-
-export type RecommendedAction = Words & {
-  contentId: string;
-  /** The activity's minutes, or null when the API does not know them. */
-  minutes: number | null;
-  /** faith, quran, arabic, character or future_skills, or null. */
-  domain: string | null;
-  /** What the activity trains, first the main one ("Patience"); empty when the API knows none. */
-  competencies: Words[];
-};
-
-export type SubjectPercentage = {
-  domain: string;
-  percentage: number | null;
-  change: number | null;
-  trend: "improved" | "declined" | "steady" | null;
-};
 
 /** One week of the history: whether it has a report, and how much evidence it had. */
 export type InsightWeek = {
@@ -64,32 +33,14 @@ export type InsightWeek = {
   to: string;
   hasReport: boolean;
   evidenceStatus: EvidenceStatus | null;
+  /** The week that is not over: it has an overview, and no report yet. */
+  current?: true;
 };
 
-type ApiInsight = Omit<
-  WeeklyInsight,
-  | "recommendedActions"
-  | "summaryTitle"
-  | "summary"
-  | "dailyActivity"
-  | "subjectPercentages"
-  | "averageMinutes"
-  | "reinforcement"
-> & {
-  reinforcement: (Words & { detail?: Partial<Words> | null })[];
+type ApiInsight = Omit<WeeklyInsight, "summaryTitle" | "summary" | "averageMinutes"> & {
   summaryTitle?: Words | null;
   summary?: Words | null;
-  dailyActivity?: DayActivity[] | null;
-  subjectPercentages?: (SubjectPercentage & { previousPercentage?: number | null })[] | null;
   learningTime?: { averageMinutes?: number | null; learningDays?: number | null } | null;
-  recommendedActions: (Words & {
-    contentId: string;
-    minutes?: number | null;
-    domain?: string | null;
-    competencies?: { code: string; name: Words }[];
-    reasonRule?: string;
-    rulesVersion?: string;
-  })[];
 };
 
 /** A whole number of minutes above 0, or null. */
@@ -117,7 +68,7 @@ export async function getWeeklyInsight(
   if (!result.ok) return result;
   const insight = result.data.insight;
   if (!insight) return { ok: true, data: null };
-  const { id, from, to, evidenceStatus, progress, consistency, reinforcement, message } = insight;
+  const { id, from, to, evidenceStatus, progress, message } = insight;
   return {
     ok: true,
     data: {
@@ -127,51 +78,31 @@ export async function getWeeklyInsight(
       evidenceStatus,
       summaryTitle: insight.summaryTitle ?? null,
       summary: insight.summary ?? null,
-      dailyActivity: insight.dailyActivity?.map(({ date, active }) => ({ date, active })) ?? null,
-      subjectPercentages: insight.subjectPercentages?.length
-        ? insight.subjectPercentages.map(({ domain, percentage, change, trend }) => ({
-            domain,
-            percentage: percentage ?? null,
-            change: change ?? null,
-            trend: trend ?? null,
-          }))
-        : null,
       progress,
-      consistency,
-      reinforcement: reinforcement.map(({ en, ar, detail }) => ({
-        en,
-        ar,
-        detail: detail?.en?.trim() && detail.ar?.trim() ? { en: detail.en, ar: detail.ar } : null,
-      })),
       averageMinutes: insight.learningTime?.learningDays
         ? minutesOrNull(insight.learningTime.averageMinutes)
         : null,
-      recommendedActions: insight.recommendedActions.map(
-        ({ en, ar, contentId, minutes, domain, competencies }) => ({
-          en,
-          ar,
-          contentId,
-          minutes: minutesOrNull(minutes),
-          domain: domain ?? null,
-          competencies: (competencies ?? []).map(({ name }) => ({ en: name.en, ar: name.ar })),
-        }),
-      ),
       message,
     },
   };
 }
 
-/** The last `weeks` finished weeks, newest first (GET /children/:id/insights/weekly/history). */
+/** This week, then the last `weeks` finished ones, newest first (GET /children/:id/insights/weekly/history). */
 export async function listInsightWeeks(
   token: string,
   childId: string,
   weeks = 12,
 ): Promise<ApiResult<InsightWeek[]>> {
-  const result = await apiRequest<{ weeks: InsightWeek[] }>(
+  const result = await apiRequest<{ weeks: InsightWeek[]; current?: { from: string; to: string } }>(
     `${base(childId)}/history?weeks=${weeks}`,
     { token },
   );
-  return result.ok ? { ok: true, data: result.data.weeks } : result;
+  if (!result.ok) return result;
+  const { weeks: finished, current } = result.data;
+  const thisWeek: InsightWeek[] = current
+    ? [{ ...current, hasReport: false, evidenceStatus: null, current: true }]
+    : [];
+  return { ok: true, data: [...thisWeek, ...finished] };
 }
 
 /**

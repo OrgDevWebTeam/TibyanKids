@@ -3,23 +3,29 @@ import { type ApiResult, apiDownload, apiRequest } from "@/lib/api/client";
 // The content admin's own Arabic items (docs/contracts/arabic-items.md) and their voice
 // (docs/contracts/arabic-voice.md): /api/v1/content/arabic-items. The app's own items are listed to
 // read and choose from, and cannot change. A word or sentence reaches children once its voice is
-// approved; a letter question at once.
+// approved, a letter once its name and its sound are recorded, a letter question with its letter.
 
-export type ArabicItemKind = "word" | "sentence" | "letterQuestion";
+export type ArabicItemKind = "letter" | "word" | "sentence" | "letterQuestion";
 export type Text = { ar: string; en: string };
 export type Choice = Text & { id: string };
 export type Question = { choices: Choice[]; answer: string };
 
+export type LetterContent = { letter: string; name: Text };
 export type WordContent = { word: string; meaning: Text; question?: Question };
 export type SentenceContent = { sentence: string; gap: number; wordCode: string; en: string };
 export type LetterQuestionContent = Question & { letterCode: string; prompt: Text };
-export type ItemContent = WordContent | SentenceContent | LetterQuestionContent;
+export type ItemContent = LetterContent | WordContent | SentenceContent | LetterQuestionContent;
+
+/** The letter's name ("hamza"), or the sound it makes ("a"). */
+export type LetterRecording = "name" | "sound";
 
 export type ArabicItem = {
   code: string;
   kind: ArabicItemKind;
   content: ItemContent;
   voice: { text: string; approvedAt: string } | null;
+  /** A letter's: whether each was uploaded. */
+  recordings?: Record<LetterRecording, boolean>;
   ready: boolean;
   updatedAt: string;
 };
@@ -78,6 +84,35 @@ export function approveVoice(
   return apiRequest(`${ITEMS}/${code}/voice`, { method: "PUT", token, body: { seed } });
 }
 
+const recordingPath = (code: string, kind: LetterRecording) =>
+  `${ITEMS}/${code}/recordings/${kind}`;
+
+/** The letter's name or sound, in place of the last one. */
+export function uploadLetterRecording(
+  token: string,
+  code: string,
+  kind: LetterRecording,
+  file: File,
+): Promise<ApiResult<{ item: ArabicItem }>> {
+  const body = new FormData();
+  body.set("audio", file);
+  return apiRequest(recordingPath(code, kind), { method: "PUT", token, body });
+}
+
+/** The recording to listen to, as a blob's address: it needs the sign-in. */
+export async function letterRecording(token: string, code: string, kind: LetterRecording) {
+  const result = await apiDownload(recordingPath(code, kind), token);
+  return result.ok ? URL.createObjectURL(result.data.blob) : null;
+}
+
+/** What an item still needs before children get it, or null. */
+export function needOf(item: ArabicItem): "recordings" | "voice" | "other" | null {
+  if (item.ready) return null;
+  if (item.kind === "letter") return "recordings";
+  // With its voice, a word waits for one of its letters and a sentence for its word
+  return item.voice || item.kind === "letterQuestion" ? "other" : "voice";
+}
+
 /** A take's audio (it needs the sign-in, so it is fetched, then played from the blob). */
 export async function takeAudio(token: string, take: VoiceTake): Promise<string | null> {
   const result = await apiDownload(take.audioUrl, token);
@@ -105,6 +140,7 @@ export function emptyContent(kind: ArabicItemKind): ItemContent {
     { ar: "", en: "" },
     { ar: "", en: "" },
   ]);
+  if (kind === "letter") return { letter: "", name: { ar: "", en: "" } };
   if (kind === "word") return { word: "", meaning: { ar: "", en: "" } };
   if (kind === "sentence") return { sentence: "", gap: 0, wordCode: "", en: "" };
   return { letterCode: "", prompt: { ar: "", en: "" }, choices, answer: "a" };

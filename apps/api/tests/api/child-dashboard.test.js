@@ -187,8 +187,9 @@ describe("Child Dashboard", () => {
     assert.equal((await call("/tasks/" + first.id + "/done", "POST")).status, 403);
     const own = { status: "independent", clientObservationId: randomUUID() };
     assert.equal((await call("/tasks/" + first.id + "/observe", "POST", own)).status, 403);
+    // The parent answers how it went: only a suggestion to them is marked done
     const gone = await call("/tasks/" + first.id + "/done", "POST", undefined, parent.token);
-    assert.equal(gone.status, 404);
+    assert.equal(gone.status, 409);
 
     const id = randomUUID();
     assert.equal((await observe(first, "independent", id)).status, 201);

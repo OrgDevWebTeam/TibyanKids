@@ -3,6 +3,7 @@
 // attempts, so a teacher's decision shows at once. Pure functions: the controller reads the database.
 import { AYAT } from "./referenceAyat.js";
 import { afterAttempt, ayatInSurah, isTimeUp, triesLeft } from "./sessionRules.js";
+import { voiceView } from "../utils/voiceFiles.js";
 import { decisionOf } from "../learner/learnerProfile.js";
 
 /** The app's surahs, in order, with their names (read each time: uploaded surahs join AYAT). */
@@ -23,30 +24,30 @@ const percentOf = (done, all) => (all > 0 ? Math.floor((done / all) * 100) : 0);
 /**
  * Each surah with the ayat the child got right. An ayah counts from the first time it was right, and
  * a later mistake does not take it back. An "uncertain" one counts only when the teacher says so.
+ * A surah is memorized only when the child's Quran teacher marked it (`marks`), and then all of it counts.
  */
-export function surahsView(attempts, waitingNotes) {
+export function surahsView(attempts, waitingNotes, marks = []) {
+  const markedAt = new Map(marks.map((mark) => [mark.surah, mark.markedAt]));
   return surahsOfApp().map(({ surah, name }) => {
     const mine = attempts.filter((attempt) => attempt.surah === surah);
-    const rightAt = new Map();
-    for (const attempt of mine) {
-      if (decisionOf(attempt) !== "accepted") continue;
-      const first = rightAt.get(attempt.ayah);
-      if (!first || attempt.createdAt < first) rightAt.set(attempt.ayah, attempt.createdAt);
-    }
+    const right = new Set(
+      mine.filter((attempt) => decisionOf(attempt) === "accepted").map(({ ayah }) => ayah),
+    );
 
     const all = ayatInSurah(surah);
-    const done = rightAt.size >= all;
+    const done = markedAt.has(surah);
+    const count = done ? all : right.size;
     return {
       surah,
       name,
       status: done ? "memorized" : mine.length > 0 ? "in_progress" : "not_started",
       ayat: all,
-      ayatMemorized: rightAt.size,
-      percent: percentOf(rightAt.size, all),
+      ayatMemorized: count,
+      percent: percentOf(count, all),
       tries: mine.length,
       waitingForTeacher: waitingNotes.filter((note) => note.surah === surah).length,
-      // The day the last missing ayah was right
-      memorizedAt: done ? new Date(Math.max(...[...rightAt.values()].map(Number))) : null,
+      // When the teacher marked it
+      memorizedAt: markedAt.get(surah) ?? null,
     };
   });
 }
@@ -55,9 +56,10 @@ const MAX_WAITING = 20;
 
 /**
  * The recitations a teacher has not decided yet, the newest first. The parent learns why each one
- * waits, but not which mistakes the AI suspects: nobody has confirmed them.
+ * waits, but not which mistakes the AI suspects: nobody has confirmed them. `recorded` has the ids of
+ * the attempts whose recording can still be played.
  */
-export function waitingView(waitingNotes, attempts) {
+export function waitingView(waitingNotes, attempts, recorded = new Set()) {
   const byId = new Map(attempts.map((attempt) => [String(attempt._id), attempt]));
   return waitingNotes
     .map((note) => {
@@ -72,7 +74,7 @@ export function waitingView(waitingNotes, attempts) {
         reason: attempt?.aiFailure ? "not_checked" : "ai_unsure",
         status: "waiting",
         about: null,
-        hasRecording: false,
+        hasRecording: recorded.has(String(note.attemptId)),
       };
     })
     .sort((a, b) => b.recordedAt - a.recordedAt)
@@ -98,12 +100,13 @@ export function currentPlace(session, attempt) {
   return session ? { surah: session.surah, ayah: session.currentAyah } : null;
 }
 
-/** What teachers decided, who they are and what they wrote for the parent. */
-export function reviewsView(reviews, teachers) {
+/** What teachers decided about each recording, who they are and what they told the parent. */
+export function reviewsView(reviews, teachers, recorded = new Set()) {
   const byId = new Map(teachers.map((teacher) => [String(teacher._id), teacher]));
   return reviews.map((note) => {
     const teacher = byId.get(String(note.decidedBy));
     return {
+      attemptId: note.attemptId,
       surah: note.surah,
       name: surahName(note.surah),
       ayah: note.ayah,
@@ -113,13 +116,15 @@ export function reviewsView(reviews, teachers) {
       // null when the account no longer exists. The review stays.
       teacher: teacher ? { id: teacher._id, name: teacher.name ?? null } : null,
       reviewedAt: note.decidedAt,
-      voice: null,
+      // The child's recording, while it is kept
+      hasRecording: recorded.has(String(note.attemptId)),
+      voice: voiceView(note.voice),
     };
   });
 }
 
 /** Only saved attempts still eligible for practice. Unclear audio uses a try but has no attempt ID. */
-function practiceView(session, attempts, now) {
+function practiceView(session, attempts, now, recorded) {
   if (session?.status !== "active" || !session.deadlineAt || isTimeUp(session, now)) return [];
   const remaining = triesLeft(session);
   if (!remaining) return [];
@@ -145,16 +150,25 @@ function practiceView(session, attempts, now) {
       ayah: attempt.ayah,
       recordedAt: attempt.createdAt,
       triesLeft: remaining,
-      hasRecording: false,
+      hasRecording: recorded.has(String(attempt._id)),
     }));
 }
 
 /** The whole answer. `attempts` without the ones a teacher could not judge (poor_audio). */
 export function progressView(
-  { attempts, session, waitingNotes, reviews, teachers },
+  {
+    attempts,
+    session,
+    waitingNotes,
+    reviews,
+    teachers,
+    recorded = new Set(),
+    marks = [],
+    reviewer = null,
+  },
   now = new Date(),
 ) {
-  const surahs = surahsView(attempts, waitingNotes);
+  const surahs = surahsView(attempts, waitingNotes, marks);
   const latest = attempts.reduce(
     (last, attempt) => (!last || attempt.createdAt > last.createdAt ? attempt : last),
     null,
@@ -174,10 +188,12 @@ export function progressView(
         }
       : null,
     surahsMemorized: surahs.filter((item) => item.status === "memorized").length,
+    // The teacher who reviews this child's recitations; null while the child has none
+    reviewer,
     waitingForTeacher: waitingNotes.length,
-    waiting: waitingView(waitingNotes, attempts),
-    practice: practiceView(session, attempts, now),
+    waiting: waitingView(waitingNotes, attempts, recorded),
+    practice: practiceView(session, attempts, now, recorded),
     surahs,
-    reviews: reviewsView(reviews, teachers),
+    reviews: reviewsView(reviews, teachers, recorded),
   };
 }

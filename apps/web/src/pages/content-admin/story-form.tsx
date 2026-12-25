@@ -8,19 +8,27 @@ import {
   type StoryMission,
   type StoryMissing,
   type StoryStep,
+  type StoryTask,
 } from "@/features/content-admin/add-story";
-import { AGE_BANDS, LEVELS, ageLabel } from "@/features/content-admin/content-list";
 import { CheckIcon, CircleXIcon, GlobeIcon } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { type CalendarDay } from "@/features/sessions/weekly-time";
 import { formatNumber } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
-import { DateField, FormSelect, Sides, Switch, ToggleChips } from "./form-parts";
+import {
+  AgeChips,
+  DateField,
+  FormSelect,
+  LevelChips,
+  Sides,
+  Switch,
+  ToggleChips,
+} from "./form-parts";
 import { CARD, CardHeading, SUBTITLE } from "./planet-form";
 
 // The story's steps (tibyan v2, "content admin" · Add content · Story, 576-235676, and Building a
 // Story, 233-243391): the step bar, step 1 (the story's title, its planet and its video) and step 3
-// (the story mission and an optional second mission). Steps 2 and 4 are in story-challenge.tsx, the
+// (the story's optional task, and a second one). Steps 2 and 4 are in story-challenge.tsx, the
 // Preview in story-preview.tsx.
 
 /** The lavender panel inside a card (Ola's "Story mission", "Second mission", "Story planet"). */
@@ -126,7 +134,7 @@ type Props = {
 
 /** Step 1: the story's title in both languages and the Story planet. The page adds the video. */
 export function StoryStepOne({ form, set, shown, video }: Props & { video: ReactNode }) {
-  const { dict, locale } = useI18n();
+  const { dict } = useI18n();
   const t = dict.contentAdmin.add;
   const s = t.story;
   return (
@@ -156,26 +164,19 @@ export function StoryStepOne({ form, set, shown, video }: Props & { video: React
           )}
         </Sides>
       </fieldset>
-      <div className="grid gap-4 md:grid-cols-2">
-        <FormSelect
-          label={t.age}
-          value={form.mission.age}
-          options={AGE_BANDS.map((value) => ({ value, label: ageLabel(value, locale) }))}
-          // The story's own task is for the same children
-          onChange={(age) => set({ mission: { ...form.mission, age } })}
-          hint={s.ageHint}
-        />
-        <FormSelect
-          label={s.level}
-          value={form.level}
-          options={LEVELS.map((value) => ({
-            value,
-            label: dict.contentAdmin.content.levels[value],
-          }))}
-          onChange={(level) => set({ level })}
-          hint={s.levelHint}
-        />
-      </div>
+      {/* The story's own task is for the same children */}
+      <AgeChips
+        chosen={form.ages}
+        onChange={(ages) => set({ ages })}
+        hint={s.ageHint}
+        error={shown.includes("ages") ? t.who.error : undefined}
+      />
+      <LevelChips
+        chosen={form.levels}
+        onChange={(levels) => set({ levels })}
+        hint={s.levelHint}
+        error={shown.includes("levels") ? s.levelError : undefined}
+      />
       <div className="flex items-center gap-3 rounded-card bg-secondary/40 p-3.5">
         <GlobeIcon className="size-5 shrink-0 text-primary" />
         <div className="flex flex-col">
@@ -188,13 +189,12 @@ export function StoryStepOne({ form, set, shown, video }: Props & { video: React
   );
 }
 
-/** Step 3: the story mission, and Ola's optional second mission with its planet and day. */
+/** Step 3: the story's optional task, and with it Ola's second one with its planet and day. */
 export function StoryStepThree({ form, set, shown, today }: Props & { today: CalendarDay }) {
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.add;
   const s = t.story;
-  const setMission = (patch: Partial<StoryMission>) =>
-    set({ mission: { ...form.mission, ...patch } });
+  const setMission = (patch: Partial<StoryTask>) => set({ mission: { ...form.mission, ...patch } });
   const setSecond = (patch: Partial<SecondMission>) =>
     set({ second: { ...form.second, ...patch } });
 
@@ -204,66 +204,76 @@ export function StoryStepThree({ form, set, shown, today }: Props & { today: Cal
 
       <div className={PANEL}>
         <CardHeading id="story-mission" title={s.storyMission} sub={s.storyMissionSub} small />
-        <MissionFields
-          id="story-mission"
-          mission={form.mission}
-          onChange={setMission}
-          titleError={shown.includes("missionTitle") ? s.missionTitleError : undefined}
-        />
-        <Competencies
-          chosen={form.mission.competencies}
-          onChange={(competencies) => setMission({ competencies })}
-        />
-      </div>
-
-      <div className={PANEL}>
-        <CardHeading id="story-second" title={s.second} sub={s.secondSub} small />
-        <Switch label={s.addSecond} checked={form.second.on} onChange={(on) => setSecond({ on })} />
-        {form.second.on && (
+        <Switch label={s.addTask} checked={form.mission.on} onChange={(on) => setMission({ on })} />
+        {form.mission.on && (
           <>
             <MissionFields
-              id="story-second"
-              mission={form.second}
-              onChange={setSecond}
-              titleError={shown.includes("secondTitle") ? s.secondTitleError : undefined}
+              id="story-mission"
+              mission={form.mission}
+              onChange={setMission}
+              titleError={shown.includes("missionTitle") ? s.missionTitleError : undefined}
             />
-            <div className="grid gap-4 md:grid-cols-2">
-              <FormSelect
-                label={t.age}
-                value={form.second.age}
-                options={AGE_BANDS.map((value) => ({ value, label: ageLabel(value, locale) }))}
-                onChange={(age) => setSecond({ age })}
-                hint={t.ageHint}
-              />
-              <FormSelect
-                label={t.planet}
-                placeholder={t.planetPlaceholder}
-                value={form.second.planet}
-                options={COMPETENCIES.map((value) => ({
-                  value,
-                  label: dict.contentAdmin.content.pillars[value],
-                }))}
-                onChange={(planet) => setSecond({ planet })}
-                hint={s.secondPlanetHint}
-                error={shown.includes("secondPlanet") ? s.secondPlanetError : undefined}
-              />
-            </div>
             <Competencies
-              chosen={form.second.competencies}
-              onChange={(competencies) => setSecond({ competencies })}
+              chosen={form.mission.competencies}
+              onChange={(competencies) => setMission({ competencies })}
             />
-            <DateField
-              locale={locale}
-              label={t.dayDate}
-              value={form.second.date}
-              today={today}
-              onChange={(date) => setSecond({ date })}
-              hint={t.dayHint}
-              labels={t}
-            />
+            <p className={SUBTITLE}>{s.taskNeedsOutcomes}</p>
           </>
         )}
       </div>
+
+      {form.mission.on && (
+        <div className={PANEL}>
+          <CardHeading id="story-second" title={s.second} sub={s.secondSub} small />
+          <Switch
+            label={s.addSecond}
+            checked={form.second.on}
+            onChange={(on) => setSecond({ on })}
+          />
+          {form.second.on && (
+            <>
+              <MissionFields
+                id="story-second"
+                mission={form.second}
+                onChange={setSecond}
+                titleError={shown.includes("secondTitle") ? s.secondTitleError : undefined}
+              />
+              <AgeChips
+                chosen={form.second.ages}
+                onChange={(ages) => setSecond({ ages })}
+                error={shown.includes("secondAges") ? t.who.error : undefined}
+              />
+              <div className="grid gap-4 md:grid-cols-2">
+                <FormSelect
+                  label={t.planet}
+                  placeholder={t.planetPlaceholder}
+                  value={form.second.planet}
+                  options={COMPETENCIES.map((value) => ({
+                    value,
+                    label: dict.contentAdmin.content.pillars[value],
+                  }))}
+                  onChange={(planet) => setSecond({ planet })}
+                  hint={s.secondPlanetHint}
+                  error={shown.includes("secondPlanet") ? s.secondPlanetError : undefined}
+                />
+              </div>
+              <Competencies
+                chosen={form.second.competencies}
+                onChange={(competencies) => setSecond({ competencies })}
+              />
+              <DateField
+                locale={locale}
+                label={t.dayDate}
+                value={form.second.date}
+                today={today}
+                onChange={(date) => setSecond({ date })}
+                hint={t.dayHint}
+                labels={t}
+              />
+            </>
+          )}
+        </div>
+      )}
     </section>
   );
 }

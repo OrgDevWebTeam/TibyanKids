@@ -7,8 +7,9 @@ import AuditEvent from "../Models/AuditEvent.js";
 import Content from "../Models/Content.js";
 import ContentReport from "../Models/ContentReport.js";
 import StoryTask from "../Models/StoryTask.js";
+import { publishReadyPackages } from "../tasks/storyTaskService.js";
 import User from "../Models/User.js";
-import { eligibleForChild, forAge } from "../tasks/contentLinking.js";
+import { atLevel, eligibleForChild, familyOnly, forAge } from "../tasks/contentLinking.js";
 import { CONTENT_HISTORY_ACTIONS, historyView } from "../content/contentHistory.js";
 import { tellAuthor, tellReviewer } from "../content/contentNotices.js";
 import { finishedRoots, rootOf } from "../content/finishedContent.js";
@@ -160,6 +161,7 @@ export async function listContent(req, res) {
     domains,
     statuses,
     mine,
+    family,
     ...filters
   } = listContentQuery.parse(req.query);
   const child = await childForRequest(req, childId);
@@ -180,6 +182,7 @@ export async function listContent(req, res) {
       { $or: [{ title: { $regex: letters, $options: "i" } }, { code: search.toUpperCase() }] },
     ];
   }
+  if (family) filter.$and = [...(filter.$and ?? []), familyOnly(family === "true")];
   const isTeam = CAN_SEE_ALL.includes(req.user.role);
 
   if (isTeam) {
@@ -209,10 +212,14 @@ export async function listContent(req, res) {
     }
   }
 
-  // A task can be for several age bands
+  // A task or a story can be for several age bands, and a story for several levels
   if (filter.ageBand) {
     filter.$and = [...(filter.$and ?? []), forAge(filter.ageBand)];
     delete filter.ageBand;
+  }
+  if (filter.level) {
+    filter.$and = [...(filter.$and ?? []), atLevel(filter.level)];
+    delete filter.level;
   }
 
   const { items, total } = await readContent(req.user, ["list", filter, page, limit], async () => {
@@ -388,6 +395,7 @@ export async function updateContent(req, res) {
     if (req.body.link === null) found.link = undefined;
     // One age band sent alone replaces them all
     if (req.body.ageBand && !req.body.ageBands) found.ageBands = undefined;
+    if (req.body.level && !req.body.levels) found.levels = undefined;
     if (req.body.link) await assertLinkUsable(req.body.link);
     if (req.body.competencies || req.body.ageBand || req.body.level)
       await assertCompetenciesUsable(found);
@@ -465,6 +473,7 @@ export async function createContentVersion(req, res) {
           language: source.language,
           domain: source.domain,
           level: source.level,
+          levels: source.levels,
           estimatedMinutes: source.estimatedMinutes,
           competencies: source.competencies,
           pillars: source.pillars,
@@ -479,7 +488,8 @@ export async function createContentVersion(req, res) {
           arabic: source.arabic,
           faith: source.faith,
           manners: source.manners,
-          mission: source.mission,
+          // A story's was dropped (its outcomes speak to the parents instead)
+          mission: source.type === "story" ? undefined : source.mission,
           video: source.video,
           reviewRequired: Boolean(correction) || source.reviewRequired,
           status: "draft",
@@ -860,6 +870,7 @@ export async function publishContent(req, res) {
         target: { type: "Content", id: content._id },
         session,
       });
+      await publishReadyPackages({ content, user: req.user, session });
       await tellAuthor({
         content,
         type: "content_published",

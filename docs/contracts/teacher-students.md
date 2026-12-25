@@ -60,3 +60,17 @@ The roster, teacher detail and child's own profile use the same `Child.level`. B
 saved level exists, they use the placement result or null if neither track is placed.
 Setting `levelReachedAt` protects the teacher's choice from subsequent placement tests.
 The numeric track scores remain inputs to progression. Existing level advancement still applies.
+
+## Memorized surahs
+
+Only a teacher who has the child as a student and gives the Quran (one who has not said which subject gives
+both). Another teacher gets 404, one who gives only Arabic 403 with `error: "not_quran_teacher"`.
+
+| Route                                                                    | Answer                                                                  |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| `GET /teacher/children/:childId/memorized-surahs`                        | `{ surahs: [{ surah, name: { en, ar }, ayat, ayatRight, memorized }] }` |
+| `PUT /teacher/children/:childId/memorized-surahs/:surah` `{ memorized }` | `{ surah, memorized }`; 404 for a surah the app does not have           |
+
+The surahs are those of the Quran planet, as the content admin has them on Planets Content (uploaded ones
+too) and in that order. `ayatRight` counts the ayahs the child recited right, to help the teacher decide. Each change is audited as
+`child.surah_memorized`. The parent sees the marked surahs in Quran progress.

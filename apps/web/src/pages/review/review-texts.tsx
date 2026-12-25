@@ -60,9 +60,11 @@ export function ReviewTexts({
     const base =
       first === "question"
         ? t.question.replace("{n}", formatNumber(locale, Number(rest[0]) + 1))
-        : t.names[
-            (OWN_NAMES[key] ?? (CARDS.includes(first) ? rest[0] : first)) as keyof typeof t.names
-          ];
+        : first === "outcome"
+          ? t.outcome.replace("{n}", formatNumber(locale, Number(rest[0]) + 1))
+          : t.names[
+              (OWN_NAMES[key] ?? (CARDS.includes(first) ? rest[0] : first)) as keyof typeof t.names
+            ];
     return [base, place && t.choice.replace("{letter}", place)].filter(Boolean).join(" · ");
   }
 

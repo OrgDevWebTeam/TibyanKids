@@ -145,7 +145,7 @@ describe("upcomingFirst", () => {
     // 20 minutes to the first; Saturday and next Thursday at 16:00 are 70 minutes short of two
     // and seven days.
     expect(lessons.map((item) => item.until)).toEqual([20, 2 * 1440 - 70, 7 * 1440 - 70]);
-    expect(lessons.map(canCancel)).toEqual([false, true, true]);
+    expect(lessons.map(canCancel)).toEqual([true, true, true]);
   });
 });
 
@@ -238,20 +238,20 @@ describe("the API's next lesson", () => {
     expect(upcomingFirst([late], NOW)[0]).toMatchObject({ start: "01:00", end: "01:30" });
   });
 
-  it("closes cancelling exactly 24 hours before the start", () => {
+  it("closes cancelling exactly 15 minutes before the start", () => {
     const at = (iso: string) => upcomingFirst([booking("b1", next("2026-12-04", iso))], NOW)[0]!;
-    expect(canCancel(at("2026-12-04T14:10:00.000Z"))).toBe(true);
-    expect(canCancel(at("2026-12-04T14:09:30.000Z"))).toBe(false);
+    expect(canCancel(at("2026-12-03T14:25:00.000Z"))).toBe(true);
+    expect(canCancel(at("2026-12-03T14:24:30.000Z"))).toBe(false);
   });
 
   it("gives the soonest moment cancelling closes that is still to come", () => {
     const bookings = [
       booking("b1", next("2026-12-05", "2026-12-05T13:00:00.000Z")),
       booking("b2", next("2026-12-04", "2026-12-04T15:00:00.000Z")),
-      // Already within 24 hours: it closed before now.
-      booking("b3", next("2026-12-03", "2026-12-03T15:00:00.000Z")),
+      // Already within 15 minutes: it closed before now.
+      booking("b3", next("2026-12-03", "2026-12-03T14:20:00.000Z")),
     ];
-    expect(nextCancelClose(bookings, NOW)?.toISOString()).toBe("2026-12-03T15:00:00.000Z");
+    expect(nextCancelClose(bookings, NOW)?.toISOString()).toBe("2026-12-04T14:45:00.000Z");
     expect(nextCancelClose([bookings[2]!], NOW)).toBeUndefined();
   });
 

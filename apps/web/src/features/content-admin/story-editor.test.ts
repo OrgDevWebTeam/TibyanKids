@@ -10,17 +10,19 @@ const form: EditorForm = {
   question: "What should Sham do with the lantern?",
   arabicQuestion: "ماذا يجب أن تفعل شام بالفانوس؟",
   outcomes: ["Explain why we return things", "  ", " Choose the honest action "],
-  age: "9-11",
-  level: "beginner",
+  saved: { outcomes: ["Choose the honest action"], arabic: ["اختر الصدق"] },
+  ages: ["9-11"],
+  levels: ["beginner"],
 };
 
 describe("editorProblems", () => {
-  it("needs the English titles of the story and its mission", () => {
+  it("needs the English title of the story, and of its task once something of it is written", () => {
     expect(editorProblems(form)).toEqual([]);
     expect(editorProblems({ ...form, title: " ", mission: EMPTY_STORY.mission })).toEqual([
       "title",
-      "missionTitle",
     ]);
+    const mission = { ...EMPTY_STORY.mission, does: "Give one thing back." };
+    expect(editorProblems({ ...form, mission })).toEqual(["missionTitle"]);
   });
 
   it("needs a planet once the second mission has a title, in either language", () => {
@@ -37,20 +39,23 @@ describe("editorStoryBody", () => {
       title: "Asia & Sham: The lost lantern",
       type: "story",
       ageBand: "9-11",
-      level: "beginner",
+      ageBands: ["9-11"],
+      levels: ["beginner"],
       challenge: { question: "What should Sham do with the lantern?" },
       outcomes: ["Explain why we return things", "Choose the honest action"],
       arabic: {
         title: "آسيا وشام: الفانوس الضائع",
         challengeQuestion: "ماذا يجب أن تفعل شام بالفانوس؟",
+        // This page shows only the English: the saved Arabic stays with its sentence
+        outcomes: ["", "اختر الصدق"],
       },
     });
   });
 
   it("empties the challenge when both questions are cleared", () => {
-    const body = editorStoryBody({ ...form, question: " ", arabicQuestion: "", level: null });
+    const body = editorStoryBody({ ...form, question: " ", arabicQuestion: "", levels: [] });
     expect(body.challenge).toBeNull();
     expect(body.arabic.challengeQuestion).toBeNull();
-    expect(body.level).toBeUndefined();
+    expect(body).not.toHaveProperty("levels");
   });
 });

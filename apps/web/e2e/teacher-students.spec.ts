@@ -39,7 +39,12 @@ const AYAT = [1, 2, 3, 4].map((ayah) => ({
   text: "قُلْ",
 }));
 
+/** `surahs`: what the API says about Layla's surahs; Sara's teacher gives only Arabic. */
 async function mockTeacher(page: Page) {
+  const surahs = [
+    { surah: 108, name: { en: "Al-Kawthar", ar: "الكوثر" }, ayat: 3, ayatRight: 3 },
+    { surah: 112, name: { en: "Al-Ikhlas", ar: "الإخلاص" }, ayat: 4, ayatRight: 1 },
+  ].map((surah) => ({ ...surah, memorized: false }));
   await page.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url());
     const ok = (body: object = {}) => route.fulfill({ json: { status: "success", ...body } });
@@ -64,9 +69,17 @@ async function mockTeacher(page: Page) {
         },
       });
     }
-    // "Repeat lesson": the last lesson waits for Layla
-    if (url.pathname === `/api/v1/teacher/children/${LAYLA.id}/quran-lessons/repeat`) {
-      return route.fulfill({ status: 201, json: { status: "success", lesson: {} } });
+    if (url.pathname.startsWith(`/api/v1/teacher/children/${LAYLA.id}/memorized-surahs`)) {
+      if (route.request().method() === "GET") return ok({ surahs });
+      const surah = surahs.find((item) => url.pathname.endsWith(`/${item.surah}`))!;
+      surah.memorized = (route.request().postDataJSON() as { memorized: boolean }).memorized;
+      return ok({ surah: surah.surah, memorized: surah.memorized });
+    }
+    if (url.pathname === `/api/v1/teacher/children/${SARA.id}/memorized-surahs`) {
+      return route.fulfill({
+        status: 403,
+        json: { message: "Only a teacher of the Quran", error: "not_quran_teacher" },
+      });
     }
     return route.fulfill({ status: 404, json: { message: "Not found" } });
   });
@@ -107,14 +120,52 @@ test.describe("Teacher's My students", () => {
     await expect(page.getByText("Needs practice · 30 Nov")).toBeVisible();
     await expect(page.getByText("Not shared with you")).toHaveCount(2);
 
-    // Only the teacher can give a finished lesson again
-    await page.getByRole("button", { name: "Repeat lesson" }).click();
-    await expect(
-      page.getByText("The last lesson opens again the next time the child comes."),
-    ).toBeVisible();
+    // A finished lesson is not given again
+    await expect(page.getByRole("button", { name: "Repeat lesson" })).toHaveCount(0);
 
     await page.getByRole("link", { name: "Back to my students" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "My students" })).toBeVisible();
+  });
+
+  test("the Quran teacher checks the surahs a student knows by heart", async ({ page }) => {
+    await mockTeacher(page);
+    await signIn(page);
+    await page.getByRole("link", { name: "My students" }).click();
+    await page.getByRole("link", { name: /Open .*Layla.*’s details/ }).click();
+
+    const card = page.getByRole("region", { name: "Memorized surahs" });
+    const kawthar = card.getByRole("checkbox", { name: /Al-Kawthar/ });
+    await expect(card.getByText("1 of 4 ayahs recited correctly")).toBeVisible();
+    await kawthar.click();
+    await expect(kawthar).toBeChecked();
+    await expect(card.getByRole("checkbox", { name: /Al-Ikhlas/ })).not.toBeChecked();
+
+    // It was saved, and can be taken back
+    await page.getByRole("link", { name: "Back to my students" }).click();
+    await page.getByRole("link", { name: /Open .*Layla.*’s details/ }).click();
+    await expect(kawthar).toBeChecked();
+    await kawthar.click();
+    await expect(kawthar).not.toBeChecked();
+
+    // A failed save leaves it as it was, and says so
+    await page.route("**/memorized-surahs/112", (route) =>
+      route.fulfill({ status: 500, json: {} }),
+    );
+    const ikhlas = card.getByRole("checkbox", { name: /Al-Ikhlas/ });
+    await ikhlas.click();
+    await expect(card.getByRole("alert")).toHaveText("Couldn’t save this. Try again.");
+    await expect(ikhlas).not.toBeChecked();
+  });
+
+  test("an Arabic teacher has no surahs to check", async ({ page }) => {
+    await mockTeacher(page);
+    await signIn(page);
+    await page.getByRole("link", { name: "My students" }).click();
+    const answered = page.waitForResponse(/memorized-surahs$/);
+    await page.getByRole("link", { name: /Open .*Sara.*’s details/ }).click();
+    await answered;
+    await expect(page.getByRole("heading", { level: 1, name: "Sara" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Memorized surahs" })).toHaveCount(0);
   });
 
   test("shows nothing about a child who is not assigned", async ({ page }) => {

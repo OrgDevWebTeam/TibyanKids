@@ -21,16 +21,17 @@ import {
   type AttemptDecision,
   type EarlierAttempt,
   type NoteDetail,
+  noteVoice,
   type QuranReportReason,
   reportQuranAyah,
 } from "@/features/teacher/teacher-api";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
+import { AudioClip } from "@/features/dashboard/audio-clip";
 import { RecordingPlayer } from "./recording-player";
 
 // The cards of the recitation review (Figma "Teacher dashboard", 11 · Recitation review). The
-// flags' times in the child's recording are left out (the AI gives none), and so is the teacher's
-// voice message, which waits for a decision.
+// flags' times in the child's recording are left out (the AI gives none).
 
 /** The longest note to the parent the API takes (TEACHER_COMMENT_MAX). */
 export const NOTE_MAX = 500;
@@ -185,10 +186,13 @@ export function NoteCard({
   text,
   onChange,
   savedAt,
+  children,
 }: {
   childName: string;
   text: string;
   onChange: (text: string) => void;
+  /** The voice recorder, under the text. */
+  children?: ReactNode;
   /** When the draft was last saved (ISO), or undefined before the first save. */
   savedAt: string | undefined;
 }) {
@@ -223,6 +227,9 @@ export function NoteCard({
           </p>
           <p>{fill(t.count, { count: String(text.length), max: String(NOTE_MAX) })}</p>
         </div>
+      </div>
+      {children}
+      <div className="text-sm leading-5 font-medium text-ink-muted">
         <p className="flex items-center gap-2">
           <ShieldCheckIcon className="size-4 shrink-0" />
           {fill(t.onlyFamily, { child })}
@@ -232,8 +239,12 @@ export function NoteCard({
   );
 }
 
-/** Your note (sent): what the teacher wrote with the decision. */
-export function SentNoteCard({ comment, decidedAt }: { comment: string; decidedAt?: string }) {
+/** Your note (sent): what the teacher wrote or said with the decision, only what was sent. */
+export function SentNoteCard({
+  note: { id: noteId, comment, voice, decidedAt },
+}: {
+  note: Pick<NoteDetail, "id" | "comment" | "voice" | "decidedAt">;
+}) {
   const { dict, locale } = useI18n();
   const t = dict.teacher.recitation;
   const id = useId();
@@ -250,7 +261,22 @@ export function SentNoteCard({ comment, decidedAt }: { comment: string; decidedA
             </span>
           )}
         </p>
-        <p className="leading-7 font-medium whitespace-pre-line text-ink">{comment}</p>
+        {comment && <p className="leading-7 font-medium whitespace-pre-line text-ink">{comment}</p>}
+        {voice &&
+          (voice.available ? (
+            <AudioClip
+              load={async () => {
+                const session = getSession();
+                return session.status === "signed-in"
+                  ? noteVoice(session.token, noteId)
+                  : { ok: false, error: { kind: "unauthorized" } };
+              }}
+              playLabel={t.voice.play}
+              pauseLabel={t.voice.pause}
+            />
+          ) : (
+            <p className="text-sm leading-5 font-medium text-ink-muted">{t.voice.gone}</p>
+          ))}
       </div>
     </section>
   );

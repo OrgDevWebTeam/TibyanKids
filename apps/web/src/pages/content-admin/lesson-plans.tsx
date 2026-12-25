@@ -8,23 +8,12 @@ import {
   type QuranPlan,
   clearQuranPlan,
   listQuranPlans,
+  moved,
   nextDay,
   repeatedDay,
   saveQuranPlan,
   surahsOf,
 } from "@/features/admin/quran-plan-api";
-import {
-  type ArabicOption,
-  type ArabicPlan,
-  MAX_DAY_ITEMS,
-  MIN_PLAN_ITEMS,
-  PER_DAY,
-  clearArabicPlan,
-  daysOf,
-  listArabicPlans,
-  moved,
-  saveArabicPlan,
-} from "@/features/content-admin/arabic-plan-api";
 import {
   ChevronDownIcon,
   CloseIcon,
@@ -38,11 +27,10 @@ import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 import { FormSelect } from "./form-parts";
 
-// The Quran and Arabic types of Add content (no design from Ola yet: Mousa's choice, 2026-12-20):
-// the content admin plans each level, Beginner, Intermediate and Advanced, day by day. A Quran day
-// is a range of ayat of one surah (docs/contracts/child-level.md); an Arabic day is the letters,
-// words or sentences the child learns that day (docs/contracts/arabic-plan.md). They are the app's
-// own ayat and items, so a plan saves at once, with no review. The cards follow Add content's.
+// The Quran type of Add content (no design from Ola yet: Mousa's choice, 2026-12-20): the content
+// admin plans each level, Beginner, Intermediate and Advanced, day by day. A day is a range of ayat
+// of one surah (docs/contracts/child-level.md). They are the app's own ayat, so a plan saves at once,
+// with no review. The cards follow Add content's.
 
 const CARD = "flex flex-col gap-4 rounded-card bg-surface p-4 md:p-6";
 const SUBTITLE = "text-[13px] leading-5 font-medium text-ink-muted";
@@ -138,7 +126,7 @@ function useChange(onDone: (result: Notice) => void) {
   return { busy, failed, change };
 }
 
-/** Move up, move down and remove, for a day or an item named `name`. */
+/** Move up, move down and remove, for a day named `name`. */
 function RowButtons({
   name,
   index,
@@ -456,246 +444,6 @@ function QuranEditor({ level, days: saved, surahs, onDone, onCancel }: QuranEdit
           saved ? () => void change((token) => clearQuranPlan(token, level), "cleared") : null
         }
         onSave={() => void change((token) => saveQuranPlan(token, level, days), "saved")}
-      />
-    </div>
-  );
-}
-
-/** The Arabic type: one card for each level. */
-export function ArabicPlans() {
-  const { dict } = useI18n();
-  const p = dict.contentAdmin.add.plans;
-  const { state, reload } = usePlans(listArabicPlans);
-  return (
-    <>
-      <PlansHead title={p.arabicTitle} subtitle={p.arabicSub} />
-      {state === null ? (
-        <Skeleton className="h-72 w-full rounded-card" />
-      ) : !state.ok ? (
-        <LoadFailed onRetry={() => void reload()} />
-      ) : (
-        state.data.plans.map((plan) => (
-          <ArabicLevel key={plan.level} plan={plan} onSaved={() => void reload()} />
-        ))
-      )}
-    </>
-  );
-}
-
-/** One level: how many days and items its plan has, and behind Edit plan, its days to change. */
-function ArabicLevel({ plan, onSaved }: { plan: ArabicPlan; onSaved: () => void }) {
-  const { dict } = useI18n();
-  const p = dict.contentAdmin.add.plans;
-  const stage = p.stages[plan.stage];
-  const options = plan.options ?? [];
-  const now = plan.days
-    ? p.arabicNow
-        .replace("{days}", String(plan.days.length))
-        .replace("{count}", String(plan.days.flat().length))
-        .replace("{stage}", stage)
-    : p.arabicAll
-        .replace("{count}", String(options.length))
-        .replace("{stage}", stage)
-        .replace("{perDay}", String(PER_DAY[plan.stage]));
-  return (
-    <LevelCard
-      title={dict.admin.quranPlan.levels[plan.level]}
-      now={now}
-      cleared={p.cleared.replace("{stage}", stage)}
-      editor={(done, cancel) => (
-        <ArabicEditor
-          plan={plan}
-          options={options}
-          stage={stage}
-          onCancel={cancel}
-          onDone={(result) => {
-            done(result);
-            if (result !== "failed") onSaved();
-          }}
-        />
-      )}
-    />
-  );
-}
-
-type EditorProps = {
-  plan: ArabicPlan;
-  options: ArabicOption[];
-  /** The stage's name in the sentence ("letters"). */
-  stage: string;
-  onDone: (result: Notice) => void;
-  onCancel: () => void;
-};
-
-type PlansText = ReturnType<typeof useI18n>["dict"]["contentAdmin"]["add"]["plans"];
-
-/** Why these days cannot be saved, or null. */
-function daysProblem(days: string[][], p: PlansText) {
-  if (days.length === 0) return p.noDays;
-  const empty = days.findIndex((day) => day.length === 0);
-  if (empty !== -1) return p.emptyDay.replace("{n}", String(empty + 1));
-  if (days.flat().length < MIN_PLAN_ITEMS) return p.tooFew;
-  return null;
-}
-
-/**
- * The plan's days in order, each with its items (move up, move down, remove); the stage's other
- * items are added to the day being filled, and Add a day starts a new one.
- */
-function ArabicEditor({ plan, options, stage, onDone, onCancel }: EditorProps) {
-  const { dict, locale } = useI18n();
-  const p = dict.contentAdmin.add.plans;
-  const id = useId();
-  const [days, setDays] = useState<string[][]>(daysOf(plan));
-  const [filling, setFilling] = useState(Math.max(0, days.length - 1));
-  const { busy, failed, change } = useChange(onDone);
-  const byCode = new Map(options.map((option) => [option.code, option]));
-  const used = new Set(days.flat());
-  const rest = options.filter((option) => !used.has(option.code));
-  const full = (days[filling]?.length ?? MAX_DAY_ITEMS) >= MAX_DAY_ITEMS;
-  const problem = daysProblem(days, p);
-  const meaningOf = (option: ArabicOption) =>
-    (locale === "ar" ? option.meaning.ar : null) ?? option.meaning.en;
-  const setDay = (index: number, codes: string[]) =>
-    setDays(days.map((day, at) => (at === index ? codes : day)));
-
-  function removeDay(index: number) {
-    setDays(days.filter((_, at) => at !== index));
-    setFilling(Math.max(0, Math.min(filling, days.length - 2)));
-  }
-
-  return (
-    <div className="flex flex-col gap-4">
-      <ol className="flex flex-col gap-3" aria-label={p.chosen}>
-        {days.map((day, index) => {
-          const name = p.day.replace("{n}", String(index + 1));
-          return (
-            <li
-              key={index}
-              className={`${DAY_CARD} ${index === filling ? "border-link" : ""}`}
-              aria-current={index === filling ? "true" : undefined}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h4 className={DAY_TITLE}>{name}</h4>
-                <span className="flex items-center gap-1">
-                  {index === filling ? (
-                    <span className="px-2 text-sm font-medium text-link">{p.filling}</span>
-                  ) : (
-                    <button type="button" className={TEXT_BUTTON} onClick={() => setFilling(index)}>
-                      {p.fillDay}
-                    </button>
-                  )}
-                  <RowButtons
-                    name={name}
-                    index={index}
-                    count={days.length}
-                    onMove={(by) => {
-                      setDays(moved(days, index, by));
-                      if (filling === index) setFilling(index + by);
-                      else if (filling === index + by) setFilling(index);
-                    }}
-                    onRemove={() => removeDay(index)}
-                  />
-                </span>
-              </div>
-              {day.length === 0 ? (
-                <p className={SUBTITLE}>{p.dayEmpty}</p>
-              ) : (
-                <ol className="flex flex-col divide-y divide-line">
-                  {day.map((code, at) => {
-                    const option = byCode.get(code);
-                    if (!option) return null;
-                    return (
-                      <li key={code} className="flex items-center gap-3 py-2">
-                        <span className="flex min-w-0 flex-1 flex-col">
-                          <span
-                            lang="ar"
-                            dir="rtl"
-                            className="max-w-full self-start truncate text-lg leading-7 font-bold text-ink"
-                          >
-                            {option.text}
-                          </span>
-                          <span className="truncate text-[13px] leading-5 text-ink-muted">
-                            {/* Its own direction: a sentence's English keeps its full stop at the end in Arabic */}
-                            <bdi>{meaningOf(option)}</bdi>
-                          </span>
-                        </span>
-                        <RowButtons
-                          name={option.text}
-                          index={at}
-                          count={day.length}
-                          onMove={(by) => setDay(index, moved(day, at, by))}
-                          onRemove={() =>
-                            setDay(
-                              index,
-                              day.filter((item) => item !== code),
-                            )
-                          }
-                        />
-                      </li>
-                    );
-                  })}
-                </ol>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-      <div>
-        <Button
-          variant="secondary"
-          onClick={() => {
-            setDays([...days, []]);
-            setFilling(days.length);
-          }}
-        >
-          <PlusIcon className="size-4" />
-          {p.addDay}
-        </Button>
-      </div>
-      {rest.length > 0 && days.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <h4 id={`${id}-rest`} className={DAY_TITLE}>
-            {p.addTo.replace("{n}", String(filling + 1))}
-          </h4>
-          {full && <p className={SUBTITLE}>{p.dayFull.replace("{max}", String(MAX_DAY_ITEMS))}</p>}
-          <ul aria-labelledby={`${id}-rest`} className="flex flex-wrap gap-2">
-            {rest.map((option) => (
-              <li key={option.code}>
-                <button
-                  type="button"
-                  disabled={full}
-                  aria-label={p.add.replace("{item}", option.text)}
-                  onClick={() => setDay(filling, [...(days[filling] ?? []), option.code])}
-                  className={`inline-flex min-h-10 items-center gap-2 rounded-full border border-line px-3 text-ink hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS_RING}`}
-                >
-                  <PlusIcon className="size-4 text-link" />
-                  <span lang="ar" dir="rtl" className="font-bold">
-                    {option.text}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {problem && (
-        <p role="alert" className="text-sm font-medium text-danger">
-          {problem}
-        </p>
-      )}
-      <EditorActions
-        busy={busy}
-        failed={failed}
-        clearLabel={p.useAll.replace("{stage}", stage)}
-        canSave={problem === null}
-        onCancel={onCancel}
-        onClear={
-          plan.days
-            ? () => void change((token) => clearArabicPlan(token, plan.level), "cleared")
-            : null
-        }
-        onSave={() => void change((token) => saveArabicPlan(token, plan.level, days), "saved")}
       />
     </div>
   );

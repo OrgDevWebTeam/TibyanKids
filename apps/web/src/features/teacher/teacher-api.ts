@@ -1,6 +1,6 @@
 import { type LevelName } from "@/lib/levels";
 import { type Locale } from "@/i18n/config";
-import { type ApiResult, apiRequest } from "@/lib/api/client";
+import { type ApiResult, apiDownload, apiRequest } from "@/lib/api/client";
 
 // The teacher's side of the API (BE-08, BE-09, BE-10): their weekly hours, the weekly lessons
 // parents booked with them, and the Quran recitations the checker was not sure about. A teacher
@@ -398,7 +398,7 @@ export type PastLesson = {
   topic: string | null;
   /** What the lesson teaches, or null. */
   subject: Subject | null;
-  /** The note the teacher sent the parent about this lesson, or null (No note yet). */
+  /** The teacher's note to the parent about this lesson, also a draft, or null (No note yet). */
   note: LessonNote | null;
   /** The parent replied and the teacher has not read it yet (New reply). */
   newReply: boolean;
@@ -414,6 +414,7 @@ export type SessionRecording = {
   uploadedAt: string;
   /** When the platform deletes it. */
   expiresAt: string;
+  submitted: boolean;
 };
 
 /**
@@ -424,6 +425,8 @@ export type LessonNote = {
   id: string;
   text: string;
   createdAt: string;
+  /** False while it is the teacher's draft: they can edit it, and the parent does not see it. */
+  submitted: boolean;
   reply: { text: string; createdAt: string } | null;
   replyReadAt: string | null;
 };
@@ -432,6 +435,7 @@ export type ApiLessonNote = {
   id: string;
   text?: string | null;
   createdAt: string;
+  submitted?: boolean;
   reply?: { text?: string | null; createdAt: string } | null;
   replyReadAt?: string | null;
 };
@@ -440,6 +444,7 @@ export const toLessonNote = (note: ApiLessonNote): LessonNote => ({
   id: note.id,
   text: typeof note.text === "string" ? note.text : "",
   createdAt: note.createdAt,
+  submitted: note.submitted !== false,
   reply: note.reply
     ? {
         text: typeof note.reply.text === "string" ? note.reply.text : "",
@@ -655,6 +660,8 @@ export type NoteDetail = TeacherNote & {
   earlierAttempts: EarlierAttempt[];
   /** What the teacher wrote to the parent with the decision. */
   comment: string | null;
+  /** What the teacher said to the parent; not `available` once it was deleted (14 days). */
+  voice: { available: boolean } | null;
 };
 
 type ApiNoteDetail = ApiNote & {
@@ -664,6 +671,7 @@ type ApiNoteDetail = ApiNote & {
   findings?: NoteFinding[];
   earlierAttempts?: { at: string; decision: AttemptDecision | null; findings: unknown[] }[];
   comment?: string | null;
+  voice?: { available: boolean } | null;
 };
 
 /** Reads one note of GET /teacher/notes/:id. Pure, so it is easy to test. */
@@ -684,6 +692,7 @@ export function toNoteDetail(note: ApiNoteDetail): NoteDetail {
       flags: findings.length,
     })),
     comment: note.comment ?? null,
+    voice: note.voice ? { available: note.voice.available } : null,
   };
 }
 
@@ -731,33 +740,6 @@ export function openStudentProgress(token: string, childId: string, reason: stri
   });
 }
 
-/** What asking for the child's last Quran lesson again came to. */
-export type RepeatLessonResult = "asked" | "lesson-open" | "no-lesson" | "failed";
-
-/** Reads the API's answer to "Repeat lesson". Pure, so it is easy to test. */
-export function toRepeatLessonResult(result: ApiResult<unknown>): RepeatLessonResult {
-  if (result.ok) return "asked";
-  if (result.error.code === "lesson_open") return "lesson-open";
-  if (result.error.code === "no_lesson") return "no-lesson";
-  return "failed";
-}
-
-/**
- * "Repeat lesson": the child's last finished Quran lesson opens again the next time they come,
- * even the same day (POST /api/v1/teacher/children/:childId/quran-lessons/repeat). Without it,
- * a child gets one lesson a day and never a finished one again.
- */
-export async function repeatQuranLesson(
-  token: string,
-  childId: string,
-): Promise<RepeatLessonResult> {
-  const result = await apiRequest<unknown>(
-    `${BASE}/children/${encodeURIComponent(childId)}/quran-lessons/repeat`,
-    { method: "POST", token },
-  );
-  return toRepeatLessonResult(result);
-}
-
 /** What deciding a note came to. */
 export type DecideResult = "sent" | "already-closed" | "failed";
 
@@ -775,14 +757,29 @@ export async function decideNote(
   decision: NoteDecision,
   /** What the teacher writes to the parent; a blank one is not sent. */
   comment?: string,
+  /** What the teacher says to the parent, with the text or in its place. */
+  voice?: Blob,
 ): Promise<DecideResult> {
   const text = comment?.trim();
+  const answer = text ? { decision, comment: text } : { decision };
+  let form: FormData | undefined;
+  if (voice) {
+    form = new FormData();
+    for (const [name, value] of Object.entries(answer)) form.set(name, value);
+    form.set("audio", voice, "voice");
+  }
   const result = await apiRequest<unknown>(`${BASE}/notes/${encodeURIComponent(noteId)}/decision`, {
     method: "POST",
     token,
-    body: text ? { decision, comment: text } : { decision },
+    body: form ?? answer,
   });
   return toDecideResult(result);
+}
+
+/** The voice the teacher sent with a decision, to hear it again. */
+export async function noteVoice(token: string, noteId: string): Promise<ApiResult<Blob>> {
+  const result = await apiDownload(`${BASE}/notes/${encodeURIComponent(noteId)}/voice`, token);
+  return result.ok ? { ok: true, data: result.data.blob } : result;
 }
 
 /**
@@ -930,4 +927,42 @@ export function assignStudentLevel(token: string, id: string, level: LevelName) 
     token,
     body: { level },
   });
+}
+
+/** A surah of the app, and whether the child's Quran teacher says they know it by heart. */
+export type StudentSurah = {
+  surah: number;
+  name: { en: string; ar: string };
+  ayat: number;
+  /** How many of its ayahs the child recited right. */
+  ayatRight: number;
+  memorized: boolean;
+};
+
+const surahsPath = (childId: string) =>
+  `${BASE}/children/${encodeURIComponent(childId)}/memorized-surahs`;
+
+/** "not-quran": the teacher gives only Arabic, so this is not theirs to say. */
+export async function listStudentSurahs(
+  token: string,
+  childId: string,
+): Promise<StudentSurah[] | "not-quran" | "failed"> {
+  const result = await apiRequest<{ surahs: StudentSurah[] }>(surahsPath(childId), { token });
+  if (result.ok) return result.data.surahs;
+  return result.error.code === "not_quran_teacher" ? "not-quran" : "failed";
+}
+
+/** Says the child knows this surah by heart, or takes it back. */
+export async function markSurahMemorized(
+  token: string,
+  childId: string,
+  surah: number,
+  memorized: boolean,
+): Promise<boolean> {
+  const result = await apiRequest<unknown>(`${surahsPath(childId)}/${surah}`, {
+    method: "PUT",
+    token,
+    body: { memorized },
+  });
+  return result.ok;
 }

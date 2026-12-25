@@ -33,10 +33,11 @@ import {
   lessonState,
 } from "./session-parts";
 import { RecordingCard } from "./session-recording-card";
+import { SubmitCard } from "./submit-card";
 
 // Session details (Figma "tibyan v2", Teacher section 3): an upcoming session (Upcoming, Teacher
-// sets title, Title set by you, Live now) or a past one (No notes yet, the note, Note sent, and the
-// video of the session, which only the child's parent can watch).
+// sets title, Title set by you, Live now) or a past one: the note, and the video of the session, which
+// only the child's parent can watch. Both are drafts until the teacher submits them together.
 
 type Data = { bookings: ApiResult<TeacherBooking[]>; past: ApiResult<PastLesson[]> };
 
@@ -245,6 +246,9 @@ function UpcomingSession({ booking }: { booking: TeacherBooking }) {
 function PastSession({ lesson }: { lesson: PastLesson }) {
   const [note, setNote] = useState<LessonNote | null>(lesson.note);
   const [recording, setRecording] = useState(lesson.recording);
+  const [writing, setWriting] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const draft = note?.submitted === false || recording?.submitted === false;
   const name = lesson.child?.name ?? "";
   const timeZone = teacherZone();
 
@@ -285,7 +289,8 @@ function PastSession({ lesson }: { lesson: PastLesson }) {
             note={note}
             timeZone={timeZone}
             card={TEACHER_CARD}
-            onSent={setNote}
+            onChange={setNote}
+            onWriting={setWriting}
           />
         )}
         {lesson.child && (
@@ -296,10 +301,23 @@ function PastSession({ lesson }: { lesson: PastLesson }) {
             timeZone={timeZone}
             card={TEACHER_CARD}
             onChange={setRecording}
+            onUploading={setUploading}
+          />
+        )}
+        {lesson.child && draft && (
+          <SubmitCard
+            lesson={{ bookingId: lesson.bookingId, date: lesson.date }}
+            childName={name}
+            busy={writing || uploading}
+            card={TEACHER_CARD}
+            onSubmitted={(sent) => {
+              setNote(sent.note);
+              setRecording(sent.recording);
+            }}
           />
         )}
       </div>
-      <SummaryCard state="ended" note={note} recorded={!!recording} card={TEACHER_CARD} />
+      <SummaryCard state="ended" note={note} recording={recording} card={TEACHER_CARD} />
     </div>
   );
 }

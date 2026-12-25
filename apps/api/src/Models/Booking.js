@@ -36,7 +36,7 @@ const bookingSchema = new mongoose.Schema(
     },
 
     // The child's assignment to the teacher. A child is assigned once their first session with the
-    // teacher is over (src/teaching/assignAfterLessons.js), so it is null until then. Ending the
+    // teacher starts (src/teaching/assignAtStart.js), so it is null until then. Ending the
     // assignment cancels the booking.
     assignmentId: {
       type: mongoose.Schema.Types.ObjectId,

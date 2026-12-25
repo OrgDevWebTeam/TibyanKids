@@ -1,12 +1,11 @@
-// How long a child was on a planet on one day, only for a family whose plan has a time for it
-// (src/planets/planetTime.js). It is only used that day, so it is deleted soon after.
+// How long a child was on a planet on one day: for the minutes a day of the family's plan
+// (src/planets/planetTime.js) and for Child growth (src/growth/planetMinutes.js), which shows it from
+// the child's first day. It is kept until the child or the family is deleted.
 import mongoose from "mongoose";
 import { PLANETS } from "../billing/plans.js";
 
 /** The planets, as a plan names them. */
 export const TIMED_PLANETS = PLANETS;
-
-const KEPT_SECONDS = 3 * 24 * 60 * 60;
 
 const own = (ref) => ({
   type: mongoose.Schema.Types.ObjectId,
@@ -27,6 +26,5 @@ const planetTimeSchema = new mongoose.Schema({
 });
 
 planetTimeSchema.index({ childId: 1, planet: 1, day: 1 }, { unique: true });
-planetTimeSchema.index({ seenAt: 1 }, { expireAfterSeconds: KEPT_SECONDS });
 
 export default mongoose.model("PlanetTime", planetTimeSchema);

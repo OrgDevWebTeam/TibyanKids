@@ -7,6 +7,7 @@ import { inTransaction } from "../utils/inTransaction.js";
 import Content from "../Models/Content.js";
 import StoryTask from "../Models/StoryTask.js";
 import { contentProblems } from "../content/contentProblems.js";
+import { storyVideoMissing } from "../content/planetLessons.js";
 import { tellReviewer } from "../content/contentNotices.js";
 
 // Only these can be sent. A mission already in review (a story sent back alone) stays as it is.
@@ -33,9 +34,19 @@ export function storyProblems({ story, mission, second, pkg }) {
     problems.push(problem("story", "level_missing", "level", "Choose the story's level"));
   }
 
-  if (!mission) {
-    problems.push(problem("mission", "mission_missing", "taskId", "Add the story task"));
-  } else {
+  if (storyVideoMissing(story)) {
+    problems.push(
+      problem(
+        "story",
+        "video_missing",
+        "video",
+        "Add the story's video, and wait until it is ready",
+      ),
+    );
+  }
+
+  // The task is optional; one that is there is complete
+  if (mission) {
     for (const found of contentProblems(mission, "submit")) {
       if (found.code !== "task_date_missing") problems.push({ part: "mission", ...found });
     }
@@ -46,18 +57,27 @@ export function storyProblems({ story, mission, second, pkg }) {
       problems.push({ part: "second", ...found });
   }
 
+  // The parents read the outcomes under the task: a story with no task needs none
   const outcomes = pkg?.outcomes ?? [];
   const competencies = pkg?.outcomeCompetencies ?? [];
-  if (!outcomes.some(filled)) {
+  if (mission && !outcomes.some(filled)) {
     problems.push(problem("package", "outcome_missing", "outcomes", "Add at least one outcome"));
-  } else if (outcomes.some((outcome, index) => filled(outcome) && !competencies[index])) {
+  } else if (outcomes.some((outcome, index) => filled(outcome) && !competencies[index]?.length)) {
     problems.push(
       problem(
         "package",
         "outcome_competency_missing",
         "outcomeCompetencies",
-        "Choose a competency for each outcome",
+        "Choose at least one competency for each outcome",
       ),
+    );
+  }
+
+  // The parents read them under the story's task, in their own language
+  const notes = story.outcomes ?? [];
+  if (notes.some((outcome, index) => filled(outcome) && !filled(story.arabic?.outcomes?.[index]))) {
+    problems.push(
+      problem("story", "outcome_arabic_missing", "arabic.outcomes", "Add every outcome in Arabic"),
     );
   }
 
@@ -113,7 +133,7 @@ export async function submitStory({ storyId, user }) {
 
     const pkg = await StoryTask.findOne({ storyId: { $eq: String(storyId) } }).session(session);
     const [mission, second] = await Promise.all([
-      pkg ? Content.findOne(byId(pkg.taskId)).session(session) : null,
+      pkg?.taskId ? Content.findOne(byId(pkg.taskId)).session(session) : null,
       pkg?.secondTaskId ? Content.findOne(byId(pkg.secondTaskId)).session(session) : null,
     ]);
 

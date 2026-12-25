@@ -2,7 +2,7 @@
 // checker levels: beginner, intermediate, advanced (src/content/contentLevels.js).
 // - The placement tests set the first one: the lower of the Quran and Arabic levels, by name.
 // - The level's tasks are what the admins set for it: the content admin's Quran plan of the level
-//   (src/quran/quranPlan.js), its Arabic plan (src/arabic/arabicPlan.js: letters, words, sentences), the
+//   (src/quran/quranPlan.js), its Arabic items (src/arabic/arabicOrder.js: letters, words, sentences), the
 //   Faith and Character lessons and the stories published at the level for the child's age band.
 // - The XP bar: its end is the XP of all those tasks, and each task adds its own XP when done
 //   (an ayah 10, an Arabic item 5, a lesson 5 for each question, a story 15), so the bar is full
@@ -16,7 +16,7 @@ import { limitsOfFamily } from "../billing/planLimits.js";
 import Child from "../Models/Child.js";
 import FaithAttempt from "../Models/FaithAttempt.js";
 import QuranPlan from "../Models/QuranPlan.js";
-import { stageCodes } from "../arabic/arabicPlan.js";
+import { stageCodes } from "../arabic/arabicOrder.js";
 import { finishedItems } from "../arabic/arabicLevelUp.js";
 import { LEVELS, levelIndex } from "../content/contentLevels.js";
 import { PLANETS, catalog, codeFor, mine, root } from "../planets/planetCatalog.js";

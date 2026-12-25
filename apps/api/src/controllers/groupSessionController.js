@@ -146,8 +146,8 @@ export async function listMyPastGroupSessions(req, res) {
         ...view(session, taken.size),
         children: [...taken].map((childId) => children.get(childId)).filter(Boolean),
         recording: recording ? showRecording(recording) : null,
-        // Nothing to record when nobody had a seat
-        needsRecording: taken.size > 0 && !session.recordedAt,
+        // Until it is submitted; nothing to record when nobody had a seat
+        needsRecording: taken.size > 0 && (!session.recordedAt || Boolean(recording?.draft)),
       };
     }),
   });
@@ -214,11 +214,20 @@ export async function saveGroupMeetingLink(req, res) {
 }
 
 /**
- * PATCH /teacher/group-sessions/:sessionId/cancel: cancels a session that has not started and tells
+ * PATCH /teacher/group-sessions/:sessionId/cancel: cancels a session until 15 minutes before it and tells
  * the parents of every child in it, together or not at all.
  */
 export async function cancelGroupSession(req, res) {
   const id = sessionId(req);
+  const found = await GroupSession.findOne({
+    _id: id,
+    teacherId: req.user._id,
+    status: "active",
+    startsAt: { $gt: new Date() },
+  }).lean();
+  if (!found) throw notFound();
+  if (tooLate(res, found.startsAt, new Date())) return;
+
   const cancelled = await inTransaction(async (dbSession) => {
     const now = new Date();
     const session = await GroupSession.findOneAndUpdate(
@@ -429,7 +438,7 @@ export async function enrollChild(req, res) {
 }
 
 /**
- * PATCH /children/:id/group-sessions/:sessionId/leave: gives the seat back until 24 hours
+ * PATCH /children/:id/group-sessions/:sessionId/leave: gives the seat back until 15 minutes
  * before, like a weekly lesson, and tells the teacher. Needs no consent.
  */
 export async function leaveGroupSession(req, res) {

@@ -37,7 +37,7 @@ type ApiStoryMission = {
 type ApiPackage = {
   story: { id: string; title: string };
   /** The API calls the mission a task since #119. */
-  task: ApiStoryMission;
+  task: ApiStoryMission | null;
   challenge: { prompt: string; options: { text: string }[] } | null;
 };
 
@@ -69,6 +69,8 @@ export async function getStoryJourney(
   );
   if (!result.ok) return result;
   const { story, task, challenge } = result.data;
+  // The journey ends with the story's task, and a story may come without one
+  if (!task) return { ok: false, error: { kind: "not-found", status: 404 } };
   return {
     ok: true,
     data: {

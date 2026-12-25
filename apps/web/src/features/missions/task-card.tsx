@@ -6,6 +6,7 @@ import { type Dictionary } from "@/i18n/locale-data";
 import {
   canAddNote,
   type FamilyMission,
+  type MissionStory,
   missionWords,
   NOTE_MAX_LENGTH,
   type Observation,
@@ -177,6 +178,9 @@ function Choice({
   );
 }
 
+/** Marks a suggestion done; resolves to whether it was saved. */
+type FinishSuggestion = (mission: FamilyMission) => Promise<boolean>;
+
 type Answer = { status: Observation; note?: string; clientObservationId: string };
 
 type ObserveProps = {
@@ -184,6 +188,7 @@ type ObserveProps = {
   mission: FamilyMission;
   /** Saves the observation; resolves to whether it was saved. */
   onObserve: (mission: FamilyMission, answer: Answer) => Promise<boolean>;
+  onFinish?: FinishSuggestion;
 };
 
 /** The answer being given, its note and saving, shared by the card and the row. */
@@ -361,6 +366,62 @@ function LinkedNote({ t, locale, mission }: { t: Text; locale: Locale; mission: 
   );
 }
 
+/** Over the title of a family task, which is suggested to the parent. */
+const SuggestionLine = ({ t }: { t: Text }) => (
+  <span className="text-caption font-bold text-link">{t.suggestion.label}</span>
+);
+
+/** Under a story's task: the story, and what its author says to the parents about it. */
+export function StoryNote({ t, locale, story }: { t: Text; locale: Locale; story: MissionStory }) {
+  const inLocale = (words: { en: string; ar: string | null }) =>
+    (locale === "ar" && words.ar) || words.en;
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-sm leading-[22px] font-bold text-ink-muted">
+        {t.aboutStory.replace("{title}", `\u2068${inLocale(story.title)}\u2069`)}
+      </p>
+      {story.notes.map((note, index) => (
+        <p
+          key={index}
+          dir="auto"
+          className="text-start text-sm leading-[22px] font-medium text-ink"
+        >
+          {inLocale(note)}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/** In place of "How did it go?": the parent did it themselves, so one button says so. */
+function SuggestionDone({
+  t,
+  mission,
+  onFinish,
+}: {
+  t: Text;
+  mission: FamilyMission;
+  onFinish?: FinishSuggestion;
+}) {
+  const [state, setState] = useState<"idle" | "saving" | "failed">("idle");
+  if (mission.status !== "pending" || !onFinish) return null;
+
+  async function finish() {
+    if (state === "saving") return;
+    setState("saving");
+    setState((await onFinish?.(mission)) ? "idle" : "failed");
+  }
+
+  return (
+    <>
+      {state === "failed" && <AlertBanner tone="danger">{t.suggestion.failed}</AlertBanner>}
+      <Button className="self-start" loading={state === "saving"} onClick={() => void finish()}>
+        {state === "saving" ? t.saving : t.suggestion.done}
+      </Button>
+    </>
+  );
+}
+
 /** Whose task it is, when the family has several children. */
 const nameLine = (t: Text, name: string | undefined) =>
   name && t.forChild.replace("{child}", `\u2068${name}\u2069`);
@@ -450,6 +511,7 @@ export function TaskCard({
   locale,
   mission,
   onObserve,
+  onFinish,
   onAddNote,
   childName,
   headingLevel = 3,
@@ -480,6 +542,7 @@ export function TaskCard({
           {childName && (
             <span className="text-caption font-bold text-link">{nameLine(t, childName)}</span>
           )}
+          {mission.forParent && <SuggestionLine t={t} />}
           <Heading
             id={`${id}-title`}
             dir="auto"
@@ -495,6 +558,7 @@ export function TaskCard({
           {words.task}
         </p>
       )}
+      {mission.story && <StoryNote t={t} locale={locale} story={mission.story} />}
       {tip && (
         <div className="flex gap-2 rounded-2xl bg-secondary/60 p-3">
           <SparklesGlyph className="mt-1 size-4 text-link" />
@@ -509,6 +573,8 @@ export function TaskCard({
 
       {mission.status === "expired" && !mission.observation ? (
         <p className="text-ink-muted">{t.endedBody}</p>
+      ) : mission.forParent ? (
+        <SuggestionDone t={t} mission={mission} onFinish={onFinish} />
       ) : mission.link ? (
         <LinkedNote t={t} locale={locale} mission={mission} />
       ) : (
@@ -536,7 +602,7 @@ export function TaskCard({
         <LateNote t={t} locale={locale} id={id} onSave={(note) => onAddNote(mission, note)} />
       )}
 
-      {isOpen && !mission.link && (
+      {isOpen && !mission.link && !mission.forParent && (
         <Button
           className="self-start"
           loading={observation.state === "saving"}
@@ -572,6 +638,7 @@ export function TaskRow({
   locale,
   mission,
   onObserve,
+  onFinish,
   meta,
   headingLevel = 4,
   childName,
@@ -582,14 +649,20 @@ export function TaskRow({
   const observation = useObservation({ mission, onObserve });
   const isOpen = mission.status === "pending";
   const words = missionWords(mission, locale);
-  const says = isOpen && words.task && (
-    <p dir="auto" className="text-start text-sm leading-[22px] font-medium text-ink">
-      {words.task}
-    </p>
+  const says = isOpen && (
+    <>
+      {words.task && (
+        <p dir="auto" className="text-start text-sm leading-[22px] font-medium text-ink">
+          {words.task}
+        </p>
+      )}
+      {mission.story && <StoryNote t={t} locale={locale} story={mission.story} />}
+    </>
   );
 
   const title = (
     <div className="flex min-w-0 flex-1 flex-col">
+      {mission.forParent && <SuggestionLine t={t} />}
       <Heading id={`${id}-title`} dir="auto" className="text-start leading-6 font-bold text-ink">
         {words.title}
       </Heading>
@@ -654,7 +727,9 @@ export function TaskRow({
           </span>
         </p>
       )}
-      {mission.link ? (
+      {mission.forParent ? (
+        <SuggestionDone t={t} mission={mission} onFinish={onFinish} />
+      ) : mission.link ? (
         <LinkedNote t={t} locale={locale} mission={mission} />
       ) : (
         <ObservationFields

@@ -7,17 +7,15 @@ import GroupEnrollment from "../Models/GroupEnrollment.js";
 import GroupSession from "../Models/GroupSession.js";
 import Notification from "../Models/Notification.js";
 import AudioRecording from "../Models/AudioRecording.js";
-import TeacherAvailability from "../Models/TeacherAvailability.js";
 import TeacherNote from "../Models/TeacherNote.js";
 import User from "../Models/User.js";
 import config from "../config/env.js";
 import { WAITING_SOURCES } from "../notes/noteRules.js";
-import { weekdayOf } from "../planner/planDay.js";
 import { surahName } from "../quran/quranProgress.js";
-import { addDays, clockAt, dayOf } from "../summaries/days.js";
+import { addDays, dayOf } from "../summaries/days.js";
 import { assignedChildFor, bookedChildFor } from "./assignedChild.js";
 import { lessonWindow, sessionWindow } from "./lessonRoom.js";
-import { reviewTeachers, teachersOf } from "./reviewTeacher.js";
+import { availableWhenRecorded, reviewTeachers } from "./reviewTeacher.js";
 import { teacherZones } from "./teacherZone.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -95,7 +93,7 @@ export async function tellNewBooking(booking, child) {
 /**
  * Tells the teacher who reviews this child that recitations of this Quran session wait for them.
  * One unread notice per child is enough: the queue has them all. A child without a teacher: the
- * teachers who are available now are told, without the child's name.
+ * teachers who were available when it was recorded are told, without the child's name.
  */
 export async function tellRecitationsToReview({ _id: sessionId, childId, familyId }) {
   // The first recitation of the session that waits, for the line under the title
@@ -144,24 +142,8 @@ async function tellReviewer({ sessionId, childId, familyId, subject, what, line 
   });
 }
 
-/** The teachers whose weekly hours are on now and who give this subject. */
-async function availableTeachers(subject, now) {
-  const hours = await TeacherAvailability.find({ "windows.0": { $exists: true } }).lean();
-  const on = hours.filter(({ windows, timeZone }) => {
-    const { date, minute } = clockAt(now, timeZone);
-    const weekday = weekdayOf(date);
-    return windows.some((w) => w.weekday === weekday && w.start <= minute && minute < w.end);
-  });
-  const active = await User.distinct("_id", {
-    _id: { $in: on.map(({ teacherId }) => teacherId) },
-    role: "teacher",
-    status: "active",
-  });
-  return teachersOf(subject, active);
-}
-
-/** Every teacher finds it in their queue; only those available now are told. No child is named. */
-async function tellAvailableTeachers(sessionId, subject, now = new Date()) {
+/** Tells the teachers who were available when it was recorded. No child is named. */
+async function tellAvailableTeachers(sessionId, subject) {
   const what =
     subject === "arabic"
       ? { en: "An Arabic reading", ar: "قراءة عربية" }
@@ -171,8 +153,12 @@ async function tellAvailableTeachers(sessionId, subject, now = new Date()) {
     sessionId,
     source: { $in: WAITING_SOURCES },
   });
-  if (!(await AudioRecording.exists({ attemptId: { $in: attemptIds } }))) return;
-  for (const userId of await availableTeachers(subject, now)) {
+  const recordings = await AudioRecording.find({ attemptId: { $in: attemptIds } })
+    .select("childId createdAt")
+    .lean();
+  if (recordings.length === 0) return;
+  const availableFor = await availableWhenRecorded(subject, recordings);
+  for (const userId of new Set(recordings.flatMap(availableFor))) {
     const notice = { type: "recitation_to_review", userId };
     if (await Notification.exists({ ...notice, childId: null, readAt: null })) continue;
     await tellOnce({

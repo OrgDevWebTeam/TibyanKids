@@ -346,14 +346,15 @@ describe("the limits of a plan", () => {
     });
   });
 
-  it("planet time: the API opens no lesson without time, and counts nothing without a limit", async () => {
+  it("planet time: the API opens no lesson without time, and without a limit only counts", async () => {
     assert.deepEqual((await mine("/planet-time/faith", "POST")).json, {
       status: "success",
       limitMinutes: null,
       usedSeconds: 0,
       over: false,
     });
-    assert.equal(await PlanetTime.countDocuments({ childId: child.id }), 0);
+    // Child growth shows it
+    assert.equal(await PlanetTime.countDocuments({ childId: child.id }), 1);
     assert.equal((await mine("/planet-time/moon")).status, 404);
     await limit("free", { minutes: 1 });
     for (const planet of ["faith", "character", "arabic", "quran"]) {

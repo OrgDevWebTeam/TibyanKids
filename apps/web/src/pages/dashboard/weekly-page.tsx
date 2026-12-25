@@ -1,3 +1,4 @@
+import { StoryNote } from "@/features/missions/task-card";
 import moonUrl from "@/assets/dashboard/moon.webp";
 import { Button, Skeleton } from "@tibyan/ui";
 import {
@@ -14,46 +15,51 @@ import {
   CalendarIcon,
   ChartColumnIcon,
   CheckIcon,
-  CircleAlertIcon,
-  RocketIcon,
+  EyeIcon,
+  ListChecksIcon,
   SparklesIcon,
-  TargetIcon,
 } from "@/features/dashboard/dashboard-icons";
 import { statusBars } from "@/features/growth/child-status";
+import { PLANET_BARS } from "@/features/growth/growth-cards";
 import { type Words } from "@/features/notifications/notifications-api";
 import {
-  type DayActivity,
   type InsightWeek,
-  type RecommendedAction as RecommendedActionData,
   type WeeklyInsight,
   formatDay,
   getWeeklyInsight,
   listInsightWeeks,
 } from "@/features/notifications/weekly-insights";
 import { isolate } from "@/features/sessions/session-format";
-import { formatTemplate, plural } from "@/i18n/format";
+import { formatDate, formatNumber, formatTemplate, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 import { useDashboard, useSelectedChild } from "./dashboard-context";
-import { DomainBars } from "./domain-bars";
+import { CHIP, DomainBars } from "./domain-bars";
+import { TeacherVoice } from "./review-clips";
 import { useChildStatus } from "./status-card";
+import {
+  getWeekOverview,
+  isEmptyWeek,
+  type WeekDayState,
+  type WeekOverview,
+  type WeekReview,
+  type WeekTask,
+  weekDayStates,
+} from "./week-overview";
 import { DateField, DateRangePicker } from "./date-range-picker";
 
 // Weekly report (FE-12, BE-12): Figma "Parent Dashboard", section 4 "Weekly Reports", and section
 // 10 "States · Weekly report not ready". The chosen child's report for one finished week
-// (GET /children/:id/insights/weekly): its progress, consistency, what needs reinforcement and
-// what to do together, as the API writes them (facts only). A week with too little evidence says
-// so in the Summary card and draws no conclusion.
+// (GET /children/:id/insights/weekly). A week with too little evidence says so in the Summary card and
+// draws no conclusion.
 //
-// The API takes whole weeks only, so "From" picks a day of the last 12 weeks (…/weekly/history) and
-// "To" follows its week. The Summary card has the week in a few words and a sentence about the child (#163),
-// Consistency the week's seven days (#169). The recommended activities are ideas only: the design's
-// "Add to family tasks" is left out, as parents do not add family tasks (Osama, 24/12). Progress has a
-// bar per domain with its change from the week before (#175);
-// an older report without them shows the API's lines. Consistency says about how many minutes a
-// day, and each activity its minutes and domain ("5 min · Arabic"), from #173. Every card always
-// shows, empty until the API has something for it (Osama, 15/12).
+// The API takes whole weeks only, so "From" picks a day of this week or the last 12
+// (…/weekly/history) and "To" follows its week. The page opens on the last finished week's report, or on
+// this week while there is none. The Summary card is the report's (#163); the other cards are the week's
+// overview (week-overview.ts), so they have this week too (25/12): the XP on
+// each planet, the active days, the family tasks done and not done in place of the design's
+// Recommended actions, and the teachers' reviews in place of Needs reinforcement.
 
 /** The design's cards: card/radius, the surface, Elevation/1. */
 const SHELL =
@@ -66,20 +72,35 @@ const CARD = `${SHELL} ${EDGE} gap-4 p-6`;
 const BUBBLE =
   "grid size-10 shrink-0 place-items-center rounded-full bg-[rgb(91_46_255/0.12)] text-primary";
 
-type Period = { from: string; to: string };
+type Period = { from: string; to: string; current?: boolean };
+
+/** A week's report, null while it has none, and what happened in it. */
+type Week = { report: WeeklyInsight | null; overview: WeekOverview };
+
+/** The chosen week; without one, the last finished week's report, or else this week. */
+async function loadWeek(token: string, childId: string, period?: Period): Promise<ApiResult<Week>> {
+  // The API has no report for a week that is not over
+  const report = period?.current
+    ? ({ ok: true, data: null } as const)
+    : await getWeeklyInsight(token, childId, period && { from: period.from, to: period.to });
+  if (!report.ok) return report;
+  const overview = await getWeekOverview(token, childId, period ?? report.data ?? undefined);
+  if (!overview.ok) return overview;
+  return { ok: true, data: { report: report.data, overview: overview.data } };
+}
 
 export function Component() {
   const child = useSelectedChild();
-  return <WeeklyReport key={child.id} childId={child.id} childName={child.name} />;
+  return <WeeklyReport key={child.id} childId={child.id} />;
 }
 
-function WeeklyReport({ childId, childName }: { childId: string; childName: string }) {
+function WeeklyReport({ childId }: { childId: string }) {
   const { dict, locale } = useI18n();
   const t = dict.weekly;
   const [weeks, setWeeks] = useState<InsightWeek[]>([]);
-  // The week chosen in "From"; the last finished week until the parent picks one.
+  // The week chosen in "From", once the parent picks one.
   const [period, setPeriod] = useState<Period>();
-  const [report, setReport] = useState<ApiResult<WeeklyInsight | null>>();
+  const [week, setWeek] = useState<ApiResult<Week>>();
   // While another week loads, the one on screen stays (dimmed) instead of the skeleton, so the
   // page does not flash.
   const [loading, setLoading] = useState(false);
@@ -91,9 +112,9 @@ function WeeklyReport({ childId, childName }: { childId: string; childName: stri
     if (session.status !== "signed-in") return;
     const call = ++asked.current;
     setLoading(true);
-    const result = await getWeeklyInsight(session.token, childId, period);
+    const result = await loadWeek(session.token, childId, period);
     if (call !== asked.current) return;
-    setReport(result);
+    setWeek(result);
     setLoading(false);
   }, [childId, period]);
 
@@ -120,8 +141,7 @@ function WeeklyReport({ childId, childName }: { childId: string; childName: stri
   }, []);
 
   // The week picked shows at once in From and To, before its report comes.
-  const shown: Period | undefined =
-    period ?? (report?.ok && report.data ? report.data : undefined) ?? weeks[0];
+  const shown: Period | undefined = period ?? (week?.ok ? week.data.overview : week && weeks[0]);
 
   return (
     <>
@@ -163,10 +183,11 @@ function WeeklyReport({ childId, childName }: { childId: string; childName: stri
                 weekOf={(day) => weeks.find((item) => item.from <= day && day <= item.to)}
                 boundary={fields}
                 onClose={closePicker}
-                onApply={(week) => {
+                onApply={({ from }) => {
                   closePicker();
                   // The same week asks nothing again.
-                  if (week.from !== shown.from) setPeriod({ from: week.from, to: week.to });
+                  const picked = weeks.find((item) => item.from === from);
+                  if (picked && from !== shown.from) setPeriod(picked);
                 }}
               />
             )}
@@ -182,9 +203,9 @@ function WeeklyReport({ childId, childName }: { childId: string; childName: stri
       {/* The page clips what is past its end, so a short report makes room for the open calendar. */}
       <div
         aria-busy={loading || undefined}
-        className={`flex flex-col gap-6 transition-opacity ${report && loading ? "opacity-60" : ""} ${picking ? "sm:min-h-[560px]" : ""}`}
+        className={`flex flex-col gap-6 transition-opacity ${week && loading ? "opacity-60" : ""} ${picking ? "sm:min-h-[560px]" : ""}`}
       >
-        {!report ? (
+        {!week ? (
           <div className="flex flex-col gap-6">
             <div className={CARD}>
               <Skeleton className="h-6 w-24" />
@@ -199,22 +220,22 @@ function WeeklyReport({ childId, childName }: { childId: string; childName: stri
               ))}
             </div>
           </div>
-        ) : !report.ok ? (
+        ) : !week.ok ? (
           <div role="alert" className={`${CARD} items-start`}>
             <p className="font-bold text-ink">{t.loadFailed}</p>
             <Button variant="secondary" onClick={() => void load()}>
               {dict.common.retry}
             </Button>
           </div>
-        ) : !report.data ? (
-          // A week without a report (yet): "States · Weekly report not ready" (Osama, 15/12).
+        ) : !week.data.report && isEmptyWeek(week.data.overview) ? (
+          // Nothing to show (yet): "States · Weekly report not ready" (Osama, 15/12).
           <ReportPending childId={childId} />
         ) : (
           <Report
-            key={report.data?.id ?? shown?.from ?? "empty"}
-            report={report.data}
-            week={shown}
-            childName={childName}
+            key={week.data.overview.from}
+            report={week.data.report}
+            week={week.data.overview}
+            childId={childId}
           />
         )}
       </div>
@@ -222,38 +243,30 @@ function WeeklyReport({ childId, childName }: { childId: string; childName: stri
   );
 }
 
-/** The week's seven days, none of them active: the Consistency card of a week without its days. */
-function emptyDays(from: string): DayActivity[] {
-  const start = Date.parse(`${from}T00:00:00Z`);
-  return Array.from({ length: 7 }, (_, index) => ({
-    date: new Date(start + index * 86_400_000).toISOString().slice(0, 10),
-    active: false,
-  }));
-}
-
-/**
- * The report's cards, always all five. A week without a report (`report` null), or a card without
- * lines, shows its card empty: the design has no frame for that, so the empty lines are ours.
- */
+/** The week's cards. The Summary is the report's; a week without one says so. */
 function Report({
   report,
   week,
-  childName,
+  childId,
 }: {
   report: WeeklyInsight | null;
-  week: Period | undefined;
-  childName: string;
+  week: WeekOverview;
+  childId: string;
 }) {
   const { dict, locale } = useI18n();
   const t = dict.weekly;
   const text = (line: Words) => line[locale];
   const headline = report?.summaryTitle ?? report?.message;
-  const days =
-    report?.dailyActivity ?? (report?.consistency.length || !week ? null : emptyDays(week.from));
+  const days = weekDayStates(week);
+  // What was suggested to the parents is apart from the child's tasks, and not counted with them
+  const tasks = week.tasks.filter((task) => !task.forParent);
+  const family = week.tasks.filter((task) => task.forParent);
+  const done = tasks.filter((task) => task.done);
+  const open = tasks.filter((task) => !task.done);
 
   return (
     <>
-      {/* An older report without a headline has no Summary card; no report has "on its way". */}
+      {/* An older report without a headline has no Summary card. */}
       {(headline ?? !report) && (
         <section className={CARD}>
           <span className="inline-flex w-fit items-center gap-1 rounded-full bg-[rgb(91_46_255/0.12)] px-2.5 py-1 text-xs leading-4 font-bold text-primary">
@@ -262,9 +275,13 @@ function Report({
           </span>
           <div className="flex flex-col gap-2">
             <h3 className="text-2xl leading-8 font-bold text-ink">
-              {headline ? text(headline) : t.pendingTitle}
+              {headline ? text(headline) : week.current ? t.pendingTitle : t.noReportTitle}
             </h3>
-            {!headline && <p className="leading-6 font-medium text-ink-muted">{t.pendingBody}</p>}
+            {!headline && (
+              <p className="leading-6 font-medium text-ink-muted">
+                {week.current ? t.soFar : t.noReportBody}
+              </p>
+            )}
             {report?.summary && (
               <p className="leading-6 font-medium text-ink-muted">{text(report.summary)}</p>
             )}
@@ -276,92 +293,62 @@ function Report({
       )}
 
       {/* Two columns from lg up. Below that the columns melt into one list (display: contents) in
-          the design's phone order: Progress, Consistency, Needs reinforcement, Recommended actions. */}
+          the design's phone order: Progress, Consistency, Teacher reviews, Family tasks. */}
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start">
         <div className="contents lg:flex lg:flex-col lg:gap-6">
-          {report?.progress.length && !report.subjectPercentages ? (
-            <ReportCard icon={ChartColumnIcon} title={t.progress}>
-              <Lines lines={report.progress} />
-            </ReportCard>
-          ) : (
-            // The four domains' bars; empty ("not assessed") until the API sends percentages.
-            <ReportCard icon={ChartColumnIcon} title={t.progress} hint={t.progressHint}>
-              <DomainBars bars={statusBars(report?.subjectPercentages ?? [])} />
-            </ReportCard>
-          )}
+          <ReportCard icon={ChartColumnIcon} title={t.progress} hint={t.progressHint}>
+            <DomainBars bars={statusBars(week.progress, PLANET_BARS)} />
+          </ReportCard>
           <ReportCard
-            icon={TargetIcon}
-            title={t.reinforcement}
-            hint={t.reinforcementHint}
+            icon={EyeIcon}
+            title={t.reviews}
+            hint={t.reviewsHint}
             className="order-3 lg:order-none"
           >
-            {!report?.reinforcement.length ? (
-              <Empty>{t.reinforcementEmpty}</Empty>
+            {week.reviews.length === 0 ? (
+              <Empty>{t.reviewsEmpty}</Empty>
             ) : (
               <ul className="flex flex-col gap-3">
-                {report.reinforcement.map((line) => (
-                  <li key={line.en} className="flex items-start gap-2 rounded-2xl bg-raised p-3">
-                    <CircleAlertIcon className="mt-0.5 size-5 shrink-0 text-primary" />
-                    <span className="flex min-w-0 flex-col gap-0.5">
-                      <span className="leading-6 font-bold text-ink">{text(line)}</span>
-                      {line.detail && (
-                        <span className="text-sm leading-5 font-medium text-ink-muted">
-                          {text(line.detail)}
-                        </span>
-                      )}
-                    </span>
-                  </li>
+                {week.reviews.map((review) => (
+                  <ReviewRow key={review.id} review={review} childId={childId} />
                 ))}
               </ul>
             )}
           </ReportCard>
         </div>
         <div className="contents lg:flex lg:flex-col lg:gap-6">
-          {days ? (
-            <ReportCard
-              icon={CalendarIcon}
-              title={t.consistency}
-              hint={dayCounts(locale, t, days)}
-              className="order-2 lg:order-none"
-            >
-              <WeekDays days={days} />
-              {/* "A gentle rhythm…" is a conclusion, so a week with limited evidence has none
-                  (CRS FR-PAR-002: "states limited evidence instead of inventing conclusions"). */}
-              {report && report.averageMinutes !== null && report.evidenceStatus !== "limited" && (
-                <p className="text-sm leading-5 font-medium text-ink-muted">
-                  {plural(locale, report.averageMinutes, t.rhythm)}
-                </p>
-              )}
-            </ReportCard>
-          ) : (
-            <ReportCard icon={CalendarIcon} title={t.consistency} className="order-2 lg:order-none">
-              {report?.consistency.length ? (
-                <Lines lines={report.consistency} />
-              ) : (
-                <Empty>{t.consistencyEmpty}</Empty>
-              )}
-            </ReportCard>
-          )}
           <ReportCard
-            icon={RocketIcon}
-            title={t.actions}
-            hint={t.actionsHint.replace("{name}", isolate(childName))}
-            selected
+            icon={CalendarIcon}
+            title={t.consistency}
+            hint={dayCounts(locale, t, days)}
+            className="order-2 lg:order-none"
+          >
+            <WeekDays days={days} />
+            {/* "A gentle rhythm…" is a conclusion, so a week with limited evidence has none
+                (CRS FR-PAR-002: "states limited evidence instead of inventing conclusions"). */}
+            {report && report.averageMinutes !== null && report.evidenceStatus !== "limited" && (
+              <p className="text-sm leading-5 font-medium text-ink-muted">
+                {plural(locale, report.averageMinutes, t.rhythm)}
+              </p>
+            )}
+          </ReportCard>
+          <ReportCard
+            icon={ListChecksIcon}
+            title={t.tasks}
+            hint={
+              tasks.length > 0
+                ? formatTemplate(locale, t.tasksCount, {
+                    done: done.length,
+                    total: tasks.length,
+                  })
+                : undefined
+            }
             className="order-4 lg:order-none"
           >
-            {!report?.recommendedActions.length ? (
-              <Empty>{t.actionsEmpty}</Empty>
-            ) : (
-              <ul className="flex flex-col gap-3">
-                {report.recommendedActions.map((action) => (
-                  <RecommendedAction
-                    key={action.contentId}
-                    text={text(action)}
-                    details={actionDetails(locale, dict, action)}
-                  />
-                ))}
-              </ul>
-            )}
+            {week.tasks.length === 0 && <Empty>{t.tasksEmpty}</Empty>}
+            <TaskList title={t.tasksDone} tasks={done} />
+            <TaskList title={t.tasksNotDone} tasks={open} />
+            <TaskList title={dict.familyTasks.familyHeading} tasks={family} />
           </ReportCard>
         </div>
       </div>
@@ -369,7 +356,111 @@ function Report({
   );
 }
 
-/** A card's empty line, until the API has something for it. */
+const shortDay = { weekday: "short", day: "numeric", month: "short" } as const;
+
+/**
+ * The week's tasks that were done, or were not: each with its title, what it says, its day, its subject
+ * and the answer.
+ */
+function TaskList({ title, tasks }: { title: string; tasks: WeekTask[] }) {
+  const { dict, locale } = useI18n();
+  const id = useId();
+  if (tasks.length === 0) return null;
+  const says = ({ text }: WeekTask) =>
+    locale === "ar" ? (text.ar ?? text.en) : (text.en ?? text.ar);
+  return (
+    <div className="flex flex-col gap-3">
+      <h4 id={id} className="leading-6 font-bold text-ink-muted">
+        {title}
+      </h4>
+      <ul aria-labelledby={id} className="flex flex-col gap-3">
+        {tasks.map((task) => (
+          <li key={task.id} className="flex items-start gap-3 rounded-2xl bg-raised p-3">
+            <span
+              aria-hidden="true"
+              className={`grid size-6 shrink-0 place-items-center rounded-full text-sm leading-none font-bold ${
+                task.done ? "bg-success-tint text-success" : "bg-warning-tint text-warning"
+              }`}
+            >
+              {task.done ? <CheckIcon className="size-4" /> : "–"}
+            </span>
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="leading-6 font-bold text-ink">
+                <bdi>{(locale === "ar" && task.title.ar) || task.title.en}</bdi>
+              </span>
+              {says(task) && (
+                <span dir="auto" className="text-start leading-6 font-medium text-ink">
+                  {says(task)}
+                </span>
+              )}
+              {task.story && <StoryNote t={dict.familyTasks} locale={locale} story={task.story} />}
+              <span className="text-sm leading-5 font-medium text-ink-muted">
+                {[
+                  formatDate(locale, new Date(task.assignedAt), shortDay),
+                  task.forParent && task.done && dict.familyTasks.status.completed,
+                  task.domain && dict.growth.domains[task.domain],
+                  task.observation && dict.familyTasks.answered[task.observation],
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** One review: what was read, or the lesson; who and when; the decision, and what they wrote. */
+function ReviewRow({ review, childId }: { review: WeekReview; childId: string }) {
+  const { dict, locale } = useI18n();
+  const t = dict.weekly;
+  const place =
+    review.surah && review.ayah !== null
+      ? dict.quranProgress.place
+          .replace("{surah}", review.surah[locale])
+          .replace("{ayah}", formatNumber(locale, review.ayah))
+      : null;
+  const title =
+    place ?? review.text ?? (review.kind === "session" ? t.reviewLesson : t.reviewReading);
+  return (
+    <li className="flex items-start gap-3 rounded-2xl bg-raised p-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <p className="leading-6 font-bold text-ink">
+          <bdi>{title}</bdi>
+        </p>
+        <p className="text-sm leading-5 font-medium text-ink-muted">
+          {dict.quranProgress.arabic.reviewed
+            .replace("{teacher}", isolate(review.teacherName ?? dict.quranProgress.teacher))
+            .replace("{day}", formatDate(locale, new Date(review.at), shortDay))}
+        </p>
+        {review.comment && (
+          <p className="mt-1 leading-6 font-medium whitespace-pre-line text-ink">
+            <bdi>{review.comment}</bdi>
+          </p>
+        )}
+        {review.voice && (
+          <div className="mt-2">
+            <TeacherVoice
+              childId={childId}
+              attemptId={review.attemptId ?? null}
+              voice={review.voice}
+            />
+          </div>
+        )}
+      </div>
+      {review.decision && (
+        <span
+          className={`${CHIP} shrink-0 ${review.decision === "correct" ? "bg-success-tint text-success" : "bg-warning-tint text-warning"}`}
+        >
+          {dict.quranProgress.arabic.decisions[review.decision]}
+        </span>
+      )}
+    </li>
+  );
+}
+
 /**
  * "Report pending" (Figma `251:15727`): 640px wide and centred, space/8 inside, space/3 between; the
  * moon (`298:32175`, 140px), the heading and its line, and one dot per day of the last 7 with the
@@ -417,6 +508,7 @@ function ReportPending({ childId }: { childId: string }) {
   );
 }
 
+/** A card's line when the week has nothing for it. */
 function Empty({ children }: { children: ReactNode }) {
   return (
     <p className="rounded-2xl bg-raised p-3 leading-6 font-medium text-ink-muted">{children}</p>
@@ -428,25 +520,19 @@ function ReportCard({
   icon: Icon,
   title,
   hint,
-  selected,
   className = "",
   children,
 }: {
   icon: ComponentType<{ className?: string }>;
   title: string;
   hint?: string;
-  /** Recommended actions: a 2px brand border (border/selected). */
-  selected?: boolean;
   /** Its place in the phone's one-column order. */
   className?: string;
   children: ReactNode;
 }) {
   const id = useId();
   return (
-    <section
-      aria-labelledby={id}
-      className={`${selected ? `${SHELL} gap-4 border-2 border-primary p-6` : CARD} ${className}`}
-    >
+    <section aria-labelledby={id} className={`${CARD} ${className}`}>
       <div className="flex items-center gap-3">
         <span aria-hidden="true" className={BUBBLE}>
           <Icon className="size-5" />
@@ -463,63 +549,22 @@ function ReportCard({
   );
 }
 
-function Lines({ lines }: { lines: Words[] }) {
-  const { locale } = useI18n();
-  return (
-    <ul className="flex flex-col gap-3">
-      {lines.map((line) => (
-        <li key={line.en} className="leading-6 font-medium text-ink">
-          {line[locale]}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 type WeeklyWords = ReturnType<typeof useI18n>["dict"]["weekly"];
 
+type DayState = { date: string; state: WeekDayState };
+
 /** "5 active days · 2 rest days" ("5 أيام نشطة · يوما راحة"). */
-function dayCounts(
-  locale: ReturnType<typeof useI18n>["locale"],
-  t: WeeklyWords,
-  days: DayActivity[],
-) {
-  const active = days.filter((day) => day.active).length;
-  return `${plural(locale, active, t.activeDays)} · ${plural(locale, days.length - active, t.restDays)}`;
-}
-
-type Dictionary = ReturnType<typeof useI18n>["dict"];
-
-/**
- * An activity's minutes and domain, as the design writes them: "5 min · Arabic" ("5 دقائق · العربية").
- * A Character activity names its value instead ("Patience"). The design's "Nightly" has no field.
- */
-function actionDetails(
-  locale: ReturnType<typeof useI18n>["locale"],
-  dict: Dictionary,
-  action: RecommendedActionData,
-): string {
-  const parts: string[] = [];
-  if (action.minutes !== null)
-    parts.push(plural(locale, action.minutes, dict.weekly.actionMinutes));
-  const value = action.domain === "character" ? action.competencies[0]?.[locale] : undefined;
-  const subject = value ?? domainName(dict, action.domain);
-  if (subject) parts.push(subject);
-  return parts.join(" · ");
-}
-
-function domainName(dict: Dictionary, domain: string | null): string | undefined {
-  if (domain === "quran") return dict.weekly.quran;
-  if (domain && domain in dict.growth.domains)
-    return dict.growth.domains[domain as keyof Dictionary["growth"]["domains"]];
-  return undefined;
+function dayCounts(locale: ReturnType<typeof useI18n>["locale"], t: WeeklyWords, days: DayState[]) {
+  const count = (state: WeekDayState) => days.filter((day) => day.state === state).length;
+  return `${plural(locale, count("active"), t.activeDays)} · ${plural(locale, count("rest"), t.restDays)}`;
 }
 
 /**
  * The week's days, Monday first: a 36px circle each, a check on success/tint when the child
- * learned that day, a dash on secondary for a rest day, and the day's short name below.
+ * learned that day, a dash on secondary for a rest day, a fainter one for a day to come, and the day's short name
+ * below.
  */
-function WeekDays({ days }: { days: DayActivity[] }) {
+function WeekDays({ days }: { days: DayState[] }) {
   const { dict, locale } = useI18n();
   const t = dict.weekly;
   return (
@@ -527,17 +572,23 @@ function WeekDays({ days }: { days: DayActivity[] }) {
       {days.map((day) => {
         const weekday = new Date(`${day.date}T00:00:00Z`).getUTCDay();
         // Read as "Sun, active" ("أحد، نشط"): the circle says it only by its look.
-        const state = `${locale === "ar" ? "، " : ", "}${day.active ? t.dayActive : t.dayRest}`;
+        const state = `${locale === "ar" ? "، " : ", "}${
+          { active: t.dayActive, rest: t.dayRest, upcoming: t.dayUpcoming }[day.state]
+        }`;
         return (
           <li key={day.date} className="flex w-9 flex-col items-center gap-2.5">
             <span
               aria-hidden="true"
               className={[
                 "grid size-9 place-items-center rounded-full text-sm leading-5 font-bold",
-                day.active ? "bg-success-tint text-success" : "bg-secondary text-primary",
-              ].join(" ")}
+                day.state === "active" && "bg-success-tint text-success",
+                day.state === "rest" && "bg-secondary text-primary",
+                day.state === "upcoming" && "bg-raised text-ink-muted opacity-60",
+              ]
+                .filter(Boolean)
+                .join(" ")}
             >
-              {day.active ? <CheckIcon className="size-4" /> : "–"}
+              {day.state === "active" ? <CheckIcon className="size-4" /> : "–"}
             </span>
             <span className="text-[13px] leading-4 font-medium text-ink-muted">
               {t.days[weekday]}
@@ -547,15 +598,5 @@ function WeekDays({ days }: { days: DayActivity[] }) {
         );
       })}
     </ol>
-  );
-}
-
-/** A recommended activity: an idea to do together. The content admin plans the family tasks. */
-function RecommendedAction({ text, details }: { text: string; details: string }) {
-  return (
-    <li className="flex flex-col gap-1 rounded-2xl bg-background p-4">
-      <p className="leading-6 font-bold text-ink">{text}</p>
-      {details && <p className="text-sm leading-5 font-medium text-ink-muted">{details}</p>}
-    </li>
   );
 }

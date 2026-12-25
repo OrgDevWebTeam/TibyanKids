@@ -4,7 +4,6 @@ import { Link } from "react-router";
 import { ClockIcon, UsersIcon } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { TEACHER_CARD } from "@/features/dashboard/teacher-frame";
-import { DANGER_GHOST } from "@/features/sessions/session-card";
 import { fill, lessonHours, nameList, shortDay } from "@/features/sessions/session-format";
 import { SubjectTag } from "@/features/sessions/subject-tag";
 import { toClock, zonedNow } from "@/features/sessions/weekly-time";
@@ -16,6 +15,7 @@ import {
 import { type Locale } from "@/i18n/config";
 import { plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
+import { CancelButton } from "./cancel-button";
 import { CancelGroupDialog, GroupLinkDialog } from "./group-session-dialogs";
 import { JoinBlock, lessonState } from "./session-parts";
 
@@ -202,14 +202,12 @@ function GroupCard({
             {session.meetingUrl ? t.group.changeLink : t.group.addLink}
           </button>
           {state === "upcoming" && (
-            <button
-              type="button"
-              aria-describedby={titleId}
+            <CancelButton
+              startsAt={session.startsAt}
+              label={t.group.cancel}
+              describedBy={titleId}
               onClick={onCancel}
-              className={DANGER_GHOST}
-            >
-              {t.group.cancel}
-            </button>
+            />
           )}
         </div>
       </div>

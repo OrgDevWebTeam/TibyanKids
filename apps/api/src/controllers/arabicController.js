@@ -28,8 +28,9 @@ import {
   spellingOf,
   voiceOf,
 } from "../arabic/arabicItems.js";
-import { stageCodes, stageDays } from "../arabic/arabicPlan.js";
+import { stageCodes, stageDays } from "../arabic/arabicOrder.js";
 import { arabicItemsQuery } from "../validations/arabicValidation.js";
+import { sendLetterRecording } from "./letterRecordingController.js";
 import { COUNTED, isFinished, itemsOfTheDay } from "../arabic/arabicDay.js";
 import { arabicStage } from "../learner/arabicStage.js";
 import { dayOf, startOfDay } from "../summaries/days.js";
@@ -285,7 +286,6 @@ export async function getArabicProgress(req, res) {
 
   const progress = {};
   for (const stage of ARABIC_STAGES) {
-    // The items of the content admin's plan of the level, or every item of the stage
     const codes = new Set(await stageCodes(stage));
     const mine = attempts.filter((a) => a.stage === stage && codes.has(a.itemCode));
     progress[stage] = {
@@ -302,19 +302,24 @@ export async function getArabicProgress(req, res) {
 // Ismail's recordings of each letter: its name ("baa") and its sound with fatha ("ba")
 const RECORDINGS = { name: "asmaa_al_huruf", sound: "aswat_al_huruf" };
 
-/** Where the app plays a letter's recording, or null while the API has none (LETTER_AUDIO_DIR). */
+/**
+ * Where the app plays a letter's recording. A letter the content admin added always has its own; the
+ * app's are null while the API has none (LETTER_AUDIO_DIR).
+ */
 export const letterAudioUrl = (letter, kind) =>
-  config.letterAudioDir ? `/api/v1/arabic/letters/${letter.code}/${kind}` : null;
+  letter.recorded || config.letterAudioDir ? `/api/v1/arabic/letters/${letter.code}/${kind}` : null;
 
 /**
  * One recording of a letter: its name or its sound. No sign-in, as for the Quran recitation: an
  * <audio> element cannot send one, and the file holds no family data. Only the file names of the
  * content file can be served, never a name from the request.
  */
-export function playLetterAudio(req, res, next) {
+export async function playLetterAudio(req, res, next) {
   const letter = findItem("letters", req.params.code);
   const kind = String(req.params.kind);
   if (!letter || !Object.hasOwn(RECORDINGS, kind)) throw new AppError(404, "Not found");
+  // no-cache: the player asks each time whether the content admin replaced it
+  if (letter.recorded) return sendLetterRecording(req, res, letter.code, "no-cache");
   if (!config.letterAudioDir) throw new AppError(404, "The letter recordings are not available");
 
   res.sendFile(
@@ -347,8 +352,8 @@ export function playLetterAudio(req, res, next) {
 const CHOICES = 3;
 
 /**
- * The codes of today's question choices: today's, and, on a day with fewer than three, the plan's
- * just before them (or just after, at the start of the plan).
+ * The codes of today's question choices: today's, and, on a day with fewer than three, those
+ * just before them in the level's order (or just after, at its start).
  */
 function choiceCodes(todayCodes, codes) {
   const first = codes.indexOf(todayCodes[0]);
@@ -382,7 +387,6 @@ async function lettersToday(child) {
   const before = new Set(finished.filter((a) => a.createdAt < start).map((a) => a.itemCode));
   const done = new Set(finished.map((a) => a.itemCode));
 
-  // The content admin's plan of the level, or every letter (src/arabic/arabicPlan.js)
   const days = await stageDays("letters");
   const codes = itemsOfTheDay(days, before);
   const choices = codes.length > 0 ? choiceCodes(codes, days.flat()) : [];
@@ -445,7 +449,7 @@ async function wordsToday(child) {
         code: letter.code,
         letter: letter.letter,
         name: letter.name,
-        ...(config.letterAudioDir ? { nameAudioUrl: letterAudioUrl(letter, "name") } : {}),
+        ...(letterAudioUrl(letter, "name") ? { nameAudioUrl: letterAudioUrl(letter, "name") } : {}),
       })),
       ...(meaningOfWord(wordCode) ? { meaningQuestion: meaningOfWord(wordCode) } : {}),
       tries: read.tries,
@@ -469,7 +473,7 @@ async function sentencesToday(child) {
 
   const days = await stageDays("sentences");
   const codes = itemsOfTheDay(days, before);
-  // The day's sentences, and the plan's next to them on a short day: their words are the choices
+  // The day's sentences, and those next to them on a short day: their words are the choices
   const pool = codes.length > 0 ? choiceCodes(codes, days.flat()) : [];
   const girl = child.gender === "female";
   return codes.map((itemCode) => {

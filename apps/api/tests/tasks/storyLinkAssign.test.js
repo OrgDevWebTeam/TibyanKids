@@ -8,7 +8,8 @@ import Family from "../../src/Models/Family.js";
 import TaskAssignment from "../../src/Models/TaskAssignment.js";
 import Progress from "../../src/Models/Progress.js";
 import StoryTask from "../../src/Models/StoryTask.js";
-import { STORY_LINK_REASON } from "../../src/tasks/taskService.js";
+import { assignmentStatus } from "../../src/tasks/familyLoopRules.js";
+import { STORY_LINK_REASON, listTasks } from "../../src/tasks/taskService.js";
 import { connectTestDb, clearTestDb, disconnectTestDb } from "../helpers/db.js";
 
 const newId = () => new mongoose.Types.ObjectId();
@@ -144,7 +145,7 @@ describe("a completed story gives the task its package links (FR-FAM-001, FR-STO
     assert.notEqual(assignment.reasonRule, STORY_LINK_REASON);
   });
 
-  it("a child who already has the most tasks open gets no more", async () => {
+  it("comes even to a child with the most tasks open, and stays while the story is live", async () => {
     await link(story, linked);
     for (let i = 0; i < 3; i += 1) {
       const other = await makeContent("task", competency);
@@ -157,8 +158,26 @@ describe("a completed story gives the task its package links (FR-FAM-001, FR-STO
 
     await complete(child, story);
 
-    assert.equal(await TaskAssignment.countDocuments({ childId: child._id }), 3);
-    assert.equal(await TaskAssignment.countDocuments({ taskId: linked._id }), 0);
+    const [own] = await TaskAssignment.find({ taskId: linked._id });
+    assert.equal(String(own.storyRoot), String(story._id));
+    const inAYear = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+    assert.equal(assignmentStatus(own, inAYear), "pending");
+
+    const listed = async () => (await listTasks(child)).some(({ id }) => id.equals(own._id));
+    assert.equal(await listed(), true);
+    await Content.updateOne({ _id: story._id }, { $set: { hidden: true } });
+    assert.equal(await listed(), false);
+    await Content.updateOne({ _id: story._id }, { $set: { hidden: false } });
+    assert.equal(await listed(), true);
+    await Content.updateOne({ _id: story._id }, { $set: { status: "archived" } });
+    assert.equal(await listed(), false);
+  });
+
+  it("is never chosen by the rules without its story", async () => {
+    await link(story, linked);
+    await Content.deleteOne({ _id: plain._id });
+    await complete(child, await makeContent("lesson", competency));
+    assert.equal(await TaskAssignment.countDocuments({ childId: child._id }), 0);
   });
 
   it("the same task is not given twice while it is still open", async () => {

@@ -42,7 +42,7 @@ export async function saveDraftPackage({ storyId, user, data }) {
           throw new AppError(409, "Only a draft package can be edited");
         }
         existing.set({
-          taskId: data.taskId,
+          taskId: data.taskId ?? null,
           secondTaskId: data.secondTaskId ?? null,
           outcomes: data.outcomes,
           outcomeCompetencies: data.outcomeCompetencies ?? [],
@@ -96,10 +96,15 @@ export async function publishPackage({ storyId, user }) {
 
     const [story, task] = await Promise.all([
       Content.findOne(byId(pkg.storyId)).session(session).lean(),
-      Content.findOne(byId(pkg.taskId)).session(session).lean(),
+      pkg.taskId ? Content.findOne(byId(pkg.taskId)).session(session).lean() : null,
     ]);
 
-    const problems = packageProblems({ story, task, outcomes: pkg.outcomes });
+    const problems = packageProblems({
+      story,
+      task,
+      outcomes: pkg.outcomes,
+      hasTask: Boolean(pkg.taskId),
+    });
     if (problems.length > 0) return { published: false, problems };
 
     pkg.status = "published";
@@ -113,6 +118,37 @@ export async function publishPackage({ storyId, user }) {
     });
     return { published: true, package: pkg };
   });
+}
+
+/**
+ * After a story or its task was published: the draft package that links them goes live once both are,
+ * so the child gets the story's task. The author has no button for it. A package that is not
+ * complete stays a draft. Part of the caller's transaction.
+ */
+export async function publishReadyPackages({ content, user, session }) {
+  if (!["story", "task"].includes(content.type)) return;
+  const field = content.type === "story" ? "storyId" : "taskId";
+  const drafts = await StoryTask.find({ [field]: content._id, status: "draft" }).session(session);
+  for (const pkg of drafts) {
+    const [story, task] = [
+      await Content.findOne(byId(pkg.storyId)).session(session).lean(),
+      pkg.taskId ? await Content.findOne(byId(pkg.taskId)).session(session).lean() : null,
+    ];
+    if (
+      packageProblems({ story, task, outcomes: pkg.outcomes, hasTask: Boolean(pkg.taskId) })
+        .length > 0
+    )
+      continue;
+    pkg.status = "published";
+    pkg.publishedBy = user._id;
+    await pkg.save({ session });
+    await recordAudit({
+      actor: user,
+      action: "content.published",
+      target: auditTarget(pkg),
+      session,
+    });
+  }
 }
 
 /** The package of a story in any status, for the content team. */
@@ -133,13 +169,15 @@ export async function taskForStory({ storyId, child }) {
 
   const [story, task] = await Promise.all([
     Content.findOne(byId(pkg.storyId)).lean(),
-    Content.findOne(byId(pkg.taskId)).lean(),
+    pkg.taskId ? Content.findOne(byId(pkg.taskId)).lean() : null,
   ]);
-  if (!eligibleForChild(story, child) || !eligibleForChild(task, child)) return null;
+  if (!eligibleForChild(story, child)) return null;
+  if (pkg.taskId && !eligibleForChild(task, child)) return null;
 
   return {
     story: { id: story._id, title: story.title },
-    task: {
+    // null for a story that comes without a task
+    task: task && {
       id: task._id,
       title: task.title,
       description: task.description,

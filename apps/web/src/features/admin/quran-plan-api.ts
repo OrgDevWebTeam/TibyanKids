@@ -58,6 +58,15 @@ export function repeatedDay(days: readonly PlanDay[]): number | null {
   return null;
 }
 
+/** The list after moving the entry at `index` one place (-1 up, 1 down); unchanged at an end. */
+export function moved<T>(items: readonly T[], index: number, by: -1 | 1): T[] {
+  const to = index + by;
+  if (to < 0 || to >= items.length) return [...items];
+  const next = [...items];
+  [next[index], next[to]] = [next[to]!, next[index]!];
+  return next;
+}
+
 const PLANS = "/api/v1/content/quran-plans";
 
 export function listQuranPlans(token: string): Promise<ApiResult<{ plans: QuranPlan[] }>> {

@@ -12,13 +12,28 @@ type Named = keyof ReturnType<typeof useI18n>["dict"]["contentAdmin"]["add"]["mi
 
 /**
  * Ola's "Fix 3 things" banner and its list: "Arabic title, planet, and day and date." With `one`,
- * only the app's language shows, so the names do not say which language.
+ * only the app's language shows, so the names do not say which language. `family`: a family task, whose
+ * text is for the parents.
  */
-export function FixBanner({ shown, one = false }: { shown: readonly Shown[]; one?: boolean }) {
+export function FixBanner({
+  shown,
+  one = false,
+  family = false,
+}: {
+  shown: readonly Shown[];
+  one?: boolean;
+  family?: boolean;
+}) {
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.add;
   if (shown.length === 0) return null;
-  const names: Record<Named, string> = one ? { ...t.missing, ...t.missingOne } : t.missing;
+  const { taskText, arabicTask } = t.familyTask;
+  const names: Record<Named, string> = {
+    ...t.missing,
+    ...(family ? { taskText, arabicTask } : {}),
+    ...(one ? t.missingOne : {}),
+    ...(family && one ? { taskText, arabicTask: taskText } : {}),
+  };
   const listing = shown.flatMap((key) => (key in names ? [names[key as Named]] : []));
   const listed =
     listing.length > 1

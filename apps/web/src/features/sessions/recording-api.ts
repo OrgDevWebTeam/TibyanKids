@@ -12,6 +12,8 @@ export type SessionRecording = {
   uploadedAt: string;
   /** When the platform deletes it. */
   expiresAt: string;
+  /** False while it is the teacher's draft: they can replace it, and no parent sees it. */
+  submitted: boolean;
 };
 
 /** The kinds of video the API takes: what a phone or a computer records, and Google Meet saves. */

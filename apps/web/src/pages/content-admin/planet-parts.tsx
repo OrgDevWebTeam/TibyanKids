@@ -1,10 +1,6 @@
 import { type ReactNode, useId, useState } from "react";
 import { type QuranPlan } from "@/features/admin/quran-plan-api";
-import {
-  type ArabicOption,
-  type ArabicPlan,
-  daysOf,
-} from "@/features/content-admin/arabic-plan-api";
+import { type ArabicLevel as Level } from "@/features/content-admin/arabic-order-api";
 import { type ContentRow } from "@/features/content-admin/content-list";
 import { openOf } from "@/features/content-admin/content-target";
 import { type SurahItem, type TaskItem, taskList } from "@/features/content-admin/planet-order";
@@ -303,22 +299,11 @@ export function QuranLevel({
   );
 }
 
-/** What a level teaches, in order: its plan's items, or every item without one. */
-export function taughtBy(plan: ArabicPlan): ArabicOption[] {
-  const options = plan.options ?? [];
-  return daysOf(plan).flatMap((day) =>
-    day.flatMap((code) => options.find((option) => option.code === code) ?? []),
-  );
-}
-
 /** A level of the Arabic planet: its letters, words or sentences. */
-export function ArabicLevel({ plan, ...drag }: OrderProps & { plan: ArabicPlan }) {
+export function ArabicLevel({ level, ...drag }: OrderProps & { level: Level }) {
   const { dict, locale } = useI18n();
-  const t = dict.contentAdmin.planets;
-  const level = dict.admin.quranPlan.levels[plan.level];
-  const taught = taughtBy(plan);
-  const rest = (plan.options ?? []).filter((option) => !taught.includes(option));
-  const rows = taught.map((item) => ({
+  const name = dict.admin.quranPlan.levels[level.level];
+  const rows = level.items.map((item) => ({
     id: item.code,
     name: item.text,
     title: (
@@ -328,18 +313,10 @@ export function ArabicLevel({ plan, ...drag }: OrderProps & { plan: ArabicPlan }
     ),
     note: <bdi>{(locale === "ar" ? item.meaning.ar : null) ?? item.meaning.en}</bdi>,
   }));
-  const stage = dict.contentAdmin.add.plans.stages[plan.stage];
+  const stage = dict.contentAdmin.planets.stages[level.stage];
   return (
-    <LevelSection name={level} summary={[stage, formatNumber(locale, taught.length)].join(" · ")}>
-      <OrderList list={`arabic-${plan.level}`} label={level} rows={rows} {...drag} />
-      {rest.length > 0 && (
-        <p className={MUTED}>
-          {t.notInPlan}{" "}
-          <span lang="ar" dir="rtl">
-            {rest.map((item) => item.text).join("، ")}
-          </span>
-        </p>
-      )}
+    <LevelSection name={name} summary={[stage, formatNumber(locale, rows.length)].join(" · ")}>
+      <OrderList list={`arabic-${level.level}`} label={name} rows={rows} {...drag} />
     </LevelSection>
   );
 }

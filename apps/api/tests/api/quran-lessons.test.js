@@ -1,4 +1,4 @@
-// One Quran lesson a day, and the teacher's "Repeat lesson" (src/quran/quranLessons.js)
+// One Quran lesson a day, never a finished one again (src/quran/quranLessons.js)
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -10,7 +10,6 @@ import {
   createChild,
   makeStaff,
 } from "../helpers/api.js";
-import AuditEvent from "../../src/Models/AuditEvent.js";
 import Child from "../../src/Models/Child.js";
 import QuranAttempt from "../../src/Models/QuranAttempt.js";
 import QuranLesson from "../../src/Models/QuranLesson.js";
@@ -56,11 +55,6 @@ describe("Quran lessons", () => {
       method: "POST",
       token: parent.token,
     });
-  const repeat = (who = teacher) =>
-    api(`/teacher/children/${child._id}/quran-lessons/repeat`, {
-      method: "POST",
-      token: who.token,
-    });
 
   async function finish(session) {
     for (let ayah = session.currentAyah; ayah <= session.lastAyah; ayah += 1) {
@@ -83,68 +77,52 @@ describe("Quran lessons", () => {
     }
   }
 
-  it("gives the finished lesson again, the same day, only when the teacher asks", async () => {
-    // Nothing finished yet: nothing to repeat
-    assert.deepEqual([(await repeat()).status, (await repeat()).json.error], [409, "no_lesson"]);
-
-    const first = (await goOn()).json.session;
-    // A lesson still open: it is finished first
-    assert.equal((await repeat()).json.error, "lesson_open");
-    await finish(first);
+  it("gives the next ayat the next day, and a teacher cannot give a finished lesson again", async () => {
+    await finish((await goOn()).json.session);
+    assert.equal((await goOn()).json.error, "lesson_done");
+    const repeat = await api(`/teacher/children/${child._id}/quran-lessons/repeat`, {
+      method: "POST",
+      token: teacher.token,
+    });
+    assert.equal(repeat.status, 404);
     assert.equal((await goOn()).json.error, "lesson_done");
 
-    const asked = await repeat();
-    assert.equal(asked.status, 201);
-    assert.deepEqual(
-      [asked.json.lesson.surah, asked.json.lesson.fromAyah, asked.json.lesson.toAyah],
-      [1, 1, 5],
-    );
-    assert.equal(asked.json.lesson.repeat, true);
-    // Asked twice: one lesson waits
-    assert.equal((await repeat()).json.error, "lesson_open");
-    assert.equal(await AuditEvent.countDocuments({ action: "quran_lesson.repeat_requested" }), 1);
-
-    // The same ayat again, from the first
-    const again = (await goOn()).json.session;
-    assert.notEqual(again.id, first.id);
-    assert.deepEqual([again.surah, again.currentAyah, again.lastAyah], [1, 1, 5]);
-    await finish(again);
-    assert.equal((await goOn()).json.error, "lesson_done");
-
-    // The next day: the next ayat of the plan, not the repeat's again
     await QuranLesson.updateMany({}, { $set: { day: "2000-01-01" } });
     const next = (await goOn()).json.session;
     assert.deepEqual([next.firstAyah, next.lastAyah], [6, 7]);
-
     const listed = await api(`/teacher/children/${child._id}/quran-lessons`, {
       token: teacher.token,
     });
     assert.equal(listed.status, 200);
     assert.deepEqual(
-      listed.json.lessons.map(({ fromAyah, status, repeat: again }) => [fromAyah, status, again]),
+      listed.json.lessons.map(({ fromAyah, status }) => [fromAyah, status]),
       [
-        [6, "open", false],
-        [1, "done", true],
-        [1, "done", false],
+        [6, "open"],
+        [1, "done"],
       ],
     );
   });
 
-  it("is only for the child's own teacher", async () => {
-    assert.equal((await repeat(otherTeacher)).status, 404);
-    assert.equal(
-      (
-        await api(`/teacher/children/${child._id}/quran-lessons/repeat`, {
-          method: "POST",
-          token: parent.token,
-        })
-      ).status,
-      403,
-    );
-    assert.equal(
-      (await api(`/teacher/children/${child._id}/quran-lessons`, { token: otherTeacher.token }))
-        .status,
-      404,
-    );
+  it("still opens a lesson a teacher gave again before that ended", async () => {
+    await finish((await goOn()).json.session);
+    const done = await QuranLesson.findOne({ childId: child._id }).lean();
+    await QuranLesson.create({
+      familyId: done.familyId,
+      childId: done.childId,
+      level: done.level,
+      surah: done.surah,
+      fromAyah: done.fromAyah,
+      toAyah: done.toAyah,
+      status: "waiting",
+      repeatOf: done._id,
+    });
+    const again = (await goOn()).json.session;
+    assert.deepEqual([again.surah, again.currentAyah, again.lastAyah], [1, 1, 5]);
+  });
+
+  it("shows them only to the child's own teacher", async () => {
+    const path = `/teacher/children/${child._id}/quran-lessons`;
+    assert.equal((await api(path, { token: otherTeacher.token })).status, 404);
+    assert.equal((await api(path, { token: parent.token })).status, 403);
   });
 });

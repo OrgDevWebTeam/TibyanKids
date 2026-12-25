@@ -3,13 +3,17 @@ import { contentProblems } from "./contentProblems.js";
 import { startOfDay } from "../summaries/days.js";
 import { settings } from "../config/platformSettings.js";
 import { levelName } from "./contentLevels.js";
-import { bandsOf } from "../tasks/contentLinking.js";
+import { bandsOf, levelsOf } from "../tasks/contentLinking.js";
+
+/** Every level of the content is one the competency allows; content with no level fits none. */
+const levelsFit = (allowed, levels) =>
+  levels.length > 0 && levels.every((level) => allowed.includes(level));
 
 export function matchesMapping(c, item) {
   return (
     c.active &&
     (!c.ageBands?.length || bandsOf(item).every((band) => c.ageBands.includes(band))) &&
-    (!c.levels?.length || c.levels.map(levelName).includes(levelName(item.level)))
+    (!c.levels?.length || levelsFit(c.levels.map(levelName), levelsOf(item).map(levelName)))
   );
 }
 export async function mappingsFor(items, session = null) {

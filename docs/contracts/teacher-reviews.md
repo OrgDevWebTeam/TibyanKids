@@ -11,12 +11,13 @@ One teacher reviews a child's recitations and one their Arabic reading, often th
 (`apps/api/src/teaching/reviewTeacher.js`, Mohammad, 2026-12-19). For each subject, only teachers who
 give it count; one who has not said which gives both:
 
-1. **The first teacher** the child had a one-to-one session with. The child becomes their student when
-   that session is over (`assignAfterLessons.js`), not when it is booked.
-2. **Or the one the parent chooses** among the child's teachers, each after a first session too. What
+1. **The first teacher** the child had a one-to-one session with. The child becomes their student the
+   moment that session starts (`assignAtStart.js`), not when it is booked.
+2. **Or the one the parent chooses** among the child's teachers, each from a first session too. What
    waits for a review moves to the new teacher. When that teacher no longer has the child: rule 1.
-3. **A child without a teacher of the subject:** any active teacher who gives it. Every one finds the
-   recording in their queue; those whose weekly hours are on at that moment are also told.
+3. **A child without a teacher of the subject:** the active teachers who give it and whose weekly hours
+   were on when the recording was made (Mohammad, 2026-12-25). They are told, and find it in their queue.
+   When nobody was available, every active teacher of the subject finds it, so it is not lost.
    `child` and `childId` are `null`: the teacher is not told who it is. Opening it
    (`GET /teacher/notes/:noteId`) keeps it for that teacher for 30 minutes; for the others it is 404.
    Only while its recording is kept and `TEACHER_RECORDING_ACCESS` is on, and never for a teacher who
@@ -79,4 +80,7 @@ help the teacher decide:
 
 The recording is kept 14 days (`apps/api/docs/audio-retention.md`); `POST
 /teacher/notes/:noteId/recording-link` gives a link to play it. The decision is sent with
-`POST /teacher/notes/:noteId/decision` and `{ decision, errors?, comment? }`.
+`POST /teacher/notes/:noteId/decision` and `{ decision, errors?, comment? }`,
+or as multipart with the teacher's voice in `audio` ([quran-progress.md](quran-progress.md#the-teachers-comment)). The
+note then has `voice`, and `GET /teacher/notes/:noteId/voice` plays it. The parent's Arabic reviews have `attemptId`
+and `voice` too.

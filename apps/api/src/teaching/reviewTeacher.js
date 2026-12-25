@@ -1,16 +1,20 @@
 // Who reviews a child's recitations, and who their Arabic reading: one teacher for each subject. The
-// first teacher of that subject the child had a one-to-one session with (assignAfterLessons.js),
+// first teacher of that subject the child had a one-to-one session with (assignAtStart.js),
 // until the parent chooses another of the child's teachers.
-// A child without a teacher of the subject is reviewed by any teacher who is free: their recitations are shared,
-// without the child's name, and the teacher who opens one has it alone for a while.
+// A child without a teacher of the subject: each recitation goes to the teachers whose weekly hours were
+// on when it was recorded, or to every teacher when nobody's were, so none is lost. They are not told
+// the child's name, and the teacher who opens one has it alone for a while.
 import AudioRecording from "../Models/AudioRecording.js";
 import Child from "../Models/Child.js";
 import TeacherAssignment from "../Models/TeacherAssignment.js";
+import TeacherAvailability from "../Models/TeacherAvailability.js";
 import TeacherNote from "../Models/TeacherNote.js";
 import User from "../Models/User.js";
 import config from "../config/env.js";
 import TeacherProfile, { SUBJECTS } from "../Models/TeacherProfile.js";
 import { ARABIC_SOURCES, WAITING_SOURCES, subjectOf } from "../notes/noteRules.js";
+import { weekdayOf } from "../planner/planDay.js";
+import { clockAt } from "../summaries/days.js";
 import { assignedChildFor, reachableChildren } from "./assignedChild.js";
 
 // How long a shared recitation is kept for the teacher who opened it
@@ -75,16 +79,65 @@ const leftChildren = (teacherId, childIds) =>
     status: { $ne: "active" },
   });
 
+/** Whether these weekly hours are on at this moment. */
+function isOn({ windows, timeZone }, at) {
+  const { date, minute } = clockAt(at, timeZone);
+  const weekday = weekdayOf(date);
+  return windows.some((w) => w.weekday === weekday && w.start <= minute && minute < w.end);
+}
+
+/**
+ * For recordings of children without a teacher of this subject: a function that gives the ids (text)
+ * of the teachers who were available when one was recorded. Never a teacher the child had before.
+ */
+export async function availableWhenRecorded(subject, recordings) {
+  const [hours, left] = await Promise.all([
+    TeacherAvailability.find({ "windows.0": { $exists: true } }).lean(),
+    TeacherAssignment.find({
+      childId: { $in: recordings.map(({ childId }) => childId) },
+      status: { $ne: "active" },
+    })
+      .select("childId teacherId")
+      .lean(),
+  ]);
+  const active = await User.distinct("_id", {
+    _id: { $in: hours.map(({ teacherId }) => teacherId) },
+    role: "teacher",
+    status: "active",
+  });
+  const able = new Set((await teachersOf(subject, active)).map(String));
+  const before = new Set(left.map(({ childId, teacherId }) => `${childId} ${teacherId}`));
+  return ({ childId, createdAt }) =>
+    hours
+      .filter(
+        (row) =>
+          able.has(String(row.teacherId)) &&
+          !before.has(`${childId} ${row.teacherId}`) &&
+          isOn(row, createdAt),
+      )
+      .map(({ teacherId }) => String(teacherId));
+}
+
+/** Of these recordings, those that go to this teacher: every teacher's when nobody was available. */
+async function sharedWith(teacherId, subject, recordings) {
+  if (recordings.length === 0) return [];
+  const availableFor = await availableWhenRecorded(subject, recordings);
+  return recordings.filter((recording) => {
+    const available = availableFor(recording);
+    return available.length === 0 || available.includes(String(teacherId));
+  });
+}
+
 /** The recordings kept now, and their children who may be seen. */
 async function keptRecordings(now) {
   const recordings = await AudioRecording.find({ expiresAt: { $gt: now } })
-    .select("childId attemptId")
+    .select("childId attemptId createdAt")
     .lean();
   const children = await reachableChildren(recordings);
   return { recordings, ids: children.map((child) => child._id) };
 }
 
-/** The attempts, of these recordings, of children who have no teacher of this subject. */
+/** The attempts, of these recordings, that are shared with this teacher: the child has none of this subject. */
 async function sharedAttempts(teacherId, subject, { recordings, ids }) {
   const [reviewers, left] = await Promise.all([
     reviewTeachers(ids, subject),
@@ -92,9 +145,8 @@ async function sharedAttempts(teacherId, subject, { recordings, ids }) {
   ]);
   const before = new Set(left.map(String));
   const waiting = new Set(ids.map(String).filter((id) => !reviewers.has(id) && !before.has(id)));
-  return recordings
-    .filter(({ childId }) => waiting.has(String(childId)))
-    .map(({ attemptId }) => attemptId);
+  const without = recordings.filter(({ childId }) => waiting.has(String(childId)));
+  return (await sharedWith(teacherId, subject, without)).map(({ attemptId }) => attemptId);
 }
 
 /** Not being reviewed by another teacher at the moment. */
@@ -176,6 +228,15 @@ export async function reviewAccess(teacherId, note, now = new Date()) {
   if (assigned && reviewer === me) return { child, shared: false };
 
   // Opened while it was shared: the teacher can finish it, also when the child got a teacher since
+  const isShared = async () => {
+    const recordings = await AudioRecording.find({
+      attemptId: note.attemptId,
+      expiresAt: { $gt: now },
+    })
+      .select("childId attemptId createdAt")
+      .lean();
+    return (await sharedWith(teacherId, subject, recordings)).length > 0;
+  };
   const started =
     String(note.claimedBy) === me && now.getTime() - note.claimedAt.getTime() < CLAIM_MS;
   const open =
@@ -184,7 +245,7 @@ export async function reviewAccess(teacherId, note, now = new Date()) {
       WAITING_SOURCES.includes(note.source) &&
       (await shares(teacherId, subject)) &&
       (await leftChildren(teacherId, [note.childId])).length === 0 &&
-      (await AudioRecording.exists({ attemptId: note.attemptId, expiresAt: { $gt: now } })));
+      (await isShared()));
   if (!open) return null;
   const { matchedCount } = await TeacherNote.updateOne(
     { _id: note._id, status: "open", ...freeFor(teacherId, now) },

@@ -40,20 +40,10 @@ describe("getWeeklyInsight", () => {
 
     const [url] = fetchMock.mock.calls[0] as [string];
     expect(url).toBe("/api/v1/children/child%201/insights/weekly");
-    expect(result.ok && result.data?.recommendedActions).toEqual([
-      {
-        en: "Suggested family activity: Plant a seed",
-        ar: "نشاط أسري مقترح: Plant a seed",
-        contentId: "c1",
-        minutes: null,
-        domain: null,
-        competencies: [],
-      },
-    ]);
     expect(result.ok && result.data?.averageMinutes).toBeNull();
   });
 
-  it("keeps the minutes a day and each activity's minutes, domain and competencies", async () => {
+  it("keeps the minutes a day", async () => {
     answer({
       status: "success",
       insight: {
@@ -81,51 +71,6 @@ describe("getWeeklyInsight", () => {
     });
     const result = await getWeeklyInsight("t", "c");
     expect(result.ok && result.data?.averageMinutes).toBe(18);
-    expect(result.ok && result.data?.recommendedActions).toEqual([
-      {
-        en: "Letters",
-        ar: "الحروف",
-        contentId: "c1",
-        minutes: 5,
-        domain: "arabic",
-        competencies: [{ en: "Letters", ar: "الحروف" }],
-      },
-      {
-        en: "Gone",
-        ar: "محذوف",
-        contentId: "c2",
-        minutes: null,
-        domain: null,
-        competencies: [],
-      },
-    ]);
-  });
-
-  it("keeps a reinforcement's detail line only when it is there in both languages", async () => {
-    answer({
-      status: "success",
-      insight: {
-        id: "w6",
-        from: "2026-11-23",
-        to: "2026-11-29",
-        evidenceStatus: "sufficient",
-        progress: [],
-        consistency: [],
-        reinforcement: [
-          { en: "One", ar: "واحد", detail: { en: "4 of 10 words", ar: "4 من 10 كلمات" } },
-          { en: "Two", ar: "اثنان", detail: { en: "Only English" } },
-          { en: "Three", ar: "ثلاثة" },
-        ],
-        recommendedActions: [],
-        message: null,
-      },
-    });
-    const result = await getWeeklyInsight("t", "c");
-    expect(result.ok && result.data?.reinforcement).toEqual([
-      { en: "One", ar: "واحد", detail: { en: "4 of 10 words", ar: "4 من 10 كلمات" } },
-      { en: "Two", ar: "اثنان", detail: null },
-      { en: "Three", ar: "ثلاثة", detail: null },
-    ]);
   });
 
   it("gives no minutes a day for a week without learning", async () => {
@@ -148,7 +93,7 @@ describe("getWeeklyInsight", () => {
     expect(result.ok && result.data?.averageMinutes).toBeNull();
   });
 
-  it("keeps the summary and the days, and gives null for what an older report lacks", async () => {
+  it("keeps the summary, and gives null for what an older report lacks", async () => {
     answer({
       status: "success",
       insight: {
@@ -168,7 +113,6 @@ describe("getWeeklyInsight", () => {
     });
     const result = await getWeeklyInsight("t", "c");
     expect(result.ok && result.data?.summaryTitle?.en).toBe("A Week of Varied Learning");
-    expect(result.ok && result.data?.dailyActivity).toEqual([{ date: "2026-11-29", active: true }]);
 
     answer({
       status: "success",
@@ -188,43 +132,7 @@ describe("getWeeklyInsight", () => {
     expect(older.ok && older.data).toMatchObject({
       summaryTitle: null,
       summary: null,
-      dailyActivity: null,
-      subjectPercentages: null,
     });
-  });
-
-  it("keeps each domain's percentage and change", async () => {
-    answer({
-      status: "success",
-      insight: {
-        id: "w3",
-        from: "2026-11-23",
-        to: "2026-11-29",
-        evidenceStatus: "sufficient",
-        subjectPercentages: [
-          { domain: "faith", percentage: 80, previousPercentage: 75, change: 5, trend: "improved" },
-          {
-            domain: "character",
-            percentage: 72,
-            previousPercentage: 80,
-            change: -8,
-            trend: "declined",
-          },
-          { domain: "arabic", percentage: null, previousPercentage: 40, change: null, trend: null },
-        ],
-        progress: [],
-        consistency: [],
-        reinforcement: [],
-        recommendedActions: [],
-        message: null,
-      },
-    });
-    const result = await getWeeklyInsight("t", "c");
-    expect(result.ok && result.data?.subjectPercentages).toEqual([
-      { domain: "faith", percentage: 80, change: 5, trend: "improved" },
-      { domain: "character", percentage: 72, change: -8, trend: "declined" },
-      { domain: "arabic", percentage: null, change: null, trend: null },
-    ]);
   });
 
   it("asks for a chosen week, and gives null when it has no report", async () => {
@@ -250,6 +158,20 @@ describe("listInsightWeeks", () => {
     const [url] = fetchMock.mock.calls[0] as [string];
     expect(url).toBe("/api/v1/children/c/insights/weekly/history?weeks=12");
     expect(result).toEqual({ ok: true, data: weeks });
+  });
+
+  it("puts the week that is not over first", async () => {
+    answer({ status: "success", weeks: [], current: { from: "2026-12-07", to: "2026-12-13" } });
+    const result = await listInsightWeeks("t", "c");
+    expect(result.ok && result.data).toEqual([
+      {
+        from: "2026-12-07",
+        to: "2026-12-13",
+        hasReport: false,
+        evidenceStatus: null,
+        current: true,
+      },
+    ]);
   });
 });
 

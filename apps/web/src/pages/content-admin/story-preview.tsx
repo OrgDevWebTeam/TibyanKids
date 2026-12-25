@@ -67,7 +67,7 @@ export function StoryPreview({
   const second = form.second;
   const challenge = form.challenge;
   const choices = challenge.choices.filter((choice) => shown(choice.text, choice.arabicText));
-  const outcomes = form.outcomes.filter((outcome) => outcome.text.trim() !== "");
+  const outcomes = form.outcomes.filter((outcome) => shown(outcome.text, outcome.arabicText));
   const secondWhen = [
     second.date
       ? formatDate(locale, new Date(`${second.date}T00:00:00`), {
@@ -115,42 +115,48 @@ export function StoryPreview({
             </ul>
           </Card>
         )}
-        <Card label={p.doMission}>
-          {mission(form.mission, `${p.afterStory} · ${planet(s.steps.story)}`)}
-        </Card>
-        {second.on && <Card label={s.second}>{mission(second, secondWhen)}</Card>}
+        {form.mission.on && (
+          <Card label={p.doMission}>
+            {mission(form.mission, `${p.afterStory} · ${planet(s.steps.story)}`)}
+          </Card>
+        )}
+        {form.mission.on && second.on && (
+          <Card label={s.second}>{mission(second, secondWhen)}</Card>
+        )}
       </div>
-      <section
-        aria-labelledby="story-parents"
-        className="flex flex-col gap-3 rounded-card border border-line p-4 md:p-5"
-      >
-        <h3 id="story-parents" className="leading-6 font-bold text-ink">
-          {p.forParents}
-        </h3>
-        <dl className="flex flex-col gap-1 md:flex-row md:gap-6">
-          <dt className="leading-6 font-bold text-ink md:w-[120px] md:shrink-0">
-            {s.steps.outcomes}
-          </dt>
-          <dd className="flex flex-col text-[13px] leading-5 font-medium text-ink-muted">
-            {outcomes.length > 0 ? (
-              outcomes.map((outcome, place) => (
-                <span key={place}>
-                  {[
-                    outcome.text.trim(),
-                    outcome.competency
-                      ? dict.contentAdmin.content.pillars[outcome.competency]
-                      : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-              ))
-            ) : (
-              <span>{p.noOutcomes}</span>
-            )}
-          </dd>
-        </dl>
-      </section>
+      {form.mission.on && (
+        <section
+          aria-labelledby="story-parents"
+          className="flex flex-col gap-3 rounded-card border border-line p-4 md:p-5"
+        >
+          <h3 id="story-parents" className="leading-6 font-bold text-ink">
+            {p.forParents}
+          </h3>
+          <dl className="flex flex-col gap-1 md:flex-row md:gap-6">
+            <dt className="leading-6 font-bold text-ink md:w-[120px] md:shrink-0">
+              {s.steps.outcomes}
+            </dt>
+            <dd className="flex flex-col text-[13px] leading-5 font-medium text-ink-muted">
+              {outcomes.length > 0 ? (
+                outcomes.map((outcome, place) => (
+                  <span key={place}>
+                    {[
+                      shown(outcome.text, outcome.arabicText),
+                      ...outcome.competencies.map(
+                        (item) => dict.contentAdmin.content.pillars[item],
+                      ),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                ))
+              ) : (
+                <span>{p.noOutcomes}</span>
+              )}
+            </dd>
+          </dl>
+        </section>
+      )}
       {gaps.length === 0 && sent && (
         <AlertBanner tone="info" title={p.sentTitle}>
           {p.sentBody}

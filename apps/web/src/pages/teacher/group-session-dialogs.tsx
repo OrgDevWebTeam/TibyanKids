@@ -30,10 +30,11 @@ const LINK_EXAMPLE = "https://meet.google.com/abc-defg-hij";
 
 type T = Dictionary["teacher"]["sessions"]["group"];
 
-const problemText = (t: T, answer: GroupAnswer) =>
+const problemText = (t: T, tooLate: string, answer: GroupAnswer) =>
   ({
     "link-taken": t.linkTaken,
     "time-taken": t.timeTaken,
+    "too-late": tooLate,
     gone: t.gone,
     failed: t.failed,
     done: undefined,
@@ -41,7 +42,8 @@ const problemText = (t: T, answer: GroupAnswer) =>
 
 /** Asks the API, then closes and reads the page again, or says what went wrong. */
 function useAsk(onDone: () => void) {
-  const t = useI18n().dict.teacher.sessions.group;
+  const { dict } = useI18n();
+  const t = dict.teacher.sessions.group;
   const revalidator = useRevalidator();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -53,7 +55,7 @@ function useAsk(onDone: () => void) {
     setError(undefined);
     const answer = await request(session.token);
     setBusy(false);
-    if (answer !== "done") return setError(problemText(t, answer));
+    if (answer !== "done") return setError(problemText(t, dict.sessions.cancelClosed, answer));
     onDone();
     void revalidator.revalidate();
   }

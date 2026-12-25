@@ -72,7 +72,7 @@ type SessionCardProps = {
   end: string;
   teacherName: string;
   childName: string;
-  /** Cancel session works until 24 hours before the lesson (Within 24h: disabled). */
+  /** Cancel session works until 15 minutes before the lesson (then: disabled). */
   canCancel: boolean;
   onCancel: (booking: Booking) => void;
   /** Join opens the lesson's Google Meet link (`canJoin`); otherwise it stays locked. */
@@ -90,8 +90,8 @@ export const DANGER_GHOST =
 
 /**
  * A one-to-one session (PD/Session card, One-to-one): the date tile, then the session, its
- * teacher, its hour and its child, then Join and Cancel session with the 24-hour rule under it
- * (Join locked, Within 24h). Once cancelled, a Cancelled tag and Book again (Cancelled). 16px
+ * teacher, its hour and its child, then Join and Cancel session with the 15-minute rule under it
+ * (Join locked). Once cancelled, a Cancelled tag and Book again (Cancelled). 16px
  * padding, radius/xl, border/subtle; on phones the buttons go under the rest, full width.
  *
  * Join opens the lesson's Google Meet link in a new tab, from 15 minutes before the lesson until it
@@ -100,7 +100,7 @@ export const DANGER_GHOST =
  * teacher (Confirm booking's Title). The design also writes the Meet link on the card; the API gives
  * it only to Join, around the lesson, so it is left out.
  *
- * Cancel is a real disabled button from 24 hours before the lesson, with its rule right under it
+ * Cancel is a real disabled button from 15 minutes before the lesson, with its rule right under it
  * (Dev note · Cancel session availability).
  */
 export function SessionCard({
@@ -214,7 +214,7 @@ export function SessionCard({
                 {t.cancel}
               </button>
               <p id={ruleId} className="text-xs leading-4 font-medium text-ink-muted">
-                {canCancel ? t.cancelFree : t.cancelClosed}
+                {canCancel ? t.cancelOpen : t.cancelClosed}
               </p>
             </div>
           </>

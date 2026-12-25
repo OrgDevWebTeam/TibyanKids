@@ -100,6 +100,8 @@ describe("group session recordings", () => {
     });
     return { status: res.status, json: await res.json().catch(() => ({})) };
   }
+  const submit = () =>
+    api(`/teacher/group-sessions/${session.id}/submit`, { method: "POST", token: teacher.token });
   const link = ({ parent, child }, token = parent.token) =>
     api(`/children/${child.id}/group-sessions/${session.id}/recording-link`, {
       method: "POST",
@@ -136,7 +138,7 @@ describe("group session recordings", () => {
     assert.equal((await create({ startsAt, meetingUrl: "https://zoom.us/j/1" })).status, 400);
   });
 
-  it("needs its recording once it is over, until it is uploaded", async () => {
+  it("needs its recording once it is over, until it is submitted", async () => {
     assert.deepEqual(await past(), []);
     assert.equal((await upload()).status, 409);
     await finish();
@@ -150,8 +152,9 @@ describe("group session recordings", () => {
     assert.equal((await upload({ type: "text/plain" })).status, 400);
     assert.equal((await upload({ token: (await makeStaff("teacher")).token })).status, 404);
     assert.equal((await upload()).status, 200);
-    const [done] = await past();
-    assert.deepEqual([done.needsRecording, done.recording.bytes], [false, video.length]);
+    const [draft] = await past();
+    assert.deepEqual([draft.needsRecording, draft.recording.submitted], [true, false]);
+    assert.equal((await link(inIt)).status, 404);
 
     // A new video replaces the old one
     assert.equal((await upload()).status, 200);
@@ -161,6 +164,14 @@ describe("group session recordings", () => {
     assert.equal(removed.status, 204);
     assert.equal((await past())[0].needsRecording, true);
     assert.deepEqual(await readdir(folder), []);
+
+    assert.equal((await submit()).status, 409);
+    await upload();
+    assert.equal((await submit()).json.recording.submitted, true);
+    const [done] = await past();
+    assert.deepEqual([done.needsRecording, done.recording.bytes], [false, video.length]);
+    const locked = await api(recordingPath(), { method: "DELETE", token: teacher.token });
+    assert.deepEqual([(await upload()).status, locked.status], [409, 409]);
   });
 
   it("asks for no recording when nobody had a seat", async () => {
@@ -172,6 +183,7 @@ describe("group session recordings", () => {
   it("only the parents of the children who were in it can watch it", async () => {
     await finish();
     await upload();
+    await submit();
     const seen = await api(`/children/${inIt.child.id}/sessions/past`, {
       token: inIt.parent.token,
     });

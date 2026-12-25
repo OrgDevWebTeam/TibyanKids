@@ -14,6 +14,8 @@ async function plannedDays(child, { zone, today }) {
   const tasks = await Content.find({
     $and: [
       { type: "task", status: "published", hidden: { $ne: true }, starter: { $ne: true } },
+      // A family task is a suggestion for the parent, not a task of the child's
+      { $or: [{ domain: { $ne: null } }, { "link.kind": { $exists: true } }] },
       { $or: [{ "taskDates.0": { $exists: true } }, { taskDate: { $ne: null } }] },
       forAge(child.ageBand),
       forLevel(child),

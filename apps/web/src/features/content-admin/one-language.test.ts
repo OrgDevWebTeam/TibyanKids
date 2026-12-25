@@ -76,9 +76,10 @@ describe("what is missing in one language", () => {
   });
 
   it("lets an Arabic story go on without English", () => {
-    const form = { ...EMPTY_STORY, arabicTitle: "الفانوس" };
-    expect(storyDraftProblems(mirrored(form, STORY_WORDS, "ar"), "story")).toEqual([]);
-    const gaps = onSide(storyGaps(mirrored(form, STORY_WORDS, "ar")), "en");
+    const mission = { ...EMPTY_STORY.mission, on: true };
+    const form = { ...EMPTY_STORY, mission, arabicTitle: "الفانوس" };
+    expect(storyDraftProblems(mirrored(form, STORY_WORDS, "ar"))).toEqual([]);
+    const gaps = onSide(storyGaps(mirrored(form, STORY_WORDS, "ar"), "ready"), "en");
     expect(gaps).toEqual(["missionTitle", "missionDoes", "outcomes"]);
   });
 });

@@ -47,7 +47,7 @@ export const groupSessionsNow = (sessions: FamilyGroupSession[], now: Date) =>
 export const joinOpens = (session: Pick<GroupSession, "startsAt">, now: Date) =>
   minutesTo(session.startsAt, now) <= JOIN_OPENS_MINUTES;
 
-/** Whether the seats can still be given back: until 24 hours before, as for a one-to-one. */
+/** Whether the seats can still be given back: until 15 minutes before, as for a one-to-one. */
 export const canLeave = (session: Pick<GroupSession, "startsAt">, now: Date) =>
   minutesTo(session.startsAt, now) >= CANCEL_CLOSES_MINUTES;
 

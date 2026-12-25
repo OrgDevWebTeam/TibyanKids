@@ -54,8 +54,9 @@ describe("validation: saving a story task package (FR-STORY-001)", () => {
   });
 
   describe("the task", () => {
-    it("is required and must be an id", () => {
-      for (const body of [{}, { taskId: "not-an-id" }, { taskId: 7 }, { taskId: null }]) {
+    it("must be sent, as an id or as null while it is not written yet", () => {
+      assert.equal(savePackageSchema.safeParse({ taskId: null }).success, true);
+      for (const body of [{}, { taskId: "not-an-id" }, { taskId: 7 }]) {
         const result = savePackageSchema.safeParse(body);
         assert.equal(result.success, false);
         assert.ok(fieldsOf(result).includes("taskId"));

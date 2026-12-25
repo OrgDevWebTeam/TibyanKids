@@ -1,10 +1,10 @@
-// The content admin's own Arabic items (docs/contracts/arabic-items.md): words with their meaning
+// The content admin's own Arabic items (docs/contracts/arabic-items.md): letters, words with their meaning
 // question, sentences with their gap, and questions after a letter. The app's own items are shown
 // and cannot change. An item is checked with the whole content before it is saved.
 import mongoose from "mongoose";
 import ArabicAttempt from "../Models/ArabicAttempt.js";
 import ArabicItem from "../Models/ArabicItem.js";
-import ArabicPlan from "../Models/ArabicPlan.js";
+import LetterRecording from "../Models/LetterRecording.js";
 import { loadArabicContent, readyItems } from "../arabic/arabicContent.js";
 import { BUILT_IN, contentProblems } from "../arabic/arabicItems.js";
 import AppError from "../utils/AppError.js";
@@ -12,9 +12,10 @@ import { recordAudit } from "../utils/audit.js";
 import { invalidInput } from "../middlewares/validate.js";
 import { CONTENT_OF_KIND } from "../validations/arabicItemValidation.js";
 
-const PREFIX = { word: "W", sentence: "S", letterQuestion: "Q" };
-// What children read aloud: changing it needs the voice again, and is refused once it is used
-const SPOKEN = { word: "word", sentence: "sentence" };
+const PREFIX = { letter: "L", word: "W", sentence: "S", letterQuestion: "Q" };
+// What children hear or read aloud: changing it needs its recordings or its voice again, and is
+// refused once a child used it
+const SPOKEN = { letter: "letter", word: "word", sentence: "sentence" };
 
 /** A new code for an item of this kind: its letter and a unique id (W-6650A1B2C3D4E5F601234567). */
 const newCode = (kind) =>
@@ -27,6 +28,14 @@ function show(item, ready) {
     kind: item.kind,
     content: item.content,
     voice: item.voice ? { text: item.voice.text, approvedAt: item.voice.approvedAt } : null,
+    ...(item.kind === "letter"
+      ? {
+          recordings: {
+            name: Boolean(item.recordings?.name),
+            sound: Boolean(item.recordings?.sound),
+          },
+        }
+      : {}),
     ready: ready.has(item.code),
     updatedAt: item.updatedAt,
   };
@@ -75,17 +84,16 @@ function checkContent(items) {
   if (problems.length > 0) throw new AppError(400, problems.join("; "));
 }
 
-/** Where an item is used: in a plan's days, or by a child's attempt. */
-async function usesOf(code) {
-  const [inPlan, attempted] = await Promise.all([
-    ArabicPlan.exists({ days: { $elemMatch: { $elemMatch: { $eq: code } } } }),
-    ArabicAttempt.exists({ itemCode: { $in: [code, `M-${code.slice(2)}`] } }),
-  ]);
-  return { inPlan: Boolean(inPlan), attempted: Boolean(attempted) };
-}
+/** Whether a child used the item, its meaning question or "Which letter do you hear?" about it. */
+const wasUsed = async (code) =>
+  Boolean(
+    await ArabicAttempt.exists({
+      itemCode: { $in: [code, `M-${code.slice(2)}`, `Q-HEAR-${code.slice(2)}`] },
+    }),
+  );
 
 /** Answers the saved item and reloads the content children get. */
-async function saved(req, res, status, item, action) {
+export async function showSaved(req, res, status, item, action) {
   await recordAudit({
     actor: req.user,
     action,
@@ -98,7 +106,7 @@ async function saved(req, res, status, item, action) {
   res.status(status).json({ status: "success", item: show(item, ready) });
 }
 
-/** POST /content/arabic-items: a new word, sentence or letter question. */
+/** POST /content/arabic-items: a new letter, word, sentence or letter question. */
 export async function createArabicItem(req, res) {
   const { kind } = req.body;
   const content = contentOf(kind, req.body.content, res);
@@ -107,7 +115,7 @@ export async function createArabicItem(req, res) {
   const item = { code: newCode(kind), kind, content };
   checkContent([...others, item]);
   const made = await ArabicItem.create({ ...item, updatedBy: req.user._id });
-  await saved(req, res, 201, made.toObject(), "arabic_item.saved");
+  await showSaved(req, res, 201, made.toObject(), "arabic_item.saved");
 }
 
 /** The admin item in the address, or a 404 (the app's own items cannot change). */
@@ -119,7 +127,7 @@ async function itemOf(req) {
 
 /**
  * PUT /content/arabic-items/:code: the item's new content. A new spoken text needs its voice again,
- * and cannot change once the item is in a plan or a child read it.
+ * and cannot change once a child read it. The same for a letter and its recordings.
  */
 export async function updateArabicItem(req, res) {
   const item = await itemOf(req);
@@ -127,14 +135,16 @@ export async function updateArabicItem(req, res) {
   if (!content) return;
   const spoken = SPOKEN[item.kind];
   const newText = spoken && content[spoken] !== item.content[spoken];
-  if (newText) {
-    const { inPlan, attempted } = await usesOf(item.code);
-    if (inPlan) throw new AppError(409, "Take it out of the plans first: children are taught it");
-    if (attempted) throw new AppError(409, "Children have read it: write a new item instead");
+  if (newText && (await wasUsed(item.code))) {
+    throw new AppError(409, "Children have used it: write a new item instead");
   }
   const others = await ArabicItem.find({ code: { $ne: item.code } }).lean();
   checkContent([...others, { ...item, content }]);
-  const update = { content, updatedBy: req.user._id, ...(newText ? { voice: null } : {}) };
+  const update = {
+    content,
+    updatedBy: req.user._id,
+    ...(newText ? { voice: null, recordings: { name: null, sound: null } } : {}),
+  };
   const changed = await ArabicItem.findOneAndUpdate(
     { code: item.code },
     { $set: update },
@@ -142,19 +152,26 @@ export async function updateArabicItem(req, res) {
       returnDocument: "after",
     },
   ).lean();
-  await saved(req, res, 200, changed, "arabic_item.saved");
+  if (newText && item.kind === "letter") await LetterRecording.deleteMany({ code: item.code });
+  await showSaved(req, res, 200, changed, "arabic_item.saved");
 }
 
-/** DELETE /content/arabic-items/:code: only an item no plan, sentence or child uses. */
+/** DELETE /content/arabic-items/:code: only an item no other item and no child uses. */
 export async function deleteArabicItem(req, res) {
   const item = await itemOf(req);
-  const { inPlan, attempted } = await usesOf(item.code);
-  if (inPlan) throw new AppError(409, "Take it out of the plans first");
-  if (attempted) throw new AppError(409, "Children have used it, so it stays");
+  if (await wasUsed(item.code)) throw new AppError(409, "Children have used it, so it stays");
   if (item.kind === "word" && (await ArabicItem.exists({ "content.wordCode": item.code }))) {
     throw new AppError(409, "A sentence fills its gap with this word");
   }
+  if (item.kind === "letter") {
+    if (await ArabicItem.exists({ "content.letterCode": item.code })) {
+      throw new AppError(409, "A question is about this letter");
+    }
+    const others = await ArabicItem.find({ code: { $ne: item.code } }).lean();
+    if (contentProblems(others).length > 0) throw new AppError(409, "A word has this letter");
+  }
   await ArabicItem.deleteOne({ _id: item._id });
+  if (item.kind === "letter") await LetterRecording.deleteMany({ code: item.code });
   await recordAudit({
     actor: req.user,
     action: "arabic_item.deleted",

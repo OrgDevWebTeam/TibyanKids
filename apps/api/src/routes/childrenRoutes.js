@@ -50,6 +50,7 @@ import {
 import {
   getPlanetTask,
   listChildTasks,
+  finishChildSuggestion,
   observeChildTask,
   reflectChildTask,
   addChildTaskNote,
@@ -66,7 +67,7 @@ import {
 import { listArabicReviews } from "../controllers/arabicReviewController.js";
 import { getReviewTeacher, saveReviewTeacher } from "../controllers/reviewTeacherController.js";
 import { getChildTeacherPhoto } from "../controllers/teacherPhotoController.js";
-import { createRecordingLink } from "../controllers/recordingController.js";
+import { createRecordingLink, playReviewVoice } from "../controllers/recordingController.js";
 import { getNameClip } from "../controllers/childNameClipController.js";
 import { createChildLogin, endChildLogins } from "../controllers/childLoginController.js";
 import { setChildPin, removeChildPin, verifyChildPin } from "../controllers/childPinController.js";
@@ -84,11 +85,13 @@ import {
 import { listChildSummaries } from "../controllers/notificationController.js";
 
 import {
+  getWeekOverview,
   getWeeklyInsight,
   listWeeklyInsightHistory,
 } from "../controllers/weeklyInsightController.js";
 
 import {
+  finishSuggestionSchema,
   observeTaskSchema,
   planetTaskSchema,
   reflectTaskSchema,
@@ -181,6 +184,13 @@ router.get("/:id/character/lesson", getCharacterLesson);
 router.post("/:id/character/lesson/complete", validate(lessonDoneSchema), completeCharacter);
 router.post("/:id/character/questions/:code/answer", validate(faithAnswerSchema), answerCharacter);
 router.post("/:id/tasks/:assignmentId/observe", validate(observeTaskSchema), observeChildTask);
+// A suggestion for the parent (a family task, or a story's): the parent did it
+router.post(
+  "/:id/tasks/:assignmentId/done",
+  authorize("parent"),
+  validate(finishSuggestionSchema),
+  finishChildSuggestion,
+);
 router.patch(
   "/:id/tasks/:assignmentId/observation",
   authorize("parent"),
@@ -205,6 +215,12 @@ router.get("/:id/quran-sessions/current", getCurrentSession);
 router.post("/:id/quran-sessions/:sessionId/attempts", validate(countAttemptSchema), countAttempt);
 // A short-lived token to listen to the recording of one attempt (SEC-003)
 router.post("/:id/recitation-attempts/:attemptId/recording-link", createRecordingLink);
+// What the teacher said about that recording, when they left a voice
+router.get(
+  "/:id/recitation-attempts/:attemptId/review-voice",
+  authorize("parent"),
+  playReviewVoice,
+);
 // The child's profile picture
 router.get("/:id/photo", getChildPhoto);
 router.put("/:id/photo", uploadLimiter, photoUpload, saveChildPhoto);
@@ -268,7 +284,7 @@ router.post(
   replyToSessionNote,
 );
 router.post("/:id/bookings", validate(createBookingSchema), createBooking);
-// The weekly lesson for good, or only the lesson of one date; until 24 hours before
+// The weekly lesson for good, or only the lesson of one date; until 15 minutes before
 router.patch("/:id/bookings/:bookingId/cancel", cancelBooking);
 router.patch("/:id/bookings/:bookingId/lessons/:date/cancel", cancelLesson);
 // The Google Meet link of a lesson, around its time only (BE-09)
@@ -307,6 +323,7 @@ router.post("/:id/arabic/questions/:code/answer", validate(arabicQuestionSchema)
 router.get("/:id/summaries", listChildSummaries);
 
 router.get("/:id/insights/weekly", getWeeklyInsight);
+router.get("/:id/insights/weekly/overview", getWeekOverview);
 router.get("/:id/insights/weekly/history", listWeeklyInsightHistory);
 // The placement test: an Arabic part, then a Quran part. The API gives one item at a time (BE-05)
 router.get("/:id/placement", getPlacements);

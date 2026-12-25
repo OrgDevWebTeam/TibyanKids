@@ -129,6 +129,9 @@ export const noteDecisionSchema = z
   })
   .strict();
 
+/** The teacher says a child knows a surah by heart, or takes it back. */
+export const memorizedSurahSchema = z.object({ memorized: z.boolean() }).strict();
+
 export const assignLevelSchema = z.object({ level: z.enum(LEVELS) }).strict();
 
 export const levelUpConfirmationSchema = z

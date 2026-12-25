@@ -157,16 +157,16 @@ describe("group sessions (FE-08)", () => {
     assert.equal((await enroll(session, waiting)).status, 201);
   });
 
-  it("a seat can be given back until 24 hours before, and the teacher is told", async () => {
+  it("a seat can be given back until 15 minutes before, and the teacher is told", async () => {
     const session = await made();
     await enroll(session, families[0]);
-    await moveTo(session, new Date(Date.now() + DAY - MINUTE));
+    await moveTo(session, new Date(Date.now() + 14 * MINUTE));
     const late = await leave(session, families[0]);
     assert.deepEqual([late.status, late.json.error], [409, "too_late"]);
     assert.ok(late.json.cancelBefore);
     assert.equal(await Notification.countDocuments({ userId: teacher.id }), 0);
 
-    await moveTo(session, new Date(Date.now() + DAY + MINUTE));
+    await moveTo(session, new Date(Date.now() + 16 * MINUTE));
     assert.equal((await leave(session, families[0])).status, 200);
     const [notice] = await Notification.find({ userId: teacher.id }).lean();
     assert.equal(notice.type, "lesson_cancelled");
@@ -334,6 +334,15 @@ describe("group sessions (FE-08)", () => {
     await moveTo(session, new Date(Date.now() - 46 * MINUTE));
     assert.equal((await room(families[0])).status, 404);
     assert.equal((await teach(`${session.id}/room`, "POST")).status, 409);
+  });
+
+  it("the teacher cannot cancel in the last 15 minutes", async () => {
+    const session = await made();
+    await moveTo(session, new Date(Date.now() + 14 * MINUTE));
+    const late = await teach(`${session.id}/cancel`, "PATCH");
+    assert.deepEqual([late.status, late.json.error], [409, "too_late"]);
+    await moveTo(session, new Date(Date.now() + 16 * MINUTE));
+    assert.equal((await teach(`${session.id}/cancel`, "PATCH")).status, 200);
   });
 
   it("tells every parent when the teacher cancels", async () => {

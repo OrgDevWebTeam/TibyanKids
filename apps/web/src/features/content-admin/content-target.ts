@@ -7,7 +7,7 @@ export type Target = { page: string; id: string };
 
 const inAddContent = (row: ContentRow) => {
   const kind = kindOf(row);
-  return kind === "task" || kind === "faith" || kind === "manners"
+  return kind === "task" || kind === "family" || kind === "faith" || kind === "manners"
     ? { page: "content/new", id: row.id }
     : null;
 };

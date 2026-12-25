@@ -88,8 +88,8 @@ async function openEditor(page: Page, status = "draft") {
     if (url.pathname === "/api/v1/content/quran-plans") {
       return route.fulfill({ json: { status: "success", plans: [] } });
     }
-    if (url.pathname === "/api/v1/content/arabic-plans") {
-      return route.fulfill({ json: { status: "success", plans: [] } });
+    if (url.pathname === "/api/v1/content/arabic-levels") {
+      return route.fulfill({ json: { status: "success", levels: [] } });
     }
     if (url.pathname === "/api/v1/content" && url.searchParams.has("statuses")) {
       return route.fulfill({ json: { status: "success", items: [], total: 0, pages: 0 } });
@@ -183,7 +183,7 @@ test("saves the challenge, the outcomes and a second task", async ({ page }) => 
       challenge: { question: "What would you do with the lantern?" },
       arabic: { challengeQuestion: "[ar] What would you do with the lantern?" },
       outcomes: ["Explain why we return things that aren't ours", "Choose the honest action"],
-      level: "beginner",
+      levels: ["beginner"],
     },
   });
   expect(calls.find((call) => call.method === "POST")?.body).toMatchObject({

@@ -23,6 +23,7 @@ export const AUDIT_ACTIONS = [
   "child.quran_level_confirmed",
   "child.arabic_level_confirmed",
   "child.level_assigned",
+  "child.surah_memorized",
   "quran_plan.saved",
   "quran_plan.cleared",
   "arabic_plan.saved",

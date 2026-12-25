@@ -3,6 +3,7 @@
 // are in src/learner/childLevel.js.
 import Content from "../Models/Content.js";
 import Progress from "../Models/Progress.js";
+import { atLevel, forAge } from "../tasks/contentLinking.js";
 import { arrange, orderOf } from "./planetOrder.js";
 import { characterMaterial, faithMaterial } from "../validations/contentMaterialValidation.js";
 
@@ -37,8 +38,7 @@ export const codeFor = (lesson, q) => lesson._id + "_" + q.code;
 export const published = (child, level) => ({
   status: "published",
   hidden: { $ne: true },
-  ageBand: child.ageBand,
-  ...(level ? { level } : {}),
+  $and: [forAge(child.ageBand), ...(level ? [atLevel(level)] : [])],
 });
 
 // The Story planet opens only these. Counting the others would keep its ring from closing.

@@ -24,6 +24,8 @@ import {
   settleLinkedTasks,
 } from "../../src/tasks/scheduledTasks.js";
 
+import { taskDays } from "../../src/tasks/taskDays.js";
+
 const newId = () => new mongoose.Types.ObjectId();
 const ZONE = "UTC";
 
@@ -504,7 +506,7 @@ describe("planned tasks", () => {
     assert.equal(refused.status, 400);
   });
 
-  it("keeps a family task on no planet, and gives it like any other", async () => {
+  it("keeps a family task on no planet", async () => {
     const send = (method, path, body) =>
       api(`/content${path}`, { method, token: author.token, body });
     const base = { ageBand: "9-11", language: "en", title: "Brush your teeth" };
@@ -529,11 +531,66 @@ describe("planned tasks", () => {
     const story = await send("POST", "", { ...base, type: "story", domain: "future_skills" });
     const refused = await send("PATCH", `/${story.json.content._id}`, { domain: null });
     assert.equal(refused.status, 400);
+  });
 
+  it("suggests a family task to the parent for its day, and leaves the child out of it", async () => {
+    const done = (id, token = owner.token) =>
+      api(`/children/${child._id}/tasks/${id}/done`, { method: "POST", token });
+    await make({ domain: undefined, pillars: [], taskDates: [today()] });
+    const list = await tasks();
+    const [task] = list.tasks;
+    assert.equal(task.forParent, true);
+    assert.equal(task.task.domain, null);
+    assert.equal(task.task.text.en, "Make your bed before breakfast.");
+    assert.equal(task.story, null);
+    // Until the family's day ends
+    assert.equal(dayOf(new Date(new Date(task.expiresAt).getTime() - 1), ZONE), today());
+    assert.equal(new Date(task.expiresAt).toISOString(), `${addDays(today(), 1)}T00:00:00.000Z`);
+    // Not the child's: no meal to earn, and nothing to observe
+    assert.deepEqual(list.meals, { eaten: 0, total: 0 });
+    assert.equal((await observe(task.id)).status, 409);
+
+    const stranger = await registerParent();
+    assert.equal((await done(task.id, stranger.token)).status, 404);
+    const first = await done(task.id);
+    assert.equal(first.status, 200, JSON.stringify(first.json));
+    assert.equal(first.json.duplicate, false);
+    assert.equal((await done(task.id)).json.duplicate, true);
+    const [after] = (await tasks()).tasks;
+    assert.equal(after.status, "completed");
+    assert.equal(after.childDoneAt, null);
+    assert.equal(await RewardEvent.countDocuments({ source: "family_task" }), 0);
+
+    // A task of the child's is still observed, never marked done
+    await make({ taskDates: [today()] });
+    const own = (await tasks()).tasks.find((item) => !item.forParent);
+    assert.equal((await done(own.id)).status, 409);
+  });
+
+  it("does not take a suggestion that is over", async () => {
     await make({ domain: undefined, pillars: [], taskDates: [today()] });
     const [task] = (await tasks()).tasks;
-    assert.equal(task.task.domain ?? null, null);
-    assert.equal((await observe(task.id)).status, 201);
+    await TaskAssignment.collection.updateOne(
+      { _id: new mongoose.Types.ObjectId(task.id) },
+      { $set: { expiresAt: new Date(Date.now() - 1000) } },
+    );
+    const late = await api(`/children/${child._id}/tasks/${task.id}/done`, {
+      method: "POST",
+      token: owner.token,
+    });
+    assert.equal(late.status, 409);
+  });
+
+  it("keeps the streak when a day had only a suggestion for the parent", async () => {
+    const yesterday = addDays(today(), -1);
+    await Child.collection.updateOne(
+      { _id: child._id },
+      { $set: { createdAt: new Date(`${addDays(today(), -5)}T08:00:00Z`) } },
+    );
+    const early = new Date(`${addDays(today(), -4)}T08:00:00Z`);
+    await make({ domain: undefined, pillars: [], taskDates: [yesterday], publishedAt: early });
+    const { missed } = await taskDays(await Child.findById(child._id), { zone: ZONE });
+    assert.deepEqual([...missed], []);
   });
 
   it("gives the day's tasks in the order the content admin arranged", async () => {

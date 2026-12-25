@@ -1,7 +1,13 @@
 // Everything that stops a piece of content from going to review, or from being published. Pure
 // functions with no database: a new rule is one more entry in RULES.
 import { alwaysNeedsReview } from "./reviewRules.js";
-import { isPlanetLesson, PLANET_RULES } from "./planetLessons.js";
+import {
+  hasOutcomes,
+  isPlanetLesson,
+  isPlanetStory,
+  PLANET_RULES,
+  storyVideoMissing,
+} from "./planetLessons.js";
 import { isScheduled } from "../tasks/missionSchedule.js";
 
 const needsApproval = (content) =>
@@ -17,9 +23,13 @@ const RULES = [
     message: "Add at least one competency",
     stops: ["submit", "publish"],
     // A mission's competencies are its pillars (Ola's Add content: Arabic, Quran, Faith, Manners)
-    // and so are a planet lesson's (its planet)
+    // and so are a planet lesson's (its planet) and a story's (the Story planet, or its outcomes')
     found: (content) =>
-      content.type !== "task" && !isPlanetLesson(content) && !content.competencies?.length,
+      content.type !== "task" &&
+      !isPlanetLesson(content) &&
+      !isPlanetStory(content) &&
+      !hasOutcomes(content) &&
+      !content.competencies?.length,
   },
   // A mission is read aloud in both languages, on its days or as a starter (Add content)
   ...[
@@ -62,12 +72,8 @@ const RULES = [
     code: "video_missing",
     field: "material",
     message: "Add the story's video",
-    stops: ["publish"],
-    found: (content) =>
-      content.type === "story" &&
-      content.domain === "future_skills" &&
-      content.material?.format !== "video" &&
-      content.video?.status !== "ready",
+    stops: ["submit", "publish"],
+    found: storyVideoMissing,
   },
   {
     code: "approval_missing",

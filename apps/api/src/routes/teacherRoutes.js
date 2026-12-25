@@ -2,7 +2,12 @@ import { Router } from "express";
 import authenticate from "../middlewares/authenticate.js";
 import authorize from "../middlewares/authorize.js";
 import validate from "../middlewares/validate.js";
-import { apiLimiter, messageLimiter, uploadLimiter } from "../middlewares/rateLimiter.js";
+import {
+  apiLimiter,
+  messageLimiter,
+  uploadLimiter,
+  voiceLimiter,
+} from "../middlewares/rateLimiter.js";
 import audioUpload from "../middlewares/audioUpload.js";
 import photoUpload from "../middlewares/photoUpload.js";
 import { reportQuranAyah } from "../controllers/quranReportController.js";
@@ -13,6 +18,7 @@ import {
   availabilitySchema,
   noteDecisionSchema,
   assignLevelSchema,
+  memorizedSurahSchema,
   levelUpConfirmationSchema,
   teacherProfileSchema,
   teacherSettingsSchema,
@@ -28,6 +34,7 @@ import {
   getMyNote,
   decideNote,
   noteRecordingLink,
+  playNoteVoice,
 } from "../controllers/teacherNoteController.js";
 import {
   getAvailability,
@@ -62,10 +69,12 @@ import { deleteMyPhoto, getMyPhoto, saveMyPhoto } from "../controllers/teacherPh
 import { cancelMyBooking, cancelMyLesson } from "../controllers/lessonCancelController.js";
 import { saveLessonTopic } from "../controllers/lessonTopicController.js";
 import {
+  deleteLessonNote,
   readNoteReply,
   saveGroupNote,
   saveLessonNote,
 } from "../controllers/sessionNoteController.js";
+import { submitGroup, submitLesson } from "../controllers/sessionSubmitController.js";
 import { teacherRoom } from "../controllers/lessonRoomController.js";
 import { acceptBooking, declineBooking } from "../controllers/bookingRequestController.js";
 import {
@@ -81,7 +90,11 @@ import {
 import videoUpload from "../middlewares/videoUpload.js";
 
 import { assignLevel, getLevelUp, confirmLevelUp } from "../controllers/levelUpController.js";
-import { listLessons, repeatLesson } from "../controllers/quranLessonController.js";
+import {
+  listMemorizedSurahs,
+  saveMemorizedSurah,
+} from "../controllers/memorizedSurahController.js";
+import { listLessons } from "../controllers/quranLessonController.js";
 import { getTeacherDashboard } from "../controllers/teacherDashboardController.js";
 
 import { openProgress } from "../teaching/progressAccess.js";
@@ -103,12 +116,18 @@ router.put("/availability", validate(availabilitySchema), setAvailability);
 router.get("/children", listMyChildren);
 router.get("/children/:childId", getMyChild);
 router.patch("/children/:childId/level", validate(assignLevelSchema), assignLevel);
+// The surahs the child knows by heart, marked by their Quran teacher only
+router.get("/children/:childId/memorized-surahs", listMemorizedSurahs);
+router.put(
+  "/children/:childId/memorized-surahs/:surah",
+  validate(memorizedSurahSchema),
+  saveMemorizedSurah,
+);
 // Quran level-up eligibility and teacher confirmation (BE-16)
 router.post("/children/:childId/access", validate(progressAccessSchema), openProgress);
 router.get("/children/:childId/level-up", getLevelUp);
-// The child's Quran lessons, and "Repeat lesson": a finished lesson again only when the teacher asks
+// The child's last Quran lessons
 router.get("/children/:childId/quran-lessons", listLessons);
-router.post("/children/:childId/quran-lessons/repeat", repeatLesson);
 
 router.post(
   "/children/:childId/level-up/confirm",
@@ -129,8 +148,9 @@ router.put(
   validate(lessonTopicSchema),
   saveLessonTopic,
 );
-// What the teacher tells the parent about a lesson that is over
+// What the teacher tells the parent about a lesson that is over: a draft until it is submitted
 router.put("/bookings/:bookingId/lessons/:date/note", validate(sessionNoteSchema), saveLessonNote);
+router.delete("/bookings/:bookingId/lessons/:date/note", deleteLessonNote);
 // The video of a lesson that is over (multipart, the file in "video"), which only the parent can
 // watch. Checked before the upload is read.
 router.put(
@@ -141,6 +161,8 @@ router.put(
   uploadLessonRecording,
 );
 router.delete("/bookings/:bookingId/lessons/:date/recording", deleteLessonRecording);
+// The note and the video go to the parent, and cannot be changed after that
+router.post("/bookings/:bookingId/lessons/:date/submit", submitLesson);
 // The teacher opened the parent's reply to a note, so it is no longer new on any device
 router.patch("/session-notes/:noteId/read", readNoteReply);
 // The teacher cancels a weekly lesson for good, or only the lesson of one date; the parent is told
@@ -184,6 +206,7 @@ router.put(
   uploadGroupRecording,
 );
 router.delete("/group-sessions/:sessionId/recording", deleteGroupRecording);
+router.post("/group-sessions/:sessionId/submit", submitGroup);
 // The teacher's past lessons, worked out from their weekly bookings (FE-08)
 router.get("/lessons/past", listPastLessons);
 // The teacher's own profile, as parents see it before booking (FE-08)
@@ -199,7 +222,15 @@ router.patch("/settings", validate(teacherSettingsSchema), saveMySettings);
 // Notes of the children's Quran sessions: read, decide, close (BE-10)
 router.get("/notes", listMyNotes);
 router.get("/notes/:noteId", getMyNote);
-router.post("/notes/:noteId/decision", validate(noteDecisionSchema), decideNote);
+// JSON, or multipart with the teacher's voice for the parent in "audio"
+router.post(
+  "/notes/:noteId/decision",
+  voiceLimiter,
+  audioUpload,
+  validate(noteDecisionSchema),
+  decideNote,
+);
+router.get("/notes/:noteId/voice", playNoteVoice);
 // A short-lived link to the note's recording, when TEACHER_RECORDING_ACCESS is on (FR-QUR-006)
 router.post("/notes/:noteId/recording-link", noteRecordingLink);
 // The Quran content of an ayah is wrong (Flag content on the recitation review)

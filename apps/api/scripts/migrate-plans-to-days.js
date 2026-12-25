@@ -1,6 +1,6 @@
 // One-off database migration for plans made of days (2026-12-23): a Quran plan's surah, range and
 // ayat per lesson, and an Arabic plan's list of items, become the same lessons as a list of days
-// (src/quran/quranPlan.js, src/arabic/arabicPlan.js). So a child in the middle of a plan keeps their
+// (src/quran/quranPlan.js, src/arabic/arabicOrder.js). So a child in the middle of a plan keeps their
 // place. Back up the database, then run from apps/api:
 //   node --env-file=.env scripts/migrate-plans-to-days.js
 // It is safe to run again: a plan that has days is left as it is.
@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import dns from "node:dns";
 import mongoose from "mongoose";
 import { PER_DAY } from "../src/arabic/arabicDay.js";
-import { PLAN_STAGES, cutIntoDays } from "../src/arabic/arabicPlan.js";
+import { LEVEL_STAGES, cutIntoDays } from "../src/arabic/arabicOrder.js";
 import { DEFAULT_AYAT_PER_LESSON, daysOf } from "../src/quran/quranLessons.js";
 import { AYAT } from "../src/quran/referenceAyat.js";
 
@@ -36,7 +36,7 @@ export async function migratePlansToDays(db) {
 
   const arabic = db.collection("arabicplans");
   for await (const plan of arabic.find(old)) {
-    const days = cutIntoDays(plan.items ?? [], PER_DAY[PLAN_STAGES[plan.level]]);
+    const days = cutIntoDays(plan.items ?? [], PER_DAY[LEVEL_STAGES[plan.level]]);
     await arabic.updateOne({ _id: plan._id }, { $set: { days }, $unset: { items: "" } });
     result.arabic += 1;
   }

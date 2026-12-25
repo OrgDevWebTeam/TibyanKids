@@ -23,6 +23,20 @@ Files: `src/Models/EvidenceEvent.js`, `src/Models/GrowthState.js`, `src/growth/g
 - **Never blocks the child.** If the Growth Map fails, the progress or assessment is still saved and the failure is logged with ids only.
 - **A parent's observation** (FR-FAM-002, FR-FAM-004). When a parent records an observation of a family task, each active competency of that task gets one piece of evidence (source `observation`, weight 0.3, the lightest). `independent` is `met`, `reminder` is `partly_met`, and `not_observed` gives **no evidence**. See `family-loop.md`.
 
+## Practice on the planets
+
+Most planet work has no competency on its content, so it gives no `EvidenceEvent`. `src/growth/planetPractice.js` reads it from its own records when the Growth Map is asked for, in the same shape and with the same rules. Nothing extra is saved, and earlier work counts.
+
+| Record                 | Domain             | Result                                                                                                                      |
+| ---------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `ArabicAttempt`        | Arabic             | Right is `met`, wrong `not_met`, a letter seen `partly_met`. The teacher's decision wins. An unclear reading counts nothing |
+| `FaithAttempt`         | Faith or Character | Right is `met`, wrong `not_met`                                                                                             |
+| `Progress` completed   | The content's      | As a completed activity. Not counted when the lesson's answers are                                                          |
+| `Assessment` completed | Its own            | As a completed assessment                                                                                                   |
+| `ParentObservation`    | The task's         | As an observation                                                                                                           |
+
+A record that is already an `EvidenceEvent` is not counted again. In a domain the practice weighs by its evidence like one more competency, but is not counted as one. Quran is left out: it has its own progress page.
+
 ## How the growth state is derived
 
 All numbers are in `GROWTH_RULES` in `src/growth/growthRules.js`. The CRS gives no numbers, so these are the project's chosen starting rules. Changing them means changing that one object and its tests.
@@ -44,7 +58,7 @@ A competency or domain with no evidence is `not_assessed` and has no level, no c
 
 ## The endpoint
 
-`GET /api/v1/children/:id/growth` (API-004), for the child's parent only. It lists all five domains, each with its status, level, confidence, competencies, next goal and totals, plus the five newest pieces of evidence. Another family's child gives 404 and is logged. It shows no family id.
+`GET /api/v1/children/:id/growth` (API-004), for the child's parent only. Its history runs from the day the child was added to today (`docs/contracts/child-dashboard.md`). It lists all five domains, each with its status, level, confidence, competencies, next goal and totals, plus the five newest pieces of evidence. Another family's child gives 404 and is logged. It shows no family id.
 
 ## Other rules the models enforce
 

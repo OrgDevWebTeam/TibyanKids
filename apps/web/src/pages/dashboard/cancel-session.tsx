@@ -28,7 +28,7 @@ type Props = {
 /**
  * Cancel this session? (Figma "Parent Dashboard", 14 · Sessions: Cancel session pop-up and Cancel
  * session failed): 560px, radius/2xl, 24px padding, 20px between its parts; the summary on
- * bg/sunken (Teacher, Subject, For, When), the 24-hour note, then Cancel session (danger) and Keep session
+ * bg/sunken (Teacher, Subject, For, When), the note with the 15-minute rule, then Cancel session (danger) and Keep session
  * (ghost). When cancelling fails, the error alert and Try again and Close.
  */
 export function CancelSession({ details, onCancel, onClose }: Props) {

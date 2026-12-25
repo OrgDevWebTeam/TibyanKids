@@ -9,14 +9,14 @@ import {
 } from "@/features/dashboard/dashboard-icons";
 import { DOMAIN, domainColours, GROWTH_CARDS, growthChip } from "@/features/growth/growth-cards";
 import {
-  EVIDENCE_SOURCES,
   GROWTH_PERIODS,
   type GrowthMap,
   type GrowthPeriod,
+  type GrowthStep,
   type GrowthWeek,
   getGrowth,
 } from "@/features/growth/growth-api";
-import { TOP_LEVEL, lastLevelled, lineRuns, weeklyLevels } from "@/features/growth/growth-history";
+import { chartTop, markedPoints, minutesOf } from "@/features/growth/growth-history";
 import { DateField, type DayRange, DateRangePicker } from "./date-range-picker";
 import { formatDay } from "@/features/notifications/weekly-insights";
 import { formatDate, formatNumber, plural } from "@/i18n/format";
@@ -25,21 +25,16 @@ import { weekNumber } from "@/i18n/weeks";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 import { useSelectedChild } from "./dashboard-context";
-import { PlanetProgressList, usePlanetSteps } from "./planet-progress-list";
 
-// Child Growth (FE-10, Figma "Parent Dashboard", section 3): one card per growth domain (Character,
-// Arabic, Future Skills, Faith), from the Growth Map (GET /children/:id/growth). The names are the
-// CRS's (FR-GRW-001), not the design's "Manners" and "Stories" (Osama, 15/12). With the map's
-// history (BE-18: the last 8 completed weeks), the "Growth history" chart draws one line per
-// domain and each card gets its weekly bars; a week without evidence is a gap or a stub, never a
-// low level (FR-GRW-001). Quran has its own tab in the design (Quran progress).
-// Week, Month and Year (#174) ask the API for that period: the last 8 completed weeks, or one
-// point a month for the last 6 or 12 completed months. Only the history changes: the cards' chips
-// and goals are today's map. "From" and "To" show the span with the design's "Day one" and "Today",
-// and open its date picker ("Picking dates"): the days picked go to the API as from and to, in
-// points of the chosen period. "One report from day one to today" sits above them, as drawn
-// (Osama, 14/12). The green line under the chart is the API's narrative. The last card is the child's
-// progress on the learning planets (Osama, 24/12; not in the design).
+// Child Growth (FE-10, Figma "Parent Dashboard", section 3), as drawn: one card for Manners, Arabic,
+// Stories (the API's Future Skills) and Faith, from the Growth Map (GET /children/:id/growth). The
+// "Growth history" chart and each card's bars are the time the child was on that planet, in minutes a
+// day, from the day they were added to today. The chip is the level the learning shows. Quran has its
+// own tab in the design (Quran progress).
+// Week, Month and Year (#174) ask the API for that period: a point a week or a month since the child
+// was added (Year: the last 12 months), in days while there are few of them. "From" and "To" show the
+// span with the design's "Day one" and "Today", and open its date picker ("Picking dates"): the days
+// picked go to the API as from and to. The green line under the chart is the API's narrative.
 
 const SHADOW = "shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
 const CARD = `flex flex-col gap-4 rounded-card border border-[#eeebf7] bg-surface p-6 in-data-[theme=dark]:border-line ${SHADOW}`;
@@ -67,7 +62,7 @@ function ChildGrowth({ childId }: { childId: string }) {
   const child = useSelectedChild();
   const [growth, setGrowth] = useState<ApiResult<GrowthMap>>();
   const [period, setPeriod] = useState<GrowthPeriod>("week");
-  // Days picked in From and To; until then the API's last completed weeks or months.
+  // Days picked in From and To; until then from the day the child was added to today.
   const [range, setRange] = useState<DayRange>();
   const [busy, setBusy] = useState(false);
   // Only the latest request may land: a quick Week → Month → Year ends on Year.
@@ -132,7 +127,8 @@ function ChildGrowth({ childId }: { childId: string }) {
           {history.length > 0 && (
             <GrowthHistory
               history={history}
-              period={growth.data.period}
+              step={growth.data.step}
+              createdOn={growth.data.createdOn}
               narrative={growth.data.narrative?.[locale] ?? null}
               busy={busy}
               picked={range !== undefined}
@@ -142,7 +138,7 @@ function ChildGrowth({ childId }: { childId: string }) {
               }}
             />
           )}
-          <ul className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
+          <ul className="grid items-start gap-6 sm:grid-cols-2 xl:grid-cols-4">
             {GROWTH_CARDS.map((name) => {
               const domain = growth.data.domains.find((item) => item.domain === name);
               const chip = growthChip(domain);
@@ -162,52 +158,24 @@ function ChildGrowth({ childId }: { childId: string }) {
                       {t.chips[chip]}
                     </span>
                   </div>
-                  {history.length > 0 && <WeeklyBars levels={weeklyLevels(history, name)} />}
-                  {/* The design's lines, once the API sends them; until then the goal and total. */}
+                  {history.length > 0 && <PlanetBars minutes={minutesOf(history, name)} />}
                   <p className="text-sm leading-[22px] font-medium text-ink">
-                    {domain?.summary
-                      ? domain.summary[locale]
-                      : domain?.nextGoal
-                        ? t.nextGoal.replace("{goal}", domain.nextGoal.name[locale])
-                        : t.noGoal}
+                    {domain?.summary?.[locale] ?? t.noGoal}
                   </p>
-                  <p className="text-sm leading-5 font-medium text-ink-muted">
-                    {domain?.evidenceBySource
-                      ? EVIDENCE_SOURCES.flatMap((source) => {
-                          const count = domain.evidenceBySource?.[source];
-                          return count ? [plural(locale, count, t.sources[source])] : [];
-                        }).join(" · ")
-                      : domain?.evidenceCount
-                        ? plural(locale, domain.evidenceCount, t.evidence)
-                        : // Intl's English rules never pick "zero", so none is said in words here.
-                          t.evidence.zero}
-                  </p>
+                  {domain && domain.counts.length > 0 && (
+                    <p className="text-sm leading-5 font-medium text-ink-muted">
+                      {domain.counts
+                        .map(({ name, count }) => plural(locale, count, t.counts[name]))
+                        .join(" · ")}
+                    </p>
+                  )}
                 </li>
               );
             })}
           </ul>
         </>
       )}
-      <PlanetsCard childId={childId} />
     </>
-  );
-}
-
-/** The child's progress on the learning planets, as on the dashboard. */
-function PlanetsCard({ childId }: { childId: string }) {
-  const { dict } = useI18n();
-  const t = dict.dashboard.planetProgress;
-  const steps = usePlanetSteps(childId);
-  return (
-    <section aria-labelledby="planets-progress" className={CARD}>
-      <div className="flex flex-col gap-1">
-        <h3 id="planets-progress" className="text-lg leading-6 font-bold text-ink">
-          {t.title}
-        </h3>
-        <p className="text-sm leading-5 font-medium text-ink-muted">{t.hint}</p>
-      </div>
-      <PlanetProgressList steps={steps} />
-    </section>
   );
 }
 
@@ -255,14 +223,16 @@ function TimeSpan({
 
 function GrowthHistory({
   history,
-  period,
+  step,
+  createdOn,
   narrative,
   busy,
   picked,
   onPick,
 }: {
   history: GrowthWeek[];
-  period: GrowthPeriod;
+  step: GrowthStep;
+  createdOn: string | null;
   narrative: string | null;
   busy: boolean;
   /** Whether From and To hold days the parent picked (no "Day one" and "Today" then). */
@@ -274,8 +244,10 @@ function GrowthHistory({
   const h = t.history;
   const first = history[0];
   const last = history.at(-1);
-  // Week has a point a week; Month and Year a point a month.
-  const monthly = period !== "week";
+  const range = { day: dict.datePicker.days, week: h.range, month: h.rangeMonths }[step];
+  const caption = { day: h.table.captionDay, week: h.table.caption, month: h.table.captionMonth }[
+    step
+  ];
   // The field the picker opened from: it hangs under that one on desktop.
   const [picking, setPicking] = useState<"start" | "end">();
   const fields = useRef<HTMLDivElement>(null);
@@ -291,19 +263,25 @@ function GrowthHistory({
         )
       : formatDate(locale, new Date(`${day}T00:00:00Z`), { timeZone: "UTC", ...options });
   const weekName = (week: GrowthWeek) =>
-    monthly
-      ? month(week.from, { month: locale === "en" ? "short" : "long" })
-      : h.week.replace("{week}", formatNumber(locale, weekNumber(week.from)));
+    step === "day"
+      ? month(week.from, { day: "numeric", month: locale === "en" ? "short" : "long" })
+      : step === "month"
+        ? month(week.from, { month: locale === "en" ? "short" : "long" })
+        : h.week.replace("{week}", formatNumber(locale, weekNumber(week.from)));
   const rowName = (week: GrowthWeek) =>
-    monthly
-      ? month(week.from, { month: "long", year: "numeric" })
-      : h.table.weekRow
-          .replace("{week}", weekName(week))
-          .replace("{day}", formatDay(locale, week.from));
-  const levels = GROWTH_CARDS.map((name) => ({ name, levels: weeklyLevels(history, name) }));
+    step === "day"
+      ? formatDay(locale, week.from)
+      : step === "month"
+        ? month(week.from, { month: "long", year: "numeric" })
+        : h.table.weekRow
+            .replace("{week}", weekName(week))
+            .replace("{day}", formatDay(locale, week.from));
+  const lines = GROWTH_CARDS.map((name) => ({ name, minutes: minutesOf(history, name) }));
+  const top = chartTop(lines.flatMap(({ minutes }) => minutes));
   // Where week i sits along the chart, from 0 to 1, oldest on the reading side.
   const along = (index: number) => (history.length > 1 ? index / (history.length - 1) : 0);
-  const height = (level: number) => ((TOP_LEVEL - level) / TOP_LEVEL) * PLOT_HEIGHT;
+  const height = (minutes: number) => ((top - minutes) / top) * PLOT_HEIGHT;
+  const marked = markedPoints(history.length).flatMap((index) => history[index] ?? []);
   if (!first || !last) return null;
 
   return (
@@ -341,7 +319,8 @@ function GrowthHistory({
               id="growth-from"
               label={h.from}
               value={
-                picked
+                // Year can start after the day the child was added
+                picked || (createdOn !== null && first.from !== createdOn)
                   ? formatDay(locale, first.from)
                   : h.fromValue.replace("{day}", formatDay(locale, first.from))
               }
@@ -367,8 +346,9 @@ function GrowthHistory({
           <DateRangePicker
             label={dict.datePicker.pick}
             value={{ from: first.from, to: last.to < today ? last.to : today }}
-            // The API takes a range of up to 366 days, ending today at the latest.
-            min="2020-01-01"
+            // Nothing before the child was added. The API takes a range of up to 366 days, ending
+            // today at the latest.
+            min={createdOn ?? "2020-01-01"}
             max={today}
             maxDays={366}
             align={picking}
@@ -382,7 +362,7 @@ function GrowthHistory({
         )}
       </div>
       <p className="text-sm leading-5 font-medium text-ink-muted">
-        {plural(locale, history.length, monthly ? h.rangeMonths : h.range)
+        {plural(locale, history.length, range)
           .replace("{from}", formatDay(locale, first.from))
           .replace("{to}", formatDay(locale, last.to))}
       </p>
@@ -407,51 +387,42 @@ function GrowthHistory({
                 vectorEffect="non-scaling-stroke"
               />
             ))}
-            {levels.map(({ name, levels: weeks }) =>
-              lineRuns(weeks)
-                .filter((run) => run.length > 1)
-                .map((run) => (
-                  <polyline
-                    key={`${name}-${run[0]}`}
-                    data-domain={name}
-                    points={run
-                      .map((index) => `${along(index) * CHART_WIDTH},${height(weeks[index] ?? 0)}`)
-                      .join(" ")}
-                    className={`stroke-[var(--growth-fill)] ${DOMAIN}`}
-                    style={domainColours(name)}
-                    fill="none"
-                    strokeWidth={3}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                )),
-            )}
-          </svg>
-          {/* A dot where each line ends, and for a week standing alone between gaps. */}
-          {levels.flatMap(({ name, levels: weeks }) => {
-            const end = lastLevelled(weeks);
-            const alone = lineRuns(weeks).flatMap((run) => (run.length === 1 ? run : []));
-            const dots = [...new Set([...alone, ...(end >= 0 ? [end] : [])])];
-            return dots.map((index) => (
-              <span
-                key={`${name}-dot-${index}`}
-                className={`absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--growth-fill)] rtl:translate-x-1/2 ${DOMAIN}`}
-                style={{
-                  ...domainColours(name),
-                  insetInlineStart: `${along(index) * 100}%`,
-                  top: `${(height(weeks[index] ?? 0) / PLOT_HEIGHT) * 100}%`,
-                }}
+            {lines.map(({ name, minutes }) => (
+              <polyline
+                key={name}
+                data-domain={name}
+                points={minutes
+                  .map((value, index) => `${along(index) * CHART_WIDTH},${height(value)}`)
+                  .join(" ")}
+                className={`stroke-[var(--growth-fill)] ${DOMAIN}`}
+                style={domainColours(name)}
+                fill="none"
+                strokeWidth={3}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                vectorEffect="non-scaling-stroke"
               />
-            ));
-          })}
+            ))}
+          </svg>
+          {/* A dot where each line ends */}
+          {lines.map(({ name, minutes }) => (
+            <span
+              key={name}
+              className={`absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--growth-fill)] rtl:translate-x-1/2 ${DOMAIN}`}
+              style={{
+                ...domainColours(name),
+                insetInlineStart: `${along(history.length - 1) * 100}%`,
+                top: `${(height(minutes.at(-1) ?? 0) / PLOT_HEIGHT) * 100}%`,
+              }}
+            />
+          ))}
         </div>
         <ol className="mt-2 flex justify-between">
-          {history.map((week, index) => (
+          {marked.map((week, index) => (
             <li
               key={week.from}
               className={`text-sm leading-5 font-medium text-ink-muted ${
-                history.length > 8 && index % 2 === 1 ? "max-sm:invisible" : ""
+                marked.length > 5 && index % 2 === 1 ? "max-sm:invisible" : ""
               }`}
             >
               {weekName(week)}
@@ -468,10 +439,10 @@ function GrowthHistory({
       )}
 
       <table className="sr-only">
-        <caption>{monthly ? h.table.captionMonth : h.table.caption}</caption>
+        <caption>{caption}</caption>
         <thead>
           <tr>
-            <th scope="col">{monthly ? h.table.month : h.table.week}</th>
+            <th scope="col">{h.table[step]}</th>
             {GROWTH_CARDS.map((name) => (
               <th key={name} scope="col">
                 {t.domains[name]}
@@ -483,18 +454,9 @@ function GrowthHistory({
           {history.map((week, index) => (
             <tr key={week.from}>
               <th scope="row">{rowName(week)}</th>
-              {levels.map(({ name, levels: weeks }) => {
-                const level = weeks[index] ?? null;
-                return (
-                  <td key={name}>
-                    {level === null
-                      ? t.chips.notAssessed
-                      : h.table.level
-                          .replace("{stage}", t.chips[growthChip({ status: "assessed", level })])
-                          .replace("{level}", formatNumber(locale, level))}
-                  </td>
-                );
-              })}
+              {lines.map(({ name, minutes }) => (
+                <td key={name}>{plural(locale, minutes[index] ?? 0, h.table.minutes)}</td>
+              ))}
             </tr>
           ))}
         </tbody>
@@ -503,24 +465,25 @@ function GrowthHistory({
   );
 }
 
-/** One bar a week, oldest first: its height is the week's level; a week without one is a stub. */
-function WeeklyBars({ levels }: { levels: (number | null)[] }) {
+/** One bar a point of the history, oldest first, 8 at most: its height is the time on the planet. */
+function PlanetBars({ minutes }: { minutes: number[] }) {
+  const most = Math.max(...minutes);
   return (
     <div aria-hidden="true" data-testid="weekly-bars" className="flex h-16 items-end gap-1">
-      {levels.map((level, index) => (
-        <span
-          key={index}
-          data-level={level ?? "none"}
-          className={
-            level === null
-              ? "h-1 flex-1 rounded-[4px] bg-[var(--growth-tint)] in-data-[theme=dark]:bg-line"
-              : "flex-1 rounded-[4px] bg-[var(--growth-fill)]"
-          }
-          style={
-            level === null ? undefined : { height: `${Math.max((level / TOP_LEVEL) * 100, 6)}%` }
-          }
-        />
-      ))}
+      {markedPoints(minutes.length)
+        .map((index) => minutes[index] ?? 0)
+        .map((value, index) => (
+          <span
+            key={index}
+            data-minutes={value}
+            className={
+              value === 0
+                ? "h-1 flex-1 rounded-[4px] bg-[var(--growth-tint)] in-data-[theme=dark]:bg-line"
+                : "flex-1 rounded-[4px] bg-[var(--growth-fill)]"
+            }
+            style={value === 0 ? undefined : { height: `${Math.max((value / most) * 100, 12)}%` }}
+          />
+        ))}
     </div>
   );
 }

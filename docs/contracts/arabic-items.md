@@ -8,22 +8,24 @@
 
 The content admin writes Arabic items of their own, added to the app's 68
 (`packages/contracts/data/arabic_items.json`: 28 letters, 20 words with their meaning questions,
-20 sentences), which cannot change. The rules of each level stay the same; the content admin
-chooses the items of each day in the Arabic plan ([arabic-plan.md](arabic-plan.md)). Content is
+20 sentences), which cannot change. The rules of each level stay the same; a ready item joins its
+level after the others ([arabic-order.md](arabic-order.md)). Content is
 reviewed before the content admin adds it: there is no review step in the app.
 
-| Kind             | `content`                                                        | Children get it                                   |
-| ---------------- | ---------------------------------------------------------------- | ------------------------------------------------- |
-| `word`           | `{ word, meaning: { ar, en }, question?: { choices, answer } }`  | once its voice is approved                        |
-| `sentence`       | `{ sentence, gap, wordCode, en }`                                | once its voice is approved and its word is theirs |
-| `letterQuestion` | `{ letterCode, prompt: { ar, en }, choices, answer, audioUrl? }` | at once, after its letter                         |
+| Kind             | `content`                                                        | Children get it                                       |
+| ---------------- | ---------------------------------------------------------------- | ----------------------------------------------------- |
+| `letter`         | `{ letter, name: { ar, en } }`                                   | once its name and its sound are uploaded              |
+| `word`           | `{ word, meaning: { ar, en }, question?: { choices, answer } }`  | once its voice is approved and its letters are theirs |
+| `sentence`       | `{ sentence, gap, wordCode, en }`                                | once its voice is approved and its word is theirs     |
+| `letterQuestion` | `{ letterCode, prompt: { ar, en }, choices, answer, audioUrl? }` | with its letter                                       |
 
 `choices` is 2 to 6 `{ id: "a", ar, en }`; `answer` is one of their ids. A word's `question` is
 its meaning question (code `M-` and the word's code after `W-`).
 
 The checks of the content file apply to the content with the item added:
 
-- a word is one Arabic word of the 28 letters and their vowel marks, at most 30 characters;
+- a letter is one Arabic letter (or two written as one, لا) that is not there yet, without vowel marks;
+- a word is one Arabic word of the 28 letters, the admin's letters and their vowel marks, at most 30 characters;
 - a sentence is 2 to 8 such words, one space apart, at most 80 characters, and its word `gap`
   (from 0) is its word `wordCode` (an app word or the admin's), with at most a tanween alif after it;
 - codes are different, and the answer is one of the choices.
@@ -74,16 +76,24 @@ All for `content_admin` and `platform_admin` (`staff`), under `/api/v1/content`.
 `{ "kind": "word", "content": { … } }`. `201` with `{ "status": "success", "item": <as above> }`; the
 API makes the code. Audited as `arabic_item.saved` (`meta.field`: the code).
 
+### `PUT` and `GET /arabic-items/:code/recordings/:kind`
+
+A letter's recordings (2026-12-25). `:kind` is `name` ("hamza") or `sound` (its sound). PUT takes one file,
+`audio`, in a multipart form: mp3, m4a or wav (else 415), at most 1 MB (else 413). It takes the place of the
+last one and answers with the item, whose `recordings` is `{ name: true, sound: false }`. GET plays it for
+the content admin. Children hear it at `GET /api/v1/arabic/letters/:code/:kind`, as the app's letters, once
+the letter is ready. They are kept in the database (`LetterRecording`), so they need no folder.
+
 ### `PUT /arabic-items/:code`
 
 `{ "content": { … } }`, the whole content. A new `word` or `sentence` text needs its voice again
-(`voice` becomes `null`). It is refused (`409`) once the item is in a plan or a child has read it:
-write a new item instead.
+(`voice` becomes `null`). A new letter needs its recordings again. It is refused
+(`409`) once a child has used it: write a new item instead.
 
 ### `DELETE /arabic-items/:code`
 
-Refused (`409`) while a plan has it, a child has used it, or (a word) a sentence fills its gap with
-it. Audited as `arabic_item.deleted`.
+Refused (`409`) while a child has used it, a sentence fills its gap with it (a word), or a word is written
+with it or a question is about it (a letter). Audited as `arabic_item.deleted`.
 
 | Status | When                                                                      |
 | ------ | ------------------------------------------------------------------------- |

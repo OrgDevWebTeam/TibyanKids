@@ -52,7 +52,7 @@ const LAST_WEEK = [
 ];
 
 /** The parent's API: one child (Layla) with consent, and her missions. Keeps the weeks asked. */
-async function mockParent(page: Page) {
+async function mockParent(page: Page, thisWeek = THIS_WEEK) {
   const weeks: (string | null)[] = [];
   await page.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url());
@@ -89,7 +89,7 @@ async function mockParent(page: Page) {
       const week = url.searchParams.get("week");
       if (route.request().resourceType() === "fetch") weeks.push(week);
       let tasks: unknown[] = [];
-      if (week === null) tasks = THIS_WEEK;
+      if (week === null) tasks = thisWeek;
       else if (week === "2026-11-16") tasks = LAST_WEEK;
       const weeklyValue = week === null ? WEEKLY_VALUE : null;
       return route.fulfill({
@@ -102,11 +102,11 @@ async function mockParent(page: Page) {
 }
 
 const TEXT = {
-  en: { start: "Start session", tab: "Family tasks" },
-  ar: { start: "ابدأ الجلسة", tab: "المهام العائلية" },
+  en: { start: "Start session", tab: "Tasks" },
+  ar: { start: "ابدأ الجلسة", tab: "المهام" },
 } as const;
 
-/** Signs the synthetic parent in, then opens Family tasks. */
+/** Signs the synthetic parent in, then opens Tasks. */
 async function openTasks(page: Page, locale: "en" | "ar" = "en") {
   await page.clock.setFixedTime(NOW);
   await page.goto(`/${locale}/dev/session`);
@@ -115,7 +115,7 @@ async function openTasks(page: Page, locale: "en" | "ar" = "en") {
   await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard\\?child=${LAYLA}$`), {
     timeout: 20000,
   });
-  await page.getByRole("link", { name: TEXT[locale].tab }).click();
+  await page.getByRole("link", { name: TEXT[locale].tab, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard/tasks\\?child=${LAYLA}$`), {
     timeout: 20000,
   });
@@ -160,7 +160,7 @@ test("shows this week's days, goes back a week at a time and stops at this week"
   // A week without missions.
   await previous.click();
   await expect(label).toHaveText("Week 46 · 9–15 Nov");
-  await expect(main.getByRole("heading", { name: "No family tasks this week" })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "No tasks this week" })).toBeVisible();
 
   // Back to this week, where Next stops.
   await next.click();
@@ -209,6 +209,38 @@ test("shows this week's value, today's progress and the latest pending day, the 
   await main.getByRole("button", { name: "Previous week" }).click();
   await expect(main.getByText("Help carry the shopping bags")).toBeVisible();
   await expect(main.getByRole("region", { name: /This week's value/ })).toHaveCount(0);
+});
+
+test("family tasks are apart from the child's tasks, and not counted with them", async ({
+  page,
+}) => {
+  const suggested = {
+    ...mission("f1", "Cook something together", "2026-11-25T06:00:00.000Z", false),
+    forParent: true,
+  };
+  await mockParent(page, [suggested, ...THIS_WEEK]);
+  await openTasks(page);
+
+  const main = page.getByRole("main");
+  const family = main.getByRole("region", { name: "Family tasks" });
+  await expect(family.getByText("Cook something together")).toBeVisible();
+  await expect(family.getByRole("button", { name: "Mark as done" })).toBeVisible();
+  const today = main.getByRole("region", { name: "Today's tasks" });
+  await expect(today.getByText("Cook something together")).toHaveCount(0);
+  await expect(main.getByText("1 of 2 tasks done today")).toBeVisible();
+  await expect(main.getByText("Wednesday: 1 of 2 done")).toBeAttached();
+});
+
+test("a day without a planned task says so under Today's tasks", async ({ page }) => {
+  await mockParent(
+    page,
+    THIS_WEEK.filter(({ assignedAt }) => assignedAt < "2026-11-25"),
+  );
+  await openTasks(page);
+
+  const today = page.getByRole("main").getByRole("region", { name: "Today's tasks" });
+  await expect(today.getByText(/No task is planned for today/)).toBeVisible();
+  await expect(page.getByText("Help set the table for dinner")).toBeVisible();
 });
 
 test("reads today's progress and the value in Arabic", async ({ page }) => {
@@ -266,4 +298,64 @@ test("says when a note can no longer be added", async ({ page }) => {
   await card.getByRole("button", { name: "Save note" }).click();
   await expect(card.getByText("A note can't be added to this task anymore.")).toBeVisible();
   await expect(card.getByRole("button", { name: "Save note" })).toHaveCount(0);
+});
+
+test("a suggestion for parents says what to do and is marked done", async ({ page }) => {
+  const suggestion = {
+    id: "s1",
+    status: "pending",
+    assignedAt: "2026-11-25T07:00:00.000Z",
+    completedAt: null,
+    today: true,
+    forParent: true,
+    task: {
+      title: "Talk about the lantern",
+      description: null,
+      domain: null,
+      arabicTitle: "تحدثا عن الفانوس",
+      text: { en: "Ask your child why Asia gave it back.", ar: "اسأل طفلك لماذا أعادته آسيا." },
+    },
+    observation: null,
+  };
+  // Yesterday's was for yesterday only
+  const over = {
+    ...suggestion,
+    id: "s0",
+    assignedAt: "2026-11-24T07:00:00.000Z",
+    today: false,
+    status: "expired",
+    task: { ...suggestion.task, title: "Yesterday's suggestion" },
+  };
+  // A story's task is the child's; under it is what the parents should know about the story
+  const ofStory = {
+    ...suggestion,
+    id: "s2",
+    forParent: false,
+    story: {
+      title: { en: "The lost lantern", ar: "الفانوس الضائع" },
+      notes: [{ en: "Asia gives back what is not hers.", ar: "آسيا تعيد ما ليس لها." }],
+    },
+    task: { ...suggestion.task, title: "Give one thing back" },
+  };
+  await mockParent(page, [suggestion, over, ofStory] as unknown as typeof THIS_WEEK);
+  const done: string[] = [];
+  await page.route("**/api/v1/children/*/tasks/*/done", (route) => {
+    done.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`);
+    return route.fulfill({ json: { status: "success", duplicate: false } });
+  });
+  await openTasks(page);
+
+  const card = page.getByRole("article", { name: "Talk about the lantern" });
+  await expect(card).toContainText("Family task");
+  await expect(card).toContainText("Ask your child why Asia gave it back.");
+  await expect(card.getByText("How did it go?")).toHaveCount(0);
+  await expect(page.getByText("Yesterday's suggestion")).toHaveCount(0);
+  const given = page.getByRole("article", { name: "Give one thing back" });
+  await expect(given).toContainText("The lost lantern");
+  await expect(given).toContainText("Asia gives back what is not hers.");
+  await expect(given).not.toContainText("Family task");
+
+  await card.getByRole("button", { name: "Mark as done" }).click();
+  await expect(card.getByText("Done", { exact: true })).toBeVisible();
+  expect(done).toEqual([`POST /api/v1/children/${LAYLA}/tasks/s1/done`]);
 });

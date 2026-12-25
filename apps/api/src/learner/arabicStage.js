@@ -3,7 +3,7 @@
 // test alone said.
 import { ARABIC_STAGES_IN_ORDER, arabicLevelFor } from "../arabic/arabicDay.js";
 import { finishedItems } from "../arabic/arabicLevelUp.js";
-import { stageCodes } from "../arabic/arabicPlan.js";
+import { stageCodes } from "../arabic/arabicOrder.js";
 import { settings } from "../config/platformSettings.js";
 import { dayOf, startOfDay } from "../summaries/days.js";
 import { ARABIC_STAGE, levelOf } from "./levelName.js";

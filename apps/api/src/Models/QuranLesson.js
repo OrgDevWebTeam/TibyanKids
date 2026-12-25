@@ -4,8 +4,8 @@ import { assertChildInFamily } from "../utils/assertChildInFamily.js";
 
 // A child's Quran lesson of the day (src/quran/quranLessons.js): a few ayat of one surah, recited
 // in sessions that carry its id. "open": today's, or one not finished yet. "done": its last ayah
-// was reached. "waiting": the teacher asked for a lesson again; it opens the next time the child
-// comes, even on the same day.
+// was reached. "waiting": the teacher asked for a lesson again, which they no longer can; one
+// already asked for opens the next time the child comes.
 const quranLessonSchema = new mongoose.Schema(
   {
     familyId: {

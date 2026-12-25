@@ -5,6 +5,7 @@ import GroupEnrollment from "../Models/GroupEnrollment.js";
 import GroupRecording from "../Models/GroupRecording.js";
 import SessionRecording from "../Models/SessionRecording.js";
 import TeacherMessage from "../Models/TeacherMessage.js";
+import TeacherNote from "../Models/TeacherNote.js";
 import { removeChildPhoto } from "../utils/childPhotos.js";
 import { removeNameClips } from "../utils/childNameClips.js";
 import { discardChildRecordings } from "../utils/recordingRemoval.js";
@@ -27,6 +28,7 @@ export async function removeChildFiles(childId) {
     SessionRecording.exists({ childId }),
     GroupRecording.exists({ sessionId: { $in: groupIds } }),
     TeacherMessage.exists({ childId, "voice.storageKey": { $exists: true } }),
+    TeacherNote.exists({ childId, "voice.storageKey": { $exists: true } }),
   ]);
   return !left.some(Boolean);
 }

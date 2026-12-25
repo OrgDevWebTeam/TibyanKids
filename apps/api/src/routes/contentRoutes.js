@@ -6,12 +6,13 @@ import {
   listQuranPlans,
   saveQuranPlan,
 } from "../controllers/quranPlanController.js";
+import { listArabicLevels, saveArabicOrder } from "../controllers/arabicOrderController.js";
 import {
-  clearArabicPlan,
-  listArabicPlans,
-  saveArabicPlan,
-} from "../controllers/arabicPlanController.js";
-import { arabicPlanSchema, planetOrderSchema } from "../validations/arabicPlanValidation.js";
+  playLetterRecording,
+  uploadLetterRecording,
+} from "../controllers/letterRecordingController.js";
+import letterUpload from "../middlewares/letterUpload.js";
+import { arabicOrderSchema, planetOrderSchema } from "../validations/planetOrderValidation.js";
 import { listPlanets, savePlanetOrder } from "../controllers/planetContentController.js";
 import { quranPlanSchema } from "../validations/quranPlanValidation.js";
 import {
@@ -166,20 +167,22 @@ router.delete("/quran-plans/:level", staff, clearQuranPlan);
 router.get("/reference-surahs", staff, listReferenceSurahs);
 router.get("/reference-surahs/:surah", staff, getReferenceSurah);
 router.put("/reference-surahs/:surah/ayat/:ayah", staff, referenceUpload, uploadReferenceAyah);
-// The Arabic plan of each level (src/arabic/arabicPlan.js). Before "/:id" too.
 // Planets Content: each planet with its content, in the order children get it
 router.get("/translate", staff, translationStatus);
 router.get("/planets", staff, listPlanets);
 router.put("/planets/:planet/order", staff, validate(planetOrderSchema), savePlanetOrder);
 
-router.get("/arabic-plans", staff, listArabicPlans);
-router.put("/arabic-plans/:level", staff, validate(arabicPlanSchema), saveArabicPlan);
-router.delete("/arabic-plans/:level", staff, clearArabicPlan);
+// The Arabic planet's levels, each with its items in order (src/arabic/arabicOrder.js)
+router.get("/arabic-levels", staff, listArabicLevels);
+router.put("/arabic-levels/:level/order", staff, validate(arabicOrderSchema), saveArabicOrder);
 // The content admin's own Arabic items (docs/contracts/arabic-items.md). Before "/:id".
 router.get("/arabic-items", staff, listArabicItems);
 router.post("/arabic-items", staff, validate(newArabicItemSchema), createArabicItem);
 router.put("/arabic-items/:code", staff, validate(arabicItemSchema), updateArabicItem);
 router.delete("/arabic-items/:code", staff, deleteArabicItem);
+// The name and the sound of a letter the admin added
+router.get("/arabic-items/:code/recordings/:kind", staff, playLetterRecording);
+router.put("/arabic-items/:code/recordings/:kind", staff, letterUpload, uploadLetterRecording);
 // The pet's voice of the admin's words and sentences (docs/contracts/arabic-voice.md)
 router.get("/arabic-items/:code/voice-takes", staff, listVoiceTakes);
 router.post("/arabic-items/:code/voice-takes", staff, makeVoiceTakes);

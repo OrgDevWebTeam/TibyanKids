@@ -1,5 +1,5 @@
 // The video of a one-to-one session (Session details · Session recording): the teacher uploads it
-// once the lesson is over, and only the child's parent and the platform admins can watch it. The video of a group session
+// once the lesson is over and submits it, and only the child's parent and the platform admins can watch it. The video of a group session
 // (groupRecordingController.js) is played and deleted here too. The link to watch one works for a
 // few hours (the player cannot send the login token). Kept encrypted, and deleted after
 // SESSION_VIDEO_RETENTION_DAYS (deleteExpiredRecordings).
@@ -22,6 +22,7 @@ import { createSessionVideoStorage } from "../utils/sessionVideoStorage.js";
 import { findBookedChild } from "../teaching/assignedChild.js";
 import { seatedIn } from "../teaching/groupSeats.js";
 import { pastLessons } from "../teaching/pastLessons.js";
+import { DRAFT, SUBMITTED, alreadySubmitted } from "../teaching/sessionDrafts.js";
 import { lessonDateSchema } from "../validations/teacherValidation.js";
 import { myActiveChild } from "./bookingController.js";
 
@@ -48,7 +49,7 @@ function lessonOf(req) {
 }
 
 /** The teacher's lesson on that date, once it is over, with the child they may see. */
-async function myPastLesson(req) {
+export async function myPastLesson(req) {
   const { bookingId, date } = lessonOf(req);
   // Also a weekly lesson that has ended since: this lesson was still given
   const booking = await Booking.findOne({
@@ -58,9 +59,14 @@ async function myPastLesson(req) {
   const found = booking && (await findBookedChild(req, booking));
   if (!found) throw new AppError(404, "Lesson not found");
   if (pastLessons(booking, { from: date, to: date }).length === 0) {
-    throw new AppError(409, "A recording is for a lesson that is over");
+    throw new AppError(409, "This is for a lesson that is over");
   }
-  return { booking, date };
+  return { booking, date, child: found.child };
+}
+
+/** 409 when the video `of` a session was submitted: it cannot be replaced or removed any more. */
+export async function refuseSubmitted(Model, of) {
+  if (await Model.exists({ ...of, ...SUBMITTED })) throw alreadySubmitted("recording");
 }
 
 /**
@@ -70,12 +76,14 @@ async function myPastLesson(req) {
 export async function checkLessonForUpload(req, res, next) {
   if (!sessionVideos) throw new AppError(503, "Session recordings are not set up on this server");
   req.lesson = await myPastLesson(req);
+  const { booking, date } = req.lesson;
+  await refuseSubmitted(SessionRecording, { bookingId: booking._id, date });
   next();
 }
 
 /**
- * Encrypts the uploaded video into the store and keeps it as the one video `of` a session: a new
- * video replaces the old one. The temporary file, at `source`, is deleted, whatever happens.
+ * Encrypts the uploaded video into the store and keeps it as the one video `of` a session, a
+ * draft until it is submitted: a new video replaces the old one. The temporary file, at `source`, is deleted, whatever happens.
  */
 export async function replaceVideo(Model, of, fields, upload, source) {
   try {
@@ -91,31 +99,42 @@ export async function replaceVideo(Model, of, fields, upload, source) {
       expiresAt: new Date(now.getTime() + config.sessionVideoRetentionDays * DAY_MS),
       updatedAt: now,
     };
+    const swap = (upsert) =>
+      Model.findOneAndUpdate(
+        { ...of, ...DRAFT },
+        { $set: recording, ...(upsert && { $setOnInsert: { createdAt: now } }) },
+        { upsert, returnDocument: "before", runValidators: true, timestamps: false },
+      )
+        .select("+storageKey")
+        .lean();
     let previous;
     try {
       // The swap gives back the video it replaced, in one step: with two uploads at once, each
       // deletes the one before it, and no child's video is left behind without a record
-      previous = await Model.findOneAndUpdate(
-        of,
-        { $set: recording, $setOnInsert: { createdAt: now } },
-        { upsert: true, returnDocument: "before", runValidators: true, timestamps: false },
-      )
-        .select("+storageKey")
-        .lean();
+      previous = await swap(true).catch(async (error) => {
+        if (error.code !== 11000) throw error;
+        // Another upload made it at the same moment, or it was submitted meanwhile
+        const other = await swap(false);
+        if (!other) throw alreadySubmitted("recording");
+        return other;
+      });
     } catch (error) {
       await sessionVideos.remove(storageKey);
       throw error;
     }
     if (previous) await sessionVideos.remove(previous.storageKey);
-    return recording;
+    return { ...recording, ...DRAFT };
   } finally {
     if (source) await rm(source, { force: true });
   }
 }
 
-/** Removes the video `of` a session. False when there is none. */
+/** Removes the video `of` a session, until it is submitted. False when there is none. */
 export async function removeVideo(Model, of) {
-  const recording = await Model.findOneAndDelete(of).select("+storageKey").lean();
+  const recording = await Model.findOneAndDelete({ ...of, ...DRAFT })
+    .select("+storageKey")
+    .lean();
+  if (!recording) await refuseSubmitted(Model, of);
   if (recording && sessionVideos) await sessionVideos.remove(recording.storageKey);
   return Boolean(recording);
 }
@@ -143,20 +162,22 @@ export async function deleteLessonRecording(req, res) {
 export const showRecording = (recording) => ({
   bytes: recording.bytes,
   contentType: recording.contentType,
+  submitted: !recording.draft,
   uploadedAt: recording.updatedAt,
   expiresAt: recording.expiresAt,
 });
 
 /**
  * The lessons of these bookings that have a video, as "bookingId:date" keys, so the lists can say
- * so. A video past its delete date does not count.
+ * so. A video past its delete date does not count. `only`: SUBMITTED for the parent's list.
  */
-export async function recordedLessons(bookingIds) {
+export async function recordedLessons(bookingIds, only = {}) {
   const recordings = await SessionRecording.find({
+    ...only,
     bookingId: { $in: bookingIds },
     expiresAt: { $gt: new Date() },
   })
-    .select("bookingId date bytes updatedAt expiresAt contentType")
+    .select("bookingId date bytes updatedAt expiresAt contentType draft")
     .lean();
   return new Map(recordings.map((item) => [`${item.bookingId}:${item.date}`, item]));
 }
@@ -200,6 +221,7 @@ export async function createLessonRecordingLink(req, res) {
     date,
     childId: child._id,
     expiresAt: { $gt: new Date() },
+    ...SUBMITTED,
   }).lean();
   if (!recording) throw notFound();
 
@@ -268,7 +290,11 @@ async function allowedGroupRecording({ groupRecordingId, childId }, family) {
   const child = await Child.exists({ _id: childId, familyId: family._id, status: "active" });
   const recording =
     child &&
-    (await GroupRecording.findOne({ _id: groupRecordingId, expiresAt: { $gt: new Date() } })
+    (await GroupRecording.findOne({
+      _id: groupRecordingId,
+      expiresAt: { $gt: new Date() },
+      ...SUBMITTED,
+    })
       .select("+storageKey")
       .lean());
   const session = recording && (await GroupSession.findById(recording.sessionId).lean());
@@ -297,6 +323,7 @@ async function allowedRecording(token) {
     _id: permission.recordingId,
     familyId: family._id,
     expiresAt: { $gt: new Date() },
+    ...SUBMITTED,
   })
     .select("+storageKey")
     .lean();

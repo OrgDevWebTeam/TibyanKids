@@ -16,6 +16,14 @@ function sameDay(iso: string, now: Date): boolean {
 const givenToday = (mission: FamilyMission, now: Date) =>
   mission.today ?? sameDay(mission.assignedAt, now);
 
+/**
+ * Tasks are what the child does; family tasks are only suggested to the parents. The screens keep them
+ * apart, and only tasks count in the day's and the week's progress.
+ */
+export const tasksOf = (missions: FamilyMission[]) => missions.filter((item) => !item.forParent);
+export const familyTasksOf = (missions: FamilyMission[]) =>
+  missions.filter((item) => item.forParent);
+
 /** Given today. A task from an earlier day counts for its own day, even answered today (Osama). */
 export function todaysMissions(missions: FamilyMission[], now: Date): FamilyMission[] {
   return missions.filter((mission) => givenToday(mission, now));
@@ -24,11 +32,12 @@ export function todaysMissions(missions: FamilyMission[], now: Date): FamilyMiss
 /**
  * From an earlier day and still open: the parent can answer, and it still counts toward growth.
  * One answered today stays too, with its answer, so the parent sees it was saved; the count of
- * open ones (`stillOpen`) leaves it out.
+ * open ones (`stillOpen`) leaves it out. A suggestion for the parent was for its own day only.
  */
 export function pendingFromEarlier(missions: FamilyMission[], now: Date): FamilyMission[] {
   return missions.filter(
     (mission) =>
+      !mission.forParent &&
       !givenToday(mission, now) &&
       (mission.status === "pending" ||
         (mission.completedAt !== undefined && sameDay(mission.completedAt, now))),

@@ -101,6 +101,8 @@ describe("session recordings", () => {
     return { status: res.status, json: await res.json().catch(() => ({})) };
   }
 
+  const submit = () =>
+    api(`/teacher${lessonPath()}/submit`, { method: "POST", token: teacher.token });
   const link = (who = parent) =>
     api(`/children/${child.id}${lessonPath()}/recording-link`, {
       method: "POST",
@@ -162,8 +164,39 @@ describe("session recordings", () => {
     assert.equal((await ask(pastDate)).status, 404);
   });
 
+  it("is the teacher's draft until they submit it, and locked after that", async () => {
+    assert.equal((await submit()).status, 409);
+    assert.equal((await upload()).json.recording.submitted, false);
+    const seen = async () => {
+      const past = await api(`/children/${child.id}/sessions/past`, { token: parent.token });
+      return past.json.sessions.find((item) => item.date === pastDate).hasRecording;
+    };
+    assert.equal(await seen(), false);
+    assert.equal((await link()).status, 404);
+    // Replaced while it is a draft
+    assert.equal((await upload()).status, 200);
+    assert.equal((await readdir(folder)).length, 1);
+
+    const sent = await submit();
+    assert.equal(sent.status, 200);
+    assert.equal(sent.json.recording.submitted, true);
+    assert.equal(sent.json.note, null);
+    assert.equal(await seen(), true);
+    assert.equal((await link()).status, 201);
+
+    const removed = await api(`/teacher${lessonPath()}/recording`, {
+      method: "DELETE",
+      token: teacher.token,
+    });
+    for (const refused of [await upload(), removed]) {
+      assert.deepEqual([refused.status, refused.json.error], [409, "already_submitted"]);
+    }
+    assert.equal((await readdir(folder)).length, 1);
+  });
+
   it("the parent sees it in past sessions and watches it, also part by part", async () => {
     await upload();
+    await submit();
     const past = await api(`/children/${child.id}/sessions/past`, { token: parent.token });
     const session = past.json.sessions.find((item) => item.date === pastDate);
     assert.equal(session.hasRecording, true);
@@ -192,6 +225,7 @@ describe("session recordings", () => {
   it("closes the file when the player leaves in the middle", async (t) => {
     // Far more than the connection can hold, so the server is still waiting to send the rest
     await upload({ bytes: randomBytes(32 * 1024 * 1024) });
+    await submit();
     const { json } = await link();
 
     const open = sessionVideos.open.bind(sessionVideos);
@@ -239,6 +273,7 @@ describe("session recordings", () => {
 
   it("nobody else can watch it", async () => {
     await upload();
+    await submit();
     assert.equal((await link(otherParent)).status, 404);
     assert.equal((await link(teacher)).status, 403);
     assert.equal((await fetch(apiUrl("/session-videos?token=nope"))).status, 404);

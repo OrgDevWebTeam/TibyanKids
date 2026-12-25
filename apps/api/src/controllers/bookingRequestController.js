@@ -16,7 +16,7 @@ import { familyZone } from "../utils/familyZone.js";
 import { teacherZone } from "../teaching/teacherZone.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import { mailer } from "../utils/mailer.js";
-import { PARENT_NOTICE_HOURS } from "./lessonCancelController.js";
+import { CANCEL_CLOSES_MINUTES } from "./lessonCancelController.js";
 import { showToTeacher } from "./teacherController.js";
 
 /** The teacher's pending request, with the child they may see, or a 404. */
@@ -108,7 +108,7 @@ export async function acceptBooking(req, res) {
       minutes: accepted.minutes,
       topic: accepted.title,
       timeZone: familyZone(family),
-      cancelHours: PARENT_NOTICE_HOURS,
+      cancelMinutes: CANCEL_CLOSES_MINUTES,
     });
   } catch (error) {
     // The id only: an address is personal data

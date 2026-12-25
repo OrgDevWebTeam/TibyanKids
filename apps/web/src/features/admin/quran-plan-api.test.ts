@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextDay, repeatedDay, surahsOf } from "./quran-plan-api";
+import { moved, nextDay, repeatedDay, surahsOf } from "./quran-plan-api";
 
 describe("surahsOf", () => {
   it("lists each surah once, in order, with its number of ayat", () => {
@@ -45,5 +45,14 @@ describe("a plan's days", () => {
     const day = (fromAyah: number, toAyah: number) => ({ surah: 1, fromAyah, toAyah });
     expect(repeatedDay([day(1, 3), day(4, 5)])).toBeNull();
     expect(repeatedDay([day(1, 3), day(4, 5), day(5, 6)])).toBe(3);
+  });
+});
+
+describe("moved", () => {
+  it("moves a day one place, and leaves the list as it is at either end", () => {
+    expect(moved(["a", "b", "c"], 1, -1)).toEqual(["b", "a", "c"]);
+    expect(moved(["a", "b", "c"], 1, 1)).toEqual(["a", "c", "b"]);
+    expect(moved(["a", "b"], 0, -1)).toEqual(["a", "b"]);
+    expect(moved(["a", "b"], 1, 1)).toEqual(["a", "b"]);
   });
 });

@@ -3,12 +3,15 @@ import { DOMAINS } from "../constants/index.js";
 import config from "../config/env.js";
 import { settings } from "../config/platformSettings.js";
 import { addDays, dayOf, startOfDay } from "../summaries/days.js";
-import { deriveCompetencyState, summarizeDomain } from "./growthRules.js";
+import { averageMinutes } from "./planetMinutes.js";
+import { deriveCompetencyState, summarizeWithPractice } from "./growthRules.js";
 
-export const HISTORY_WEEKS = 8;
-
-const HISTORY_MONTHS = 6;
-const HISTORY_YEAR_MONTHS = 12;
+// The finest first. A period with too few points is drawn in finer steps, so a child who joined
+// this week has a line and not a single dot.
+const STEPS = ["day", "week", "month"];
+const PERIOD_STEP = { week: "week", month: "month", year: "month" };
+const MIN_POINTS = 3;
+const YEAR_MONTHS = 12;
 
 function monthStart(date) {
   return `${date.slice(0, 7)}-01`;
@@ -20,73 +23,64 @@ function addMonths(date, months) {
   return value.toISOString().slice(0, 10);
 }
 
-function getPeriods(today, { period = "week", from, to } = {}) {
-  const periods = [];
-
-  // Custom date range.
-  if (from && to) {
-    let cursor = from;
-
-    while (cursor <= to) {
-      const next = period === "week" ? addDays(cursor, 7) : addMonths(cursor, 1);
-
-      const end = addDays(next, -1);
-
-      periods.push({
-        from: cursor,
-        to: end < to ? end : to,
-      });
-
-      cursor = next;
-    }
-
-    return periods;
-  }
-
-  // Default weekly history.
-  if (period === "week") {
-    const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
-
-    const daysSinceWeekStart = (weekday - config.weekStartsOn + 7) % 7;
-
-    const currentWeekStart = addDays(today, -daysSinceWeekStart);
-
-    for (let week = HISTORY_WEEKS; week >= 1; week -= 1) {
-      const start = addDays(currentWeekStart, -week * 7);
-
-      periods.push({
-        from: start,
-        to: addDays(start, 6),
-      });
-    }
-
-    return periods;
-  }
-
-  // Month: six monthly points.
-  // Year: twelve monthly points.
-  const count = period === "month" ? HISTORY_MONTHS : HISTORY_YEAR_MONTHS;
-
-  const currentMonthStart = monthStart(today);
-
-  for (let month = count; month >= 1; month -= 1) {
-    const start = addMonths(currentMonthStart, -month);
-
-    periods.push({
-      from: start,
-      to: addDays(addMonths(start, 1), -1),
-    });
-  }
-
-  return periods;
+function weekStart(date) {
+  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return addDays(date, -((weekday - config.weekStartsOn + 7) % 7));
 }
 
-export async function getGrowthHistory(child, competencies, now = new Date(), options = {}) {
+/** Where the point after the one that holds `date` starts. */
+function nextStart(date, step, calendarWeeks) {
+  if (step === "day") return addDays(date, 1);
+  if (step === "month") return addMonths(date, 1);
+  return addDays(calendarWeeks ? weekStart(date) : date, 7);
+}
+
+function split(from, to, step, calendarWeeks) {
+  const points = [];
+  for (let cursor = from; cursor <= to;) {
+    const next = nextStart(cursor, step, calendarWeeks);
+    const end = addDays(next, -1);
+    points.push({ from: cursor, to: end < to ? end : to });
+    cursor = next;
+  }
+  return points;
+}
+
+/**
+ * The points of the history, oldest first, and their step. Without picked days it runs from the day
+ * the child was added to today, the running week or month included; "year" goes back 12 months at
+ * most. Picked weeks count from the first picked day, the others are the family's calendar weeks.
+ */
+export function getPeriods(createdOn, today, { period = "week", from, to } = {}) {
+  const picked = Boolean(from && to);
+  let start = picked ? from : createdOn;
+  const end = picked ? to : today;
+  if (!picked && period === "year") {
+    const yearAgo = addMonths(today, 1 - YEAR_MONTHS);
+    if (yearAgo > start) start = yearAgo;
+  }
+
+  let index = STEPS.indexOf(PERIOD_STEP[period]);
+  let points = split(start, end, STEPS[index], !picked);
+  while (points.length < MIN_POINTS && index > 0) {
+    index -= 1;
+    points = split(start, end, STEPS[index], !picked);
+  }
+  return { step: STEPS[index], points };
+}
+
+export async function getGrowthHistory(
+  child,
+  competencies,
+  practice,
+  minutes,
+  now = new Date(),
+  options = {},
+) {
   const timeZone = settings.timeZone;
   const today = dayOf(now, timeZone);
-  const periods = getPeriods(today, options);
-
-  if (periods.length === 0) return [];
+  const createdOn = dayOf(child.createdAt, timeZone);
+  const { step, points: periods } = getPeriods(createdOn, today, options);
 
   const lastPeriod = periods[periods.length - 1];
 
@@ -133,12 +127,18 @@ export async function getGrowthHistory(child, competencies, now = new Date(), op
 
       return {
         domain,
-        ...summarizeDomain(inDomain, states),
+        // A day still to come has no time
+        minutes: averageMinutes(minutes, domain, from, to < today ? to : today),
+        ...summarizeWithPractice(
+          inDomain,
+          states,
+          practice.filter((item) => item.domain === domain && item.occurredAt < cutoff),
+        ),
       };
     });
 
     history.push({ from, to, domains });
   }
 
-  return history;
+  return { createdOn, step, history };
 }

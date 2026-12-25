@@ -7,8 +7,10 @@ import GroupRecording from "../Models/GroupRecording.js";
 import GroupSession from "../Models/GroupSession.js";
 import AppError from "../utils/AppError.js";
 import { seatedIn } from "../teaching/groupSeats.js";
+import { SUBMITTED } from "../teaching/sessionDrafts.js";
 import { myActiveChild } from "./bookingController.js";
 import {
+  refuseSubmitted,
   removeVideo,
   replaceVideo,
   sendVideoLink,
@@ -22,7 +24,7 @@ const sessionId = (req) => {
 };
 
 /** The teacher's own session, once it is over. */
-async function myPastSession(req) {
+export async function myPastSession(req) {
   const session = await GroupSession.findOne({
     _id: sessionId(req),
     teacherId: req.user._id,
@@ -39,6 +41,7 @@ async function myPastSession(req) {
 export async function checkGroupForUpload(req, res, next) {
   if (!sessionVideos) throw new AppError(503, "Session recordings are not set up on this server");
   req.groupSession = await myPastSession(req);
+  await refuseSubmitted(GroupRecording, { sessionId: req.groupSession._id });
   next();
 }
 
@@ -65,9 +68,10 @@ export async function deleteGroupRecording(req, res) {
   res.status(204).end();
 }
 
-/** The videos of these sessions that can still be watched, by session id. */
-export async function groupRecordings(sessionIds) {
+/** The videos of these sessions that are still kept, by session id. `only` as in recordedLessons. */
+export async function groupRecordings(sessionIds, only = {}) {
   const recordings = await GroupRecording.find({
+    ...only,
     sessionId: { $in: sessionIds },
     expiresAt: { $gt: new Date() },
   }).lean();
@@ -82,7 +86,8 @@ export async function createGroupRecordingLink(req, res) {
   const session = await GroupSession.findOne({ _id: sessionId(req), status: "active" }).lean();
   const seated =
     session && (await GroupEnrollment.exists({ ...seatedIn(session), childId: child._id }));
-  const recording = seated && (await groupRecordings([session._id])).get(String(session._id));
+  const recording =
+    seated && (await groupRecordings([session._id], SUBMITTED)).get(String(session._id));
   if (!recording) throw missing();
   await sendVideoLink(req, res, child, { groupRecordingId: String(recording._id) });
 }

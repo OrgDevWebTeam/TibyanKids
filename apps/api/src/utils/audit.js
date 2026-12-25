@@ -61,14 +61,15 @@ export const AUDIT_ACTIONS = Object.freeze([
   "recovery.stopped",
   "note.decided",
   "child.level_assigned",
+  "child.surah_memorized",
   "child.quran_level_confirmed",
   "child.arabic_level_confirmed",
   // The content admin's Quran plan of a checker level (src/quran/quranPlan.js)
   "quran_plan.saved",
   "quran_plan.cleared",
-  // A teacher gave a child their last Quran lesson again (src/quran/quranLessons.js)
+  // A teacher gave a child their last Quran lesson again (no longer possible; kept for old events)
   "quran_lesson.repeat_requested",
-  // The content admin's Arabic plan of a level (src/arabic/arabicPlan.js)
+  // The content admin's Arabic plan of a level (no longer possible; kept for old events)
   "arabic_plan.saved",
   "arabic_plan.cleared",
   // The content admin arranged a planet's content (src/planets/planetOrder.js)

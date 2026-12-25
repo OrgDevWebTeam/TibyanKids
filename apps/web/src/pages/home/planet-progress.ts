@@ -74,27 +74,6 @@ export async function loadPlanetProgress(
   return { progress, lessons };
 }
 
-/** What the child finished on each planet and all there is, for the parent's pages. */
-export type PlanetSteps = Partial<Record<HomePlanet, Count>>;
-
-/** Each planet's steps together; a planet whose read fails is left out. */
-export async function loadPlanetSteps(token: string, childId: string): Promise<PlanetSteps> {
-  const { counts } = await readPlanets(token, childId);
-  return Object.fromEntries(
-    Object.entries(counts).map(([planet, list]) => [
-      planet,
-      {
-        done: list.reduce((sum, { done }) => sum + done, 0),
-        items: list.reduce((sum, { items }) => sum + items, 0),
-      },
-    ]),
-  );
-}
-
-/** The ring's percentage, but at least 1 once the child finished something: it is not "0%". */
-export const stepsPercent = (count: Count): number =>
-  percentDone([count]) ?? (count.items > 0 && count.done > 0 ? 1 : 0);
-
 /** The lesson the child is on, from 1; undefined with none, or once all are done. */
 export function currentLesson(count: Count | undefined) {
   if (!count || count.done >= count.items) return undefined;

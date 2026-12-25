@@ -1,17 +1,17 @@
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
-import { randomUUID } from "node:crypto";
 
 import { startTestApp, stopTestApp, api, registerParent, createChild } from "../helpers/api.js";
 
 import ArabicAttempt from "../../src/Models/ArabicAttempt.js";
 import Child from "../../src/Models/Child.js";
-import Competency from "../../src/Models/Competency.js";
+import Content from "../../src/Models/Content.js";
 import Progress from "../../src/Models/Progress.js";
-import EvidenceEvent from "../../src/Models/EvidenceEvent.js";
 import FaithAttempt from "../../src/Models/FaithAttempt.js";
 import QuranAttempt from "../../src/Models/QuranAttempt.js";
+import RewardEvent from "../../src/Models/RewardEvent.js";
+import TaskAssignment from "../../src/Models/TaskAssignment.js";
 import { DOMAINS } from "../../src/constants/index.js";
 import config from "../../src/config/env.js";
 import { addDays, dayOf, startOfDay } from "../../src/summaries/days.js";
@@ -37,7 +37,6 @@ describe("parent dashboard child status", () => {
 
   beforeEach(async () => {
     await Progress.deleteMany({});
-    await EvidenceEvent.deleteMany({});
     await QuranAttempt.deleteMany({});
     await ArabicAttempt.deleteMany({});
     await FaithAttempt.deleteMany({});
@@ -70,26 +69,20 @@ describe("parent dashboard child status", () => {
       completedAt,
     });
 
-  const competency = (domain, active = true) =>
-    Competency.create({
-      domain,
-      code: randomUUID(),
-      name: { en: "Test skill", ar: "مهارة تجريبية" },
-      active,
-    });
-
-  const evidence = (skill, occurredAt, result = "met") =>
-    EvidenceEvent.collection.insertOne({
+  /** XP of one source, some days ago. */
+  const reward = (source, key, points, offset) =>
+    RewardEvent.collection.insertOne({
       childId: child._id,
       familyId: child.familyId,
-      competencyId: skill._id,
-      domain: skill.domain,
-      sourceType: "activity",
-      sourceId: oid(),
-      result,
-      weight: 1,
-      occurredAt,
+      source,
+      key: `${source}:${key}`,
+      points,
+      day: addDays(today(), offset),
+      occurredAt: at(offset),
     });
+
+  const content = (type, domain) =>
+    Content.collection.insertOne({ type, domain }).then(({ insertedId }) => insertedId);
 
   const subject = (res, domain) => res.json.domains.find((item) => item.domain === domain);
 
@@ -117,21 +110,14 @@ describe("parent dashboard child status", () => {
     assert.equal(res.json.evidenceStatus, "limited");
   });
 
-  it("returns null for unassessed domains", async () => {
+  it("gives every planet, Quran too, an empty bar before any XP", async () => {
     const res = await getStatus();
-
-    assert.equal(res.status, 200);
-
     for (const domain of res.json.domains) {
       assert.equal(domain.status, "not_assessed");
-      assert.equal(domain.level, null);
-      assert.equal(domain.confidence, null);
-
-      if (domain.domain !== "quran") {
-        assert.equal(domain.percentage, null);
-        assert.equal(domain.change, null);
-        assert.equal(domain.trend, null);
-      }
+      assert.equal(domain.xp, 0);
+      assert.equal(domain.percentage, 0);
+      assert.equal(domain.change, null);
+      assert.equal(domain.trend, null);
     }
   });
 
@@ -197,175 +183,87 @@ describe("parent dashboard child status", () => {
     assert.equal(res.json.activeDays, 0);
   });
 
-  it("calculates subject percentage and improvement", async () => {
-    const skill = await competency("character");
-
-    await evidence(skill, at(-7));
-    await evidence(skill, at(-3));
-    await evidence(skill, at(0));
+  it("fills each planet's bar with the XP of the last seven days, and compares the seven before", async () => {
+    await reward("arabic_item", "letters:L-ALIF", 5, -7);
+    await reward("arabic_item", "letters:L-BA", 5, -6);
+    await reward("arabic_item", "letters:L-TA", 5, 0);
+    await reward("quran_ayah", "1:1", 10, 0);
+    await reward("quran_session", "1", 20, -8);
+    await reward("quran_session", "2", 20, -14); // older than both weeks
+    await reward("faith_question", "one", 5, -1);
+    await reward("faith_question", "two", 5, -9);
 
     const res = await getStatus();
-    const s = subject(res, "character");
-
-    assert.equal(res.status, 200);
-    assert.equal(s.percentage, 80);
-    assert.equal(s.previousPercentage, 40);
-    assert.equal(s.change, 40);
-    assert.equal(s.trend, "improved");
+    const view = (domain) => {
+      const { xp, percentage, change, trend } = subject(res, domain);
+      return [xp, percentage, change, trend];
+    };
+    assert.deepEqual(view("arabic"), [10, 10, 5, "improved"]);
+    assert.deepEqual(view("quran"), [10, 10, -10, "declined"]);
+    assert.deepEqual(view("faith"), [5, 5, 0, "steady"]);
+    assert.deepEqual(view("character"), [0, 0, null, null]);
   });
 
-  it("calculates subject decline", async () => {
-    const skill = await competency("arabic");
+  it("gives a story and a mission at home to their planet, and a placement test to none", async () => {
+    const story = await Progress.collection.insertOne({
+      childId: child._id,
+      familyId: child.familyId,
+      contentId: await content("story", "faith"),
+      status: "completed",
+      completedAt: at(0),
+    });
+    const mission = await TaskAssignment.collection.insertOne({
+      childId: child._id,
+      familyId: child.familyId,
+      taskId: await content("task", "character"),
+    });
+    await reward("activity", story.insertedId, 15, 0);
+    await reward("family_task", mission.insertedId, 15, 0);
+    await reward("placement", "arabic", 10, 0);
+    await reward("task_done", today(), 0, 0);
 
-    for (let i = 7; i <= 11; i++) {
-      await evidence(skill, at(-i));
-    }
-
-    await evidence(skill, at(0), "not_met");
-
-    const res = await getStatus();
-    const s = subject(res, "arabic");
-
-    assert.equal(s.previousPercentage, 100);
-    assert.equal(s.percentage, 83);
-    assert.equal(s.change, -17);
-    assert.equal(s.trend, "declined");
+    const { json } = await getStatus();
+    assert.deepEqual(Object.fromEntries(json.domains.map(({ domain, xp }) => [domain, xp])), {
+      faith: 0,
+      quran: 0,
+      arabic: 0,
+      character: 15,
+      future_skills: 15,
+    });
   });
 
-  it("returns steady for unchanged percentages", async () => {
-    const skill = await competency("faith");
-
-    for (let i = 7; i <= 11; i++) {
-      await evidence(skill, at(-i));
-    }
-
-    await evidence(skill, at(0));
-
-    const res = await getStatus();
-    const s = subject(res, "faith");
-
-    assert.equal(s.percentage, 100);
-    assert.equal(s.change, 0);
-    assert.equal(s.trend, "steady");
+  it("never fills a bar past the end", async () => {
+    for (let ayah = 1; ayah <= 12; ayah++) await reward("quran_ayah", `2:${ayah}`, 10, 0);
+    const quran = subject(await getStatus(), "quran");
+    assert.equal(quran.xp, 120);
+    assert.equal(quran.percentage, 100);
   });
 
-  it("returns no change when previous evidence is missing", async () => {
-    const skill = await competency("future_skills");
-
-    await evidence(skill, at(0));
-
+  it("says in both languages that there was no recent activity", async () => {
     const res = await getStatus();
-    const s = subject(res, "future_skills");
-
-    assert.equal(s.percentage, 40);
-    assert.equal(s.previousPercentage, null);
-    assert.equal(s.change, null);
-    assert.equal(s.trend, null);
-  });
-
-  it("excludes future evidence from percentages", async () => {
-    const skill = await competency("character");
-
-    await evidence(skill, at(0));
-    await evidence(skill, at(1));
-
-    const res = await getStatus();
-
-    assert.equal(subject(res, "character").percentage, 40);
-  });
-
-  it("excludes inactive competencies from percentages", async () => {
-    const skill = await competency("faith", false);
-
-    await evidence(skill, at(0));
-
-    const res = await getStatus();
-
-    assert.equal(subject(res, "faith").percentage, null);
-  });
-  it("returns a bilingual summary without recent activity", async () => {
-    const res = await getStatus();
-
-    assert.equal(res.status, 200);
     assert.match(res.json.summary.en, /No recent learning activity/);
     assert.ok(res.json.summary.ar.length > 0);
   });
 
-  it("highlights improvement with sufficient evidence", async () => {
-    const skill = await competency("character");
+  it("is on track with three rewards on two days, and names the best planet and one to practise", async () => {
+    await reward("quran_ayah", "1:1", 10, -3);
+    await reward("quran_ayah", "1:2", 10, 0);
+    await reward("arabic_item", "letters:L-BA", 5, 0);
+    let { json } = await getStatus();
+    assert.equal(json.evidenceStatus, "limited");
+    assert.equal(
+      json.summary.en,
+      `${child.name} has made a start this week. Quran is shining; Arabic needs a little practice.`,
+    );
 
-    await evidence(skill, at(-7));
-    await evidence(skill, at(-4));
-    await evidence(skill, at(-2));
-    await evidence(skill, at(0));
-
-    const res = await getStatus();
-
-    assert.equal(res.status, 200);
-    assert.equal(res.json.evidenceStatus, "sufficient");
-    assert.match(res.json.summary.en, /progress in manners and values/);
-    assert.match(res.json.summary.ar, /الآداب والقيم/);
-  });
-
-  it("does not make growth conclusions from sparse evidence", async () => {
-    const skill = await competency("arabic");
-
-    await evidence(skill, at(0));
-
-    const res = await getStatus();
-
-    assert.equal(res.json.evidenceStatus, "limited");
-    assert.match(res.json.summary.en, /More learning evidence/);
-  });
-
-  it("uses supportive language when reinforcement is needed", async () => {
-    const skill = await competency("arabic");
-
-    for (let i = 7; i <= 11; i++) {
-      await evidence(skill, at(-i));
-    }
-
-    await evidence(skill, at(-4), "not_met");
-    await evidence(skill, at(-2), "not_met");
-    await evidence(skill, at(0), "partly_met");
-
-    const res = await getStatus();
-
-    assert.equal(res.json.evidenceStatus, "sufficient");
-    assert.match(res.json.summary.en, /Gentle practice in Arabic/);
-    assert.match(res.json.summary.ar, /تعزيز التعلم/);
-    assert.doesNotMatch(res.json.summary.en, /\b(weak|lazy|failure|bad|behind)\b/i);
-  });
-
-  it("does not use inactive competencies for summary conclusions", async () => {
-    const skill = await competency("character", false);
-
-    await evidence(skill, at(-4));
-    await evidence(skill, at(-2));
-    await evidence(skill, at(0));
-
-    const res = await getStatus();
-
-    assert.equal(res.json.evidenceStatus, "limited");
-    assert.match(res.json.summary.en, /More learning evidence/);
-  });
-
-  it("does not use evidence from one domain to make conclusions about another", async () => {
-    const character = await competency("character");
-    const arabic = await competency("arabic");
-
-    await evidence(character, at(-7));
-    await evidence(character, at(-4));
-    await evidence(character, at(-2));
-    await evidence(character, at(0));
-
-    await evidence(arabic, at(-7));
-    await evidence(arabic, at(0));
-
-    const res = await getStatus();
-
-    assert.match(res.json.summary.en, /manners and values/);
-    assert.doesNotMatch(res.json.summary.en, /Arabic/);
+    await reward("quran_ayah", "1:3", 10, 0);
+    ({ json } = await getStatus());
+    assert.equal(json.evidenceStatus, "sufficient");
+    assert.equal(
+      json.summary.en,
+      `${child.name} is growing steadily. Quran is shining; Arabic needs a little practice.`,
+    );
+    assert.match(json.summary.ar, /الأكثر تألقًا: القرآن/);
   });
 
   it("rejects access from another family", async () => {

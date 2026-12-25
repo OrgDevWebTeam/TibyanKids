@@ -9,13 +9,17 @@ import Family from "../Models/Family.js";
 import Notification from "../Models/Notification.js";
 import TeacherMessage from "../Models/TeacherMessage.js";
 import User from "../Models/User.js";
-import config from "../config/env.js";
 import TeacherAssignment from "../Models/TeacherAssignment.js";
 import { findAssignedChild, reachableChildren, teacherView } from "../teaching/assignedChild.js";
-import { audioExpiryFor } from "../utils/audioExpiry.js";
-import { audioTypeOf } from "../utils/audioType.js";
-import { audioStorage, keepsRecordings, sha256Of } from "../utils/childRecordings.js";
 import { discardVoice } from "../utils/recordingRemoval.js";
+import {
+  PLAYABLE_VOICE,
+  VOICE_FILE,
+  dropVoiceFile,
+  keepVoice,
+  sendVoice,
+  voiceView,
+} from "../utils/voiceFiles.js";
 import { activeTeachers, myActiveChild } from "./bookingController.js";
 
 const PAGE_SIZE = 30;
@@ -49,15 +53,7 @@ const view = (message) => ({
   id: message._id,
   from: message.from,
   text: message.text,
-  voice: message.voice
-    ? {
-        // False once the file was deleted on its date
-        available: !message.voice.removedAt && message.voice.expiresAt > new Date(),
-        contentType: message.voice.contentType,
-        bytes: message.voice.bytes,
-        expiresAt: message.voice.expiresAt,
-      }
-    : null,
+  voice: voiceView(message.voice),
   readAt: message.readAt,
   createdAt: message.createdAt,
 });
@@ -84,20 +80,6 @@ async function listMessages(req, res, thread) {
     messages: page.map(view),
     next: found.length > PAGE_SIZE ? page.at(-1)._id : null,
   });
-}
-
-/** Encrypts and stores the sound. Gives back what the message keeps about it. */
-async function keepVoice(file) {
-  if (!keepsRecordings) throw new AppError(503, "Voice messages are not available");
-  const contentType = audioTypeOf(file.buffer);
-  if (!contentType) throw new AppError(400, "This file is not a voice recording");
-  return {
-    storageKey: await audioStorage.save(file.buffer),
-    contentType,
-    bytes: file.buffer.length,
-    sha256: sha256Of(file.buffer),
-    expiresAt: audioExpiryFor(new Date(), config.audioRetentionDays),
-  };
 }
 
 /**
@@ -144,14 +126,13 @@ async function sendMessage(req, res, thread) {
       voice,
     });
   } catch (error) {
-    // No record points to the file now. If this fails too, the hourly cleanup finds it.
-    if (voice) await audioStorage.remove(voice.storageKey).catch(() => {});
+    if (voice) await dropVoiceFile(voice);
     throw error;
   }
 
   // Consent may have been withdrawn, or the child archived, while the voice was being saved
   if (voice && !(await Child.exists({ _id: child._id, status: "active" }))) {
-    await discardVoice(message._id);
+    await discardVoice(TeacherMessage, message._id);
     throw new AppError(403, "Active consent is required");
   }
 
@@ -175,20 +156,15 @@ async function markRead(req, res, thread) {
 
 /** The sound itself, with the normal login: there is no link that works without one. */
 async function playVoice(req, res, thread) {
-  const notFound = () => new AppError(404, "Voice message not found");
-  if (!keepsRecordings || !mongoose.isValidObjectId(req.params.messageId)) throw notFound();
+  if (!mongoose.isValidObjectId(req.params.messageId)) {
+    throw new AppError(404, "Voice message not found");
+  }
   const message = await TeacherMessage.findOne({
     ...inThread(thread),
     _id: { $eq: String(req.params.messageId) },
-    "voice.expiresAt": { $gt: new Date() },
-  }).select("+voice.storageKey +voice.sha256");
-  if (!message?.voice?.storageKey) throw notFound();
-
-  const audio = await audioStorage.read(message.voice.storageKey);
-  // A damaged or replaced file is never played
-  if (!audio || sha256Of(audio) !== message.voice.sha256) throw notFound();
-  res.set("Content-Type", message.voice.contentType);
-  res.send(audio);
+    ...PLAYABLE_VOICE(),
+  }).select(VOICE_FILE);
+  await sendVoice(res, message);
 }
 
 /**

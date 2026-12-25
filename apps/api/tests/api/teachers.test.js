@@ -374,7 +374,7 @@ describe("the teacher side (BE-08)", () => {
       const after = await api(`/children/${child.id}/teachers`, { token: parent.token });
       assert.ok(after.json.teachers.some((t) => String(t.id) === String(otherTeacher.id)));
       assert.equal((await book({ teacherId: otherTeacher.id })).status, 201);
-      // The child becomes their student only after the first session (assign-after-lessons)
+      // The child becomes their student only when the first session starts (assignAtStart.js)
       assert.equal(await TeacherAssignment.isAssigned(otherTeacher.id, child.id), false);
       assert.equal((await book({}, otherParent)).status, 404);
 
@@ -384,7 +384,7 @@ describe("the teacher side (BE-08)", () => {
     });
 
     it("the parent cancels a lesson, and the time is free again", async () => {
-      // Two days away, so it is in time whatever day the tests run (24 hours, lesson-cancel.test.js)
+      // Two days away, so it is in time whatever day the tests run (15 minutes, lesson-cancel.test.js)
       const weekday = (new Date().getUTCDay() + 2) % 7;
       await setHours([{ weekday, start: "15:00", end: "18:00" }]);
       const { booking } = (await book({ weekday })).json;

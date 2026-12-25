@@ -2,6 +2,7 @@
 import TeacherNote from "../Models/TeacherNote.js";
 import User from "../Models/User.js";
 import AppError from "../utils/AppError.js";
+import { voiceView } from "../utils/voiceFiles.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { readingText } from "../arabic/arabicItems.js";
 import { ARABIC_SOURCES } from "../notes/noteRules.js";
@@ -40,7 +41,9 @@ export async function listArabicReviews(req, res) {
     reviews: reviews.map((note) => ({
       ...reading(note),
       decision: note.decision,
+      attemptId: note.attemptId,
       comment: note.comment ?? null,
+      voice: voiceView(note.voice),
       teacherName: names.get(String(note.decidedBy)) ?? null,
       reviewedAt: note.decidedAt,
     })),

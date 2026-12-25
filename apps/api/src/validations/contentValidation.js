@@ -103,6 +103,11 @@ const contentFields = {
     .array(oneOf("Age band", AGE_BANDS), { error: "Age bands must be a list" })
     .min(1, "Choose at least one age band")
     .max(AGE_BANDS.length),
+  // A story's levels (Building a Story): one, several or all of them
+  levels: z
+    .array(oneOf("Level", LEVELS), { error: "Levels must be a list" })
+    .min(1, "Choose at least one level")
+    .max(LEVELS.length),
   link: z
     .discriminatedUnion("kind", [
       z.object({ kind: z.literal("content"), contentRoot: objectId("Content id") }).strict(),
@@ -133,6 +138,18 @@ const contentFields = {
           `The Arabic question must be at most ${EDITOR_LIMITS.questionLength} characters`,
         )
         .nullable(),
+      // In the order of `outcomes`; "" is one not written yet
+      outcomes: z
+        .array(
+          text("Arabic outcome")
+            .trim()
+            .max(
+              EDITOR_LIMITS.outcomeLength,
+              `An Arabic outcome must be at most ${EDITOR_LIMITS.outcomeLength} characters`,
+            ),
+          { error: "Arabic outcomes must be a list" },
+        )
+        .max(EDITOR_LIMITS.outcomes, `At most ${EDITOR_LIMITS.outcomes} outcomes`),
     })
     .partial()
     .strict(),
@@ -301,6 +318,8 @@ export const listContentQuery = z.object({
     .transform((value) => [...new Set(value.split(","))])
     .pipe(z.array(oneOf("Status", CONTENT_STATUSES)).min(1).max(CONTENT_STATUSES.length))
     .optional(),
+  // Tasks and family tasks apart: "true" is only the tasks on no planet, "false" only the others
+  family: z.enum(["true", "false"], { error: "Family must be true or false" }).optional(),
   // Drafts (tibyan v2, "content admin" · 13 · Drafts): only what the signed-in person made
   mine: z.enum(["true"], { error: "Mine can only be true" }).optional(),
   // The content team's list (tibyan v2, "content admin" · Content): a title or a code, the level,
@@ -331,6 +350,8 @@ export const SENT_TABS = ["all", "in_review", "approved", "rejected"];
 export const sentContentQuery = z.object({
   tab: oneOf("Tab", SENT_TABS).default("all"),
   type: oneOf("Type", TYPES).optional(),
+  // Tasks and family tasks apart: "true" is only the tasks on no planet, "false" only the others
+  family: z.enum(["true", "false"], { error: "Family must be true or false" }).optional(),
   domain: oneOf("Domain", DOMAINS).optional(),
   search: z.string().trim().min(1).max(100, "Search can be at most 100 characters").optional(),
   submittedWithinDays: z.coerce

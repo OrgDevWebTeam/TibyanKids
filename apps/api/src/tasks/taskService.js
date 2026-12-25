@@ -24,6 +24,7 @@ import {
 import { eligibleForChild, forAge } from "./contentLinking.js";
 import { selectTask, toTaskInput } from "./selectTask.js";
 import { UNSCHEDULED } from "./missionSchedule.js";
+import { NO_LAST_DAY, notesOf, storiesOf, storyIsOver, storyKey } from "./storyTasks.js";
 import { feedPet } from "./taskMeals.js";
 import { TASKS } from "../Models/PlanetOrder.js";
 import { orderOf } from "../planets/planetOrder.js";
@@ -49,8 +50,8 @@ async function findAssignment(child, assignmentId) {
   return assignment;
 }
 
-// A child never has more open tasks than the rules allow. Planned tasks are not counted: the content
-// admin chose their days, and they never keep a story's task away.
+// A child never has more open tasks than the rules allow. Planned tasks and stories' tasks are not
+// counted: the content admin chose them.
 async function hasRoomForAnotherTask(child, session) {
   const open = await inSession(
     TaskAssignment.countDocuments({
@@ -74,8 +75,11 @@ export async function assignTask(child, { sourceProgressId, domain, session } = 
 
   if (!(await hasRoomForAnotherTask(child, session))) return null;
 
+  // A story's own task comes only with its story
+  const ofStories = await inSession(StoryTask.distinct("taskId", { status: "published" }), session);
   const tasks = await inSession(
     Content.find({
+      _id: { $nin: ofStories },
       type: "task",
       status: "published",
       hidden: { $ne: true },
@@ -147,21 +151,22 @@ export async function assignTask(child, { sourceProgressId, domain, session } = 
 
 /**
  * The task that a published package links to a story (FR-FAM-001, FR-STORY-001). Returns the
- * assignment, or null when there is no usable link: no published package, a task that does not
- * suit the child, a task the child already has open, or no room for another task. The caller
- * then lets the rules choose a task instead.
+ * assignment, or null when the link cannot be used: a task that does not suit the child, or one the child already has from this story. The caller then lets the rules choose
+ * a task instead. The author chose it, so the limit of open tasks does not keep it away, and it stays
+ * for as long as the story is live (storyTasks.js).
  */
-async function assignLinkedTask(child, story, { sourceProgressId, session }) {
-  const link = await inSession(
-    StoryTask.findOne({ storyId: story._id, status: "published" }).lean(),
-    session,
-  );
-  if (!link) return null;
-
+async function assignLinkedTask(child, story, link, { sourceProgressId, session }) {
   const task = await inSession(Content.findById(link.taskId).lean(), session);
   if (task?.type !== "task") return null;
   if (!eligibleForChild(task, child) || !eligibleForChild(story, child)) return null;
-  if (!(await hasRoomForAnotherTask(child, session))) return null;
+
+  const storyRoot = story.rootId ?? story._id;
+  const once = {
+    childId: child._id,
+    taskRoot: task.rootId ?? task._id,
+    scheduleKey: storyKey(storyRoot),
+  };
+  if (await inSession(TaskAssignment.exists(once), session)) return null;
 
   // The same task is not given twice while the child still has it open
   const alreadyOpen = await inSession(
@@ -179,11 +184,13 @@ async function assignLinkedTask(child, story, { sourceProgressId, session }) {
     const [assignment] = await TaskAssignment.create(
       [
         {
+          ...once,
           familyId: child.familyId,
-          childId: child._id,
           taskId: task._id,
+          storyRoot,
           sourceProgressId,
           reasonRule: STORY_LINK_REASON,
+          expiresAt: NO_LAST_DAY,
         },
       ],
       { session },
@@ -205,7 +212,9 @@ async function assignLinkedTask(child, story, { sourceProgressId, session }) {
  */
 export async function assignTaskForProgress(progress, { session } = {}) {
   const content = await inSession(
-    Content.findById(progress.contentId).select("type status ageBand domain mission rootId"),
+    Content.findById(progress.contentId).select(
+      "type status ageBand ageBands hidden domain mission rootId",
+    ),
     session,
   );
   if (!content || !FAMILY_LOOP_RULES.SOURCE_CONTENT_TYPES.includes(content.type)) return null;
@@ -219,15 +228,20 @@ export async function assignTaskForProgress(progress, { session } = {}) {
   const child = await inSession(Child.findById(progress.childId), session);
   if (!child || child.status !== "active") return null;
 
-  if (content.mission) {
+  if (content.type === "lesson" && content.mission) {
     return assignLessonMission(child, content, { sourceProgressId: progress._id, session });
   }
 
   if (content.type === "story") {
-    const linked = await assignLinkedTask(child, content, {
-      sourceProgressId: progress._id,
+    const link = await inSession(
+      StoryTask.findOne({ storyId: content._id, status: "published" }).lean(),
       session,
-    });
+    );
+    // Its author gave it no task, so the child gets none for it
+    if (link && !link.taskId) return null;
+    const linked =
+      link &&
+      (await assignLinkedTask(child, content, link, { sourceProgressId: progress._id, session }));
     if (linked) return linked;
   }
 
@@ -279,6 +293,7 @@ async function waitingTask(child, domain, session) {
       completedAt: null,
       // A linked task is done with its content, not at home
       "link.kind": { $exists: false },
+      forParent: { $ne: true },
       expiresAt: { $gt: new Date() },
     })
       .sort({ assignedAt: -1 })
@@ -418,8 +433,12 @@ export async function listTasks(
     const at = order.indexOf(String(task?.rootId ?? taskId));
     return at === -1 ? order.length : at;
   };
-  // A task deactivated on Taxonomy is no longer asked for; what was done stays in the history
-  const shown = assignments.filter((a) => a.completedAt || !taskById.get(String(a.taskId))?.hidden);
+  const stories = await storiesOf(assignments);
+  // A task deactivated on Taxonomy is no longer asked for, nor one whose story is not live any more;
+  // what was done stays in the history
+  const shown = assignments.filter(
+    (a) => a.completedAt || (!taskById.get(String(a.taskId))?.hidden && !storyIsOver(a, stories)),
+  );
   const inOrder = shown
     .map((a) => ({ a, on: dayOf(a.assignedAt, zone), place: placeOf(a) }))
     .sort((x, y) => (x.on === y.on ? x.place - y.place : x.on < y.on ? 1 : -1))
@@ -432,7 +451,8 @@ export async function listTasks(
       .map((id) => valueById.get(id))
       .filter(Boolean);
 
-    const value = values.length === 1 ? values[0] : null;
+    const value = !a.forParent && values.length === 1 ? values[0] : null;
+    const story = a.storyRoot ? stories.get(String(a.storyRoot)) : null;
     const observation = observationById.get(String(a._id));
     const reflection = reflectionById.get(String(a._id));
     return {
@@ -446,6 +466,15 @@ export async function listTasks(
       reasonRule: a.reasonRule ?? null,
       // Done with this content; without it, a parent confirms the task
       link: links.get(String(a._id)) ?? null,
+      // A suggestion for the parent, who marks it done; the child's screens leave it out
+      forParent: Boolean(a.forParent),
+      // The story it came with, and what its author says to the parents about it
+      story: story
+        ? {
+            title: { en: story.title, ar: story.arabic?.title ?? null },
+            notes: notesOf(story),
+          }
+        : null,
       task: task
         ? {
             id: task._id,
@@ -459,7 +488,7 @@ export async function listTasks(
             },
             arabicTitle: task.mission?.title?.ar ?? task.arabic?.title ?? null,
             estimatedMinutes: task.estimatedMinutes,
-            domain: task.domain,
+            domain: a.forParent ? null : task.domain,
             level: task.level,
             value,
           }
@@ -497,6 +526,9 @@ export async function observeTask({
   const assignment = await findAssignment(child, assignmentId);
   if (assignment.link?.kind) {
     throw new AppError(409, "This task is done when the child finishes its content");
+  }
+  if (assignment.forParent) {
+    throw new AppError(409, "This is a suggestion for the parent, not something the child did");
   }
 
   const existing = async () => {
@@ -553,6 +585,29 @@ export async function observeTask({
     if (raced) return raced;
     throw new AppError(409, "This task was already observed");
   }
+}
+
+/**
+ * The parent did what was suggested to them. Nothing is recorded about the child: no observation, no
+ * evidence and no meal. Doing it again gives the same answer. Returns { assignment, duplicate }.
+ */
+export async function finishSuggestion({ child, assignmentId }) {
+  if (child.status !== "active") throw new AppError(403, "Active child consent is required");
+  const assignment = await findAssignment(child, assignmentId);
+  if (!assignment.forParent) {
+    throw new AppError(409, "Only a suggestion for the parent is marked done");
+  }
+  const now = new Date();
+  const saved = await TaskAssignment.findOneAndUpdate(
+    { _id: assignment._id, completedAt: null, expiresAt: { $gt: now } },
+    { $set: { completedAt: now } },
+    { returnDocument: "after" },
+  );
+  if (saved) return { assignment: saved, duplicate: false };
+
+  const current = await findAssignment(child, assignmentId);
+  if (!current.completedAt) throw new AppError(409, "This task has expired");
+  return { assignment: current, duplicate: true };
 }
 
 /**

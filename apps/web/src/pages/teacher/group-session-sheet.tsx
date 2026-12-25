@@ -2,7 +2,6 @@ import { AlertBanner, Button, TextField, buttonClasses } from "@tibyan/ui";
 import { useId, useState } from "react";
 import { Link, useRevalidator } from "react-router";
 import { CalendarIcon, ClockIcon, UsersIcon } from "@/features/dashboard/dashboard-icons";
-import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { fill, lessonHours, longDay } from "@/features/sessions/session-format";
 import { meetText, toMeetUrl } from "@/features/sessions/usual-hours";
 import {
@@ -13,12 +12,13 @@ import {
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 import { Sheet, SheetFact } from "./availability-parts";
+import { CancelButton } from "./cancel-button";
 import { groupTimes } from "./group-sessions";
 import { UPLOAD_PAGE } from "./recording-due";
 import { StatusChip, lessonState } from "./session-parts";
 
 // Availability · a group session's hour opens this sheet, as a booked hour opens the booked
-// session's: its Google Meet link and Cancel session until it ends, then its recording.
+// session's: its Google Meet link and Cancel session until 15 minutes before, then its recording.
 
 const DOT = "·";
 
@@ -105,14 +105,13 @@ export function GroupSessionSheet({
             </>
           )}
           {state === "upcoming" && (
-            <div className="border-t border-line pt-4 text-center">
-              <button
-                type="button"
+            <div className="border-t border-line pt-4">
+              <CancelButton
+                key={session.id}
+                startsAt={session.startsAt}
+                label={t.sheet.cancel}
                 onClick={() => onCancel(session)}
-                className={`min-h-control rounded-control px-4 leading-6 font-bold text-danger hover:bg-background ${FOCUS_RING}`}
-              >
-                {t.sheet.cancel}
-              </button>
+              />
             </div>
           )}
         </>

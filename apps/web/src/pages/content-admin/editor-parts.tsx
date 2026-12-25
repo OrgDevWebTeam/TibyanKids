@@ -1,12 +1,6 @@
 import { useId, useRef, useState, type DragEvent } from "react";
 import { type SavedVideo, VIDEO_ACCEPT } from "@/features/content-admin/add-planet";
-import {
-  AGE_BANDS,
-  LEVELS,
-  type AgeBand,
-  type Level,
-  ageLabel,
-} from "@/features/content-admin/content-list";
+import { type AgeBand, type Level } from "@/features/content-admin/content-list";
 import { MOST_OUTCOMES } from "@/features/content-admin/story-editor";
 import {
   CircleCheckIcon,
@@ -20,7 +14,7 @@ import {
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { formatNumber } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
-import { FieldNote, FormSelect } from "./form-parts";
+import { AgeChips, FieldNote, LevelChips } from "./form-parts";
 import { CARD, CardHeading } from "./planet-form";
 import { type VideoError } from "./video-card";
 
@@ -238,42 +232,27 @@ export function OutcomeList({
   );
 }
 
-/** Tags: the age band and the level, both needed before review, and the story's planet. */
+/** Tags: the age bands and the levels, both needed before review, and the story's planet. */
 export function TagsCard({
-  age,
-  level,
-  onAge,
-  onLevel,
+  ages,
+  levels,
+  disabled,
+  onAges,
+  onLevels,
 }: {
-  age: AgeBand;
-  level: Level | null;
-  onAge: (age: AgeBand) => void;
-  onLevel: (level: Level) => void;
+  ages: AgeBand[];
+  levels: Level[];
+  disabled: boolean;
+  onAges: (ages: AgeBand[]) => void;
+  onLevels: (levels: Level[]) => void;
 }) {
-  const { dict, locale } = useI18n();
+  const { dict } = useI18n();
   const e = dict.contentAdmin.editor;
-  const add = dict.contentAdmin.add;
   return (
     <section className={CARD} aria-labelledby="editor-tags">
       <CardHeading id="editor-tags" title={e.tags} sub={e.tagsSub} />
-      <div className="grid grid-cols-2 gap-3">
-        <FormSelect
-          label={add.age}
-          value={age}
-          options={AGE_BANDS.map((value) => ({ value, label: ageLabel(value, locale) }))}
-          onChange={onAge}
-        />
-        <FormSelect
-          label={dict.contentAdmin.content.level}
-          placeholder={e.levelPlaceholder}
-          value={level}
-          options={LEVELS.map((value) => ({
-            value,
-            label: dict.contentAdmin.content.levels[value],
-          }))}
-          onChange={onLevel}
-        />
-      </div>
+      <AgeChips chosen={ages} onChange={onAges} disabled={disabled} />
+      <LevelChips chosen={levels} onChange={onLevels} disabled={disabled} />
       <p className="text-[13px] leading-5 font-medium text-ink-muted">{e.planetLine}</p>
     </section>
   );

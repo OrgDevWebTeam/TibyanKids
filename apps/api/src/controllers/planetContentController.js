@@ -1,10 +1,11 @@
 // The content admin's Planets Content: what each planet has, in the order children get it, and
-// changing that order. The Arabic planet's is its plans (arabicPlanController.js).
+// changing that order. The Arabic planet's is in arabicOrderController.js.
 import AppError from "../utils/AppError.js";
 import Content from "../Models/Content.js";
 import PlanetOrder, { ORDERED_PLANETS, TASKS } from "../Models/PlanetOrder.js";
 import { arrange, orderOf } from "../planets/planetOrder.js";
 import { playable, root } from "../planets/planetCatalog.js";
+import { bandsOf, levelsOf } from "../tasks/contentLinking.js";
 import { AYAT } from "../quran/referenceAyat.js";
 import { recordAudit } from "../utils/audit.js";
 
@@ -31,7 +32,9 @@ async function itemsOf(planet) {
   }
   const [filter, direction] = WRITTEN[planet];
   const found = await Content.find({ status: "published", ...filter })
-    .select("rootId code title arabic.title ageBand level type domain material video.status")
+    .select(
+      "rootId code title arabic.title ageBand ageBands level levels type domain material video.status",
+    )
     .sort({ createdAt: direction, _id: direction })
     .lean();
   return arrange(found, order, root).map((item) => ({
@@ -40,7 +43,9 @@ async function itemsOf(planet) {
     code: item.code ?? null,
     title: { en: item.title, ar: item.arabic?.title ?? null },
     ageBand: item.ageBand,
+    ageBands: bandsOf(item),
     level: item.level ?? null,
+    levels: levelsOf(item),
     // Whether a child can open it on the planet, so a task can be linked to it
     playable: playable(item),
   }));

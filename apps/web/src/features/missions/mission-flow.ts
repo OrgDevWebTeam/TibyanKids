@@ -18,9 +18,14 @@ export const CHEER_ENDS_AFTER = 400 + 3000;
 export const isDoneForChild = (mission: FamilyMission) =>
   mission.childDoneAt === undefined ? mission.status === "completed" : mission.childDoneAt !== null;
 
-/** The child's list: a mission closed with "Not yet", or not done in time, is not there any more. */
+/**
+ * The child's list: a mission closed with "Not yet", or not done in time, is not there any more. What
+ * is suggested to the parent never is.
+ */
 export const childMissions = (missions: FamilyMission[]) =>
-  missions.filter((mission) => mission.status === "pending" || isDoneForChild(mission));
+  missions.filter(
+    (mission) => !mission.forParent && (mission.status === "pending" || isDoneForChild(mission)),
+  );
 
 /**
  * How many are done, for "1 / 2". Undefined while the API cannot say it for every one of them, so

@@ -20,7 +20,8 @@ import { getSession } from "@/lib/session/session-store";
 // Session details · Session recording (the teacher's design): the video of a session that is over,
 // which only the child's parent can watch, or for a group session the parents of the children who
 // were in it. None yet (Upload session recording), uploading (how far,
-// Cancel), or uploaded (its size, when it is deleted, Replace and Remove).
+// Cancel), or uploaded (its size, when it is deleted). Replace and Remove are there until the teacher
+// submits the session to the parent.
 
 type Props = {
   lesson: RecordedSession;
@@ -32,6 +33,8 @@ type Props = {
   onChange: (recording: SessionRecording | null) => void;
   /** The server takes no video for this session, so trying again cannot help. */
   onRefused?: () => void;
+  /** A video is on its way, so the session cannot be submitted yet. */
+  onUploading: (uploading: boolean) => void;
 };
 
 export function RecordingCard({
@@ -42,6 +45,7 @@ export function RecordingCard({
   card,
   onChange,
   onRefused,
+  onUploading,
 }: Props) {
   const { dict, locale } = useI18n();
   const t = dict.teacher.sessions.video;
@@ -61,6 +65,7 @@ export function RecordingCard({
     if (file.size > VIDEO_MAX_BYTES) return setError("too-large");
     stop.current = new AbortController();
     setProgress(0);
+    onUploading(true);
     const result = await uploadRecording(
       session.token,
       lesson,
@@ -71,6 +76,7 @@ export function RecordingCard({
     const cancelled = stop.current.signal.aborted;
     stop.current = null;
     setProgress(null);
+    onUploading(false);
     if (result.ok) onChange(result.data);
     else if (!cancelled) {
       setError(result.error);
@@ -157,6 +163,7 @@ export function RecordingCard({
             <div className="flex min-w-0 flex-col">
               <span className="leading-6 font-bold text-ink">
                 {fill(t.uploaded, { date: day(recording.uploadedAt) })}
+                {!recording.submitted && ` · ${dict.teacher.sessions.submit.draft}`}
               </span>
               <span className="text-sm leading-[22px] font-medium text-ink-muted">
                 {fill(t.details, {
@@ -169,15 +176,22 @@ export function RecordingCard({
           <p className="text-sm leading-[22px] font-medium text-ink-muted">
             {name === undefined ? t.onlyParents : fill(t.onlyParent, { name })}
           </p>
-          <div className="flex flex-wrap gap-3">
-            <Button type="button" variant="secondary" onClick={() => input.current?.click()}>
-              {t.replace}
-            </Button>
-            <Button type="button" variant="ghost" disabled={removing} onClick={() => void remove()}>
-              <TrashIcon className="size-5" />
-              {t.remove}
-            </Button>
-          </div>
+          {!recording.submitted && (
+            <div className="flex flex-wrap gap-3">
+              <Button type="button" variant="secondary" onClick={() => input.current?.click()}>
+                {t.replace}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={removing}
+                onClick={() => void remove()}
+              >
+                <TrashIcon className="size-5" />
+                {t.remove}
+              </Button>
+            </div>
+          )}
         </div>
       )}
 

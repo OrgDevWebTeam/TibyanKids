@@ -1,5 +1,6 @@
 // Listening to the recording of a recitation (SEC-003): the child's parent, and, when
 // TEACHER_RECORDING_ACCESS is on, the teacher who reviews it (FR-QUR-006, reviewTeacher.js).
+import mongoose from "mongoose";
 import AudioRecording from "../Models/AudioRecording.js";
 import TeacherNote from "../Models/TeacherNote.js";
 import Child from "../Models/Child.js";
@@ -8,6 +9,7 @@ import User from "../Models/User.js";
 import config from "../config/env.js";
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
+import { PLAYABLE_VOICE, VOICE_FILE, sendVoice } from "../utils/voiceFiles.js";
 import { audioStorage, audioTokens, sha256Of } from "../utils/childRecordings.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { reviewAccess } from "../teaching/reviewTeacher.js";
@@ -34,6 +36,24 @@ export async function createRecordingLink(req, res) {
 
   const token = audioTokens.create({ recordingId: recording._id, userId: req.user._id });
   res.status(201).json({ status: "success", token, expiresInSeconds: config.audioLinkSeconds });
+}
+
+/**
+ * GET /children/:id/recitation-attempts/:attemptId/review-voice: what the teacher said about this
+ * recording, with the normal login. There is no link that works without one.
+ */
+export async function playReviewVoice(req, res) {
+  const child = await findMyChild(req);
+  if (!child || child.status !== "active" || !mongoose.isValidObjectId(req.params.attemptId)) {
+    throw new AppError(404, "Voice message not found");
+  }
+  const note = await TeacherNote.findOne({
+    childId: child._id,
+    attemptId: new mongoose.Types.ObjectId(String(req.params.attemptId)),
+    status: "closed",
+    ...PLAYABLE_VOICE(),
+  }).select(VOICE_FILE);
+  await sendVoice(res, note);
 }
 
 // The recording a token is for, if this user may STILL listen to it. A token cannot be cancelled,

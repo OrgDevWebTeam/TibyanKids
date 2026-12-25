@@ -4,13 +4,9 @@ import EvidenceEvent from "../Models/EvidenceEvent.js";
 import Progress from "../Models/Progress.js";
 import QuranAttempt from "../Models/QuranAttempt.js";
 import { settings } from "../config/platformSettings.js";
-import { DOMAINS } from "../constants/index.js";
-import {
-  deriveCompetencyState,
-  summarizeDomain,
-  calculateDomainPercentage,
-} from "../growth/growthRules.js";
+import { deriveCompetencyState, summarizeDomain } from "../growth/growthRules.js";
 import { addDays, dayOf, startOfDay } from "../summaries/days.js";
+import { weeklyPlanetXp } from "../summaries/planetXp.js";
 import { planetActivity } from "../summaries/planetActivity.js";
 import AppError from "../utils/AppError.js";
 import { findMyChild } from "../utils/findMyChild.js";
@@ -76,95 +72,23 @@ export async function getChildStatus(req, res) {
     ...onPlanets.map((at) => dayOf(at, timeZone)),
   ]);
 
-  const currentEvidence = new Map();
-  const previousEvidence = new Map();
-
+  const evidence = new Map();
   for (const event of events) {
     const key = String(event.competencyId);
-
-    if (!currentEvidence.has(key)) {
-      currentEvidence.set(key, []);
-    }
-
-    currentEvidence.get(key).push(event);
-
-    if (event.occurredAt < cutoff) {
-      if (!previousEvidence.has(key)) {
-        previousEvidence.set(key, []);
-      }
-
-      previousEvidence.get(key).push(event);
-    }
+    if (!evidence.has(key)) evidence.set(key, []);
+    evidence.get(key).push(event);
   }
 
-  const domains = DOMAINS.map((domain) => {
-    const inDomain = competencies.filter((competency) => competency.domain === domain);
-
-    const current = inDomain.map((competency) => currentEvidence.get(String(competency._id)) ?? []);
-
-    const previous = inDomain.map(
-      (competency) => previousEvidence.get(String(competency._id)) ?? [],
+  // The bars, "On track" and the sentence are about the XP earned on each planet
+  const { domains: xp, sufficient } = await weeklyPlanetXp(child, to);
+  const domains = xp.map((item) => {
+    const inDomain = competencies.filter((competency) => competency.domain === item.domain);
+    const states = inDomain.map((competency) =>
+      deriveCompetencyState(evidence.get(String(competency._id)) ?? []),
     );
-
-    const states = current.map(deriveCompetencyState);
-
-    const growth = summarizeDomain(inDomain, states);
-
-    if (domain === "quran") {
-      return { domain, ...growth };
-    }
-
-    const currentScore = calculateDomainPercentage(current);
-    const previousScore = calculateDomainPercentage(previous);
-
-    const percentage = currentScore === null ? null : Math.round(currentScore);
-
-    const previousPercentage = previousScore === null ? null : Math.round(previousScore);
-
-    const change =
-      percentage === null || previousPercentage === null ? null : percentage - previousPercentage;
-
-    const trend =
-      change === null ? null : change > 0 ? "improved" : change < 0 ? "declined" : "steady";
-
-    return {
-      domain,
-      ...growth,
-      percentage,
-      previousPercentage,
-      change,
-      trend,
-    };
+    return { ...summarizeDomain(inDomain, states), ...item };
   });
-
-  const sufficientDomains = DOMAINS.filter((domain) => {
-    const activeIds = new Set(
-      competencies
-        .filter((competency) => competency.domain === domain)
-        .map((competency) => String(competency._id)),
-    );
-
-    const items = recentEvents.filter(
-      (event) =>
-        event.domain === domain && event.weight > 0 && activeIds.has(String(event.competencyId)),
-    );
-
-    const sources = new Map();
-
-    for (const item of items) {
-      const key = item.sourceId ? `${item.sourceType}:${item.sourceId}` : String(item._id);
-
-      if (!sources.has(key)) {
-        sources.set(key, item);
-      }
-    }
-
-    const distinctItems = [...sources.values()];
-
-    const days = new Set(distinctItems.map((item) => dayOf(item.occurredAt, timeZone)));
-
-    return distinctItems.length >= 3 && days.size >= 2;
-  });
+  const onTrack = sufficient.length > 0;
 
   res.status(200).json({
     status: "success",
@@ -173,10 +97,11 @@ export async function getChildStatus(req, res) {
     to,
     activeDays: activeDays.size,
     totalDays: 7,
-    evidenceStatus: sufficientDomains.length > 0 ? "sufficient" : "limited",
+    evidenceStatus: onTrack ? "sufficient" : "limited",
     summary: buildChildStatusSummary({
+      name: child.name,
       domains,
-      sufficientDomains,
+      onTrack,
       activeDays: activeDays.size,
     }),
     domains,

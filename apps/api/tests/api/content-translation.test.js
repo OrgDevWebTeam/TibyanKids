@@ -2,6 +2,7 @@ import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 // First: it sets the environment the app reads
 import { startTestApp, stopTestApp, api, makeStaff } from "../helpers/api.js";
+import Content from "../../src/Models/Content.js";
 import app from "../../src/app.js";
 import StoryTask from "../../src/Models/StoryTask.js";
 import { createTranslateClient } from "../../src/translate/translateClient.js";
@@ -147,6 +148,10 @@ describe("content in two languages", () => {
       arabic: { title: "الطائر الضائع" },
       challenge: { question: "What now?" },
     });
+    await Content.collection.updateOne(
+      { title: "The lost bird" },
+      { $set: { video: { status: "ready", fileName: "a.mp4", uploadedAt: new Date() } } },
+    );
     const task = await create({
       title: "Help",
       type: "task",

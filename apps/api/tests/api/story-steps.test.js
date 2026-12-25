@@ -1,9 +1,11 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
+import mongoose from "mongoose";
 import { startTestApp, stopTestApp, api, makeStaff } from "../helpers/api.js";
+import Content from "../../src/Models/Content.js";
 
 // Building a Story (tibyan v2, "content admin"): step 2 · Challenge (a question and choices in
-// English and Arabic, with the correct answer), step 4 · Outcomes (each with a competency), and
+// English and Arabic, with the correct answer), step 4 · Outcomes (each with its competencies), and
 // "Send to review" for the whole story. docs/contracts/story-package.md. Synthetic data only.
 
 describe("Building a Story: challenge, outcomes and send to review", () => {
@@ -54,14 +56,18 @@ describe("Building a Story: challenge, outcomes and send to review", () => {
   const complete = (taskId, overrides = {}) => ({
     taskId,
     outcomes: ["Tell the truth, even when it is hard", 'Say "Bismillah" before starting something'],
-    outcomeCompetencies: ["character", "faith"],
+    outcomeCompetencies: [["character", "faith"], ["faith"]],
     challenge: challenge(),
     ...overrides,
   });
 
-  /** A story with its mission, as a draft; returns their ids. */
+  /** A story with its video and its mission, as a draft; returns their ids. */
   async function draftStory(storyOverrides = {}) {
     const storyId = (await create(story(storyOverrides))).json.content._id;
+    await Content.collection.updateOne(
+      { _id: new mongoose.Types.ObjectId(storyId) },
+      { $set: { video: { status: "ready", fileName: "a.mp4", uploadedAt: new Date() } } },
+    );
     const missionId = (await create(mission())).json.content._id;
     return { storyId, missionId };
   }
@@ -75,7 +81,7 @@ describe("Building a Story: challenge, outcomes and send to review", () => {
     await stopTestApp();
   });
 
-  it("keeps the challenge in both languages with its answer, and each outcome's competency", async () => {
+  it("keeps the challenge in both languages with its answer, and each outcome's competencies", async () => {
     const { storyId, missionId } = await draftStory();
     const saved = await savePackage(storyId, complete(missionId));
     assert.equal(saved.status, 201, JSON.stringify(saved.json));
@@ -83,7 +89,7 @@ describe("Building a Story: challenge, outcomes and send to review", () => {
     const res = await readPackage(storyId);
     assert.equal(res.status, 200, JSON.stringify(res.json));
     const pkg = res.json.package;
-    assert.deepEqual(pkg.outcomeCompetencies, ["character", "faith"]);
+    assert.deepEqual(pkg.outcomeCompetencies, [["character", "faith"], ["faith"]]);
     assert.equal(pkg.challenge.arabicPrompt, "ماذا فعلت آسيا بالفانوس الذي وجدته؟");
     assert.deepEqual(pkg.challenge.options[1], {
       text: "She kept it for herself",
@@ -91,7 +97,8 @@ describe("Building a Story: challenge, outcomes and send to review", () => {
     });
     assert.equal(pkg.challenge.answer, 0);
 
-    // Replacing the draft keeps the new fields too, and a third choice is fine
+    // Replacing the draft keeps the new fields too, and a third choice is fine. One name for each
+    // outcome is what older clients send.
     const third = { text: "She asked a grown-up", arabicText: "سألت أحد الكبار" };
     const again = await savePackage(
       storyId,
@@ -101,7 +108,7 @@ describe("Building a Story: challenge, outcomes and send to review", () => {
       }),
     );
     assert.equal(again.status, 200, JSON.stringify(again.json));
-    assert.deepEqual(again.json.package.outcomeCompetencies, ["character", null]);
+    assert.deepEqual(again.json.package.outcomeCompetencies, [["character"], []]);
     assert.equal(again.json.package.challenge.answer, 2);
     assert.equal(again.json.package.challenge.options.length, 3);
   });
@@ -126,7 +133,7 @@ describe("Building a Story: challenge, outcomes and send to review", () => {
       complete(missionId, { challenge: challenge({ answer: 2 }) }),
       complete(missionId, { challenge: challenge({ answer: -1 }) }),
       complete(missionId, { challenge: challenge({ answer: "0" }) }),
-      complete(missionId, { outcomeCompetencies: ["science", "faith"] }),
+      complete(missionId, { outcomeCompetencies: [["science"], ["faith"]] }),
       complete(missionId, { outcomeCompetencies: ["faith", "faith", "faith"] }),
     ]) {
       const res = await savePackage(storyId, body);
@@ -139,12 +146,16 @@ describe("Building a Story: challenge, outcomes and send to review", () => {
 
     const noPackage = await send(storyId);
     assert.equal(noPackage.status, 409, JSON.stringify(noPackage.json));
-    assert.ok(noPackage.json.problems.some((p) => p.code === "mission_missing"));
+    // The task is optional; with one, the outcomes are not
+    const codes = (res) => res.json.problems.map((p) => p.code);
+    assert.ok(!codes(noPackage).some((code) => /mission|outcome/.test(code)));
+    await savePackage(storyId, { taskId: missionId, outcomes: [] });
+    assert.ok(codes(await send(storyId)).includes("outcome_missing"));
 
     await savePackage(
       storyId,
       complete(missionId, {
-        outcomeCompetencies: ["character", null],
+        outcomeCompetencies: [["character"], []],
         challenge: challenge({
           arabicPrompt: null,
           options: [{ text: "Yes", arabicText: "نعم" }, { text: "No" }],

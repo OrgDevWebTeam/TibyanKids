@@ -1,9 +1,9 @@
 import { type ApiResult, apiRequest } from "@/lib/api/client";
-import { type AgeBand, LEVELS, type Level } from "./content-list";
+import { type AgeBand, LEVELS, type Level, levelsOf } from "./content-list";
 
 // Planets Content: each planet's content in the order children get it (GET /content/planets), and
 // changing that order (PUT /content/planets/:planet/order; docs/contracts/planet-order.md). The
-// Arabic planet's items and order are its plans (arabic-plan-api.ts).
+// Arabic planet's items and order are apart (arabic-order-api.ts).
 
 /** The planets as the API names them; "character" is the Manners planet. */
 export type OrderedPlanet = "quran" | "faith" | "character" | "story";
@@ -18,7 +18,10 @@ export type PlanetItem = {
   code: string | null;
   title: Title;
   ageBand: AgeBand;
+  /** Every age band and level of a story that is for several. */
+  ageBands?: AgeBand[];
   level: Level | null;
+  levels?: Level[];
   /** Whether a child can open it on the planet, so a task can be linked to it. */
   playable?: boolean;
 };
@@ -73,21 +76,39 @@ export function shelfOf(name: string): Shelf | null {
 /**
  * Whether an item of the list `from` can be dropped on `to`: another level of its planet, or the
  * other of Faith and Manners. A published story has no form to change its level in. A task goes to any
- * planet but Story, whose tasks belong to its stories, and to the family tasks.
+ * planet but Story, whose tasks belong to its stories. A family task is another kind of thing, which
+ * is on no planet, so it stays where it is and no task becomes one.
  */
 export function canDrop(from: string, to: { planet: string; level?: Level }) {
   const place = taskPlaceOf(from);
-  if (place) return to.level === undefined && to.planet !== place && to.planet !== "story";
+  if (place) {
+    const planets = ["quran", "arabic", "faith", "character"];
+    return (
+      place !== "family" &&
+      to.level === undefined &&
+      to.planet !== place &&
+      planets.includes(to.planet)
+    );
+  }
   const shelf = shelfOf(from);
   if (!shelf || shelf.planet === "story") return false;
   if (shelf.planet === to.planet) return to.level !== undefined && to.level !== shelf.level;
   return OTHER_PLANET[shelf.planet] === to.planet;
 }
 
+/** Whether it is in this level's list: a story for several levels is in each of theirs. */
+export const isAtLevel = (
+  item: { level?: string | null; levels?: string[] },
+  level: Level | null,
+) => {
+  const levels = levelsOf(item);
+  return level === null ? levels.length === 0 : levels.includes(level);
+};
+
 /** The planet's whole order after one level's items took a new one, the other levels as they were. */
 export function withLevelOrder(items: PlanetItem[], level: Level | null, ids: string[]) {
   const next = ids.values();
-  return items.map((item) => (item.level === level ? (next.next().value ?? item.id) : item.id));
+  return items.map((item) => (isAtLevel(item, level) ? (next.next().value ?? item.id) : item.id));
 }
 
 /** The list with `id` put just before or after `target`. The same list when nothing moves. */

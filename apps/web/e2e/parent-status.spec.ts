@@ -21,15 +21,15 @@ const STATUS = {
   evidenceStatus: "sufficient",
   domains: [
     { domain: "faith", percentage: 80, previousPercentage: 75, change: 5, trend: "improved" },
-    { domain: "quran", status: "not_assessed", level: null },
+    { domain: "quran", percentage: 30, previousPercentage: 0, change: 30, trend: "improved" },
     { domain: "arabic", percentage: 64, previousPercentage: 72, change: -8, trend: "declined" },
     { domain: "character", percentage: 72, previousPercentage: 64, change: 8, trend: "improved" },
     { domain: "future_skills", percentage: 50, previousPercentage: 50, change: 0, trend: "steady" },
   ],
 };
 
-/** The parent's API: one child (Layla) with consent, her status and her planets' progress. */
-async function mockParent(page: Page, status: unknown, planets: Record<string, unknown> = {}) {
+/** The parent's API: one child (Layla) with consent, and her status. */
+async function mockParent(page: Page, status: unknown) {
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/v1/auth/login")
@@ -61,8 +61,6 @@ async function mockParent(page: Page, status: unknown, planets: Record<string, u
       });
     }
     if (path === `/api/v1/children/${LAYLA}/status`) return route.fulfill({ json: status });
-    const planet = planets[path.replace(`/api/v1/children/${LAYLA}/`, "")];
-    if (planet) return route.fulfill({ json: planet });
     return route.fulfill({ status: 404, json: { message: "Not found" } });
   });
 }
@@ -79,28 +77,8 @@ async function openDashboard(page: Page, locale: "en" | "ar" = "en") {
   });
 }
 
-/** The four domains: the first list of the card; the second one is the planets. */
-const domains = (card: Locator) => card.getByRole("list").first();
-
-const PLANETS = {
-  "arabic/progress": {
-    status: "success",
-    progress: {
-      letters: { done: 1, total: 4, items: 4 },
-      words: { done: 1, total: 2, items: 2 },
-      meanings: { done: 0, total: 2, items: 2 },
-      sentences: { done: 0, total: 2, items: 2 },
-    },
-  },
-  "planet-progress": {
-    status: "success",
-    progress: {
-      character: { completed: 1, total: 4 },
-      faith: { completed: 0, total: 3 },
-      story: { completed: 0, total: 0 },
-    },
-  },
-};
+/** The five planets' bars. */
+const domains = (card: Locator) => card.getByRole("list");
 
 test("shows the week's days and each domain's bar with its change", async ({ page }) => {
   await mockParent(page, STATUS);
@@ -110,13 +88,14 @@ test("shows the week's days and each domain's bar with its change", async ({ pag
   await expect(card.getByText("On track this week")).toBeVisible();
   await expect(card.getByText("5 of 7 days active")).toBeVisible();
 
-  // The design's order, without Quran (it has its own tab).
-  await expect(domains(card).getByRole("meter")).toHaveCount(4);
+  // The design's order, then Quran.
+  await expect(domains(card).getByRole("meter")).toHaveCount(5);
   const rows = domains(card).getByRole("listitem");
   await expect(rows.nth(0)).toContainText("Manners+8%");
   await expect(rows.nth(1)).toContainText("Arabic−8%");
-  await expect(rows.nth(2)).toContainText("Future SkillsSteady");
+  await expect(rows.nth(2)).toContainText("StoriesSteady");
   await expect(rows.nth(3)).toContainText("Faith+5%");
+  await expect(rows.nth(4)).toContainText("Quran+30%");
   await expect(card.getByRole("meter", { name: "Arabic" })).toHaveAttribute("aria-valuenow", "64");
 });
 
@@ -168,57 +147,18 @@ test("when the status cannot load, the card says so and the rest of the page sta
   await expect(page.getByRole("heading", { name: "Today's priorities" })).toBeVisible();
 });
 
-const LIMITED = {
-  ...STATUS,
-  activeDays: 0,
-  evidenceStatus: "limited",
-  summary: { en: "No recent learning activity has been recorded.", ar: "لا يوجد نشاط حديث." },
-};
-
-test("the planets' progress is under the week, and says what was started when the week is thin", async ({
+test("the sentence is the API's, and the planets' own progress is not on the card", async ({
   page,
 }) => {
-  await mockParent(page, LIMITED, PLANETS);
+  const summary = {
+    en: "Layla is growing steadily. Manners are shining; Arabic needs a little practice.",
+    ar: "Layla: نموّ ثابت. الأكثر تألقًا: الأخلاق، ويفيد قليل من التدريب في العربية.",
+  };
+  await mockParent(page, { ...STATUS, summary });
   await openDashboard(page);
 
   const card = page.getByRole("region", { name: "Status at a glance" });
-  await expect(card.getByText("Layla has started learning on 2 planets.")).toBeVisible();
-  await expect(card.getByText("No recent learning activity")).toHaveCount(0);
-
-  await expect(card.getByRole("meter", { name: "Arabic planet" })).toHaveAttribute(
-    "aria-valuenow",
-    "20",
-  );
-  await expect(card.getByRole("meter", { name: "Manners planet" })).toHaveAttribute(
-    "aria-valuenow",
-    "25",
-  );
-  await expect(card.getByRole("meter", { name: "Faith planet" })).toHaveAttribute(
-    "aria-valuetext",
-    "Not started",
-  );
-  await expect(card.getByText("No lessons yet")).toBeVisible();
-  // The API did not answer for Quran: it is left out, not shown as not started
-  await expect(card.getByRole("meter", { name: "Quran planet" })).toHaveCount(0);
-});
-
-test("without any planet's progress the API's sentence stays", async ({ page }) => {
-  await mockParent(page, LIMITED);
-  await openDashboard(page);
-
-  const card = page.getByRole("region", { name: "Status at a glance" });
-  await expect(card.getByText("No recent learning activity has been recorded.")).toBeVisible();
-  await expect(card.getByText("We could not load the planets’ progress.")).toBeVisible();
-});
-
-test("Child growth shows the same planets", async ({ page }) => {
-  await mockParent(page, STATUS, PLANETS);
-  await openDashboard(page);
-  await page.getByRole("link", { name: "Child growth" }).first().click();
-
-  const card = page.getByRole("region", { name: "Progress on the learning planets" });
-  await expect(card.getByRole("meter", { name: "Arabic planet" })).toHaveAttribute(
-    "aria-valuenow",
-    "20",
-  );
+  await expect(card.getByText(summary.en)).toBeVisible();
+  await expect(card.getByRole("list")).toHaveCount(1);
+  await expect(page.getByText("Progress on the learning planets")).toHaveCount(0);
 });

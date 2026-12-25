@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 
 // The teacher's group sessions (docs/contracts/lessons.md): Create group session on Reserved
 // sessions asks for the title, the Google Meet link and the time; once the session is over, the page
-// asks for its recording until it is uploaded. Synthetic data: the API answers are mocked, the clock
+// asks for its recording until it is submitted. Synthetic data: the API answers are mocked, the clock
 // is fixed.
 
 // Thursday 3 December 2026, 17:10 in Amman (UTC+3).
@@ -48,6 +48,7 @@ async function mockTeacher(page: Page, { over = false, live = [] as object[] } =
   const cancelled: string[] = [];
   const links: unknown[] = [];
   let uploads = 0;
+  let submitted = false;
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
     const { pathname: path } = new URL(request.url());
@@ -67,9 +68,9 @@ async function mockTeacher(page: Page, { over = false, live = [] as object[] } =
     }
     if (path === "/api/v1/teacher/lessons/past") return ok({ lessons: [] });
     if (path === "/api/v1/teacher/group-sessions/past") {
-      const recording = uploads > 0 ? RECORDING : null;
+      const recording = uploads > 0 ? { ...RECORDING, submitted } : null;
       return ok({
-        sessions: now.over ? [group({ ...OVER, recording, needsRecording: !recording })] : [],
+        sessions: now.over ? [group({ ...OVER, recording, needsRecording: !submitted })] : [],
       });
     }
     if (path === "/api/v1/teacher/group-sessions") {
@@ -95,7 +96,11 @@ async function mockTeacher(page: Page, { over = false, live = [] as object[] } =
     }
     if (path === `/api/v1/teacher/group-sessions/${OVER.id}/recording`) {
       uploads += 1;
-      return ok({ recording: RECORDING });
+      return ok({ recording: { ...RECORDING, submitted } });
+    }
+    if (path === `/api/v1/teacher/group-sessions/${OVER.id}/submit`) {
+      submitted = true;
+      return ok({ recording: { ...RECORDING, submitted } });
     }
     return route.fulfill({ status: 404, json: { message: "Not found" } });
   });
@@ -170,7 +175,7 @@ test("creates a group session with its title, link and time, then cancels it", a
   expect(cancelled).toHaveLength(1);
 });
 
-test("asks for the recording of a session that is over until it is uploaded", async ({ page }) => {
+test("asks for the recording of a session that is over until it is submitted", async ({ page }) => {
   await mockTeacher(page, { over: true });
   await signIn(page);
   // Sent there from the first page, with nothing pressed
@@ -179,7 +184,7 @@ test("asks for the recording of a session that is over until it is uploaded", as
   await expect(page.getByRole("heading", { name: "Short surahs" })).toBeVisible();
 
   // Not before the recording is in: a link, the sidebar and the browser's Back all stay here
-  const stay = page.getByRole("dialog", { name: "Upload the recording first" });
+  const stay = page.getByRole("dialog", { name: "Upload and submit the recording first" });
   const leave = [
     () => page.getByRole("link", { name: "Back to reserved sessions" }).click(),
     () => page.getByRole("link", { name: "Dashboard" }).first().click(),
@@ -195,9 +200,9 @@ test("asks for the recording of a session that is over until it is uploaded", as
   }
   // The other language is the same page
   await page.getByRole("link", { name: "العربية" }).first().click();
-  await expect(page.getByText("ارفع التسجيل أولًا")).toBeVisible();
+  await expect(page.getByText("ارفع التسجيل وأرسله أولًا")).toBeVisible();
   await page.getByRole("link", { name: "English" }).first().click();
-  await expect(page.getByText("Upload the recording first").first()).toBeVisible();
+  await expect(page.getByText("Upload and submit the recording first").first()).toBeVisible();
 
   await page
     .locator('input[type="file"]')
@@ -208,6 +213,11 @@ test("asks for the recording of a session that is over until it is uploaded", as
       "Only the parents of the children who were in this session and Tibyan’s admins can watch it.",
     ),
   ).toBeVisible();
+  // Uploaded is not submitted yet
+  await page.getByRole("link", { name: "Back to reserved sessions" }).click();
+  await stay.getByRole("button", { name: "Back to the upload" }).click();
+  await page.getByRole("button", { name: "Submit to parents" }).click();
+  await expect(page.getByRole("button", { name: "Replace video" })).toHaveCount(0);
 
   await page.getByRole("link", { name: "Back to reserved sessions" }).click();
   await expect(day.getByRole("listitem")).toContainText("Recording uploaded");
@@ -220,7 +230,7 @@ test("does not hold the teacher when the server takes no videos", async ({ page 
     route.fulfill({ status: 503, json: { status: "fail" } }),
   );
   await signIn(page);
-  await expect(page.getByText("Upload the recording first")).toBeVisible();
+  await expect(page.getByText("Upload and submit the recording first")).toBeVisible();
   await page
     .locator('input[type="file"]')
     .setInputFiles({ name: "session.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(2048) });
@@ -260,7 +270,7 @@ test("a lesson comes first, and the teacher is sent to the upload once it ends",
   now.live = [];
   await page.clock.fastForward("36:00");
   await page.waitForURL(/\/teacher\/sessions\/group$/);
-  await expect(page.getByText("Upload the recording first")).toBeVisible();
+  await expect(page.getByText("Upload and submit the recording first")).toBeVisible();
 });
 
 for (const [size, viewport] of [
@@ -333,6 +343,22 @@ for (const [size, viewport] of [
     expect(cancelled).toHaveLength(1);
   });
 }
+
+test("the teacher cannot cancel in the last 15 minutes", async ({ page }) => {
+  const soon = group({ startsAt: "2026-12-03T14:25:30.000Z", endsAt: "2026-12-03T15:10:30.000Z" });
+  await mockTeacher(page, { live: [soon] });
+  // The clock runs: 15 minutes and 30 seconds before the session
+  await page.clock.install({ time: NOW });
+  await signIn(page, "en", false);
+  await openSessionsPage(page);
+  const section = page.getByRole("region", { name: "Group sessions" });
+  const cancel = section.getByRole("button", { name: "Cancel session" });
+  await expect(cancel).toBeEnabled();
+  await expect(section).toContainText("You can cancel anytime until 15 minutes before it starts.");
+  await page.clock.runFor(31_000);
+  await expect(cancel).toBeDisabled();
+  await expect(section).toContainText("Cancellation closes 15 minutes before the session.");
+});
 
 test("a group session that is over opens its recording from Availability", async ({ page }) => {
   // A lesson that is on: the teacher is not sent to the upload page yet

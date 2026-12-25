@@ -1,5 +1,5 @@
 import { apiRequest, type ApiResult } from "@/lib/api/client";
-import { type AgeBand, type Level } from "./content-list";
+import { AGE_BANDS, type AgeBand, LEVELS, type Level } from "./content-list";
 import { type Competency, saveContent } from "./add-content";
 
 // A story with a mission after it, built in five steps: Add content · Story (tibyan v2, "content
@@ -24,12 +24,14 @@ export type StoryMission = {
   arabicTitle: string;
   does: string;
   arabicDoes: string;
-  age: AgeBand;
   competencies: Competency[];
 };
 
-export type SecondMission = StoryMission & {
-  on: boolean;
+/** Step 3 · Task: optional. Turned on, it is complete before review, and so are its outcomes. */
+export type StoryTask = StoryMission & { on: boolean };
+
+export type SecondMission = StoryTask & {
+  ages: AgeBand[];
   planet: Competency | null;
   /** YYYY-MM-DD */
   date: string | null;
@@ -48,8 +50,12 @@ export type StoryChallenge = {
   answer: number | null;
 };
 
-/** Step 4 · Outcomes: one sentence each, and what it counts toward. */
-export type StoryOutcome = { text: string; competency: Competency | null };
+/**
+ * Step 4 · Outcomes: what the parents should know about the story, one sentence each, and what it
+ * counts toward, one competency or several. They read it under the story's task, so a story with no
+ * task has none.
+ */
+export type StoryOutcome = { text: string; arabicText: string; competencies: Competency[] };
 
 /** Ola's "Up to 3 choices", and the 10 outcomes the API allows. */
 export const MAX_CHOICES = 3;
@@ -58,10 +64,11 @@ export const MAX_OUTCOMES = 10;
 export type StoryForm = {
   title: string;
   arabicTitle: string;
-  /** Only children at this level get it. */
-  level: Level;
+  /** Only children of these age bands, at these levels, get the story and its task. */
+  ages: AgeBand[];
+  levels: Level[];
   challenge: StoryChallenge;
-  mission: StoryMission;
+  mission: StoryTask;
   second: SecondMission;
   outcomes: StoryOutcome[];
   /** The package's word list, which no step shows: kept as it is. */
@@ -69,14 +76,13 @@ export type StoryForm = {
 };
 
 const emptyChoice = (): StoryChoice => ({ text: "", arabicText: "" });
-export const emptyOutcome = (): StoryOutcome => ({ text: "", competency: null });
+export const emptyOutcome = (): StoryOutcome => ({ text: "", arabicText: "", competencies: [] });
 
 const emptyMission = (): StoryMission => ({
   title: "",
   arabicTitle: "",
   does: "",
   arabicDoes: "",
-  age: "6-8",
   competencies: [],
 });
 
@@ -91,24 +97,28 @@ export const EMPTY_CHALLENGE: StoryChallenge = {
 export const EMPTY_STORY: StoryForm = {
   title: "",
   arabicTitle: "",
-  level: "beginner",
+  ages: ["6-8"],
+  levels: ["beginner"],
   challenge: EMPTY_CHALLENGE,
-  mission: emptyMission(),
-  second: { ...emptyMission(), on: false, planet: null, date: null },
+  mission: { ...emptyMission(), on: false },
+  second: { ...emptyMission(), on: false, ages: ["6-8"], planet: null, date: null },
   outcomes: [emptyOutcome()],
   vocabulary: [],
 };
 
 /**
- * What a draft cannot be kept without: the English titles, the second mission's planet, and a
- * challenge that is on needs its English question and two English choices (the API's own rule).
+ * What a draft cannot be kept with: no title, no age band or no level, and a challenge or a task that
+ * was begun without what the API needs of it. It never stops the author from moving between the steps.
  */
 export const STORY_MISSING = [
   "title",
+  "ages",
+  "levels",
   "challengeQuestion",
   "challengeChoices",
   "missionTitle",
   "secondTitle",
+  "secondAges",
   "secondPlanet",
 ] as const;
 export type StoryMissing = (typeof STORY_MISSING)[number];
@@ -118,21 +128,38 @@ const text = (value: string) => (blank(value) ? null : value.trim());
 /** The choices with English text: the ones the package keeps. */
 const keptChoices = (challenge: StoryChallenge) =>
   challenge.choices.filter((choice) => !blank(choice.text));
+const anyText = (...texts: string[]) => texts.some((item) => !blank(item));
+const missionBegun = (mission: StoryMission) =>
+  anyText(mission.title, mission.arabicTitle, mission.does, mission.arabicDoes);
 
-/**
- * What stops the draft at this step. The story always needs its English title; the missions only
- * once their step is reached and something was written in them.
- */
-export function storyDraftProblems(form: StoryForm, step: StoryStep): StoryMissing[] {
-  const atMission = step === "mission";
-  const challenge = step === "challenge" && form.challenge.on;
+/** The second task is asked for only under the story's own. */
+const hasSecondTask = ({ mission, second }: StoryForm) => mission.on && second.on;
+/** The outcomes that are written; none without the task they are read under. */
+const writtenOutcomes = ({ mission, outcomes }: StoryForm) =>
+  mission.on ? outcomes.filter((outcome) => !blank(outcome.text)) : [];
+
+/** What was begun and would be lost if the draft were kept now. */
+export function storyDraftProblems(form: StoryForm): StoryMissing[] {
+  const { challenge, mission, second } = form;
+  const asked =
+    challenge.on &&
+    anyText(
+      challenge.question,
+      challenge.arabicQuestion,
+      ...challenge.choices.flatMap((choice) => [choice.text, choice.arabicText]),
+    );
+  const again =
+    hasSecondTask(form) && (missionBegun(second) || Boolean(second.planet ?? second.date));
   const missing: Record<StoryMissing, boolean> = {
     title: blank(form.title),
-    challengeQuestion: challenge && blank(form.challenge.question),
-    challengeChoices: challenge && keptChoices(form.challenge).length < 2,
-    missionTitle: atMission && blank(form.mission.title),
-    secondTitle: atMission && form.second.on && blank(form.second.title),
-    secondPlanet: atMission && form.second.on && form.second.planet === null,
+    ages: form.ages.length === 0,
+    levels: form.levels.length === 0,
+    challengeQuestion: asked && blank(challenge.question),
+    challengeChoices: asked && keptChoices(challenge).length < 2,
+    missionTitle: mission.on && missionBegun(mission) && blank(mission.title),
+    secondTitle: again && blank(second.title),
+    secondAges: again && second.ages.length === 0,
+    secondPlanet: again && second.planet === null,
   };
   return STORY_MISSING.filter((key) => missing[key]);
 }
@@ -141,6 +168,10 @@ export function storyDraftProblems(form: StoryForm, step: StoryStep): StoryMissi
 export const STORY_GAPS = [
   "title",
   "arabicTitle",
+  "ages",
+  "levels",
+  "video",
+  "videoReady",
   "challengeQuestion",
   "challengeArabicQuestion",
   "challengeChoices",
@@ -154,9 +185,11 @@ export const STORY_GAPS = [
   "secondArabicTitle",
   "secondDoes",
   "secondArabicDoes",
+  "secondAges",
   "secondPlanet",
   "secondDate",
   "outcomes",
+  "outcomesArabic",
   "outcomeCompetencies",
 ] as const;
 export type StoryGap = (typeof STORY_GAPS)[number];
@@ -165,6 +198,10 @@ export type StoryGap = (typeof STORY_GAPS)[number];
 export const GAP_STEP: Record<StoryGap, StoryStep> = {
   title: "story",
   arabicTitle: "story",
+  ages: "story",
+  levels: "story",
+  video: "story",
+  videoReady: "story",
   challengeQuestion: "challenge",
   challengeArabicQuestion: "challenge",
   challengeChoices: "challenge",
@@ -178,24 +215,35 @@ export const GAP_STEP: Record<StoryGap, StoryStep> = {
   secondArabicTitle: "mission",
   secondDoes: "mission",
   secondArabicDoes: "mission",
+  secondAges: "mission",
   secondPlanet: "mission",
   secondDate: "mission",
   outcomes: "outcomes",
+  outcomesArabic: "outcomes",
   outcomeCompetencies: "outcomes",
 };
 
+/** How the story's video is: it must be there, and ready to play. */
+export type StoryVideo = "none" | "preparing" | "ready";
+
 /**
- * Everything the story still needs before review: both titles, the challenge (if it is on) in both
- * languages with its answer, both missions in full, and outcomes that each have a competency.
+ * Everything the story still needs before review: both titles, whom it is for, its video, the challenge (if it is on)
+ * in both languages with its answer, and the task (if it is on) in full, with its second task (if that is
+ * on) and outcomes in both languages that each have a competency.
  */
-export function storyGaps(form: StoryForm): StoryGap[] {
-  const second = form.second.on;
+export function storyGaps(form: StoryForm, video: StoryVideo): StoryGap[] {
+  const task = form.mission.on;
+  const second = hasSecondTask(form);
   const challenge = form.challenge;
   const choices = keptChoices(challenge);
-  const outcomes = form.outcomes.filter((outcome) => !blank(outcome.text));
+  const outcomes = writtenOutcomes(form);
   const missing: Record<StoryGap, boolean> = {
     title: blank(form.title),
     arabicTitle: blank(form.arabicTitle),
+    ages: form.ages.length === 0,
+    levels: form.levels.length === 0,
+    video: video === "none",
+    videoReady: video === "preparing",
     challengeQuestion: challenge.on && blank(challenge.question),
     challengeArabicQuestion: challenge.on && blank(challenge.arabicQuestion),
     challengeChoices: challenge.on && choices.length < 2,
@@ -203,19 +251,21 @@ export function storyGaps(form: StoryForm): StoryGap[] {
     challengeAnswer:
       challenge.on &&
       (challenge.answer === null || blank(challenge.choices[challenge.answer]?.text ?? "")),
-    missionTitle: blank(form.mission.title),
-    missionArabicTitle: blank(form.mission.arabicTitle),
+    missionTitle: task && blank(form.mission.title),
+    missionArabicTitle: task && blank(form.mission.arabicTitle),
     // A mission is read aloud in both languages (the API's mission rules)
-    missionDoes: blank(form.mission.does),
-    missionArabicDoes: blank(form.mission.arabicDoes),
+    missionDoes: task && blank(form.mission.does),
+    missionArabicDoes: task && blank(form.mission.arabicDoes),
     secondTitle: second && blank(form.second.title),
     secondArabicTitle: second && blank(form.second.arabicTitle),
     secondDoes: second && blank(form.second.does),
     secondArabicDoes: second && blank(form.second.arabicDoes),
+    secondAges: second && form.second.ages.length === 0,
     secondPlanet: second && form.second.planet === null,
     secondDate: second && form.second.date === null,
-    outcomes: outcomes.length === 0,
-    outcomeCompetencies: outcomes.some((outcome) => outcome.competency === null),
+    outcomes: task && outcomes.length === 0,
+    outcomesArabic: outcomes.some((outcome) => blank(outcome.arabicText)),
+    outcomeCompetencies: outcomes.some((outcome) => outcome.competencies.length === 0),
   };
   return STORY_GAPS.filter((key) => missing[key]);
 }
@@ -224,12 +274,20 @@ export function storyGaps(form: StoryForm): StoryGap[] {
 export const gapSteps = (gaps: readonly StoryGap[]): StoryStep[] =>
   STORY_STEPS.filter((step) => gaps.some((gap) => GAP_STEP[gap] === step));
 
-/** The story itself. Its age band follows the story mission's, so the two always match. */
+/** The chosen age bands as the API takes them, the youngest first. With none, it keeps what it had. */
+const agesBody = (chosen: readonly AgeBand[]) => {
+  const ages = AGE_BANDS.filter((age) => chosen.includes(age));
+  return { ageBand: ages[0] ?? AGE_BANDS[0], ...(ages.length > 0 ? { ageBands: ages } : {}) };
+};
+
+/** The story itself. */
 export const storyBody = (form: StoryForm) => ({
   title: form.title.trim(),
   type: "story",
-  ageBand: form.mission.age,
-  level: form.level,
+  ...agesBody(form.ages),
+  ...(form.levels.length > 0
+    ? { levels: LEVELS.filter((level) => form.levels.includes(level)) }
+    : {}),
   language: "en",
   domain: STORY_DOMAIN,
   pillars: [STORY_DOMAIN],
@@ -238,18 +296,20 @@ export const storyBody = (form: StoryForm) => ({
     form.challenge.on && !blank(form.challenge.question)
       ? { question: form.challenge.question.trim() }
       : null,
-  outcomes: form.outcomes.map((outcome) => outcome.text.trim()).filter(Boolean),
+  outcomes: writtenOutcomes(form).map((outcome) => outcome.text.trim()),
   arabic: {
     title: text(form.arabicTitle),
     challengeQuestion: form.challenge.on ? text(form.challenge.arabicQuestion) : null,
+    // In the order of `outcomes`
+    outcomes: writtenOutcomes(form).map((outcome) => outcome.arabicText.trim()),
   },
 });
 
 /** The story mission: given out when the child finishes the story, so it has no day of its own. */
-export const storyMissionBody = (mission: StoryMission) => ({
+export const storyMissionBody = (mission: StoryMission, ages: readonly AgeBand[]) => ({
   title: mission.title.trim(),
   type: "task",
-  ageBand: mission.age,
+  ...agesBody(ages),
   language: "en",
   domain: STORY_DOMAIN,
   pillars: [STORY_DOMAIN, ...mission.competencies],
@@ -263,7 +323,7 @@ export const storyMissionBody = (mission: StoryMission) => ({
 export function secondMissionBody(second: SecondMission) {
   const planet = second.planet ?? "character";
   return {
-    ...storyMissionBody(second),
+    ...storyMissionBody(second, second.ages),
     domain: planet,
     pillars: [planet, ...second.competencies.filter((item) => item !== planet)],
     taskDate: second.date,
@@ -273,30 +333,28 @@ export function secondMissionBody(second: SecondMission) {
 export type StoryIds = { story: string | null; mission: string | null; second: string | null };
 export const NO_STORY_IDS: StoryIds = { story: null, mission: null, second: null };
 
-/**
- * Saves the story as a draft. From the Mission step on (once it has a mission) also its missions
- * and the package that links them, with the challenge and the outcomes. A second mission turned off
- * after it was saved is archived.
- */
+/** Saves the story as a draft: the story, the missions that have a title, and their package. */
 export async function saveStory(
   token: string,
   form: StoryForm,
-  step: StoryStep,
   ids: StoryIds,
 ): Promise<ApiResult<{ ids: StoryIds; savedAt: string }>> {
   const story = await saveContent(token, storyBody(form), ids.story);
   if (!story.ok) return story;
-  const next: StoryIds = { ...ids, story: story.data.id };
-  if (step !== "mission" && !ids.mission) {
-    return { ok: true, data: { ids: next, savedAt: story.data.savedAt } };
-  }
-  return saveStoryMissions(token, form, next, packageOf(form));
+  const saved = await saveStoryMissions(
+    token,
+    form,
+    { ...ids, story: story.data.id },
+    packageOf(form),
+  );
+  if (!saved.ok) return saved;
+  return { ok: true, data: { ids: saved.data, savedAt: story.data.savedAt } };
 }
 
 /** What the story package holds besides its missions (docs/contracts/story-package.md). */
 export type PackageRest = {
   outcomes: string[];
-  outcomeCompetencies?: (Competency | null)[];
+  outcomeCompetencies?: Competency[][];
   vocabulary: { word: string; meaning: string }[];
   challenge?: {
     prompt: string;
@@ -308,14 +366,14 @@ export type PackageRest = {
 
 /** The package's challenge and outcomes from steps 2 and 4. Blank outcomes and choices are left out. */
 export function packageOf(form: StoryForm): PackageRest {
-  const outcomes = form.outcomes.filter((outcome) => !blank(outcome.text));
+  const outcomes = writtenOutcomes(form);
   const { challenge } = form;
   const kept = keptChoices(challenge);
   const chosen = challenge.answer === null ? undefined : challenge.choices[challenge.answer];
   const answer = chosen ? kept.indexOf(chosen) : -1;
   return {
     outcomes: outcomes.map((outcome) => outcome.text.trim()),
-    outcomeCompetencies: outcomes.map((outcome) => outcome.competency),
+    outcomeCompetencies: outcomes.map((outcome) => outcome.competencies),
     vocabulary: form.vocabulary,
     ...(challenge.on && !blank(challenge.question) && kept.length >= 2
       ? {
@@ -336,7 +394,12 @@ export function packageOf(form: StoryForm): PackageRest {
 /** A saved package's challenge and outcomes as steps 2 and 4 show them. */
 export function stepsOf(
   pkg: PackageRest | null,
-  fallback: { question: string; arabicQuestion: string; outcomes: string[] },
+  fallback: {
+    question: string;
+    arabicQuestion: string;
+    outcomes: string[];
+    arabicOutcomes: string[];
+  },
 ): Pick<StoryForm, "challenge" | "outcomes" | "vocabulary"> {
   const saved = pkg?.challenge;
   const choices = (saved?.options ?? []).map((option) => ({
@@ -363,7 +426,9 @@ export function stepsOf(
     outcomes: texts.length
       ? texts.map((outcome, at) => ({
           text: outcome,
-          competency: pkg?.outcomeCompetencies?.[at] ?? null,
+          // The story keeps the Arabic, beside the same sentence
+          arabicText: fallback.arabicOutcomes[fallback.outcomes.indexOf(outcome)] ?? "",
+          competencies: pkg?.outcomeCompetencies?.[at] ?? [],
         }))
       : [emptyOutcome()],
     vocabulary: pkg?.vocabulary ?? [],
@@ -376,35 +441,50 @@ export const sendStory = (token: string, id: string) =>
     `/api/v1/stories/${encodeURIComponent(id)}/submit-review`,
     { token, method: "PATCH" },
   );
+
 /**
- * Saves the missions of a saved story and the package that links them. A second mission turned off
- * after it was saved is archived. The package is saved whole, so the rest of it is sent back as it is.
+ * Saves the missions of a saved story and the package that links them, and gives their ids. A mission
+ * with no title yet is not saved: the package waits for it with the challenge and the outcomes. One
+ * turned off after it was saved is archived. The package is saved whole, so the rest
+ * of it is sent back as it is.
  */
 export async function saveStoryMissions(
   token: string,
   form: StoryForm,
   ids: StoryIds,
   rest: PackageRest,
-): Promise<ApiResult<{ ids: StoryIds; savedAt: string }>> {
+): Promise<ApiResult<StoryIds>> {
   const next: StoryIds = { ...ids };
-  const mission = await saveContent(
-    token,
-    // Children of the story's level finish it, so they are the ones who get its task
-    { ...storyMissionBody(form.mission), level: form.level },
-    ids.mission,
-  );
-  if (!mission.ok) return mission;
-  next.mission = mission.data.id;
+  /** Takes a saved mission that was turned off away. */
+  const archive = (id: string) =>
+    apiRequest<unknown>(`/api/v1/content/${encodeURIComponent(id)}`, { token, method: "DELETE" });
 
-  if (form.second.on) {
-    const second = await saveContent(token, secondMissionBody(form.second), ids.second);
-    if (!second.ok) return second;
-    next.second = second.data.id;
-  } else if (ids.second) {
-    const archived = await apiRequest<unknown>(
-      `/api/v1/content/${encodeURIComponent(ids.second)}`,
-      { token, method: "DELETE" },
+  if (form.mission.on && !blank(form.mission.title)) {
+    const [level] = form.levels;
+    const mission = await saveContent(
+      token,
+      // The children who finish the story get its task. A task has one level, or every one of them.
+      {
+        ...storyMissionBody(form.mission, form.ages),
+        level: form.levels.length === 1 && level ? level : null,
+      },
+      ids.mission,
     );
+    if (!mission.ok) return mission;
+    next.mission = mission.data.id;
+  } else if (ids.mission && !form.mission.on) {
+    const archived = await archive(ids.mission);
+    if (!archived.ok) return archived;
+    next.mission = null;
+  }
+
+  const second = hasSecondTask(form);
+  if (second && !blank(form.second.title) && form.second.planet) {
+    const saved = await saveContent(token, secondMissionBody(form.second), ids.second);
+    if (!saved.ok) return saved;
+    next.second = saved.data.id;
+  } else if (ids.second && !second) {
+    const archived = await archive(ids.second);
     if (!archived.ok) return archived;
     next.second = null;
   }
@@ -414,5 +494,5 @@ export async function saveStoryMissions(
     { token, method: "PUT", body: { ...rest, taskId: next.mission, secondTaskId: next.second } },
   );
   if (!linked.ok) return linked;
-  return { ok: true, data: { ids: next, savedAt: mission.data.savedAt } };
+  return { ok: true, data: next };
 }

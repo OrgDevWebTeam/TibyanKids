@@ -35,6 +35,7 @@ import { type TeacherBooking, saveMeetingLink } from "@/features/teacher/teacher
 import { formatDate } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
+import { CancelButton } from "./cancel-button";
 
 // Parts of Availability (Figma "Teacher Dashboard", sections 2 and 2b): the "Your usual hours"
 // card, the booked session sheet with its Google Meet link, the cancel question, and the phone's
@@ -460,18 +461,19 @@ export function BookedSessionSheet({
           {saved ? t.sheet.saveChanges : t.sheet.saveLink}
         </Button>
       </form>
-      <div className="border-t border-line pt-4 text-center">
-        <button
-          type="button"
+      <div className="border-t border-line pt-4">
+        <CancelButton
+          startsAt={lesson?.booking.nextLesson?.startsAt}
+          label={t.sheet.cancel}
           onClick={() => lesson && onCancel(lesson)}
-          className={`min-h-control rounded-control px-4 leading-6 font-bold text-danger hover:bg-background ${FOCUS_RING}`}
-        >
-          {t.sheet.cancel}
-        </button>
+        />
       </div>
     </Sheet>
   );
 }
+
+/** Why a lesson was not cancelled: in its last 15 minutes, or anything else. */
+export type CancelFailure = "too-late" | "failed";
 
 /** Modal · Cancel session: the teacher cancels from the sheet; the API tells the parent. */
 export function CancelSessionDialog({
@@ -483,7 +485,7 @@ export function CancelSessionDialog({
 }: {
   lesson?: OpenLesson;
   busy: boolean;
-  failed: boolean;
+  failed?: CancelFailure;
   onKeep: () => void;
   onCancel: () => void;
 }) {
@@ -522,7 +524,11 @@ export function CancelSessionDialog({
       }
     >
       <p>{body}</p>
-      {failed && <p className="mt-4 font-medium text-danger">{t.cancelFailed}</p>}
+      {failed && (
+        <p role="alert" className="mt-4 font-medium text-danger">
+          {failed === "too-late" ? dict.sessions.cancelClosed : t.cancelFailed}
+        </p>
+      )}
     </Dialog>
   );
 }

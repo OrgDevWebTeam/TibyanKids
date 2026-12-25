@@ -10,7 +10,7 @@ import { useRecords } from "./moderation-list";
 import { useReview } from "./review-layout";
 import { type ReviewText, ReviewTexts } from "./review-texts";
 import { videoLength } from "@/features/content-admin/add-planet";
-import { ageLabel } from "@/features/content-admin/content-list";
+import { ageLabel, levelsOf } from "@/features/content-admin/content-list";
 type Words = { ar: string; en: string };
 type Question = {
   prompt: string | Words;
@@ -30,6 +30,7 @@ type Content = {
   type: Kind;
   ageBand: string;
   level: string;
+  levels?: string[];
   version: number;
   status: "approved" | "rejected" | "in_review" | "published" | "draft" | "archived";
   description?: string;
@@ -280,7 +281,11 @@ function Detail({ id }: { id: string }) {
             .map((band) => ageLabel(band, locale))
             .join(", "),
           c.level
-            ? t.level + " " + (t[c.level as keyof typeof t] ?? c.level)
+            ? t.level +
+              " " +
+              levelsOf(c)
+                .map((level) => t[level])
+                .join(", ")
             : c.type === "task" && t.allLevels,
           t.version + " " + c.version,
         ]

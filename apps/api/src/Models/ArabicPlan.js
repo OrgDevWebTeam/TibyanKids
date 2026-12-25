@@ -1,9 +1,8 @@
 import mongoose from "mongoose";
 import { LEVELS } from "../content/contentLevels.js";
 
-// The Arabic plan of a level, set by the content admin: its days, each the codes of the stage's
-// items the child learns that day, in order (src/arabic/arabicPlan.js). Finishing them opens the teacher's level-up
-// (src/arabic/arabicLevelUp.js). A level without a plan learns every item of its stage.
+// The order of a level's Arabic items (src/arabic/arabicOrder.js). The content admin used to plan the
+// days, so the codes are still kept in days: only their order counts now.
 const arabicPlanSchema = new mongoose.Schema(
   {
     level: {

@@ -1,7 +1,7 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 
 // The reciter's recitation under the Quran plans (docs/contracts/reference-recitations.md) and the
-// content admin's own Arabic items above the Arabic plans (docs/contracts/arabic-items.md,
+// content admin's own Arabic items (docs/contracts/arabic-items.md,
 // arabic-voice.md). Synthetic data only: the API answers are mocked, and calls the test does not
 // answer get a 404.
 
@@ -127,7 +127,10 @@ async function signIn(page: Page) {
     }
     if (path === "/api/v1/quran/ayat")
       return route.fulfill({ json: { status: "success", ayat: [] } });
-    if (path === "/api/v1/content/quran-plans" || path === "/api/v1/content/arabic-plans") {
+    if (path === "/api/v1/content/arabic-levels") {
+      return route.fulfill({ json: { status: "success", levels: [] } });
+    }
+    if (path === "/api/v1/content/quran-plans") {
       return route.fulfill({ json: { status: "success", plans: [] } });
     }
     if (path === "/api/v1/content/planets") {
@@ -151,7 +154,8 @@ async function signIn(page: Page) {
 
 async function openPlan(page: Page, planet: "quran" | "arabic") {
   await page.goto(`/en/admin/planets-content?open=${planet}`);
-  await page.getByRole("link", { name: "Edit plan" }).click();
+  const link = planet === "quran" ? "Edit plan" : "Add letters, words and sentences";
+  await page.getByRole("link", { name: link }).click();
 }
 
 /** Chooses the mp3 with the section's upload button, as a person would. */
@@ -242,6 +246,61 @@ test("a new word: written, then its voice made and one take approved", async ({ 
   await section.getByRole("button", { name: "Approve" }).nth(1).click();
   const approved = sent.find((one) => one.method === "PUT" && one.path.endsWith("/voice"));
   expect(approved?.body).toEqual({ seed: 2 });
+});
+
+test("a new letter: written, then its name and its sound uploaded", async ({ page }) => {
+  await signIn(page);
+  const letter = {
+    code: "L-6650A1B2C3D4E5F601234567",
+    kind: "letter",
+    content: { letter: "ة", name: { ar: "تاء مربوطة", en: "Ta marbuta" } },
+    voice: null,
+    recordings: { name: false, sound: false },
+    ready: false,
+    updatedAt: "2026-12-25T10:00:00.000Z",
+  };
+  let items: object[] = [];
+  let created: unknown;
+  const uploads: string[] = [];
+  await page.route("**/api/v1/content/arabic-items**", (route) => {
+    if (route.request().method() === "POST") {
+      created = route.request().postDataJSON();
+      items = [letter];
+      return route.fulfill({ status: 201, json: { status: "success", item: letter } });
+    }
+    return route.fulfill({ json: { status: "success", builtIn: BUILT_IN, items } });
+  });
+  await page.route("**/api/v1/content/arabic-items/*/recordings/*", (route) => {
+    const kind = new URL(route.request().url()).pathname.split("/").at(-1)!;
+    uploads.push(kind);
+    // The first file is refused
+    if (uploads.length === 1) return route.fulfill({ status: 415, json: { status: "fail" } });
+    const recordings = { name: true, sound: kind === "sound" };
+    const item = { ...letter, recordings, ready: recordings.sound };
+    items = [item];
+    return route.fulfill({ json: { status: "success", item } });
+  });
+  await openPlan(page, "arabic");
+  const section = page.getByRole("region", { name: "Your Arabic items" });
+  await section.getByRole("button", { name: "Add a letter", exact: true }).click();
+  await section.getByRole("textbox", { name: "The letter" }).fill("ة");
+  await section.getByRole("textbox", { name: "Its name in Arabic" }).fill("تاء مربوطة");
+  await section.getByRole("textbox", { name: "Its name in English" }).fill("Ta marbuta");
+  await section.getByRole("button", { name: "Save" }).click();
+  await expect(section.getByText("Needs its recordings")).toBeVisible();
+  expect(created).toEqual({ kind: "letter", content: letter.content });
+
+  await chooseMp3(page, section.getByRole("button", { name: "Upload: The letter’s name" }));
+  await expect(section.getByText("Choose an mp3, m4a or wav file.")).toBeVisible();
+  await chooseMp3(page, section.getByRole("button", { name: "Upload: The letter’s name" }));
+  await expect(section.getByRole("button", { name: "Replace: The letter’s name" })).toBeVisible();
+  await chooseMp3(page, section.getByRole("button", { name: "Upload: The letter’s sound" }));
+  await expect(section.getByText("Ready for children")).toBeVisible();
+  expect(uploads).toEqual(["name", "name", "sound"]);
+
+  // A question can be about it
+  await section.getByRole("button", { name: "Add a letter question" }).click();
+  await section.getByRole("combobox", { name: "The letter" }).selectOption(letter.code);
 });
 
 test("a letter question sends its choices and its answer", async ({ page }) => {

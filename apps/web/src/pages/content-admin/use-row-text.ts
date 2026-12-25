@@ -3,8 +3,10 @@ import {
   type ContentRow,
   ageLabel,
   dayMonth,
+  LEVELS,
   editedText,
   kindOf,
+  levelsOf,
 } from "@/features/content-admin/content-list";
 import { planetOfRow } from "@/features/content-admin/planet-work";
 import { plural } from "@/i18n/format";
@@ -33,6 +35,7 @@ export function useRowText(row: ContentRow) {
   const place = row.type === "task" ? planetOfRow(row) : null;
   const more = (row.taskDates?.length ?? 0) - 1;
   const bands = row.ageBands?.length ? row.ageBands : [row.ageBand];
+  const levels = levelsOf(row);
   const appears = row.story?.after
     ? m.afterStory
     : row.starter
@@ -48,8 +51,10 @@ export function useRowText(row: ContentRow) {
     kind: kind ? t.kinds[kind] : row.type,
     // A task without one is for every level; a story's own task goes with its story
     level:
-      t.levels[row.level as keyof typeof t.levels] ??
-      (row.type === "task" && !row.story?.after ? dict.contentAdmin.add.who.allLevels : "—"),
+      levels.length === LEVELS.length ||
+      (levels.length === 0 && row.type === "task" && !row.story?.after)
+        ? dict.contentAdmin.add.who.allLevels
+        : levels.map((level) => t.levels[level]).join(", ") || "—",
     everyAge: bands.length === AGE_BANDS.length,
     age:
       bands.length === AGE_BANDS.length

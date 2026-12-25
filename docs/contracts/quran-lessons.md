@@ -7,8 +7,9 @@
 
 A child gets **one Quran lesson a day**, at every level. A lesson is the next day of the Content
 admin's plan of the child's level (see "The Content admin" below), and never crosses into another
-surah. The child cannot repeat a finished lesson or skip one. Only the assigned
-teacher can give a lesson again.
+surah. The child cannot repeat a finished lesson or skip one, and since
+2026-12-25 (Mohammad) a teacher cannot give one again. One given again before that still opens
+(`status: "waiting"`, `repeat: true`).
 
 ## The rules
 
@@ -25,10 +26,7 @@ teacher can give a lesson again.
 5. **Wrong ayat move on:** after the third try of an ayah, the session moves on, and the ayah goes
    to the teacher (`forTeacher`). The lesson is still done when the last ayah is reached.
 6. **The end of the plan:** after the plan's last lesson there is no next one. The child waits for
-   the teacher, who confirms the next level (`/teacher/children/:childId/level-up`) or asks for a
-   lesson again.
-7. **Repeat lesson:** the teacher gives the child's last finished lesson again. It opens the next
-   time the child comes, even on the same day, and does not count as the day's new lesson.
+   the teacher, who confirms the next level (`/teacher/children/:childId/level-up`).
 
 ## The child's session
 
@@ -47,7 +45,7 @@ The celebration after a lesson has no "Continue": the next lesson is the next da
 
 ## The teacher
 
-Both require the child's assigned teacher; another teacher gets 404.
+Only for the child's assigned teacher; another teacher gets 404.
 
 `GET /api/v1/teacher/children/:childId/quran-lessons` gives the last 10 lessons, newest first. It
 needs the teacher's reason to open the child's progress, as the level-up does.
@@ -71,19 +69,7 @@ needs the teacher's reason to open the child's progress, as the level-up does.
 }
 ```
 
-`status` is `waiting` (a repeat not opened yet), `open` or `done`.
-
-`POST /api/v1/teacher/children/:childId/quran-lessons/repeat` takes no body. It answers 201 with
-the lesson that waits for the child, and writes the audit event `quran_lesson.repeat_requested`.
-It answers 409 with:
-
-| `error`       | Why                                               |
-| ------------- | ------------------------------------------------- |
-| `lesson_open` | The child has a lesson open, or one already waits |
-| `no_lesson`   | The child has not finished a lesson at this level |
-
-The student page (`/teacher/students`, Student details) has a "Repeat lesson" button for a Quran
-student. A fuller lesson history screen is for the teacher panel team.
+`status` is `waiting` (given again before 2026-12-25, not opened yet), `open` or `done`.
 
 ## The Content admin
 

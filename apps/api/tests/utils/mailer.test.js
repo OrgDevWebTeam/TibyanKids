@@ -132,7 +132,7 @@ describe("the mailer with a key", () => {
       minutes: 30,
       topic: null,
       timeZone: "Asia/Amman",
-      cancelHours: 24,
+      cancelMinutes: 15,
     });
     const { headers, body } = request();
     assert.equal(headers["idempotency-key"], "lesson-booked/booking-1");

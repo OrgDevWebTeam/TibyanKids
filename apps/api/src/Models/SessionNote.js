@@ -38,6 +38,12 @@ const sessionNoteSchema = new mongoose.Schema(
 
     text: { type: String, trim: true, required: true, maxlength: SESSION_NOTE_MAX },
 
+    // Only the teacher sees it, and can still change it, until they submit it to the parent
+    // (src/teaching/sessionDrafts.js). Not set on what was sent before there were drafts.
+    draft: { type: Boolean },
+    // When it was submitted. null for an older note, sent when it was created.
+    sentAt: { type: Date, default: null },
+
     reply: {
       type: new mongoose.Schema(
         {

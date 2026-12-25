@@ -17,8 +17,7 @@ by name: `beginner`, `intermediate`, `advanced`. The content's `level` uses the 
    - Quran: the ayat of the days of the Content admin's plan of the level
      (`/content/quran-plans/:level`); without a plan, the prototype's 25 ayat. The child recites
      them one day a day (`docs/contracts/quran-lessons.md`).
-   - Arabic: the items of the days of the Content admin's plan of the level (`/content/arabic-plans/:level`,
-     [arabic-plan.md](arabic-plan.md)); without a plan, every item of the level's stage: beginner
+   - Arabic: every item of the level's stage ([arabic-order.md](arabic-order.md)): beginner
      letters, intermediate words, advanced sentences. The Arabic planet and the day's Arabic task use
      this stage (Mohammad, 2026-12-21), also when the Arabic test alone gave a higher level: a
      beginner starts with the letters. Once every item of the level was finished before today, a child

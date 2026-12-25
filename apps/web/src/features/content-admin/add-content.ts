@@ -7,7 +7,7 @@ import { AGE_BANDS, type AgeBand, type Kind, type Level, MENU_KINDS } from "./co
 
 /** The types to choose from, as the Content page names them (Mohammad): Task is the mission. */
 export const CONTENT_TYPES = MENU_KINDS;
-/** Quran and Arabic are not in the menu: Planets Content's "Edit plan" opens them. */
+/** Quran and Arabic are not in the menu: Planets Content opens them. */
 export type ContentType = Kind;
 
 /** The competency chips and the planets, in the design's order, as the API's domains. */
@@ -16,16 +16,18 @@ export type Competency = (typeof COMPETENCIES)[number];
 
 export { AGE_BANDS };
 
-/** Where a task is: a planet, or "family" for one that belongs to none ("Brush your teeth"). */
-export const TASK_PLACES = [...COMPETENCIES, "family"] as const;
-export type TaskPlace = (typeof TASK_PLACES)[number];
+/**
+ * Where a task is: its planet. "family" is a family task, which is on none: something to do with the
+ * child, suggested to the parents.
+ */
+export type TaskPlace = Competency | "family";
 
 export type MissionForm = {
   title: string;
   taskText: string;
   arabicTitle: string;
   arabicTask: string;
-  /** The planet it is done on, or a family task. Linked content decides instead, when there is some. */
+  /** The planet it is done on, or "family". Linked content decides instead, when there is some. */
   planet: TaskPlace | null;
   competencies: Competency[];
   /** Every age band that gets it. */
@@ -98,8 +100,19 @@ export const draftProblems = (form: MissionForm): Missing[] =>
 export const planetOf = ({ link, planet }: Pick<MissionForm, "link" | "planet">) =>
   link ? (link.kind === "content" ? link.planet : link.kind) : planet;
 
-/** The task on another planet, which is always one of its competencies; or a family task. */
-export const onPlanet = (form: MissionForm, planet: TaskPlace): Partial<MissionForm> => ({
+/** The form for a family task: on no planet, with no competency, and nothing completes it. */
+export const asFamilyTask = (form: MissionForm): MissionForm => ({
+  ...form,
+  planet: "family",
+  competencies: [],
+  link: null,
+});
+/** The form for a task the child does, which is on a planet. */
+export const asTask = (form: MissionForm): MissionForm =>
+  form.planet === "family" ? { ...form, planet: null } : form;
+
+/** The task on another planet, which is always one of its competencies. */
+export const onPlanet = (form: MissionForm, planet: Competency): Partial<MissionForm> => ({
   planet,
   competencies: COMPETENCIES.filter(
     (item) => item === planet || (item !== form.planet && form.competencies.includes(item)),

@@ -7,16 +7,22 @@ import Content from "../Models/Content.js";
 import TaskAssignment from "../Models/TaskAssignment.js";
 import { dayOf, dayRange } from "../summaries/days.js";
 import AppError from "../utils/AppError.js";
+import { storiesOf, storyIsOver } from "./storyTasks.js";
 
 const scope = (child) => ({ familyId: child.familyId, childId: child._id });
 
 /**
  * The tasks given to the child, with when each was given and done; `assignedAt` narrows them. As in
- * the child's list, an open task whose content was deactivated or removed is not asked for.
+ * the child's list, an open task whose content or story was deactivated or removed is not asked for. What is
+ * suggested to the parent is not the child's, so it is left out.
  */
 export async function countedTasks(child, { assignedAt, session = null } = {}) {
-  const given = await TaskAssignment.find({ ...scope(child), ...(assignedAt && { assignedAt }) })
-    .select("taskId assignedAt childDoneAt completedAt")
+  const given = await TaskAssignment.find({
+    ...scope(child),
+    forParent: { $ne: true },
+    ...(assignedAt && { assignedAt }),
+  })
+    .select("taskId storyRoot assignedAt childDoneAt completedAt")
     .session(session)
     .lean();
   const open = given.filter((task) => !task.completedAt).map((task) => task.taskId);
@@ -26,7 +32,10 @@ export async function countedTasks(child, { assignedAt, session = null } = {}) {
     .session(session)
     .lean();
   const ids = new Set(shown.map(({ _id }) => String(_id)));
-  return given.filter((task) => task.completedAt || ids.has(String(task.taskId)));
+  const stories = await storiesOf(given, session);
+  return given.filter(
+    (task) => task.completedAt || (ids.has(String(task.taskId)) && !storyIsOver(task, stories)),
+  );
 }
 
 /** The meals of a day, by the day in the family's time zone: the tasks given on it, and those done. */

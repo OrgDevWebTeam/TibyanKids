@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getSession } from "@/lib/session/session-store";
 import {
   addMissionNote,
+  finishSuggestion,
   type FamilyMission,
   listMissions,
   observeMission,
@@ -76,6 +77,31 @@ export function useChildMissions(childId: string, savedText: string, week?: stri
     [childId, savedText],
   );
 
+  /** Marks a suggestion for the parent done. */
+  const finish = useCallback(
+    async (mission: FamilyMission): Promise<boolean> => {
+      const session = getSession();
+      if (session.status !== "signed-in") return false;
+      setAnnouncement("");
+      const result = await finishSuggestion(session.token, childId, mission.id);
+      if (!result.ok) return false;
+      const completedAt = new Date().toISOString();
+      setState((current) =>
+        current.status === "ready"
+          ? {
+              ...current,
+              missions: current.missions.map((item) =>
+                item.id === mission.id ? { ...item, status: "completed", completedAt } : item,
+              ),
+            }
+          : current,
+      );
+      setAnnouncement(savedText);
+      return true;
+    },
+    [childId, savedText],
+  );
+
   const addNote = useCallback(
     async (mission: FamilyMission, note: string): Promise<AddNoteResult> => {
       const session = getSession();
@@ -99,5 +125,5 @@ export function useChildMissions(childId: string, savedText: string, week?: stri
     [childId, savedText],
   );
 
-  return { state, announcement, reload, observe, addNote };
+  return { state, announcement, reload, observe, finish, addNote };
 }

@@ -68,28 +68,32 @@ const challenge = z
     path: ["answer"],
   });
 
+const competency = z.enum(OUTCOME_COMPETENCIES, {
+  error: "Choose Arabic, Quran, Faith or Manners",
+});
+// Older clients send one name, or null, for each outcome
+const outcomeCompetency = z
+  .union([z.array(competency), competency.nullable()], {
+    error: "Choose Arabic, Quran, Faith or Manners",
+  })
+  .transform((value) => [...new Set([value ?? []].flat())]);
+
 // Creates the package as a draft, or replaces the content of the existing draft.
 // Anything left out is emptied: the body is the whole package. Whether it may be published is
 // decided later, when the admin publishes it (tasks/contentLinking.js).
 export const savePackageSchema = z
   .object({
-    taskId: objectId("Task id"),
+    // null for a story with no task. It must be sent: saving replaces the draft.
+    taskId: objectId("Task id").nullable(),
     // Ola's optional second mission of the same story; null or left out means none
     secondTaskId: objectId("Second task id").nullable().optional(),
     outcomes: z
       .array(outcome, { error: "Outcomes must be a list" })
       .max(LIMITS.outcomes, `At most ${LIMITS.outcomes} outcomes`)
       .default([]),
-    // What each outcome counts toward, in the same order (step 4); null while not chosen
+    // What each outcome counts toward, in the same order (step 4): one or several, [] while not chosen
     outcomeCompetencies: z
-      .array(
-        z
-          .enum(OUTCOME_COMPETENCIES, { error: "Choose Arabic, Quran, Faith or Manners" })
-          .nullable(),
-        {
-          error: "Outcome competencies must be a list",
-        },
-      )
+      .array(outcomeCompetency, { error: "Outcome competencies must be a list" })
       .max(LIMITS.outcomes, `At most ${LIMITS.outcomes} outcome competencies`)
       .default([]),
     vocabulary: z
@@ -106,7 +110,7 @@ export const savePackageSchema = z
   })
   .strict()
   .refine((value) => value.outcomeCompetencies.length <= value.outcomes.length, {
-    message: "Each competency belongs to one outcome",
+    message: "Each list of competencies belongs to one outcome",
     path: ["outcomeCompetencies"],
   });
 

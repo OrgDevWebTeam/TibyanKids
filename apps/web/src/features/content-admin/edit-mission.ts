@@ -2,11 +2,11 @@ import { apiRequest, type ApiResult } from "@/lib/api/client";
 import {
   COMPETENCIES,
   EMPTY_MISSION,
+  asFamilyTask,
   type Competency,
   type LinkPlanet,
   type MissionForm,
   type TaskLink,
-  type TaskPlace,
   sendToReview,
 } from "./add-content";
 import { AGE_BANDS, LEVELS } from "./content-list";
@@ -66,13 +66,13 @@ export function missionFormOf(content: ApiMission): MissionForm {
     : content.taskDate && !content.daily
       ? [content.taskDate.slice(0, 10)]
       : [];
-  return {
+  const form: MissionForm = {
     ...EMPTY_MISSION,
     title: content.title,
     taskText: content.taskText ?? "",
     arabicTitle: content.arabic?.title ?? "",
     arabicTask: content.arabic?.taskText ?? "",
-    planet: content.domain ? competency(content.domain) : "family",
+    planet: competency(content.domain),
     competencies: (content.pillars ?? []).flatMap((item) => competency(item) ?? []),
     ages: AGE_BANDS.filter((band) => bands.includes(band)),
     level: LEVELS.find((level) => level === content.level) ?? null,
@@ -80,24 +80,25 @@ export function missionFormOf(content: ApiMission): MissionForm {
     dates: days,
     link: linkOf(content),
   };
+  return content.domain ? form : asFamilyTask(form);
 }
 
 /**
- * Sends a published task to review for another planet, or for the family tasks: a new version that
+ * Sends a published task to review for another planet: a new version that
  * differs only in its place. `inUse`: it already has a newer version. `form`: it cannot go as it is (an
  * older task with no day, say), so the author has to fill something in first.
  */
 export async function moveTask(
   token: string,
   id: string,
-  place: TaskPlace,
+  planet: Competency,
 ): Promise<"sent" | "inUse" | "form" | "failed"> {
   const made = await startVersion(token, id);
   if (!made.ok) return made.error.status === 409 ? "inUse" : "failed";
   const moved = await apiRequest<unknown>(`/api/v1/content/${encodeURIComponent(made.data)}`, {
     token,
     method: "PATCH",
-    body: { domain: place === "family" ? null : place },
+    body: { domain: planet },
   });
   const sent = moved.ok ? await sendToReview(token, made.data) : moved;
   if (sent.ok) return "sent";

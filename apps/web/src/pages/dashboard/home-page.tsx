@@ -13,6 +13,8 @@ import {
   pendingFromEarlier,
   splitPending,
   stillOpen,
+  familyTasksOf,
+  tasksOf,
   todaysMissions,
 } from "@/features/missions/mission-day";
 import { type FamilyMission } from "@/features/missions/missions-api";
@@ -49,10 +51,13 @@ function Home({ child }: { child: ChildDetails }) {
   const name = session.status === "signed-in" ? session.name : undefined;
   const now = new Date();
   const part = dayPart(now);
-  const { state, announcement, reload, observe } = useChildMissions(child.id, tasks.saved);
+  const { state, announcement, reload, observe, finish } = useChildMissions(child.id, tasks.saved);
   const week = useWeekInsight(child.id);
   const missions = state.status === "ready" ? state.missions : [];
-  const today = todaysMissions(missions, now);
+  const given = todaysMissions(missions, now);
+  // The child's tasks first, then what is suggested to the parents
+  const today = tasksOf(given);
+  const family = familyTasksOf(given);
   const pending = pendingFromEarlier(missions, now);
   const { latest, rest, restDay } = splitPending(pending);
   const latestDay = latest[0] && new Date(latest[0].assignedAt);
@@ -101,7 +106,7 @@ function Home({ child }: { child: ChildDetails }) {
         )}
       </header>
 
-      <StatusCard childId={child.id} childName={child.name} />
+      <StatusCard childId={child.id} />
 
       <section aria-labelledby="priorities" className="flex flex-col gap-6">
         <div className="flex flex-col">
@@ -165,6 +170,24 @@ function Home({ child }: { child: ChildDetails }) {
                   childName={nameShown}
                   meta={meta(mission)}
                   onObserve={observe}
+                  onFinish={finish}
+                />
+              ))}
+              {family.length > 0 && (
+                <h4 className="border-t border-line pt-4 leading-6 font-bold text-ink-muted">
+                  {tasks.familyHeading}
+                </h4>
+              )}
+              {family.map((mission) => (
+                <TaskRow
+                  key={mission.id}
+                  t={tasks}
+                  locale={locale}
+                  mission={mission}
+                  childName={nameShown}
+                  meta=""
+                  onObserve={observe}
+                  onFinish={finish}
                 />
               ))}
             </article>
@@ -191,6 +214,7 @@ function Home({ child }: { child: ChildDetails }) {
                     childName={nameShown}
                     meta={meta(mission)}
                     onObserve={observe}
+                    onFinish={finish}
                   />
                 ))}
                 {/* The older days' wait here until they are done (Ola, 14/12): "1 more from
@@ -207,6 +231,7 @@ function Home({ child }: { child: ChildDetails }) {
                           .filter(Boolean)
                           .join(" · ")}
                         onObserve={observe}
+                        onFinish={finish}
                       />
                     ))
                   : rest.length > 0 && (

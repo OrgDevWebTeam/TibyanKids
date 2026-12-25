@@ -54,7 +54,7 @@ The file is deleted before its record, so a failure never leaves a file that not
 
 1. Only a try a teacher reviews is kept; a correct try never is. With the days at `0`, the API keeps no recording: uploads stay in memory and `QuranAttempt` gets no audio field.
 2. A stored recording is always encrypted before it is written, under a name the API made, and its key is kept apart from the files and the database.
-3. The child's parent can listen, through a short-lived link, and every listening is audited. The teacher who reviews the child (any teacher of the subject while the child has none, without the child's name, `docs/contracts/teacher-reviews.md`) can listen too only when `TEACHER_RECORDING_ACCESS=on` (the default when recordings are kept), from one of their session notes, audited with the reason `recitation recording, teacher review`. The web app has no player for parents: only the teacher's review page plays a recording.
+3. The child's parent can listen, through a short-lived link, and every listening is audited. The teacher who reviews the child (any teacher of the subject while the child has none, without the child's name, `docs/contracts/teacher-reviews.md`) can listen too only when `TEACHER_RECORDING_ACCESS=on` (the default when recordings are kept), from one of their session notes, audited with the reason `recitation recording, teacher review`. The parent plays it on the Quran progress page (2026-12-25), the teacher on the review page.
 4. The AI service removes its temporary file when decoding ends, including when decoding fails or times out.
 5. No log, error report or analytics event contains audio, a file name, or a child or family id next to an attempt.
 6. The AI service is reachable only from the API (finding S-13 in `security-review.md`).
@@ -67,7 +67,7 @@ The file is deleted before its record, so a failure never leaves a file that not
 ## Open decisions
 
 1. Parents who agreed before 2026-12-17 agreed to text that did not say recordings are kept. Does the consent's `policyVersion` move to `v2`, and must they agree again before storing is turned on? There is no flow for asking again yet.
-2. May the voice of a parent or a teacher be kept (voice messages and comments)? It uses the same setting today, so it is off too.
+2. May a parent's voice be kept (voice messages)? It uses the same setting. A teacher's voice comment on a recording was decided on 2026-12-25: it is kept, encrypted, for the same 14 days and deleted the same ways.
 3. Does the AI team confirm that the AI service keeps no copy of a recording (for example in a cache, a crash dump or a request log)?
 
 ## BE-15 close-out (2026-12-07)

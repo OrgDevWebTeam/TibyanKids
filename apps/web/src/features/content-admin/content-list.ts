@@ -6,14 +6,20 @@ import { apiRequest, type ApiResult } from "@/lib/api/client";
 // when it was last edited, 8 at a time, the newest edit first (docs/contracts/content-list.md).
 
 /** Mohd's kinds of content, in the menu's order. */
-export const KINDS = ["task", "faith", "manners", "story", "quran", "arabic"] as const;
+export const KINDS = ["task", "family", "faith", "manners", "story", "quran", "arabic"] as const;
 export type Kind = (typeof KINDS)[number];
 
 /**
  * The kinds in the Content type menus. Not Quran and Arabic: their lessons come with the app and are
  * on Planets Content.
  */
-export const MENU_KINDS = ["task", "faith", "manners", "story"] as const satisfies readonly Kind[];
+export const MENU_KINDS = [
+  "task",
+  "family",
+  "faith",
+  "manners",
+  "story",
+] as const satisfies readonly Kind[];
 
 export const AGE_BANDS = ["6-8", "9-11", "12-14"] as const;
 export type AgeBand = (typeof AGE_BANDS)[number];
@@ -115,14 +121,27 @@ export type ContentRow = {
   daily?: boolean;
   story?: MissionStory | null;
   ageBand: string;
-  /** Every age band of a task that is for several. */
+  /** Every age band of a task or a story that is for several. */
   ageBands?: string[];
   level: string;
+  /** Every level of a story that is for several. */
+  levels?: string[];
   status: string;
   updatedAt: string;
   /** When it was last sent to review (In review). */
   submittedAt?: string | null;
   rejection?: Rejection | null;
+};
+
+/** The levels something is for: a story can have several, anything else one or none. */
+export const levelsOf = ({ level, levels }: { level?: string | null; levels?: string[] }) => {
+  const named = levels?.length ? levels : [level];
+  return LEVELS.filter((item) => named.includes(item));
+};
+/** The age bands something is for: a task or a story can have several. */
+export const bandsOf = ({ ageBand, ageBands }: { ageBand: string; ageBands?: string[] }) => {
+  const named = ageBands?.length ? ageBands : [ageBand];
+  return AGE_BANDS.filter((item) => named.includes(item));
 };
 
 export type ContentPage = {
@@ -177,7 +196,9 @@ export const filterCount = (filters: Filters) =>
 
 /** A kind as the API's type and domain. */
 const KIND_QUERY: Record<Kind, Record<string, string>> = {
-  task: { type: "task" },
+  // A family task is a suggestion for the parents, on no planet
+  task: { type: "task", family: "false" },
+  family: { type: "task", family: "true" },
   story: { type: "story" },
   faith: { type: "lesson", domain: "faith" },
   manners: { type: "lesson", domain: "character" },
@@ -185,9 +206,9 @@ const KIND_QUERY: Record<Kind, Record<string, string>> = {
   arabic: { domain: "arabic" },
 };
 
-/** The kind a row shows: a task, a story, else its planet. */
+/** The kind a row shows: a task (a family task when it is on no planet), a story, else its planet. */
 export function kindOf(row: Pick<ContentRow, "type" | "domain">): Kind | undefined {
-  if (row.type === "task") return "task";
+  if (row.type === "task") return row.domain ? "task" : "family";
   if (row.type === "story") return "story";
   if (row.domain === "character") return "manners";
   return pick(KINDS, row.domain ?? null);
@@ -259,6 +280,7 @@ function listSent(token: string, filters: Filters, page: number, limit: number) 
   const kind = filters.kind ? KIND_QUERY[filters.kind] : {};
   if (kind.type) query.set("type", kind.type);
   if (kind.domain) query.set("domain", kind.domain);
+  if (kind.family) query.set("family", kind.family);
   if (filters.search) query.set("search", filters.search);
   if (filters.edited) query.set("submittedWithinDays", filters.edited);
   return readContentPage(token, `/api/v1/content/sent?${query.toString()}`);

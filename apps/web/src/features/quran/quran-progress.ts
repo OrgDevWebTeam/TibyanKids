@@ -1,14 +1,13 @@
 import { type ApiResult, apiRequest } from "@/lib/api/client";
+import { type ReviewVoice } from "./review-audio";
 
 // The parent's Quran progress tab (SCR-P05, Figma "Parent Dashboard", section 5):
 // GET /api/v1/children/:id/quran-progress (docs/contracts/quran-progress.md v1.1, #173 and #184).
 // Where the child is in the surahs of the prototype, the recitations waiting for the teacher, the
-// surahs the child knows by heart, and the teacher's latest decision with their comment.
+// surahs the child knows by heart, and what the teacher said about each recording.
 //
-// The design draws more than the API sends yet (asked of Maya, docs: design-api-audit, section 6):
-// what the AI was unsure about ("the madd"), the attempts the AI asked to practise more with the
-// tries left, a recording to play, and the teacher's voice comment. Each is read here when the API
-// sends it, under the names asked for, and left out until then.
+// What the AI was unsure about ("the madd") is read here once the API sends it. The recordings and the
+// teacher's voice are played through review-audio.ts.
 
 /** A surah's name as the API sends it (names only, no Quranic text). */
 export type SurahName = { en: string; ar: string };
@@ -19,13 +18,14 @@ type Both = { en: string; ar: string };
 /** A recitation the AI could not confirm, waiting for the teacher. */
 export type Waiting = {
   attemptId: string;
+  name: SurahName | null;
   ayah: number;
   recordedAt: string;
   /** `ai_unsure`: the AI listened and was not sure; `not_checked`: the AI was not working. */
   reason: "ai_unsure" | "not_checked";
   /** What the AI was unsure about ("the madd"), once the API sends it. */
   about: Both | null;
-  /** Whether the recording can be played (the API keeps none yet: contract decision 7). */
+  /** Whether the recording can be played: it is kept for 14 days. */
   hasRecording: boolean;
 };
 
@@ -39,30 +39,45 @@ export type Practice = {
   hasRecording: boolean;
 };
 
-/** The teacher's latest decision about a recitation. */
+/** What the teacher decided about one recording, and what they told the parent: text, a voice, both or neither. */
 export type Review = {
+  attemptId: string;
+  name: SurahName | null;
   ayah: number;
+  decision: "correct" | "needs_practice" | "poor_audio";
   reviewedAt: string;
   /** What the teacher wrote for the parent, or null. */
   comment: string | null;
   /** Who decided; null when their account no longer exists. */
   teacher: { id: string; name: string | null } | null;
-  /** Whether the teacher left a voice comment (asked of Mohammad and Maya; none yet). */
-  hasVoice: boolean;
+  /** What the teacher said, or null when they left no voice. */
+  voice: ReviewVoice | null;
+  /** Whether the child's recording can still be played. */
+  hasRecording: boolean;
+};
+
+/** All the surahs together. */
+export type Overall = {
+  ayat: number;
+  ayatMemorized: number;
+  percent: number;
 };
 
 export type QuranProgress = {
+  overall: Overall;
   /** The surah and ayah the child is on, and how much of that surah is memorized; null before the first try. */
   current: { surah: number; name: SurahName; ayah: number; percent: number } | null;
   /** Recordings the checker was not sure about that no teacher has decided yet. */
   waitingForTeacher: number;
   /** The newest of those, at most 20. */
   waiting: Waiting[];
+  /** Who reviews this child's recitations; null while the child has no teacher. */
+  reviewer: { id: string; name: string | null } | null;
   practice: Practice[];
-  /** The surahs memorized, in the order the child learns them. */
+  /** The surahs the child's Quran teacher marked memorized, in the order the child learns them. */
   memorized: { surah: number; name: SurahName }[];
-  /** The teacher's latest decision, or null before any. */
-  review: Review | null;
+  /** The teacher's decisions, the newest first, at most 20. */
+  reviews: Review[];
 };
 
 type ApiSurah = {
@@ -75,6 +90,7 @@ type ApiSurah = {
 
 type ApiWaiting = {
   attemptId: string;
+  name?: SurahName | null;
   ayah: number;
   recordedAt: string;
   reason: string;
@@ -91,17 +107,22 @@ type ApiPractice = {
 };
 
 type ApiReview = {
+  attemptId: string;
+  name?: SurahName | null;
   ayah: number;
+  decision: Review["decision"];
   reviewedAt: string;
   comment?: string | null;
   teacher?: { id: string; name: string | null } | null;
-  voice?: { available?: boolean } | null;
+  voice?: ReviewVoice | null;
+  hasRecording?: boolean;
 };
 
 type ApiProgress = {
   current: { surah: number; name: SurahName | null; ayah: number; percent: number } | null;
   waitingForTeacher: number;
   waiting?: ApiWaiting[];
+  reviewer?: { id: string; name: string | null } | null;
   practice?: ApiPractice[];
   surahs: ApiSurah[];
   reviews?: ApiReview[];
@@ -129,20 +150,24 @@ export async function getQuranAyat(
     { token },
   );
   if (!result.ok) return result;
-  const { surahs } = result.data.progress;
+  const { ayatMemorized, ayat } = overallOf(result.data.progress.surahs);
+  return { ok: true, data: { done: ayatMemorized, items: ayat } };
+}
+
+function overallOf(surahs: ApiSurah[]): Overall {
+  const ayat = surahs.reduce((sum, surah) => sum + countOf(surah.ayat ?? 0), 0);
+  const ayatMemorized = surahs.reduce((sum, surah) => sum + countOf(surah.ayatMemorized ?? 0), 0);
   return {
-    ok: true,
-    data: {
-      done: surahs.reduce((sum, surah) => sum + countOf(surah.ayatMemorized ?? 0), 0),
-      items: surahs.reduce((sum, surah) => sum + countOf(surah.ayat ?? 0), 0),
-    },
+    ayat,
+    ayatMemorized,
+    percent: ayat > 0 ? percentOf((ayatMemorized / ayat) * 100) : 0,
   };
 }
 
 export function toQuranProgress(progress: ApiProgress): QuranProgress {
   const { current } = progress;
-  const latest = progress.reviews?.[0];
   return {
+    overall: overallOf(progress.surahs),
     current:
       current && current.name
         ? {
@@ -153,8 +178,10 @@ export function toQuranProgress(progress: ApiProgress): QuranProgress {
           }
         : null,
     waitingForTeacher: countOf(progress.waitingForTeacher),
+    reviewer: progress.reviewer ?? null,
     waiting: (progress.waiting ?? []).map((item) => ({
       attemptId: item.attemptId,
+      name: item.name ?? null,
       ayah: item.ayah,
       recordedAt: item.recordedAt,
       reason: item.reason === "not_checked" ? "not_checked" : "ai_unsure",
@@ -171,15 +198,17 @@ export function toQuranProgress(progress: ApiProgress): QuranProgress {
     memorized: progress.surahs.flatMap(({ surah, name, status }) =>
       status === "memorized" && name ? [{ surah, name }] : [],
     ),
-    review: latest
-      ? {
-          ayah: latest.ayah,
-          reviewedAt: latest.reviewedAt,
-          comment: latest.comment?.trim() || null,
-          teacher: latest.teacher ?? null,
-          hasVoice: latest.voice?.available === true,
-        }
-      : null,
+    reviews: (progress.reviews ?? []).map((review) => ({
+      attemptId: review.attemptId,
+      name: review.name ?? null,
+      ayah: review.ayah,
+      decision: review.decision,
+      reviewedAt: review.reviewedAt,
+      comment: review.comment?.trim() || null,
+      teacher: review.teacher ?? null,
+      voice: review.voice ? { available: review.voice.available } : null,
+      hasRecording: review.hasRecording === true,
+    })),
   };
 }
 

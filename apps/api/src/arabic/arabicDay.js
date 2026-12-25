@@ -2,11 +2,10 @@
 // easy to test; arabicController.js reads the attempts they need.
 //
 // The stage comes from the child's one level (src/learner/arabicStage.js): beginner letters,
-// intermediate words, advanced sentences. Each day brings the next day of the content admin's plan:
-// the first of its days with items the child has not finished before today. Items finished today
-// stay in today's set, so the set does not change during the day, and new items come only the next
-// day. A letter is finished once it is
-// traced; a word once it is read right or read three times (then the child moves on, and a
+// intermediate words, advanced sentences. Each day brings the next few items in
+// the content admin's order (arabicOrder.js): the first day of them with items the child has not
+// finished before today. Items finished today stay in today's set, so the set does not change during
+// the day, and new items come only the next day. A letter is finished once it is traced; a word once it is read right or read three times (then the child moves on, and a
 // teacher checks the last reading while recordings are kept: arabicReviews.js).
 
 /** The stages, from the first. */
@@ -32,11 +31,11 @@ export const COUNTED = Object.freeze({ teacherDecision: { $ne: "poor_audio" } })
 /** A word (or a sentence) is finished once it was read right, or read TRIES times. */
 export const isFinished = ({ accepted, tries }) => accepted || tries >= TRIES;
 
-/** How many new items a day, at each level, when the level has no plan. */
+/** How many new items a day, at each level. */
 export const PER_DAY = Object.freeze({ letters: 3, words: 5, sentences: 5 });
 
 /**
- * Today's items: those of the plan's first day that has items not finished before today, without
+ * Today's items: those of the first day that has items not finished before today, without
  * the finished ones. Empty when every item was finished before today.
  */
 export function itemsOfTheDay(days, finishedBefore) {
