@@ -22,6 +22,7 @@ import {
   setHomePlanet,
 } from "./home-world";
 import { ContinueCard, type PlanetStop } from "./orbit-home";
+import { onScreenChange, screenSize } from "./orbit-size";
 import { type PlanetProgress } from "./planet-progress";
 import {
   EDGES,
@@ -61,24 +62,12 @@ const GROWS: ReadonlySet<HomePlanet> = new Set(["arabic", "quran"]);
 /** How the rocket leans before its first flight. */
 const MIDDLE_LEAN = { en: 28, ar: -28 };
 
-const SIZE_QUERIES = {
-  desktop: "(min-width: 1280px) and (min-height: 501px)",
-  tablet: "(min-width: 768px) and (min-height: 501px)",
-};
-
 /** The screen's size and how much bigger or smaller than its frame it is ("desktop:0.938"). */
 function screenKey(): string {
-  let size: Size = "phone";
-  if (matchMedia(SIZE_QUERIES.desktop).matches) size = "desktop";
-  else if (matchMedia(SIZE_QUERIES.tablet).matches) size = "tablet";
+  const size = screenSize();
   const frame = FRAME[size];
   const fit = Math.min(window.innerWidth / frame.width, window.innerHeight / frame.height);
   return `${size}:${fit.toFixed(3)}`;
-}
-
-function onScreenChange(onChange: () => void) {
-  window.addEventListener("resize", onChange);
-  return () => window.removeEventListener("resize", onChange);
 }
 
 function useFrame() {

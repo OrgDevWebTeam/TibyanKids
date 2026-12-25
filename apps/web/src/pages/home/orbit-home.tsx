@@ -23,6 +23,8 @@ import {
   homePlanet,
   setHomePlanet,
 } from "./home-world";
+import { screenSize, useOrbitScale } from "./orbit-size";
+import { type Size } from "./planet-map";
 import { type PlanetProgress } from "./planet-progress";
 import "./orbit-home.css";
 
@@ -46,8 +48,6 @@ const BASE_ANGLE: Record<HomePlanet, number> = {
   quran: 306,
   story: 18,
 };
-
-type Size = "phone" | "tablet" | "desktop";
 
 /** The Continue card's gap after the chosen planet's ring (Phone landscape, Tablet, Desktop). */
 const CARD_GAP: Record<Size, number> = { phone: 8, tablet: 12, desktop: 16 };
@@ -83,7 +83,7 @@ type OrbitHomeProps = TodaysCount & {
 /** `start` and `end`: the rocket's size by each planet, against the one it is drawn at. */
 type Flight = { to: HomePlanet; d: string; color: string; start: number; end: number };
 
-/** The rocket's size at the front of the orbit ("CW/Brand rocket"), before --rocket-k. */
+/** The rocket's size at the front of the orbit ("CW/Brand rocket"), before its scale. */
 const ROCKET = { width: 39.38, height: 76.8 };
 
 export function OrbitHome({
@@ -106,6 +106,7 @@ export function OrbitHome({
   const [home, setHome] = useState<HomePlanet>(() => homePlanet(childId));
   const [selected, setSelected] = useState<HomePlanet>();
   const [flight, setFlight] = useState<Flight>();
+  const scale = useOrbitScale();
   const stage = useRef<HTMLDivElement>(null);
   const flyer = useRef<HTMLImageElement>(null);
   const popup = useRef<HTMLDialogElement>(null);
@@ -136,8 +137,7 @@ export function OrbitHome({
       y: r.top + r.height / 2 - box.top,
     });
     // The planets behind are smaller, and so is the rocket by them
-    const k = Number(getComputedStyle(stage.current).getPropertyValue("--rocket-k"));
-    const size = (r: DOMRect) => r.width / (ROCKET.width * k);
+    const size = (r: DOMRect) => r.width / (ROCKET.width * scale.rocket);
     setSelected(undefined);
     setFlight({
       to: planet,
@@ -212,6 +212,7 @@ export function OrbitHome({
         ref={stage}
         className="cw-orbit-stage"
         data-paused={paused || undefined}
+        style={{ "--k": scale.planets } as CSSProperties}
         onClick={(event) => {
           if (event.target === event.currentTarget) setSelected(undefined);
         }}
@@ -237,8 +238,8 @@ export function OrbitHome({
               alt=""
               className="cw-orbit-flying"
               style={{
-                width: `calc(${ROCKET.width}px * var(--rocket-k))`,
-                height: `calc(${ROCKET.height}px * var(--rocket-k))`,
+                width: ROCKET.width * scale.rocket,
+                height: ROCKET.height * scale.rocket,
               }}
             />
           </>
@@ -383,8 +384,7 @@ export function ContinueCard({ id, planet, stage, rtl, stop, placeAt }: Continue
     const hit = slot?.querySelector(".cw-orbit-hit")?.getBoundingClientRect();
     const point = slot?.getBoundingClientRect();
     if (!world || !self || !box || !hit || !point) return;
-    const k = Number(getComputedStyle(world).getPropertyValue("--k"));
-    const size: Size = k >= 1 ? "desktop" : k > 0.75 ? "tablet" : "phone";
+    const size = screenSize();
     // The planet's scale: the size's and its depth on the orbit.
     const scale = hit.width / 156;
     const x = point.left - box.left;
