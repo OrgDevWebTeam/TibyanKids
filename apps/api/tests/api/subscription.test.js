@@ -159,6 +159,17 @@ describe("the parent's subscription", () => {
     assert.equal(refused.json.error, "payments_off");
   });
 
+  it("shows the plans to anyone, for the landing page", async () => {
+    const { status, json } = await api("/plans");
+    assert.equal(status, 200);
+    const [starter] = json.plans;
+    assert.equal(starter.key, "starter");
+    assert.equal(starter.monthlyCents, 900);
+    assert.equal(json.free.name.en, "Free");
+    assert.ok(json.cycles.some(({ key }) => key === "yearly"));
+    assert.equal(json.custom, undefined);
+  });
+
   it("buys a plan, with a receipt", async () => {
     const parent = await registerParent();
     assert.equal((await change(parent, PLAN)).json.error, "no_method");

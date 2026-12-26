@@ -1105,6 +1105,35 @@ describe("the discount of a plan, and coupons", () => {
     }
   });
 
+  it("shows a change at once to parents and on the landing page, the same for both", async () => {
+    const parent = await registerParent();
+    const res = await savePlans((values) => {
+      const starter = named(values, "starter");
+      Object.assign(starter, {
+        name: text("Launch", "الانطلاق"),
+        monthlyCents: 1000,
+        discount: 20,
+      });
+      starter.items.push({ label: text("Printed book", "كتاب مطبوع"), count: 1, rule: null });
+      named(values, "family_plus").hidden = true;
+    });
+    assert.equal(res.status, 200, JSON.stringify(res.json));
+    const [inside, landing] = [(await call(parent, "/plans")).json, (await api("/plans")).json];
+    for (const part of ["currency", "free", "plans", "cycles"])
+      assert.deepEqual(landing[part], inside[part], part);
+    assert.deepEqual(
+      landing.plans.map(({ key }) => key),
+      ["starter", "family"],
+    );
+    const [starter] = landing.plans;
+    assert.equal(starter.name.en, "Launch");
+    assert.deepEqual(
+      [starter.monthlyCents, starter.fullMonthlyCents, starter.discount],
+      [800, 1000, 20],
+    );
+    assert.ok(starter.items.some(({ label, count }) => label.en === "Printed book" && count === 1));
+  });
+
   it("reads what was saved before: tracks, and minutes for each planet", () => {
     const { plans: before } = completeValues();
     const old = (minutes) => ({ ...before[0].limits, minutes });

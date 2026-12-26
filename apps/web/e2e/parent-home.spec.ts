@@ -230,7 +230,7 @@ test("shows the growth map, the teacher's message and Quran progress", async ({ 
   await mockParent(page);
   await openDashboard(page);
 
-  await expect(page.getByText("Age 7 · Explorer · Week 12 of the journey")).toBeVisible();
+  await expect(page.getByText("Age 7 · Little Explorer · Week 12 of the journey")).toBeVisible();
 
   const growthCard = page.getByRole("article", { name: "From the growth map" });
   await expect(growthCard.getByText(STORIES.line.en)).toBeVisible();

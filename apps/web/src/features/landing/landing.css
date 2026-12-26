@@ -1,8 +1,9 @@
 /*
- * G01, the public landing page, from the designer's file "landing page" (24/11). Theme colours
- * come from the @tibyan/ui tokens: the page follows the light or dark mode (data-theme="dark" on
- * .landing), and the night sections (the hero, the app preview, and the header over the hero)
- * stay dark in both. The five worlds keep their own colours from the design system's ramps
+ * G01, the public landing page, from the designer's file "landing page" (27/12): the page's frame,
+ * the header, the opening, the footer and the journey rail. The sections between them are in
+ * sections.css. Theme colours come from the @tibyan/ui tokens: the page follows the light or dark
+ * mode (data-theme="dark" on .landing), and the night parts (the opening, and the header over it)
+ * stay dark in both. The five planets keep their own colours from the design system's ramps
  * (Foundations / Color), set once below.
  */
 
@@ -17,20 +18,23 @@
   --lp-yellow-500: #ffc53d;
   --lp-pink-500: #ff8ad8;
   --lp-mint-500: #3ddc97;
-  --lp-raised: color-mix(in srgb, var(--lp-violet-200) 22%, var(--tibyan-surface));
+  --lp-mint-700: #1f9968;
+  --lp-ink-900: #1a1238;
+  /* Behind a row of tabs: ink/50 by day, and the deepest night. */
+  --lp-sunken: var(--tibyan-sunken, var(--tibyan-surface-muted));
   --lp-shadow-2:
     0 4px 12px -2px color-mix(in srgb, var(--tibyan-shadow) 14%, transparent),
     0 2px 4px color-mix(in srgb, var(--tibyan-ink) 6%, transparent);
-  --lp-shadow-3:
-    0 12px 28px -8px color-mix(in srgb, var(--tibyan-shadow) 24%, transparent),
-    0 4px 10px -4px color-mix(in srgb, var(--tibyan-ink) 8%, transparent);
   --lp-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --lp-header-h: 64px;
   --lp-gutter: 16px;
-  --lp-maxw: 1040px;
-  --lp-sec-pad: clamp(56px, 7vw, 104px);
+  --lp-maxw: 1120px;
+  --lp-sec-pad: clamp(56px, 6vw, 96px);
 
+  isolation: isolate;
   min-height: 100dvh;
+  /* Regular, as the file has it; the app's own body text is Medium */
+  font-weight: 400;
   overflow-x: clip;
   background: var(--tibyan-background);
   color: var(--tibyan-ink);
@@ -38,9 +42,25 @@
 
 @media (min-width: 768px) {
   .landing {
-    --lp-gutter: 40px;
+    --lp-gutter: 32px;
     --lp-header-h: 72px;
   }
+}
+
+@media (min-width: 1024px) {
+  .landing {
+    --lp-gutter: 40px;
+  }
+}
+
+/* The one sky behind the whole page. The sections have no background of their own. */
+.lp-sky {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
 }
 
 .landing [data-theme="dark"] {
@@ -53,12 +73,17 @@
 .landing h4 {
   margin: 0 0 0.4em;
   font-weight: 800;
+  letter-spacing: -0.01em;
   text-wrap: balance;
 }
 
+:lang(ar) .landing :is(h1, h2, h3, h4) {
+  letter-spacing: 0;
+}
+
 .landing h2 {
-  font-size: clamp(26px, 1vw + 20px, 32px);
-  line-height: 1.25;
+  font-size: clamp(28px, 1.8vw + 20px, 44px);
+  line-height: 1.18;
 }
 
 .landing h3 {
@@ -66,13 +91,25 @@
   line-height: 1.33;
 }
 
-:lang(ar) .landing h2,
+:lang(ar) .landing h2 {
+  line-height: 1.45;
+}
+
 :lang(ar) .landing h3 {
   line-height: 1.5;
 }
 
 .landing p {
   margin: 0 0 1em;
+  text-wrap: pretty;
+}
+
+.landing figure,
+.landing fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .landing ul,
@@ -162,13 +199,13 @@
 }
 
 .lp-head {
-  max-width: 680px;
+  max-width: 720px;
   margin: 0 auto clamp(28px, 3.5vw, 44px);
   text-align: center;
 }
 
 .lp-head p {
-  max-width: 56ch;
+  max-width: 58ch;
   margin: 0 auto;
   color: var(--tibyan-ink-muted);
   font-size: 18px;
@@ -176,7 +213,7 @@
 }
 
 :lang(ar) .lp-head p {
-  line-height: 1.67;
+  line-height: 1.75;
 }
 
 .lp-eyebrow {
@@ -184,13 +221,18 @@
   align-items: center;
   gap: 8px;
   margin-bottom: 12px;
-  padding: 6px 14px 6px 10px;
+  padding-block: 6px;
+  padding-inline: 10px 14px;
   border-radius: 999px;
   background: var(--tibyan-secondary);
   color: var(--tibyan-link);
   font-size: 14px;
   font-weight: 700;
   line-height: 20px;
+}
+
+:lang(ar) .lp-eyebrow {
+  line-height: 1.7;
 }
 
 .lp-eyebrow .lp-icon {
@@ -219,6 +261,7 @@
   color: var(--f);
   font-weight: 700;
   line-height: 1.25;
+  text-align: center;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
@@ -226,6 +269,10 @@
     transform 80ms ease-out,
     box-shadow 80ms ease-out,
     background-color 0.15s;
+}
+
+:lang(ar) .lp-btn {
+  line-height: 1.5;
 }
 
 .lp-btn:hover {
@@ -287,7 +334,7 @@
 
 /* ---------- Header ---------- */
 
-/* Clear over the hero's night sky; solid in the page's mode once past it. */
+/* Clear at the very top, blurred over the opening's night sky, solid in the page's mode past it. */
 .lp-header {
   position: fixed;
   inset: 0 0 auto;
@@ -299,18 +346,22 @@
     box-shadow 0.3s;
 }
 
+.lp-header.lp-is-scrolled {
+  background: color-mix(in srgb, var(--tibyan-background) 82%, transparent);
+  backdrop-filter: blur(12px);
+}
+
 .lp-header.lp-is-solid {
   background: var(--tibyan-surface);
   box-shadow:
     0 1px 0 var(--tibyan-line),
-    0 8px 24px -18px color-mix(in srgb, var(--tibyan-ink) 40%, transparent);
-  backdrop-filter: saturate(1.4) blur(12px);
+    0 8px 24px -18px rgb(26 18 56 / 40%);
 }
 
 .lp-header-in {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   height: 100%;
 }
 
@@ -322,7 +373,7 @@
 }
 
 .lp-logo img {
-  width: clamp(86px, 24vw, 160px);
+  width: clamp(92px, 24vw, 156px);
   height: auto;
 }
 
@@ -344,7 +395,7 @@
   padding: 0 12px;
   border-radius: 12px;
   color: inherit;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
@@ -363,7 +414,7 @@
 .lp-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   margin-inline-start: auto;
 }
 
@@ -371,11 +422,12 @@
   display: inline-flex;
   align-items: center;
   width: auto;
+  justify-content: center;
   min-width: 44px;
-  gap: 8px;
-  padding-inline: 12px;
+  padding: 0;
   font-size: 15px;
   font-weight: 800;
+  line-height: 1;
 }
 
 /* "ع" or "EN" on narrow screens, the language's full name from 640px. */
@@ -384,6 +436,10 @@
 }
 
 @media (min-width: 640px) {
+  .lp-lang {
+    padding-inline: 14px;
+  }
+
   .lp-lang-long {
     display: inline;
   }
@@ -391,6 +447,22 @@
   .lp-lang-short {
     display: none;
   }
+}
+
+.lp-login {
+  display: none;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.lp-login:hover {
+  background: var(--tibyan-secondary);
 }
 
 .lp-header-cta {
@@ -444,13 +516,19 @@
   }
 }
 
-@media (min-width: 1100px) {
+@media (min-width: 768px) {
+  .lp-login {
+    display: inline-flex;
+  }
+}
+
+@media (min-width: 1180px) {
   .lp-nav {
     display: block;
   }
 
   .lp-actions {
-    margin-inline-start: 12px;
+    margin-inline-start: 8px;
   }
 
   .lp-menu-btn,
@@ -459,52 +537,35 @@
   }
 }
 
-/* ---------- Hero: copy on one side, Asia and Sham on the moon on the other ---------- */
+/* ---------- Opening: Asia and Sham float over the moon ---------- */
 
+/* --ah is Asia's height, and everything in the picture is sized from it. */
 .lp-hero {
-  padding-block: calc(var(--lp-header-h) + clamp(4px, 2vw, 24px)) 0;
+  --ah: clamp(240px, 72vw, 280px);
+
+  padding-block: calc(var(--lp-header-h) + env(safe-area-inset-top) + 20px) 0;
 }
 
 .lp-hero-grid {
   display: grid;
-  direction: ltr;
-  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
-  gap: clamp(10px, 3vw, 48px);
-  align-items: end;
+  gap: 12px;
+  align-items: center;
 }
 
 .lp-hero-copy {
   position: relative;
   z-index: 3;
-  align-self: center;
-  padding-block: clamp(8px, 2vw, 24px) clamp(20px, 4vw, 48px);
-  text-align: start;
-}
-
-[dir="rtl"] .lp-hero-copy {
-  direction: rtl;
-}
-
-/* The two girls change sides with the language (review, 30/11): on the left in English, on the
-   right in Arabic as in the design. The words stay first for screen readers and the keyboard. */
-[dir="ltr"] .lp-hero-grid {
-  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
-}
-
-[dir="ltr"] .lp-hero .lp-stage {
-  order: -1;
-  margin: 0 auto 0 0;
 }
 
 .lp-hero h1 {
-  max-width: 17ch;
-  margin: 0 0 clamp(8px, 1.4vw, 16px);
-  font-size: clamp(20px, 3.4vw + 8px, 54px);
-  line-height: 1.12;
+  max-width: 18ch;
+  margin: 0 0 14px;
+  font-size: clamp(32px, 2.6vw + 22px, 54px);
+  line-height: 1.14;
 }
 
 :lang(ar) .lp-hero h1 {
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 .lp-hero h1 em {
@@ -512,73 +573,128 @@
   font-style: normal;
 }
 
-.lp-hero-sub {
-  max-width: 44ch;
-  margin: 0 0 clamp(12px, 2vw, 24px) !important;
-  color: var(--tibyan-ink-muted);
-  font-size: clamp(13.5px, 0.45vw + 12px, 19px);
-  line-height: 1.5;
+.landing .lp-hero-sub {
+  max-width: 46ch;
+  margin: 0 0 22px;
+  color: color-mix(in srgb, var(--tibyan-ink) 86%, transparent);
+  font-size: 18px;
+  line-height: 1.556;
 }
 
-:lang(ar) .lp-hero-sub {
-  line-height: 1.7;
+:lang(ar) .landing .lp-hero-sub {
+  line-height: 1.75;
 }
 
 .lp-hero-ctas {
   display: flex;
-  flex-wrap: wrap;
-  gap: clamp(8px, 1.2vw, 12px);
+  flex-direction: column;
+  gap: 12px;
 }
 
-.lp-hero-ctas .lp-btn {
-  min-height: 48px;
-  padding-inline: clamp(12px, 2vw, 24px);
-  font-size: clamp(14px, 0.3vw + 13px, 16px);
-}
-
-@media (max-width: 599px) {
-  .lp-hero-ctas {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .lp-hero-ctas .lp-btn {
-    width: 100%;
-  }
-}
-
-/* The stage stays left to right, so the characters and the moon never mirror. Sizes are in
-   stage-width units (cqi): the feet stand on the moon's curve at every width. */
-.lp-stage {
+/* Never mirrored inside: Asia is on the left and Sham on the right in both languages. */
+.lp-hero-art {
   position: relative;
   direction: ltr;
-  container-type: inline-size;
-  width: 100%;
-  max-width: 470px;
-  margin: 0 0 0 auto;
-  aspect-ratio: 100 / 112;
   align-self: end;
+  width: 100%;
+  max-width: 520px;
+  margin-inline: auto;
 }
 
+@media (min-width: 600px) {
+  .lp-hero-ctas {
+    flex-flow: row wrap;
+    align-items: center;
+  }
+}
+
+/* The girls change sides with the language (review, 30/11): on the left in English, on the right in
+   Arabic. The design has them on the other side. The words stay first for screen readers and the
+   keyboard, and beside the girls, not halfway down the taller picture. */
+@media (min-width: 768px) {
+  .lp-hero {
+    --ah: 340px;
+
+    padding-block-start: calc(var(--lp-header-h) + 32px);
+  }
+
+  .lp-hero-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .lp-hero-copy {
+    align-self: start;
+    margin-top: calc(16px + 0.66 * var(--ah));
+    transform: translateY(-50%);
+  }
+}
+
+@media (min-width: 1024px) {
+  .lp-hero {
+    --ah: clamp(400px, 21vw + 160px, 460px);
+  }
+
+  .lp-hero-grid {
+    grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr);
+    gap: 40px;
+  }
+}
+
+/* The section's bottom edge hides the lower part of the moon. --lp-leave goes from 0 to 1 as the page
+   scrolls (landing-page.tsx), and the moon sinks with the girls' shadows on it. */
+.lp-stage {
+  --sink: calc(var(--lp-leave, 0) * (0.46 * var(--ah) + 4px));
+
+  position: relative;
+  width: 100%;
+  height: calc(16px + 1.4684 * var(--ah));
+}
+
+/* The moonlight behind the girls. Many small steps, so no edge or band shows, and it is gone before
+   the section's bottom edge. */
 .lp-glow {
   position: absolute;
-  bottom: 14cqi;
+  top: calc(16px + 1.01 * var(--ah));
   left: 50%;
-  width: 100cqi;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(
-    closest-side,
-    color-mix(in srgb, var(--lp-violet-400) 40%, transparent),
-    color-mix(in srgb, var(--lp-violet-400) 10%, transparent) 60%,
-    transparent 72%
+  z-index: 0;
+  width: calc(3.8 * var(--ah));
+  height: calc(2.4 * var(--ah));
+  background:
+    radial-gradient(
+      46% 40% at 50% 50%,
+      rgb(193 186 255 / 10%),
+      rgb(193 186 255 / 8.8%) 15%,
+      rgb(193 186 255 / 6.1%) 32%,
+      rgb(193 186 255 / 3.4%) 50%,
+      rgb(193 186 255 / 1.4%) 68%,
+      rgb(193 186 255 / 0.3%) 85%,
+      rgb(193 186 255 / 0%)
+    ),
+    radial-gradient(
+      50% 50% at 50% 50%,
+      rgb(124 92 255 / 20%),
+      rgb(124 92 255 / 17.6%) 15%,
+      rgb(124 92 255 / 12.3%) 32%,
+      rgb(124 92 255 / 6.8%) 50%,
+      rgb(124 92 255 / 2.8%) 68%,
+      rgb(124 92 255 / 0.7%) 85%,
+      rgb(124 92 255 / 0%)
+    );
+  mask-image: linear-gradient(
+    #000 44%,
+    rgb(0 0 0 / 85%) 49%,
+    rgb(0 0 0 / 50%) 56%,
+    rgb(0 0 0 / 15%) 63%,
+    transparent 68%
   );
-  transform: translateX(-50%);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
 }
 
 .lp-moon {
   position: absolute;
-  inset: 0 -40cqi;
+  inset: 0 -100vw;
   z-index: 1;
   overflow: hidden;
   pointer-events: none;
@@ -586,1091 +702,155 @@
 
 .lp-moon img {
   position: absolute;
-  top: 61.5cqi;
-  left: -14.6cqi;
-  width: 212cqi;
+  top: calc(16px + 1.0112 * var(--ah));
+  left: calc(50% - 0.817 * var(--ah));
+  width: calc(1.61 * var(--ah));
   max-width: none;
   height: auto;
+  transform: translate3d(0, var(--sink), 0);
+  will-change: transform;
 }
 
-.lp-char {
+/* They drift as if weightless: up and down, sideways and tilting, each with its own length, so the
+   three together never seem to repeat. At the lowest point their boots touch the moon. */
+.lp-girl {
+  --drift: cubic-bezier(0.37, 0, 0.63, 1);
+
   position: absolute;
   z-index: 2;
-  margin: 0;
-  transform-origin: 50% 100%;
+  pointer-events: none;
 }
 
-.lp-char .lp-bob {
+.lp-asia {
+  --bob: 10.7s;
+  --bob-at: -1.6s;
+  --sway: 9.1s;
+  --sway-at: -3.4s;
+  --tilt: 10.1s;
+  --tilt-at: -6.2s;
+  --rise: -11.5px;
+  --side: 1.75px;
+  --turn: 0.6deg;
+  --shadow-y: calc(-0.036 * var(--ah));
+  --shadow-turn: -10deg;
+
+  top: calc(16px + 0.0176 * var(--ah));
+  left: calc(50% - 0.324 * var(--ah));
+  width: calc(0.336 * var(--ah));
+  height: var(--ah);
+}
+
+.lp-sham {
+  --bob: 8.3s;
+  --bob-at: -5.3s;
+  --sway: 6.7s;
+  --sway-at: -1.1s;
+  --tilt: 7.6s;
+  --tilt-at: -4.5s;
+  --rise: -13.5px;
+  --side: 2px;
+  --turn: 0.9deg;
+  --shadow-y: calc(-0.041 * var(--ah));
+  --shadow-turn: 14deg;
+
+  top: calc(16px + 0.2248 * var(--ah));
+  left: calc(50% + 0.052 * var(--ah));
+  width: calc(0.2727 * var(--ah));
+  height: calc(0.8 * var(--ah));
+}
+
+.lp-girl-float {
   height: 100%;
-  transform-origin: 50% 100%;
-  animation: lp-breath 5.5s ease-in-out infinite;
+  animation: lp-girl-bob var(--bob) var(--drift) var(--bob-at) infinite;
+  will-change: transform;
 }
 
-.lp-char img {
-  width: auto;
+.lp-girl-float img {
+  width: 100%;
   max-width: none;
   height: 100%;
+  animation:
+    lp-girl-sway var(--sway) var(--drift) var(--sway-at) infinite,
+    lp-girl-tilt var(--tilt) var(--drift) var(--tilt-at) infinite;
+  will-change: translate, rotate;
 }
 
-.lp-char::after {
-  content: "";
+/* The shadow lies on the moon, turned to follow its curve, and is lighter while its girl is up. */
+.lp-girl-shadow {
   position: absolute;
-  right: 6%;
-  bottom: -1.4cqi;
-  left: 6%;
+  right: 8%;
+  bottom: var(--shadow-y);
+  left: 8%;
   z-index: -1;
-  height: 3.2cqi;
+  height: calc(0.035 * var(--ah));
   border-radius: 50%;
   background: radial-gradient(
     closest-side,
-    color-mix(in srgb, var(--tibyan-sunken) 42%, transparent),
-    transparent
+    rgb(18 12 43 / 50%),
+    rgb(18 12 43 / 34%) 35%,
+    rgb(18 12 43 / 12%) 70%,
+    rgb(18 12 43 / 0%)
   );
+  translate: 0 var(--sink);
+  rotate: var(--shadow-turn);
+  animation: lp-girl-shadow var(--bob) var(--drift) var(--bob-at) infinite;
+  will-change: transform, opacity;
 }
 
-.lp-stage .lp-asia {
-  bottom: 20cqi;
-  left: 23.5cqi;
-  height: 80cqi;
-}
-
-.lp-stage .lp-sham {
-  bottom: 19.7cqi;
-  left: 51.9cqi;
-  height: 73.6cqi;
-}
-
-.lp-sham .lp-bob {
-  animation-delay: -2.6s;
-}
-
-@media (max-width: 599px) {
-  .lp-stage {
-    aspect-ratio: 100 / 150;
-  }
-
-  .lp-glow {
-    bottom: 18cqi;
-  }
-
-  .lp-moon {
-    inset: 0 -80cqi;
-  }
-
-  .lp-moon img {
-    top: 88.3cqi;
-    left: -26.95cqi;
-    width: 318cqi;
-  }
-
-  .lp-stage .lp-asia {
-    bottom: 16.85cqi;
-    left: 11.95cqi;
-    height: 116cqi;
-  }
-
-  .lp-stage .lp-sham {
-    bottom: 16.35cqi;
-    left: 52.43cqi;
-    height: 106.7cqi;
-  }
-}
-
-@keyframes lp-breath {
+@keyframes lp-girl-bob {
   0%,
   100% {
-    transform: scale(1, 1);
+    transform: translateY(-0.5px);
   }
 
   50% {
-    transform: scale(1.006, 1.012);
+    transform: translateY(var(--rise));
   }
 }
 
-/* ---------- Five worlds ---------- */
-
-.lp-worlds {
-  --world-c: var(--lp-violet-500);
-  --lp-world-mix: 9%;
-
-  overflow: clip;
-  background: color-mix(in srgb, var(--world-c) var(--lp-world-mix), var(--tibyan-background));
-  transition: background-color 0.6s var(--lp-ease);
-}
-
-/* Dark mode: the world's colour shows a little more on the deep background. */
-.landing[data-theme="dark"] .lp-worlds {
-  --lp-world-mix: 14%;
-}
-
-.lp-worlds .lp-head {
-  max-width: 920px;
-}
-
-.lp-worlds-title {
-  margin: 0;
-  font-size: clamp(30px, 3.2vw + 18px, 58px) !important;
-  line-height: 1.1 !important;
-  letter-spacing: -0.02em;
-}
-
-:lang(ar) .lp-worlds-title {
-  line-height: 1.45 !important;
-  letter-spacing: 0;
-}
-
-.lp-worlds-title span {
-  display: block;
-}
-
-/* The highlighted words take the current world's colour themselves, with no highlighter line under
-   them. Mixed with the ink so every world stays readable in both modes (3.7:1 or more for this
-   large text). */
-.lp-worlds-title em {
-  color: color-mix(in srgb, var(--world-c) 50%, var(--tibyan-ink));
-  font-style: normal;
-}
-
-.lp-slider {
-  position: relative;
-  max-width: calc(var(--lp-maxw) + 2 * var(--lp-gutter));
-  margin-inline: auto;
-  padding-inline: var(--lp-gutter);
-  container-type: inline-size;
-}
-
-.lp-track {
-  --slide-w: min(100cqi, 760px);
-
-  display: grid;
-  grid-auto-columns: var(--slide-w);
-  grid-auto-flow: column;
-  gap: clamp(12px, 2vw, 24px);
-  padding-block: 16px 24px;
-  padding-inline: calc((100% - var(--slide-w)) / 2);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  border-radius: 28px;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-}
-
-.lp-track::-webkit-scrollbar {
-  display: none;
-}
-
-.lp-slide {
-  position: relative;
-  display: grid;
-  gap: 12px;
-  align-items: center;
-  padding: clamp(18px, 3vw, 36px);
-  border: 1px solid var(--tibyan-border);
-  border-radius: 28px;
-  background: var(--tibyan-surface);
-  box-shadow:
-    0 6px 0 color-mix(in srgb, var(--c) 30%, transparent),
-    var(--lp-shadow-3);
-  opacity: 0.55;
-  transform: scale(0.94);
-  scroll-snap-align: center;
-  transition:
-    opacity 0.45s var(--lp-ease),
-    transform 0.45s var(--lp-ease);
-}
-
-.lp-slide[data-active] {
-  opacity: 1;
-  transform: none;
-}
-
-@media (min-width: 768px) {
-  .lp-slide {
-    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-    gap: clamp(20px, 3vw, 40px);
-    min-height: 330px;
-  }
-}
-
-.lp-planet {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  max-height: 190px;
-  aspect-ratio: 1.45;
-}
-
-.lp-planet img {
-  width: min(100%, 340px);
-  max-height: 230px;
-  object-fit: contain;
-  filter: drop-shadow(0 18px 22px color-mix(in srgb, var(--c) 30%, transparent));
-  transform: scale(0.8);
-  transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.lp-slide[data-active] .lp-planet img {
-  transform: none;
-}
-
-@media (min-width: 600px) {
-  .lp-planet {
-    max-height: 260px;
-  }
-}
-
-@media (min-width: 960px) {
-  .lp-planet {
-    max-height: none;
-  }
-}
-
-.lp-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--c) 16%, var(--tibyan-surface));
-  color: var(--tibyan-link);
-  font-weight: 800;
-}
-
-.lp-kicker::before {
-  content: "";
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--c);
-}
-
-.lp-slide h3 {
-  position: relative;
-  margin-bottom: 12px;
-  padding-block-end: 12px;
-  font-size: clamp(26px, 1.4vw + 20px, 36px) !important;
-  line-height: 1.15 !important;
-}
-
-:lang(ar) .lp-slide h3 {
-  line-height: 1.45 !important;
-}
-
-.lp-slide h3::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  inset-inline-start: 0;
-  width: 56px;
-  height: 5px;
-  border-radius: 999px;
-  background: var(--c);
-}
-
-.lp-slide p {
-  margin-bottom: 12px;
-  color: var(--tibyan-ink-muted);
-}
-
-.lp-ticks li {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  padding-block: 4px;
-  font-weight: 600;
-}
-
-.lp-ticks .lp-icon {
-  width: 20px;
-  height: 20px;
-  margin-top: 0.15em;
-  color: var(--tibyan-success);
-}
-
-.lp-slider-ctrl {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  margin-top: 4px;
-}
-
-.lp-dots {
-  display: flex;
-  gap: 2px;
-}
-
-.lp-dot {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  cursor: pointer;
-}
-
-.lp-dot::before {
-  content: "";
-  width: 12px;
-  height: 12px;
-  border-radius: 999px;
-  background: var(--tibyan-border);
-  transition:
-    width 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
-    background-color 0.25s;
-}
-
-.lp-dot[aria-current="true"]::before {
-  width: 30px;
-  background: var(--c);
-}
-
-.lp-count {
-  margin: 12px 0 0;
-  color: var(--tibyan-ink-muted);
-  font-size: 14px;
-  font-weight: 700;
-  text-align: center;
-}
-
-/* ---------- The app preview by age band (night) ---------- */
-
-.lp-tabs {
-  display: flex;
-  gap: 4px;
-  max-width: 640px;
-  margin: 0 auto 20px;
-  padding: 6px;
-  border-radius: 22px;
-  background: var(--tibyan-sunken);
-  box-shadow: inset 0 0 0 1px var(--tibyan-border);
-}
-
-.lp-tab {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  min-height: 56px;
-  padding: 6px;
-  border: 0;
-  border-radius: 16px;
-  background: transparent;
-  color: var(--tibyan-ink-muted);
-  text-align: center;
-  cursor: pointer;
-  transition:
-    background-color 0.25s,
-    color 0.25s;
-}
-
-.lp-tab b {
-  font-size: 15px;
-  line-height: 1.5;
-}
-
-.lp-tab small {
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 20px;
-}
-
-.lp-tab:hover {
-  background: var(--tibyan-surface);
-  color: var(--tibyan-ink);
-}
-
-.lp-tab[aria-selected="true"] {
-  margin-bottom: 4px;
-  background: var(--tibyan-primary);
-  box-shadow: 0 4px 0 var(--tibyan-primary-edge);
-  color: var(--tibyan-on-primary);
-}
-
-.lp-preview-grid {
-  display: grid;
-  gap: 20px;
-  align-items: center;
-}
-
-@media (min-width: 1000px) {
-  .lp-preview-grid {
-    grid-template-columns: 1.5fr 1fr;
-    gap: 36px;
-  }
-}
-
-.lp-preview-grid figure {
-  margin: 0;
-}
-
-.lp-tablet {
-  padding: clamp(10px, 1.6vw, 18px);
-  border-radius: clamp(24px, 4vw, 40px);
-  background: var(--tibyan-sunken);
-  box-shadow:
-    0 0 0 2px var(--tibyan-border),
-    0 40px 80px -30px color-mix(in srgb, var(--tibyan-sunken) 80%, transparent),
-    0 0 80px -20px color-mix(in srgb, var(--lp-violet-400) 45%, transparent);
-}
-
-.lp-screen {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  container-type: inline-size;
-  aspect-ratio: 4 / 5;
-  border-radius: clamp(16px, 2.4vw, 26px);
-  background: var(--tibyan-surface);
-}
-
-@media (min-width: 600px) {
-  .lp-screen {
-    aspect-ratio: 4 / 3;
-  }
-}
-
-.lp-band {
-  position: absolute;
-  inset: 0;
-  animation: lp-fade-up 0.45s var(--lp-ease);
-}
-
-.lp-caption {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 14px;
-  color: var(--tibyan-ink-muted);
-  font-weight: 700;
-}
-
-.lp-caption .lp-icon {
-  width: 18px;
-  height: 18px;
-}
-
-.lp-m-top {
-  position: absolute;
-  inset: 3cqi 3cqi auto;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  gap: 2cqi;
-}
-
-.lp-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 1.4cqi;
-  padding: 1.2cqi 2.6cqi;
-  border-radius: 999px;
-  background: var(--tibyan-surface-muted);
-  font-size: max(11px, 2.6cqi);
-  font-weight: 800;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-
-.lp-pill .lp-glint {
-  width: 1.25em;
-  height: 1.25em;
-  color: var(--lp-yellow-500);
-}
-
-.lp-pill .lp-icon {
-  width: 1.25em;
-  height: 1.25em;
-}
-
-.lp-pill small {
-  display: block;
-  color: var(--tibyan-ink-muted);
-  font-size: 0.85em;
-  font-weight: 600;
-}
-
-.lp-m-end {
-  margin-inline-start: auto;
-}
-
-.lp-avatar {
-  width: 7.5cqi;
-  height: 7.5cqi;
-  flex: none;
-  overflow: hidden;
-  border-radius: 50%;
-  background: var(--lp-violet-400);
-}
-
-.lp-avatar img {
-  width: 100%;
-  max-width: none;
-  height: 190%;
-  object-fit: cover;
-  object-position: 50% 0;
-}
-
-.lp-orbit {
-  position: absolute;
-  top: 52%;
-  left: 50%;
-  width: 92%;
-  aspect-ratio: 2.4 / 1;
-  border: 2px dashed color-mix(in srgb, var(--lp-violet-200) 18%, transparent);
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-}
-
-.lp-k-planet {
-  position: absolute;
-  top: var(--ym);
-  inset-inline-start: var(--xm);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1cqi;
-  width: var(--wm);
-}
-
-@media (min-width: 600px) {
-  .lp-k-planet {
-    top: var(--y);
-    inset-inline-start: var(--x);
-    width: var(--w);
-  }
-}
-
-.lp-k-planet img {
-  width: 100%;
-  aspect-ratio: 1.2;
-  object-fit: contain;
-}
-
-.lp-k-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 1cqi;
-  padding: 0.8cqi 2.2cqi;
-  border-radius: 999px;
-  background: var(--tibyan-surface-muted);
-  font-size: max(11px, 2.4cqi);
-  font-weight: 700;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-
-.lp-k-label .lp-icon {
-  width: 1.2em;
-  height: 1.2em;
-}
-
-/* The Quran planet sits on the front of the ring, its label above it. */
-.lp-k-front {
-  z-index: 2;
-}
-
-.lp-k-front .lp-k-label {
-  position: absolute;
-  bottom: 100%;
-  margin-bottom: 0.6cqi;
-}
-
-.lp-k-locked img {
-  opacity: 0.55;
-  filter: grayscale(0.3);
-}
-
-.lp-goal {
-  position: absolute;
-  inset: auto 3cqi 3cqi;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  gap: 2cqi;
-  padding: 1.6cqi 3cqi;
-  border-radius: 999px;
-  background: var(--tibyan-surface-muted);
-  font-size: max(11px, 2.4cqi);
-  font-weight: 700;
-}
-
-.lp-goal svg {
-  width: max(20px, 5.4cqi);
-  height: auto;
-  flex: none;
-  margin-block: -1.2cqi;
-}
-
-.lp-goal-track,
-.lp-bar {
-  flex: 1;
-  height: max(8px, 1.8cqi);
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--tibyan-background);
-}
-
-.lp-goal-track i,
-.lp-bar i {
-  display: block;
-  width: var(--v, 75%);
-  height: 100%;
-  border-radius: inherit;
-  background: var(--lp-mint-500);
-}
-
-.lp-nav-body,
-.lp-cap-body {
-  position: absolute;
-  inset: 14cqi 3cqi 3cqi;
-  display: grid;
-  gap: 3cqi;
-  grid-template-rows: 1fr auto;
-}
-
-@media (min-width: 600px) {
-  .lp-nav-body {
-    inset: 12cqi 3cqi 3cqi;
-    grid-template-columns: 1.5fr 1fr;
-    grid-template-rows: none;
-  }
-}
-
-.lp-m-card {
-  padding: 2.4cqi 3cqi;
-  border-radius: 16px;
-  background: var(--tibyan-surface-muted);
-}
-
-.lp-m-card h4 {
-  margin: 0 0 1.6cqi;
-  font-size: max(12px, 2.8cqi);
-  line-height: 1.3;
-}
-
-.lp-constellation {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.lp-league li {
-  display: flex;
-  align-items: center;
-  gap: 2cqi;
-  padding: 1.1cqi 1.6cqi;
-  border-radius: 12px;
-  font-size: max(11px, 2.4cqi);
-  font-weight: 700;
-}
-
-.lp-league li + li {
-  margin-top: 1cqi;
-}
-
-.lp-league .lp-pts {
-  margin-inline-start: auto;
-}
-
-.lp-league .lp-me {
-  background: var(--tibyan-primary);
-  color: var(--tibyan-on-primary);
-}
-
-.lp-streak .lp-icon {
-  color: var(--lp-mint-500);
-}
-
-.lp-cap-body {
-  inset: 13cqi 3.5cqi 3.5cqi;
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: auto 1fr;
-}
-
-.lp-cap-mastery {
-  grid-column: 1 / -1;
-}
-
-@media (min-width: 600px) {
-  .lp-cap-body {
-    inset: 11cqi 3.5cqi 3.5cqi;
-    grid-template-columns: 1fr 1.4fr;
-    grid-template-rows: 1fr 1fr;
-  }
-
-  .lp-cap-mastery {
-    grid-column: 2;
-    grid-row: 1 / 3;
-  }
-}
-
-.lp-cap-ring {
-  display: flex;
-  align-items: center;
-  gap: 3cqi;
-}
-
-.lp-cap-ring svg {
-  width: 15cqi;
-  min-width: 52px;
-  height: 15cqi;
-  min-height: 52px;
-  transform: rotate(-90deg);
-}
-
-.lp-cap-ring b {
-  display: block;
-  font-size: max(14px, 3.6cqi);
-  line-height: 1.1;
-}
-
-.lp-cap-ring small,
-.lp-cap-sub {
-  display: block;
-  color: var(--tibyan-ink-muted);
-  font-size: max(11px, 2.2cqi);
-  font-weight: 600;
-}
-
-.lp-chart {
-  display: flex;
-  align-items: flex-end;
-  gap: 1.4cqi;
-  height: 12cqi;
-  min-height: 40px;
-}
-
-.lp-chart span {
-  flex: 1;
-  height: var(--h);
-  border-radius: 4px 4px 2px 2px;
-  background: var(--tibyan-control);
-}
-
-.lp-chart span.lp-hi {
-  background: var(--lp-violet-300);
-}
-
-.lp-mastery li {
-  margin-bottom: 2.2cqi;
-  font-size: max(11px, 2.4cqi);
-  font-weight: 700;
-}
-
-.lp-mastery .lp-row {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 0.8cqi;
-}
-
-.lp-band-panel {
-  min-width: 0;
-  padding: clamp(20px, 3vw, 32px);
-  border-radius: 28px;
-  background: var(--tibyan-surface);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lp-violet-200) 12%, transparent);
-  animation: lp-fade-up 0.45s var(--lp-ease);
-}
-
-.lp-band-age {
-  display: inline-block;
-  margin-bottom: 10px;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: var(--lp-mint-500);
-  color: var(--tibyan-background);
-  font-size: 14px;
-  font-weight: 800;
-}
-
-.lp-band-panel p {
-  color: var(--tibyan-ink-muted);
-}
-
-.lp-band-label {
-  display: block;
-  margin: 4px 0;
-  color: var(--tibyan-link);
-  font-weight: 800;
-}
-
-@keyframes lp-fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-
-/* ---------- How it works, and the pet ---------- */
-
-.lp-steps {
-  display: grid;
-  grid-auto-columns: min(78%, 300px);
-  grid-auto-flow: column;
-  gap: 12px;
-  margin-inline: calc(var(--lp-gutter) * -1);
-  padding: 4px var(--lp-gutter) 12px;
-  overflow-x: auto;
-  scroll-padding-inline: var(--lp-gutter);
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-}
-
-.lp-steps > * {
-  scroll-snap-align: start;
-}
-
-@media (min-width: 900px) {
-  .lp-steps {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(4, 1fr);
-    margin: 0;
-    padding: 0;
-    overflow: visible;
-  }
-}
-
-.lp-step {
-  padding: 24px;
-  border-radius: 28px;
-  background: var(--tibyan-surface);
-  box-shadow: var(--lp-shadow-2);
-}
-
-.lp-step-num {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  margin-bottom: 12px;
-  border-radius: 16px;
-  background: var(--tibyan-secondary);
-  box-shadow: 0 4px 0 var(--tibyan-secondary-edge);
-  color: var(--tibyan-link);
-  font-size: 20px;
-  font-weight: 800;
-}
-
-.lp-step h3 {
-  margin-bottom: 4px;
-  font-size: 20px !important;
-  line-height: 1.4 !important;
-}
-
-.lp-step p {
-  margin: 0;
-  color: var(--tibyan-ink-muted);
-}
-
-.lp-pet-card {
-  display: grid;
-  gap: 20px;
-  align-items: center;
-  margin-block-start: clamp(28px, 4vw, 48px);
-  padding: clamp(22px, 3.5vw, 40px);
-  overflow: hidden;
-  border-radius: 28px;
-  background: var(--tibyan-surface);
-  box-shadow:
-    0 6px 0 var(--tibyan-secondary-edge),
-    var(--lp-shadow-3);
-}
-
-@media (min-width: 720px) {
-  .lp-pet-card {
-    grid-template-columns: minmax(180px, 0.7fr) 1.3fr;
-    gap: clamp(24px, 4vw, 56px);
-  }
-}
-
-.lp-pet-visual {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 70%;
-  max-width: 240px;
-  margin-inline: auto;
-  aspect-ratio: 1;
-}
-
-@media (min-width: 720px) {
-  .lp-pet-visual {
-    width: 100%;
-  }
-}
-
-.lp-pet-orbit {
-  position: absolute;
-  inset: 4%;
-  border: 2px dashed color-mix(in srgb, var(--lp-violet-300) 45%, transparent);
-  border-radius: 50%;
-  background: radial-gradient(
-    closest-side,
-    color-mix(in srgb, var(--lp-violet-200) 55%, transparent),
-    transparent 75%
-  );
-  animation: lp-spin 40s linear infinite;
-}
-
-.lp-pet-svg {
-  position: relative;
-  z-index: 1;
-  display: block;
-  width: 68%;
-  height: auto;
-  overflow: visible;
-  transform-origin: 50% 92%;
-  animation: lp-hop 3.2s var(--lp-ease) infinite;
-}
-
-.lp-pet-copy h3 {
-  margin-bottom: 8px;
-  font-size: clamp(26px, 1vw + 20px, 32px) !important;
-}
-
-.lp-pet-copy p {
-  max-width: 52ch;
-  margin-bottom: 18px;
-  color: var(--tibyan-ink-muted);
-  font-size: 18px;
-  line-height: 1.56;
-}
-
-.lp-pet-meter {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.lp-meal {
-  width: 44px;
-  height: 14px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--tibyan-surface-muted);
-}
-
-.lp-meal i {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--lp-mint-500);
-}
-
-.lp-meal-next {
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--lp-mint-500) 55%, transparent);
-}
-
-.lp-pet-meter b {
-  margin-inline-start: 6px;
-  color: var(--tibyan-success);
-  font-weight: 800;
-}
-
-@keyframes lp-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes lp-hop {
+@keyframes lp-girl-sway {
   0%,
-  62%,
   100% {
-    transform: translateY(0) scale(1, 1);
+    translate: calc(-1 * var(--side)) 0;
   }
 
-  70% {
-    transform: translateY(0) scale(1.06, 0.94);
-  }
-
-  80% {
-    transform: translateY(-12%) scale(0.97, 1.04);
-  }
-
-  90% {
-    transform: translateY(0) scale(1.03, 0.97);
+  50% {
+    translate: var(--side) 0;
   }
 }
 
-/* ---------- Final call to action, with Sham ---------- */
+@keyframes lp-girl-tilt {
+  0%,
+  100% {
+    rotate: calc(-1 * var(--turn));
+  }
 
-.lp-final {
-  overflow: clip;
-  background: var(--lp-raised);
-}
-
-.lp-final .lp-wrap {
-  display: grid;
-  direction: ltr;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
-  gap: clamp(12px, 3vw, 40px);
-  align-items: center;
-}
-
-.lp-final-copy {
-  text-align: start;
-}
-
-[dir="rtl"] .lp-final-copy {
-  direction: rtl;
-}
-
-.lp-final h2 {
-  font-size: clamp(22px, 2.6vw + 12px, 40px) !important;
-}
-
-.lp-final p {
-  max-width: 46ch;
-  color: var(--tibyan-ink-muted);
-  font-size: clamp(14px, 0.4vw + 12.5px, 18px);
-}
-
-@media (max-width: 599px) {
-  .lp-final .lp-btn {
-    width: 100%;
-    min-height: 48px;
-    padding-inline: 14px;
+  50% {
+    rotate: var(--turn);
   }
 }
 
-.lp-final-stage {
-  position: relative;
-  height: clamp(200px, 40vw, 340px);
-}
+@keyframes lp-girl-shadow {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
 
-.lp-final-stage .lp-char {
-  bottom: 8px;
-  left: 50%;
-  height: 92%;
-  transform: translateX(-50%);
-}
-
-.lp-final-stage .lp-char::after {
-  display: none;
+  50% {
+    opacity: 0.45;
+    transform: scale(0.72);
+  }
 }
 
 /* ---------- Footer ---------- */
 
 .lp-footer {
-  padding-block: 28px 20px;
-  background: var(--tibyan-surface);
+  padding-block: 32px calc(24px + env(safe-area-inset-bottom));
   color: var(--tibyan-ink-muted);
 }
 
-/* The design's columns: the brand, Explore, then Company, Help and Contact, which wait for their
-   pages and addresses; Explore keeps its place beside the brand. */
+/* Five columns: the brand, Explore, Company, Help and Contact. */
 .lp-foot-grid {
   display: grid;
   gap: 24px;
@@ -1706,7 +886,11 @@
   line-height: 1.5 !important;
 }
 
-.lp-footer a:not(.lp-logo) {
+:lang(ar) .lp-footer h3 {
+  line-height: 1.75 !important;
+}
+
+.lp-footer :is(a:not(.lp-logo), [role="link"]) {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -1714,13 +898,33 @@
   text-decoration: none;
 }
 
-.lp-footer a:not(.lp-logo):hover {
+.lp-footer :is(a:not(.lp-logo), [role="link"]):hover {
   color: var(--tibyan-ink);
   text-decoration: underline;
 }
 
-.lp-foot-brand p {
-  max-width: 30ch;
+/* A link whose address is not ready yet */
+.lp-footer [aria-disabled]:hover {
+  text-decoration: none;
+}
+
+.lp-socials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.lp-socials > * {
+  justify-content: center;
+  width: 44px;
+  border-radius: 14px;
+  background: var(--tibyan-raised);
+}
+
+.lp-socials .lp-icon {
+  width: 20px;
+  height: 20px;
 }
 
 .lp-safety {
@@ -1745,6 +949,16 @@
   margin: 0;
 }
 
+/* The Quran text's source: one line of text, with its link in it */
+.lp-safety p:last-child {
+  display: block;
+  grid-column: 1 / -1;
+}
+
+.lp-safety p:last-child a {
+  display: inline;
+}
+
 .lp-safety .lp-icon {
   width: 20px;
   height: 20px;
@@ -1756,11 +970,10 @@
 
 .lp-reveal {
   opacity: 0;
-  transform: translateY(24px);
+  transform: translateY(20px);
   transition:
-    opacity 0.7s var(--lp-ease),
-    transform 0.7s var(--lp-ease);
-  transition-delay: calc(var(--i, 0) * 80ms);
+    opacity 0.6s var(--lp-ease),
+    transform 0.6s var(--lp-ease);
 }
 
 .lp-reveal[data-in] {
@@ -1780,8 +993,9 @@
     transform: none;
   }
 
-  .lp-slide {
-    transform: none;
+  /* Also when the setting changes halfway down the page */
+  .lp-stage {
+    --sink: 0px;
   }
 }
 
@@ -1812,7 +1026,7 @@
 /* The browser's own scrollbar is hidden on this page: the rocket rail and the top progress bar
    show where the visitor is instead. With reduced motion the progress bar is hidden, so below the
    rail's size the scrollbar stays. */
-@media (prefers-reduced-motion: no-preference), (min-width: 1240px) and (min-height: 601px) {
+@media (prefers-reduced-motion: no-preference), (min-width: 1240px) {
   html:has(.landing) {
     scrollbar-width: none;
   }
@@ -1825,15 +1039,15 @@
 .lp-rail {
   position: fixed;
   z-index: 90;
-  inset-inline-end: 4px;
+  inset-inline-end: 14px;
   top: 50%;
   display: none;
   width: 44px;
-  height: min(65vh, 560px);
+  height: min(60vh, 520px);
   transform: translateY(-50%);
 }
 
-@media (min-width: 1240px) and (min-height: 601px) {
+@media (min-width: 1240px) {
   .lp-rail {
     display: block;
   }
@@ -2067,140 +1281,10 @@
   opacity: 1;
 }
 
-/* ---------- Worlds: keyboard, drag, the automatic tour and the edge fades ---------- */
-
-.lp-track:focus-visible {
-  outline: 3px solid var(--tibyan-focus);
-  outline-offset: 4px;
-}
-
-.lp-track[data-dragging] {
-  cursor: grabbing;
-  scroll-behavior: auto;
-  scroll-snap-type: none;
-}
-
-.lp-track[data-dragging] * {
-  pointer-events: none;
-}
-
-.lp-track[data-auto] {
-  scroll-behavior: auto;
-  scroll-snap-type: none;
-}
-
-.lp-slide::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c) 55%, transparent);
-  opacity: 0;
-  pointer-events: none;
-}
-
-.lp-slide[data-lifted] {
-  animation: lp-world-lift 0.5s var(--lp-ease) both;
-}
-
-.lp-slide[data-lifted]::after {
-  animation: lp-world-glow 0.5s ease both;
-}
-
-@keyframes lp-world-lift {
-  0%,
-  100% {
-    translate: 0 0;
-  }
-
-  45% {
-    translate: 0 -7px;
-  }
-}
-
-@keyframes lp-world-glow {
-  0%,
-  100% {
-    opacity: 0;
-  }
-
-  45% {
-    opacity: 1;
-  }
-}
-
-.lp-slider-count {
-  margin: 12px 0 0;
-  color: var(--tibyan-ink-muted);
-  font-size: 14px;
-  font-weight: 700;
-  text-align: center;
-}
-
-.lp-slider {
-  --lp-fade: color-mix(in srgb, var(--world-c) var(--lp-world-mix), var(--tibyan-background));
-}
-
-@media (min-width: 900px) {
-  .lp-slider::before,
-  .lp-slider::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    z-index: 2;
-    width: calc(var(--lp-gutter) + 56px);
-    height: calc(100% - 120px);
-    pointer-events: none;
-    transition: background-color 0.6s;
-  }
-
-  .lp-slider::before {
-    left: 0;
-    background: linear-gradient(90deg, var(--lp-fade) 30%, transparent);
-  }
-
-  .lp-slider::after {
-    right: 0;
-    background: linear-gradient(270deg, var(--lp-fade) 30%, transparent);
-  }
-}
-
-/* The planets drift a little as the worlds scroll by (the design's parallax). */
-@keyframes lp-px {
-  from {
-    translate: 0 18px;
-  }
-
-  to {
-    translate: 0 -18px;
-  }
-}
-
-@supports (animation-timeline: view()) {
-  .lp-worlds {
-    view-timeline-axis: block;
-    view-timeline-name: --lp-worlds-view;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .lp-px {
-      animation: lp-px linear both;
-      animation-range: cover 0% cover 100%;
-      animation-timeline: --lp-worlds-view;
-    }
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .lp-top-progress,
   .lp-rail-track,
   .lp-rail-trail {
     display: none;
-  }
-
-  .lp-rail-flame,
-  .lp-slide[data-lifted],
-  .lp-slide[data-lifted]::after {
-    animation: none !important;
   }
 }
