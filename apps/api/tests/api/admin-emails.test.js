@@ -241,7 +241,7 @@ describe("the admin's emails", () => {
     assert.ok(now.since && of(now, "password_reset").lastSentAt);
     assert.deepEqual([of(now, "receipt").sent, of(now, "receipt").failed], [0, 1]);
     assert.equal(of(now, "receipt").lastSentAt, null);
-    assert.ok(!JSON.stringify(await EmailTally.find().lean()).includes("example.com"));
+    assert.doesNotMatch(JSON.stringify(await EmailTally.find().lean()), /@/);
 
     // Older than what the page counts
     await EmailTally.create({ day: new Date(Date.now() - 40 * 86400000), kind: "refund", sent: 9 });
