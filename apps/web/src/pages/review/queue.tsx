@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { formatDate } from "@/i18n/format";
+import { levelsOf } from "@/features/content-admin/content-list";
 import { type Domain, type Kind, panel, Select, chip, rowButton, sub } from "./controls";
 import {
   separator,
@@ -14,6 +15,7 @@ type Row = {
   code: string | null;
   domain: Domain | null;
   level: string | null;
+  levels?: string[];
   title: string;
   type: Kind;
   ageBand: string;
@@ -82,7 +84,9 @@ export function Component() {
                 <td>
                   {row.domain ? t[row.domain] : t.familyTask}
                   <span className={sub}>
-                    {row.level ? t[row.level as keyof typeof t] : t.allLevels}
+                    {levelsOf(row)
+                      .map((level) => t[level])
+                      .join(", ") || t.allLevels}
                   </span>
                 </td>
                 <td>

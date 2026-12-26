@@ -1,19 +1,19 @@
-import { type GrowthCard, GROWTH_CARDS } from "./growth-cards";
+import { GROWTH_CARDS, PLANET_BARS, type PlanetBar } from "./growth-cards";
 import { type Locale } from "@/i18n/config";
 import { formatNumber } from "@/i18n/format";
 import { type ApiResult, apiRequest } from "@/lib/api/client";
 
 // The child's status at a glance for the dashboard home (Figma "Parent Dashboard", section 1,
 // "Status at a glance"): GET /api/v1/children/:id/status (#176). The last 7 days in the family's
-// time zone: how many had any learning, whether they held enough evidence, and per domain a
-// percentage and its change from the week before. Quran has no percentage (it has its own tab), so
-// the card shows the four domains of Child Growth. Only what the card uses.
+// time zone: how many had any learning, whether they held enough to say how the child is
+// doing, and per planet the XP earned there as a percentage of a full week, with its change from the
+// 7 days before. Only what the card uses.
 
 export type DomainTrend = "improved" | "declined" | "steady";
 
 export type StatusBar = {
-  domain: GrowthCard;
-  /** 0 to 100, or null when the last 7 days held no evidence for the domain. */
+  domain: PlanetBar;
+  /** 0 to 100, or null when it is not known. */
   percentage: number | null;
   /** Points up or down from the 7 days before, or null when either side has no evidence. */
   change: number | null;
@@ -50,9 +50,15 @@ function toSummary(value: ApiStatus["summary"]): ChildStatus["summary"] {
   return ar && en ? { ar, en } : null;
 }
 
-/** The four domains in the design's order; one the API leaves out has no evidence. */
-export function statusBars(domains: ApiDomain[]): StatusBar[] {
-  return GROWTH_CARDS.map((domain) => {
+/**
+ * A bar for each of these domains, in their order: the design's four in the weekly report. One the API
+ * leaves out has no evidence.
+ */
+export function statusBars(
+  domains: ApiDomain[],
+  names: readonly PlanetBar[] = GROWTH_CARDS,
+): StatusBar[] {
+  return names.map((domain) => {
     const found = domains.find((item) => item.domain === domain);
     return {
       domain,
@@ -95,7 +101,7 @@ export async function getChildStatus(
       activeDays: Math.min(activeDays, totalDays),
       totalDays,
       evidenceStatus,
-      bars: statusBars(domains ?? []),
+      bars: statusBars(domains ?? [], PLANET_BARS),
       summary: toSummary(summary),
     },
   };

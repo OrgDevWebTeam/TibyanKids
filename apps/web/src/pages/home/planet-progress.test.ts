@@ -2,13 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { getArabicProgress } from "@/features/arabic/arabic-api";
 import { getQuranAyat } from "@/features/quran/quran-progress";
 import { apiRequest } from "@/lib/api/client";
-import {
-  currentLesson,
-  loadPlanetProgress,
-  loadPlanetSteps,
-  percentDone,
-  stepsPercent,
-} from "./planet-progress";
+import { currentLesson, loadPlanetProgress, percentDone } from "./planet-progress";
 
 vi.mock("@/features/arabic/arabic-api", () => ({ getArabicProgress: vi.fn() }));
 vi.mock("@/features/quran/quran-progress", () => ({ getQuranAyat: vi.fn() }));
@@ -81,32 +75,5 @@ describe("loadPlanetProgress", () => {
     const { progress, lessons } = await loadPlanetProgress("t", "c1");
     expect(progress).toEqual({ arabic: 10 });
     expect(Object.keys(lessons)).toEqual(["arabic"]);
-  });
-});
-
-describe("loadPlanetSteps", () => {
-  it("adds up each planet's steps, and leaves out a planet the API refuses", async () => {
-    vi.mocked(getArabicProgress).mockResolvedValue({
-      ok: true,
-      data: {
-        letters: stage(1, 4),
-        words: stage(1, 2),
-        meanings: stage(0, 2),
-        sentences: stage(0, 2),
-      },
-    });
-    vi.mocked(getQuranAyat).mockResolvedValue({ ok: true, data: { done: 0, items: 20 } });
-    vi.mocked(apiRequest).mockResolvedValue(refused);
-    expect(await loadPlanetSteps("t", "c1")).toEqual({
-      arabic: { done: 2, items: 10 },
-      quran: { done: 0, items: 20 },
-    });
-  });
-
-  it("a planet that was started is never 0%", () => {
-    expect(stepsPercent({ done: 0, items: 300 })).toBe(0);
-    expect(stepsPercent({ done: 1, items: 300 })).toBe(1);
-    expect(stepsPercent({ done: 150, items: 300 })).toBe(50);
-    expect(stepsPercent({ done: 0, items: 0 })).toBe(0);
   });
 });

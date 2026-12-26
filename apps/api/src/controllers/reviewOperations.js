@@ -4,7 +4,7 @@ import Content from "../Models/Content.js";
 import Competency from "../Models/Competency.js";
 import Progress from "../Models/Progress.js";
 import User from "../Models/User.js";
-import { bandsOf } from "../tasks/contentLinking.js";
+import { bandsOf, levelsOf } from "../tasks/contentLinking.js";
 import { lineageFilter } from "./contentController.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import { invalidInput } from "../middlewares/validate.js";
@@ -46,7 +46,7 @@ export async function schedule(req, res) {
 export async function publicationQueue(req, res) {
   const rows = await Content.find({ status: { $in: ["approved", "published", "rejected"] } })
     .select(
-      "code title description type domain level ageBand ageBands status competencies approvedAt createdBy reviewedBy reviewRequired pillars publishDate publishedAt publishedBy version hidden rejection updatedAt",
+      "code title description type domain level levels ageBand ageBands status competencies approvedAt createdBy reviewedBy reviewRequired pillars publishDate publishedAt publishedBy version hidden rejection updatedAt",
     )
     .sort({ updatedAt: -1, _id: -1 })
     .populate("publishedBy", "name")
@@ -84,6 +84,7 @@ export async function publicationQueue(req, res) {
         id: _id,
         code: item.code ?? null,
         ageBands: bandsOf(item),
+        levels: levelsOf(item),
         author: item.createdBy?.name ?? null,
         active: !item.hidden,
         reasons: declined ? (item.rejection?.notes ?? []) : [],
@@ -164,7 +165,9 @@ export async function setVisibility(req, res) {
 
 export async function taxonomy(req, res) {
   const live = await Content.find({ status: "published" })
-    .select("rootId code title arabic.title type domain ageBand ageBands level hidden competencies")
+    .select(
+      "rootId code title arabic.title type domain ageBand ageBands level levels hidden competencies",
+    )
     .sort({ publishedAt: -1, _id: -1 })
     .lean();
   const used = await usedBy(live);
@@ -198,6 +201,7 @@ export async function taxonomy(req, res) {
       domain: item.domain ?? null,
       ageBands: bandsOf(item),
       level: item.level ?? null,
+      levels: levelsOf(item),
       active: !item.hidden,
       used: used(item),
       competencies: (item.competencies ?? []).map(String),

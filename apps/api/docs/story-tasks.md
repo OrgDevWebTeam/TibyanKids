@@ -18,15 +18,15 @@ Before this, finishing a story gave the family a task picked by a rule that look
 
 One `StoryTask` record per story.
 
-| Field                                     | What it holds                                                                                          |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `storyId`                                 | The story (a `Content` of type `story`). It never changes. One package per story                       |
-| `taskId`                                  | The task the child gets (a `Content` of type `task`). It can change while the package is a draft       |
-| `outcomes`                                | What the child should understand afterwards, one short sentence each (at most 10, 200 characters each) |
-| `vocabulary`                              | Words the story teaches: a `word` and a `meaning` (at most 30, each word once)                         |
-| `challenge`                               | A question (`prompt`) with two to four choices (`options`). **No correct answer is stored**            |
-| `status`                                  | `draft`, `published` or `archived`                                                                     |
-| `createdBy`, `publishedBy`, `publishedAt` | Who made it, who published it, and when                                                                |
+| Field                                     | What it holds                                                                                                                                 |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `storyId`                                 | The story (a `Content` of type `story`). It never changes. One package per story                                                              |
+| `taskId`                                  | The task the child gets (a `Content` of type `task`). It can change while the package is a draft, and be `null`: a story may come without one |
+| `outcomes`                                | What the parents should know about the story, shown under its task: one short sentence each (at most 10, 200 characters each)                 |
+| `vocabulary`                              | Words the story teaches: a `word` and a `meaning` (at most 30, each word once)                                                                |
+| `challenge`                               | A question (`prompt`) with two to four choices (`options`). **No correct answer is stored**                                                   |
+| `status`                                  | `draft`, `published` or `archived`                                                                                                            |
+| `createdBy`, `publishedBy`, `publishedAt` | Who made it, who published it, and when                                                                                                       |
 
 The story asset in the CRS is the story `Content` itself, so it has no field of its own. One task can serve several stories.
 
@@ -40,10 +40,12 @@ All of them are in `src/tasks/contentLinking.js`, as plain functions without a d
 | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
 | The story exists, is of type `story` and is published                                                          | "The story must be published" (and similar) |
 | The task exists, is of type `task` and is published (a published task has already been approved by a reviewer) | "The task must be published and approved"   |
-| Same age band                                                                                                  | "They must be for the same age band"        |
+| The task is for every age band of the story                                                                    | "They must be for the same age band"        |
 | Same language                                                                                                  | "They must be in the same language"         |
 | At least one competency in common                                                                              | "They must share at least one competency"   |
-| At least one learning outcome with real text                                                                   | "Add at least one learning outcome"         |
+| At least one outcome with real text                                                                            | "Add at least one learning outcome"         |
+
+A package whose author gave the story no task (`taskId: null`) needs only the first rule. The child then gets no task for that story, not even one chosen by the rules of `selectTask`.
 
 It returns **all** the problems at once, so the admin can fix them in one go.
 
@@ -63,7 +65,7 @@ It returns **all** the problems at once, so the admin can fix them in one go.
 2. The hook on `Progress` records the growth evidence, then asks for a task (FR-FAM-001):
    - A story with a **published package** gives the task the package links to, with the reason `RULE_STORY_LINK`.
    - Anything else, or a link that cannot be used, gets the task that `selectTask` chooses, exactly as before.
-3. A link cannot be used when the task is no longer published, no longer suits the child, the child already has that task open, or the child already has the most open tasks.
+3. A link cannot be used when the task is no longer published, no longer suits the child, or the child already got it from this story. The limit of open tasks does not apply to it.
 4. The task appears in `GET /children/:id/tasks`, and the parent observes it as described in `family-loop.md`.
 
 ## The endpoints
@@ -89,7 +91,7 @@ It returns **all** the problems at once, so the admin can fix them in one go.
 }
 ```
 
-Only `taskId` is required. Any other field, such as `status`, `createdBy` or `storyId`, is refused with 400, and so is a correct-answer flag on the challenge. The story comes from the URL and the author from the login.
+Only `taskId` is required (`null` for a story with no task). Any other field, such as `status`, `createdBy` or `storyId`, is refused with 400, and so is a correct-answer flag on the challenge. The story comes from the URL and the author from the login.
 
 ### Publish: `PATCH /api/v1/stories/:id/task/publish`
 
@@ -132,7 +134,7 @@ No body. The first call answers 201, and repeating it answers 200 with the same 
 }
 ```
 
-`task` is `null` when no task could be given, for example when the child already has the most open tasks.
+`task` is `null` when no task could be given, for example when the story comes without one.
 
 ### Content for a child: `GET /api/v1/content?childId=...`
 
@@ -172,7 +174,7 @@ The content list was already limited to published content for a parent, but it s
 4. A completed story carries **no score**, so it counts as "partly met" evidence. Should it count for more?
 5. The **language** is not part of "suitable for a child".
 6. **Reading a task needs no consent**, completing a story does.
-7. Outcomes are plain text. They are not linked to competencies.
+7. Outcomes are plain text, each with one or several of the four competencies (`outcomeCompetencies`).
 
 ## Where it differs from the CRS
 

@@ -18,7 +18,17 @@ function places(content, pkg) {
       list.push([key, content, `${key}.en`, `${key}.ar`, PLANET_TEXT_MAX]);
     }
   }
-  if (content.mission) {
+  if (content.type === "story") {
+    (content.outcomes ?? []).forEach((_, at) =>
+      list.push([
+        `outcome.${at}`,
+        content,
+        `outcomes.${at}`,
+        `arabic.outcomes.${at}`,
+        EDITOR_LIMITS.outcomeLength,
+      ]),
+    );
+  } else if (content.mission) {
     for (const key of ["mission.title", "mission.task"]) {
       list.push([key, content, `${key}.en`, `${key}.ar`, PLANET_TEXT_MAX]);
     }
@@ -66,6 +76,14 @@ export const textsOf = (content, pkg = null) =>
  * what changed, or null when a key is unknown or a text is too long.
  */
 export function writeTexts(content, pkg, texts) {
+  // One place for each outcome's Arabic, also for those not written yet
+  if (content.type === "story" && content.outcomes?.length) {
+    const arabic = content.arabic?.outcomes ?? [];
+    content.set(
+      "arabic.outcomes",
+      content.outcomes.map((_, at) => arabic[at] ?? ""),
+    );
+  }
   const known = new Map(places(content, pkg).map((place) => [place[0], place]));
   const changed = [];
   for (const { key, en, ar } of texts) {
@@ -83,6 +101,10 @@ export function writeTexts(content, pkg, texts) {
   if (["faith", "character"].includes(content.material?.format)) {
     content.set("material.title", { en: content.title, ar: content.arabic?.title ?? "" });
     content.markModified("material");
+  }
+  // The package keeps the outcomes too, with what each counts toward
+  if (pkg && content.type === "story" && pkg.outcomes.length === content.outcomes.length) {
+    pkg.set("outcomes", [...content.outcomes]);
   }
   if (pkg?.challenge?.prompt && content.challenge) {
     content.set("challenge.question", pkg.challenge.prompt);

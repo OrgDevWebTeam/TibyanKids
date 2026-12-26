@@ -1,5 +1,5 @@
 // Cancelling lessons (FE-08, docs/contracts/lessons.md): one lesson on one date, or the weekly lesson
-// for good. A parent cancels until 24 hours before; a teacher can always cancel, also when ill.
+// for good. The parent and the teacher can both cancel until 15 minutes before it starts.
 // Both sides are told in the app, whoever cancels, together with the cancel or not at all.
 import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
@@ -19,10 +19,9 @@ import { syncPlanLessonsSafely } from "../teaching/planLessons.js";
 import { teacherZone } from "../teaching/teacherZone.js";
 import { showBooking, showToTeacher } from "./teacherController.js";
 
-// A parent may cancel until this long before the lesson (Figma "Parent Dashboard", 14 · Sessions)
-export const PARENT_NOTICE_HOURS = 24;
-
-const HOUR_MS = 60 * 60 * 1000;
+// A lesson can be cancelled, by the parent or the teacher, until this long before it starts
+// (Mohammad, 2026-12-25)
+export const CANCEL_CLOSES_MINUTES = 15;
 
 const bookingId = (req) => {
   if (!mongoose.isValidObjectId(req.params.bookingId)) throw new AppError(404, "Booking not found");
@@ -103,17 +102,23 @@ const tell = (booking, userId, session, title) =>
     { session },
   );
 
-/** Too late for a parent: less than 24 hours before the lesson starts, or it has started. */
+/** Too late to cancel: less than 15 minutes before the lesson starts, or it has started. */
 export function tooLate(res, startsAt, now) {
-  const cancelBefore = new Date(startsAt.getTime() - PARENT_NOTICE_HOURS * HOUR_MS);
+  const cancelBefore = new Date(startsAt.getTime() - CANCEL_CLOSES_MINUTES * 60 * 1000);
   if (now <= cancelBefore) return false;
   res.status(409).json({
     status: "fail",
     error: "too_late",
-    message: `A lesson can be cancelled until ${PARENT_NOTICE_HOURS} hours before it starts`,
+    message: `A lesson can be cancelled until ${CANCEL_CLOSES_MINUTES} minutes before it starts`,
     cancelBefore,
   });
   return true;
+}
+
+/** The same for a weekly lesson: its next one decides. A request not accepted yet has none. */
+function weeklyTooLate(res, booking) {
+  const now = new Date();
+  return booking.approval !== "pending" && tooLate(res, lessonWindow(booking, now).startsAt, now);
 }
 
 /** Ends a weekly lesson and runs `after` in the same transaction. Gives back the booking or null. */
@@ -167,8 +172,7 @@ export async function cancelBooking(req, res) {
 
   // The next lesson decides. One that was already cancelled on its own does not count. A request
   // the teacher has not accepted has no lessons yet, so it can always be withdrawn.
-  const now = new Date();
-  if (found.approval !== "pending" && tooLate(res, lessonWindow(found, now).startsAt, now)) return;
+  if (weeklyTooLate(res, found)) return;
 
   const booking = await endWeekly(mine, "parent", async (ended, session) => {
     await tellTeacher(ended, null, session);
@@ -204,6 +208,10 @@ export async function cancelLesson(req, res) {
 export async function cancelMyBooking(req, res) {
   // Only the teacher's own active lesson: anything else is "not found"
   const mine = { _id: { $eq: bookingId(req) }, teacherId: req.user._id, status: "active" };
+  const found = await Booking.findOne(mine).lean();
+  if (!found) throw new AppError(404, "Booking not found");
+  if (weeklyTooLate(res, found)) return;
+
   const booking = await endWeekly(mine, "teacher", async (ended, session) => {
     await tellParent(ended, null, session);
     await tellTeacher(ended, null, session, "teacher");
@@ -226,7 +234,10 @@ export async function cancelMyLesson(req, res) {
   const found = await Booking.findOne(mine).lean();
   if (!found) throw new AppError(404, "Booking not found");
 
-  const { date } = comingLesson(req, found, new Date());
+  const now = new Date();
+  const { date, startsAt } = comingLesson(req, found, now);
+  if (tooLate(res, startsAt, now)) return;
+
   const booking = await skipOnce(mine, { date, by: "teacher" }, async (updated, session) => {
     await tellParent(updated, date, session);
     await tellTeacher(updated, date, session, "teacher");

@@ -23,7 +23,7 @@ The Family Loop connects learning to real life. After a child finishes a lesson 
 | `ParentObservation` | What the parent saw. A fact, never edited         | assignment, status, note (500 characters at most), `clientObservationId`, who saved it                 | The parent                             |
 | `ChildReflection`   | How the child felt. Fixed choices, never evidence | assignment, choice                                                                                     | The child, through the parent's device |
 
-There is no stored status on an assignment. It is worked out from its dates: **completed** (observed), **expired** (its 7 days passed without an observation) or **pending**.
+There is no stored status on an assignment. It is worked out from its dates: **completed** (observed), **expired** (its 7 days passed without an observation) or **pending**. A story's own task never expires: it is shown for as long as its story is published and active (`src/tasks/storyTasks.js`).
 
 ## How it works
 
@@ -34,21 +34,23 @@ There is no stored status on an assignment. It is worked out from its dates: **c
 5. The observation, the completed date and the evidence are saved **in one transaction**: all of it, or none of it.
 6. The child can then pick a reflection.
 
+A **suggestion for the parent** (`forParent`) is a family task on no planet. It lasts until the family's day ends. The parent marks it done, which records nothing about the child: no observation, evidence, XP or meal.
+
 ## The rules
 
 All numbers are in `FAMILY_LOOP_RULES` in `src/tasks/familyLoopRules.js`. The CRS gives no numbers, so these are the project's chosen starting rules.
 
-| Rule                        | Value                                                                                                                      |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Task lifetime               | 7 days from the day it is assigned                                                                                         |
-| Open tasks per child        | At most 3 (a fourth is not assigned until one is done or expired)                                                          |
-| Note length                 | At most 500 characters                                                                                                     |
-| Content that triggers one   | Lessons and stories only                                                                                                   |
-| Task from a story           | A story with a published package gives its own task (`RULE_STORY_LINK`). The same task is not given twice while it is open |
-| Observation to evidence     | `independent` is `met`. `reminder` is `partly_met`. `not_observed` is **no evidence**                                      |
-| Evidence weight             | 0.3, the lightest source (assessment 0.8, activity 0.5)                                                                    |
-| Growth level to task status | Level 4 or 5 is `achieved`, level 3 `practising`, below that `needs_practice`                                              |
-| Reflection choices          | `enjoyed_it`, `proud`, `want_more`, `was_hard`, `not_sure`                                                                 |
+| Rule                        | Value                                                                                                                 |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Task lifetime               | 7 days from the day it is assigned. A story's own task: as long as the story is live                                  |
+| Open tasks per child        | At most 3 (a fourth is not assigned until one is done or expired). A story's own task is given anyway and not counted |
+| Note length                 | At most 500 characters                                                                                                |
+| Content that triggers one   | Lessons and stories only                                                                                              |
+| Task from a story           | A story with a published package gives its own task (`RULE_STORY_LINK`). A child gets it once per story               |
+| Observation to evidence     | `independent` is `met`. `reminder` is `partly_met`. `not_observed` is **no evidence**                                 |
+| Evidence weight             | 0.3, the lightest source (assessment 0.8, activity 0.5)                                                               |
+| Growth level to task status | Level 4 or 5 is `achieved`, level 3 `practising`, below that `needs_practice`                                         |
+| Reflection choices          | `enjoyed_it`, `proud`, `want_more`, `was_hard`, `not_sure`                                                            |
 
 "Not observed" is deliberately not evidence. A parent who could not watch has not shown that the child failed.
 
@@ -63,6 +65,7 @@ Every action exists on two paths that behave the same, because both end in the s
 | List a child's tasks | `GET /children/:id/tasks`                        | `GET /tasks?childId=...`            |
 | Observe a task       | `POST /children/:id/tasks/:assignmentId/observe` | `POST /tasks/:assignmentId/observe` |
 | Reflect on a task    | `POST /children/:id/tasks/:assignmentId/reflect` | `POST /tasks/:assignmentId/reflect` |
+| Finish a suggestion  | `POST /children/:id/tasks/:assignmentId/done`    | none                                |
 
 On the CRS paths the child is worked out from the task itself, and only if that task belongs to the parent's family. `GET /tasks` requires `childId` and accepts an optional `week` parameter.
 

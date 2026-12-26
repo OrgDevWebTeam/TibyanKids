@@ -1,11 +1,14 @@
 // The parent's "Quran progress" tab (SCR-P05, docs/contracts/quran-progress.md). The rules are in
 // src/quran/quranProgress.js; this file only reads.
 import AppError from "../utils/AppError.js";
+import AudioRecording from "../Models/AudioRecording.js";
 import QuranAttempt from "../Models/QuranAttempt.js";
 import QuranSession from "../Models/QuranSession.js";
 import TeacherNote from "../Models/TeacherNote.js";
 import User from "../Models/User.js";
+import { keepsRecordings } from "../utils/childRecordings.js";
 import { activeChild, findMyChild } from "../utils/findMyChild.js";
+import { reviewTeachers } from "../teaching/reviewTeacher.js";
 import { progressView } from "../quran/quranProgress.js";
 import { ARABIC_SOURCES, QURAN_WAITING_SOURCES } from "../notes/noteRules.js";
 
@@ -18,7 +21,7 @@ export async function getQuranProgress(req, res) {
   if (!child) throw new AppError(404, "Child not found");
   const mine = { childId: child._id };
 
-  const [attempts, session, waitingNotes, reviews] = await Promise.all([
+  const [attempts, session, waitingNotes, reviews, recordings] = await Promise.all([
     // A recording the teacher could not judge is not the child's attempt (SCR-T02)
     QuranAttempt.find({ ...mine, teacherDecision: { $ne: "poor_audio" } })
       .select("surah ayah result.decision teacherDecision aiFailure createdAt")
@@ -44,16 +47,41 @@ export async function getQuranProgress(req, res) {
         })
           .sort({ decidedAt: -1, _id: -1 })
           .limit(MAX_REVIEWS)
-          .select("surah ayah decision errors comment decidedBy decidedAt")
+          .select("surah ayah attemptId decision errors comment voice decidedBy decidedAt")
           .lean(),
+    // Only the parent can listen
+    qr || !keepsRecordings
+      ? []
+      : AudioRecording.distinct("attemptId", { ...mine, expiresAt: { $gt: new Date() } }),
   ]);
+  const recorded = new Set(recordings.map(String));
+  // The parent sees what waits only while there is a recording to hear. The teacher still has the rest.
+  const shown = qr
+    ? waitingNotes
+    : waitingNotes.filter((note) => recorded.has(String(note.attemptId)));
+  const reviewerId = qr
+    ? undefined
+    : (await reviewTeachers([child._id], "quran")).get(String(child._id));
   // The name only: never a teacher's email
-  const teachers = await User.find({ _id: { $in: reviews.map((note) => note.decidedBy) } })
+  const teachers = await User.find({
+    _id: { $in: [...reviews.map((note) => note.decidedBy), ...(reviewerId ? [reviewerId] : [])] },
+  })
     .select("name")
     .lean();
 
+  const reviewer = teachers.find((teacher) => String(teacher._id) === reviewerId);
+
   res.status(200).json({
     status: "success",
-    progress: progressView({ attempts, session, waitingNotes, reviews, teachers }),
+    progress: progressView({
+      attempts,
+      session,
+      waitingNotes: shown,
+      reviews,
+      teachers,
+      recorded,
+      marks: child.memorizedSurahs ?? [],
+      reviewer: reviewer ? { id: reviewer._id, name: reviewer.name ?? null } : null,
+    }),
   });
 }

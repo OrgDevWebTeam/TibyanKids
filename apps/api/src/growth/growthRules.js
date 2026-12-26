@@ -145,6 +145,21 @@ export function summarizeDomain(competencies, states) {
 
   return { ...base, status: "assessed", level, confidence, evidenceCount };
 }
+
+/**
+ * A domain from its competencies and the child's practice on its planet (planetPractice.js). The
+ * practice weighs by its evidence, like one more competency, but it is not one: the counts of
+ * competencies stay the domain's own.
+ */
+export function summarizeWithPractice(competencies, states, practice) {
+  const own = summarizeDomain(competencies, states);
+  if (practice.length === 0) return own;
+  return {
+    ...summarizeDomain(competencies, [...states, deriveCompetencyState(practice)]),
+    assessedCompetencies: own.assessedCompetencies,
+  };
+}
+
 export function calculateCompetencyPercentage(events) {
   if (events.length === 0) return null;
 

@@ -73,8 +73,12 @@ export const CHILD_DATA = Object.freeze([
   // Teachers
   { Model: TeacherAssignment, hide: [], onDelete: "delete" },
   { Model: SessionNote, hide: [], onDelete: "delete" },
-  { Model: TeacherNote, hide: ["claimedBy", "claimedAt"], onDelete: "delete" },
   // The voice files go first, as for recordings
+  {
+    Model: TeacherNote,
+    hide: ["claimedBy", "claimedAt", "voice.storageKey", "voice.sha256"],
+    onDelete: "delete",
+  },
   { Model: TeacherMessage, hide: ["voice.storageKey", "voice.sha256"], onDelete: "delete" },
   // The meeting link is also the way into the next lesson, so it stays out of a file
   { Model: Booking, hide: ["meetingUrl"], onDelete: "delete" },

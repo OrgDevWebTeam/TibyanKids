@@ -2,6 +2,7 @@
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import "../helpers/recordingsOn.js";
 import {
   startTestApp,
   stopTestApp,
@@ -10,6 +11,7 @@ import {
   createChild,
   makeStaff,
 } from "../helpers/api.js";
+import AudioRecording from "../../src/Models/AudioRecording.js";
 import Child from "../../src/Models/Child.js";
 import QuranAttempt from "../../src/Models/QuranAttempt.js";
 import QuranSession from "../../src/Models/QuranSession.js";
@@ -75,8 +77,20 @@ describe("Quran progress", () => {
       teacherDecision: null,
       createdAt,
     });
+    // The app never keeps a correct try
+    if (decision !== "accepted") await keep(insertedId, c);
     return { attemptId: insertedId, ayah, decision, at: createdAt };
   }
+  // A recording that is kept: its file does not matter here
+  const keep = (attemptId, c = child) =>
+    AudioRecording.collection.insertOne({
+      familyId: c.familyId,
+      childId: c._id,
+      attemptId,
+      storageKey: randomUUID(),
+      createdAt: new Date(),
+      expiresAt: new Date(Date.now() + 60 * MINUTE),
+    });
   async function session(number, currentAyah, status, tries = []) {
     clock += MINUTE;
     await QuranSession.collection.insertOne({
@@ -133,7 +147,7 @@ describe("Quran progress", () => {
       ayah: 2,
       recordedAt: at.toISOString(),
       triesLeft: 1,
-      hasRecording: false,
+      hasRecording: true,
     }));
     assert.deepEqual((await progress()).practice, expected);
     const sibling = await activeChild(parent);
@@ -204,17 +218,17 @@ describe("Quran progress", () => {
     assert.deepEqual([view.status, view.tries], ["in_progress", 3]);
   });
 
-  it("calls a surah memorized when every ayah was right, and keeps it after a mistake", async () => {
+  it("counts every ayah that was right, also after a mistake, but only a teacher says memorized", async () => {
     await recite(108, 1);
     await recite(108, 2);
     assert.equal((await surah(108)).percent, 66);
-    const last = await recite(108, 3);
+    await recite(108, 3);
     await recite(108, 3);
     await recite(108, 1, "error");
     const view = await surah(108);
-    assert.deepEqual([view.status, view.percent, view.ayatMemorized], ["memorized", 100, 3]);
-    assert.equal(view.memorizedAt, last.at.toISOString());
-    assert.equal((await progress()).surahsMemorized, 1);
+    assert.deepEqual([view.status, view.percent, view.ayatMemorized], ["in_progress", 100, 3]);
+    assert.equal(view.memorizedAt, null);
+    assert.equal((await progress()).surahsMemorized, 0);
   });
 
   it("counts an uncertain ayah only after the teacher says it is right", async () => {
@@ -285,7 +299,7 @@ describe("Quran progress", () => {
       reason,
       status: "waiting",
       about: null,
-      hasRecording: false,
+      hasRecording: true,
     });
     assert.ok(waiting[0].name.ar && waiting[0].name.en);
     // Without the accepted ayah of the quality sample
@@ -299,6 +313,12 @@ describe("Quran progress", () => {
       [2],
     );
     assert.equal(now.waitingForTeacher, 1);
+
+    // Its recording was deleted: the parent has nothing to hear, the teacher still has the note
+    await AudioRecording.deleteOne({ attemptId: tries[1].attemptId });
+    const without = await progress();
+    assert.deepEqual([without.waiting, without.waitingForTeacher], [[], 0]);
+    assert.ok(await TeacherNote.exists({ attemptId: tries[1].attemptId, status: "open" }));
   });
 
   it("lists at most 20 waiting recitations, and still counts them all", async () => {
@@ -315,6 +335,8 @@ describe("Quran progress", () => {
         createdAt: new Date(Date.UTC(2026, 10, i + 1)),
       })),
     );
+    for (const id of await TeacherNote.distinct("attemptId", { childId: child._id }))
+      await keep(id);
     const { waiting, waitingForTeacher } = await progress();
     assert.deepEqual([waiting.length, waitingForTeacher], [20, 22]);
     assert.equal(waiting[0].recordedAt, "2026-11-22T00:00:00.000Z");
@@ -451,11 +473,13 @@ describe("Quran progress", () => {
     assert.deepEqual([review.decision, review.comment, review.teacher], ["correct", null, null]);
   });
 
-  it("gives no ids of sessions or notes: only the waiting attempts and the teacher", async () => {
+  it("gives no ids of sessions or notes: only the attempts and the teacher", async () => {
     const tries = [await recite(108, 1, "uncertain"), await recite(108, 2, "uncertain")];
     await session(108, 3, "incomplete", tries);
     await decide(tries[0].attemptId, { decision: "correct" });
-    const ids = JSON.stringify(await progress()).match(/[0-9a-f]{24}/g);
-    assert.deepEqual(ids.sort(), [String(tries[1].attemptId), teacher.id].sort());
+    const { reviewer, ...rest } = await progress();
+    assert.equal(reviewer.id, teacher.id);
+    const ids = JSON.stringify(rest).match(/[0-9a-f]{24}/g);
+    assert.deepEqual(ids.sort(), [...tries.map((t) => String(t.attemptId)), teacher.id].sort());
   });
 });

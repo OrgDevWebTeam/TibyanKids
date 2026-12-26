@@ -40,9 +40,10 @@ describe("the order of a planet's content", () => {
     expect(canDrop("faith:beginner", { planet: "story" })).toBe(false);
     expect(canDrop("story:beginner", { planet: "story", level: "advanced" })).toBe(false);
     expect(canDrop("quran", { planet: "faith" })).toBe(false);
-    // A task: any planet but Story, or the family tasks, never a level
-    expect(canDrop("tasks:faith", { planet: "family" })).toBe(true);
-    expect(canDrop("tasks:family", { planet: "quran" })).toBe(true);
+    // A task: any planet but Story, never a level. A family task stays a family task.
+    expect(canDrop("tasks:faith", { planet: "quran" })).toBe(true);
+    expect(canDrop("tasks:faith", { planet: "family" })).toBe(false);
+    expect(canDrop("tasks:family", { planet: "quran" })).toBe(false);
     expect(canDrop("tasks:faith", { planet: "faith" })).toBe(false);
     expect(canDrop("tasks:faith", { planet: "story" })).toBe(false);
     expect(canDrop("tasks:faith", { planet: "character", level: "beginner" })).toBe(false);

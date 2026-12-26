@@ -21,7 +21,7 @@ const { default: GroupSession } = await import("../../src/Models/GroupSession.js
 const { default: Notification } = await import("../../src/Models/Notification.js");
 const { default: TeacherAssignment } = await import("../../src/Models/TeacherAssignment.js");
 const { default: TeacherAvailability } = await import("../../src/Models/TeacherAvailability.js");
-const { assignAfterLessons } = await import("../../src/teaching/assignAfterLessons.js");
+const { assignStartedLessons } = await import("../../src/teaching/assignAtStart.js");
 
 const LINK = "https://meet.google.com/abc-defg-hij";
 
@@ -222,7 +222,8 @@ describe("booking requests", () => {
   });
 
   it("when the teacher cancels, both sides are told and it is gone for both", async () => {
-    const { booking } = (await request()).json;
+    // Weeks away, so it is in time whatever minute the tests run
+    const { booking } = (await request({ startsOn: monday(2) })).json;
     await answer(booking.id, "accept", { title: "Al-Fatiha", url: LINK });
     assert.equal((await answer(booking.id, "cancel")).status, 200);
     const told = await Notification.find({ type: "lesson_cancelled" }).lean();
@@ -236,7 +237,7 @@ describe("booking requests", () => {
     assert.equal(mine.json.bookings.length, 0);
   });
 
-  it("assigns the child to the teacher only once the first session is over", async () => {
+  it("assigns the child to the teacher the moment the first session starts", async () => {
     const { booking } = (await request()).json;
     await answer(booking.id, "accept", { title: "Al-Fatiha", url: LINK });
     // The teacher reaches the child for this booking only: not a student yet
@@ -247,24 +248,24 @@ describe("booking requests", () => {
     assert.equal(students.json.children.length, 0);
 
     // Before the lesson nothing happens
-    assert.equal(await assignAfterLessons(), 0);
+    assert.equal(await assignStartedLessons(), 0);
 
-    // A week and a half later, the first Monday lesson is over (accepted, then given)
     const { nextLesson } = (await api(`/children/${child.id}/bookings`, { token: parent.token }))
       .json.bookings[0];
-    const after = new Date(new Date(nextLesson.endsAt).getTime() + 60 * 1000);
-    assert.equal(await assignAfterLessons(after), 1);
+    const after = new Date(nextLesson.startsAt);
+    assert.equal(await assignStartedLessons(new Date(after.getTime() - 1000)), 0);
+    assert.equal(await assignStartedLessons(after), 1);
     assert.equal(await TeacherAssignment.isAssigned(teacher.id, child.id), true);
     const linked = await Booking.findById(booking.id).lean();
     assert.ok(linked.assignmentId);
     // Once only
-    assert.equal(await assignAfterLessons(after), 0);
+    assert.equal(await assignStartedLessons(after), 0);
   });
 
   it("never assigns for a request that was not accepted", async () => {
     await request();
     const later = new Date(Date.now() + 9 * 24 * 60 * 60 * 1000);
-    assert.equal(await assignAfterLessons(later), 0);
+    assert.equal(await assignStartedLessons(later), 0);
     assert.equal(await TeacherAssignment.isAssigned(teacher.id, child.id), false);
   });
 

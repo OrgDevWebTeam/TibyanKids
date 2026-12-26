@@ -79,6 +79,45 @@ describe("TaskCard", () => {
     expect(done).toContain("Your child finished “Wudu”.");
   });
 
+  it("shows a suggestion for the parent with only one button", () => {
+    const card = (mission: FamilyMission) =>
+      renderToStaticMarkup(
+        <TaskCard
+          t={t}
+          locale="en"
+          mission={mission}
+          onObserve={() => Promise.resolve(true)}
+          onFinish={() => Promise.resolve(true)}
+        />,
+      );
+    const suggestion = {
+      ...base,
+      forParent: true,
+      text: { en: "Ask why Asia gave it back.", ar: null },
+    };
+    const open = card(suggestion);
+    expect(open).toContain(t.suggestion.label);
+    expect(open).toContain("Ask why Asia gave it back.");
+    expect(open).toContain(t.suggestion.done);
+    expect(open).not.toContain(t.howDidItGo);
+    expect(open).not.toContain(t.confirm);
+    const done = card({ ...suggestion, status: "completed" });
+    expect(done).toContain(t.status.completed);
+    expect(done).not.toContain(t.suggestion.done);
+  });
+
+  it("tells the parent about the story under its task", () => {
+    const html = render({
+      ...base,
+      story: {
+        title: { en: "The lost lantern", ar: null },
+        notes: [{ en: "Asia gives back what is not hers.", ar: null }],
+      },
+    });
+    expect(html).toContain("The lost lantern");
+    expect(html).toContain("Asia gives back what is not hers.");
+  });
+
   it("says when a task ended without an answer", () => {
     expect(render({ ...base, status: "expired" })).toContain(t.endedBody);
   });

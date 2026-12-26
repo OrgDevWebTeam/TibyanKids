@@ -5,6 +5,7 @@ import {
   CircleCheckIcon,
   MessageCircleIcon,
   MicIcon,
+  TrashIcon,
   UserIcon,
 } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
@@ -12,8 +13,17 @@ import { VideoIcon } from "@/features/sessions/session-icons";
 import { fill, formatTime, isolate, shortDay } from "@/features/sessions/session-format";
 import { toMinute, zonedNow } from "@/features/sessions/weekly-time";
 import { type Locale } from "@/i18n/config";
-import { type JoinResult, saveLessonTitle, sendLessonNote } from "@/features/teacher/lesson-api";
-import { type LessonNote, type Subject } from "@/features/teacher/teacher-api";
+import {
+  type JoinResult,
+  saveLessonTitle,
+  deleteLessonNote,
+  saveLessonNote,
+} from "@/features/teacher/lesson-api";
+import {
+  type LessonNote,
+  type SessionRecording,
+  type Subject,
+} from "@/features/teacher/teacher-api";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 
@@ -267,14 +277,13 @@ export function TitleDetail({
 export function SummaryCard({
   state,
   note,
-  recorded = false,
+  recording = null,
   card,
   children,
 }: {
   state: LessonState;
   note: LessonNote | null;
-  /** The teacher uploaded the session's video. */
-  recorded?: boolean;
+  recording?: SessionRecording | null;
   card: string;
   children?: ReactNode;
 }) {
@@ -292,19 +301,39 @@ export function SummaryCard({
       <dl className="flex flex-col gap-3">
         <Detail
           icon={
-            note ? <CircleCheckIcon className="size-5" /> : <MessageCircleIcon className="size-5" />
+            note?.submitted ? (
+              <CircleCheckIcon className="size-5" />
+            ) : (
+              <MessageCircleIcon className="size-5" />
+            )
           }
           label={t.noteToParent}
         >
-          {!ended ? t.afterSession : note ? t.sent : t.notSentYet}
+          {!ended
+            ? t.afterSession
+            : !note
+              ? t.notWritten
+              : note.submitted
+                ? t.submit.done
+                : t.submit.draft}
         </Detail>
         <Detail
           icon={
-            recorded ? <CircleCheckIcon className="size-5" /> : <VideoIcon className="size-5" />
+            recording?.submitted ? (
+              <CircleCheckIcon className="size-5" />
+            ) : (
+              <VideoIcon className="size-5" />
+            )
           }
           label={t.recording}
         >
-          {!ended ? t.afterSession : recorded ? t.video.done : t.notUploaded}
+          {!ended
+            ? t.afterSession
+            : !recording
+              ? t.notUploaded
+              : recording.submitted
+                ? t.submit.done
+                : t.submit.draft}
         </Detail>
       </dl>
       {!ended && <p className="text-sm leading-6 font-medium text-ink-muted">{t.afterHelp}</p>}
@@ -334,33 +363,55 @@ export function NotesCard({
   note,
   timeZone,
   card,
-  onSent,
+  onChange,
+  onWriting,
 }: {
   lesson: { bookingId: string; date: string };
   childName: string;
   note: LessonNote | null;
   timeZone: string;
   card: string;
-  onSent: (note: LessonNote) => void;
+  onChange: (note: LessonNote | null) => void;
+  /** The form is open: what is in it is not saved yet. */
+  onWriting: (writing: boolean) => void;
 }) {
   const { dict, locale } = useI18n();
   const t = dict.teacher.sessions;
   const [writing, setWriting] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<"save" | "delete" | null>(null);
   const name = isolate(childName);
 
-  const send = async () => {
+  const write = (open: boolean) => {
+    setText(note?.text ?? "");
+    setFailed(null);
+    setWriting(open);
+    onWriting(open);
+  };
+
+  const save = async () => {
     const session = getSession();
     if (session.status !== "signed-in" || !text.trim()) return;
     setBusy(true);
-    setFailed(false);
-    const result = await sendLessonNote(session.token, lesson, text.trim());
+    setFailed(null);
+    const result = await saveLessonNote(session.token, lesson, text.trim());
     setBusy(false);
-    if (!result.ok) return setFailed(true);
+    if (!result.ok) return setFailed("save");
     setWriting(false);
-    onSent(result.data);
+    onWriting(false);
+    onChange(result.data);
+  };
+
+  const remove = async () => {
+    const session = getSession();
+    if (session.status !== "signed-in") return;
+    setBusy(true);
+    setFailed(null);
+    const result = await deleteLessonNote(session.token, lesson);
+    setBusy(false);
+    if (result.ok || result.error.kind === "not-found") onChange(null);
+    else setFailed("delete");
   };
 
   return (
@@ -369,12 +420,12 @@ export function NotesCard({
         {fill(t.notesTitle, { name })}
       </h2>
 
-      {note && (
+      {note && !writing && (
         <div className="flex flex-col gap-1 rounded-card bg-secondary/60 p-4">
           <p className="flex gap-1 text-caption">
             <span className="font-bold text-ink">{t.you}</span>
             <span className="font-medium text-ink-muted">
-              {sentAt(locale, note.createdAt, timeZone)}
+              {note.submitted ? sentAt(locale, note.createdAt, timeZone) : t.submit.draft}
             </span>
           </p>
           <p dir="auto" className="leading-6 font-medium whitespace-pre-line text-ink">
@@ -382,6 +433,19 @@ export function NotesCard({
           </p>
         </div>
       )}
+
+      {note && !note.submitted && !writing && (
+        <div className="flex flex-wrap gap-3">
+          <Button type="button" variant="secondary" disabled={busy} onClick={() => write(true)}>
+            {t.editNote}
+          </Button>
+          <Button type="button" variant="ghost" disabled={busy} onClick={() => void remove()}>
+            <TrashIcon className="size-5" />
+            {t.deleteNote}
+          </Button>
+        </div>
+      )}
+      {failed === "delete" && <AlertBanner tone="danger">{t.noteDeleteFailed}</AlertBanner>}
 
       {/* The parent's one reply to the note. */}
       {note?.reply && (
@@ -410,18 +474,18 @@ export function NotesCard({
           <p className="max-w-[420px] leading-7 font-medium text-ink-muted">
             {fill(t.noNotesBody, { name })}
           </p>
-          <Button type="button" variant="primary" onClick={() => setWriting(true)}>
-            {t.sendNote}
+          <Button type="button" variant="primary" onClick={() => write(true)}>
+            {t.writeNote}
           </Button>
         </div>
       )}
 
-      {!note && writing && (
+      {writing && (
         <form
           className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
-            void send();
+            void save();
           }}
         >
           <div className="flex flex-col gap-2">
@@ -456,11 +520,11 @@ export function NotesCard({
             </button>
             <p className="text-caption font-medium text-ink-muted">{t.voiceLimit}</p>
           </div>
-          {failed && <AlertBanner tone="danger">{t.noteFailed}</AlertBanner>}
+          {failed === "save" && <AlertBanner tone="danger">{t.noteFailed}</AlertBanner>}
           <Button type="submit" variant="primary" fullWidth disabled={busy || !text.trim()}>
-            {t.sendNote}
+            {t.saveNote}
           </Button>
-          <Button type="button" variant="ghost" fullWidth onClick={() => setWriting(false)}>
+          <Button type="button" variant="ghost" fullWidth onClick={() => write(false)}>
             {t.cancel}
           </Button>
         </form>

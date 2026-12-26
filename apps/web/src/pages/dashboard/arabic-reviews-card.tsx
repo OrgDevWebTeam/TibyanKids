@@ -5,6 +5,7 @@ import { formatDate } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 import { CHIP } from "./domain-bars";
+import { TeacherVoice } from "./review-clips";
 
 // Arabic reading (not in the design): the words and sentences a teacher checks because the child
 // read them three times with no right reading, and what the teacher said. Only when there are any.
@@ -37,6 +38,8 @@ export function ArabicReviewsCard({ childId, card }: { childId: string; card: st
       ...item,
       line: fill(t.read, { day: day(item.recordedAt) }),
       comment: null,
+      attemptId: undefined,
+      voice: null,
       chip: t.waiting,
       good: false,
     })),
@@ -72,6 +75,7 @@ export function ArabicReviewsCard({ childId, card }: { childId: string; card: st
                   <bdi>{row.comment}</bdi>
                 </p>
               )}
+              <TeacherVoice childId={childId} attemptId={row.attemptId ?? null} voice={row.voice} />
             </div>
             <span
               className={`${CHIP} shrink-0 ${row.good ? "bg-success-tint text-success" : "bg-warning-tint text-warning"}`}

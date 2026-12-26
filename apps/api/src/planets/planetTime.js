@@ -27,7 +27,7 @@ async function minutesOn(planet, child, now) {
   return minutes !== null && typeof minutes === "object" ? (minutes[planet] ?? 0) : minutes;
 }
 
-/** The child's time on a planet today. Without a limit nothing is counted. */
+/** The child's time on a planet today, for the plan's limit. */
 export async function planetTime(child, planet, now = new Date()) {
   const minutes = await minutesOn(planet, child, now);
   if (!minutes) return view(minutes);
@@ -35,10 +35,13 @@ export async function planetTime(child, planet, now = new Date()) {
   return view(minutes, today?.seconds);
 }
 
-/** The child is on the planet now: adds the time since it last said so. */
+/**
+ * The child is on the planet now: adds the time since it last said so. Also without a limit, because
+ * Child growth shows it. A planet that is not in the plan is not open, so it has no time.
+ */
 export async function onPlanet(child, planet, now = new Date()) {
   const minutes = await minutesOn(planet, child, now);
-  if (!minutes) return view(minutes);
+  if (minutes === 0) return view(minutes);
   // Worked out in the database, so two open tabs never count the same seconds twice
   const gap = { $subtract: [now, { $ifNull: ["$seenAt", now] }] };
   const today = await PlanetTime.findOneAndUpdate(

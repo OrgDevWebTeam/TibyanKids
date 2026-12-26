@@ -27,6 +27,9 @@ export const observeTaskSchema = z
   })
   .strict();
 
+// Marking a suggestion done takes no body.
+export const finishSuggestionSchema = z.object({}).strict().optional();
+
 // The child's reflection.
 export const reflectTaskSchema = z
   .object({

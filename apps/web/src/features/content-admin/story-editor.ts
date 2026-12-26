@@ -9,7 +9,7 @@ import {
   saveStoryMissions,
   storyBody,
 } from "./add-story";
-import { AGE_BANDS, type AgeBand, LEVELS, type Level } from "./content-list";
+import { type AgeBand, type Level, bandsOf, levelsOf } from "./content-list";
 
 // The Content editor (tibyan v2, "content admin", 119-4329), drawn for a story: its title, video,
 // challenge question, story mission, optional second mission and outcomes, with its age band and
@@ -24,13 +24,13 @@ export const MOST_OUTCOMES = 10;
 
 // The editor keeps its outcomes as plain sentences on the story; Building a Story's step 4 gives
 // each one a competency in the package (docs/contracts/story-package.md)
-export type EditorForm = Omit<StoryForm, "outcomes" | "level"> & {
+export type EditorForm = Omit<StoryForm, "outcomes"> & {
   question: string;
   arabicQuestion: string;
   /** Kept in order; an outcome being written may be empty until it is saved. */
   outcomes: string[];
-  age: AgeBand;
-  level: Level | null;
+  /** The saved outcomes and their Arabic, which this form does not show: kept while one is unchanged. */
+  saved: { outcomes: string[]; arabic: string[] };
 };
 
 export type EditorMeta = {
@@ -55,7 +55,9 @@ type ApiContent = {
   status: string;
   version?: number;
   ageBand: AgeBand;
+  ageBands?: AgeBand[];
   level?: Level;
+  levels?: Level[];
   domain: string;
   pillars?: string[];
   outcomes?: string[];
@@ -66,6 +68,7 @@ type ApiContent = {
     title?: string | null;
     taskText?: string | null;
     challengeQuestion?: string | null;
+    outcomes?: string[];
   } | null;
   video?: SavedVideo | null;
   updatedAt: string;
@@ -73,7 +76,7 @@ type ApiContent = {
 };
 
 type ApiPackage = PackageRest & {
-  taskId: string;
+  taskId: string | null;
   secondTaskId: string | null;
   challenge: {
     prompt: string | null;
@@ -96,7 +99,6 @@ function missionOf(content: ApiContent | null | undefined) {
     arabicTitle: content?.arabic?.title ?? "",
     does: content?.taskText ?? "",
     arabicDoes: content?.arabic?.taskText ?? "",
-    age: content?.ageBand ?? "6-8",
     competencies: (content?.pillars ?? []).filter(isCompetency),
   };
 }
@@ -124,23 +126,25 @@ export async function loadStory(token: string, id: string): Promise<ApiResult<Lo
   );
 
   const secondPlanet = second?.domain && isCompetency(second.domain) ? second.domain : null;
-  const age = AGE_BANDS.includes(story.ageBand) ? story.ageBand : "6-8";
   const form: EditorForm = {
     ...EMPTY_STORY,
     title: story.title,
     arabicTitle: story.arabic?.title ?? "",
-    mission: missionOf(mission),
+    // The outcomes are read under the task, so a draft that has some was going to have one
+    mission: { ...missionOf(mission), on: Boolean(mission) || Boolean(story.outcomes?.length) },
     second: {
       ...missionOf(second),
       on: Boolean(second),
+      ages: second ? bandsOf(second) : bandsOf(story),
       planet: secondPlanet,
       date: second?.taskDate?.slice(0, 10) ?? null,
     },
     question: story.challenge?.question ?? "",
     arabicQuestion: story.arabic?.challengeQuestion ?? "",
     outcomes: story.outcomes ?? [],
-    age,
-    level: story.level && LEVELS.includes(story.level) ? story.level : null,
+    saved: { outcomes: story.outcomes ?? [], arabic: story.arabic?.outcomes ?? [] },
+    ages: bandsOf(story),
+    levels: levelsOf(story),
   };
   return {
     ok: true,
@@ -174,12 +178,19 @@ export async function loadStory(token: string, id: string): Promise<ApiResult<Lo
   };
 }
 
-/** What stops the draft: the English titles, and a planet for a second mission that has a title. */
+/** What stops the draft: the English titles, and a planet for a second task that has a title. */
 export const EDITOR_MISSING = ["title", "missionTitle", "secondPlanet"] as const;
 export type EditorMissing = (typeof EDITOR_MISSING)[number];
 
 const blank = (text: string) => text.trim() === "";
 const text = (value: string) => (blank(value) ? null : value.trim());
+
+/** The story's task is optional: it is there once something of it is written. */
+export const hasTask = (form: EditorForm) =>
+  hasSecond(form) ||
+  [form.mission.title, form.mission.arabicTitle, form.mission.does, form.mission.arabicDoes].some(
+    (item) => !blank(item),
+  );
 
 /** The second mission is there once it has a title: Ola's editor has no switch for it. */
 export const hasSecond = (form: EditorForm) =>
@@ -188,7 +199,7 @@ export const hasSecond = (form: EditorForm) =>
 export function editorProblems(form: EditorForm): EditorMissing[] {
   const missing: Record<EditorMissing, boolean> = {
     title: blank(form.title),
-    missionTitle: blank(form.mission.title),
+    missionTitle: hasTask(form) && blank(form.mission.title),
     secondPlanet: hasSecond(form) && form.second.planet === null,
   };
   return EDITOR_MISSING.filter((key) => missing[key]);
@@ -197,23 +208,24 @@ export function editorProblems(form: EditorForm): EditorMissing[] {
 /** The story with the editor's own parts: the challenge question, the outcomes and the Tags. */
 export function editorStoryBody(form: EditorForm) {
   const question = text(form.question);
+  const outcomes = form.outcomes.map((outcome) => outcome.trim()).filter(Boolean);
   return {
-    ...storyBody({
-      ...form,
-      level: form.level ?? EMPTY_STORY.level,
-      outcomes: [],
-      mission: { ...form.mission, age: form.age },
-    }),
-    level: form.level ?? undefined,
+    ...storyBody({ ...form, outcomes: [] }),
     challenge: question ? { question } : null,
-    outcomes: form.outcomes.map((outcome) => outcome.trim()).filter(Boolean),
-    arabic: { title: text(form.arabicTitle), challengeQuestion: text(form.arabicQuestion) },
+    outcomes,
+    arabic: {
+      title: text(form.arabicTitle),
+      challengeQuestion: text(form.arabicQuestion),
+      outcomes: outcomes.map(
+        (outcome) => form.saved.arabic[form.saved.outcomes.indexOf(outcome)] ?? "",
+      ),
+    },
   };
 }
 
 /**
  * Saves the story, then its missions and their package. Both missions follow the story's age band
- * (the Tags), and a second mission with no title any more is archived.
+ * (the Tags), and one with nothing written any more is archived.
  */
 export async function saveEditor(
   token: string,
@@ -225,12 +237,13 @@ export async function saveEditor(
   if (!story.ok) return story;
   const linked: StoryForm = {
     ...form,
-    level: form.level ?? EMPTY_STORY.level,
     outcomes: [],
-    mission: { ...form.mission, age: form.age },
-    second: { ...form.second, age: form.age, on: hasSecond(form) },
+    mission: { ...form.mission, on: hasTask(form) },
+    second: { ...form.second, ages: form.ages, on: hasSecond(form) },
   };
-  return saveStoryMissions(token, linked, { ...ids, story: story.data.id }, rest);
+  const saved = await saveStoryMissions(token, linked, { ...ids, story: story.data.id }, rest);
+  if (!saved.ok) return saved;
+  return { ok: true, data: { ids: saved.data, savedAt: story.data.savedAt } };
 }
 
 /** The bin on the video row: the video leaves this draft. */

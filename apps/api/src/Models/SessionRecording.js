@@ -16,6 +16,9 @@ const sessionRecordingSchema = new mongoose.Schema(
     contentType: { type: String, required: true },
     bytes: { type: Number, required: true, min: 1 },
     expiresAt: { type: Date, required: true },
+    // Only the teacher sees it, and can still change it, until they submit it to the parent
+    // (src/teaching/sessionDrafts.js). Not set on what was sent before there were drafts.
+    draft: { type: Boolean },
   },
   { timestamps: true },
 );

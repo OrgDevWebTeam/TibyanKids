@@ -386,7 +386,7 @@ export function TeacherMessageCard({ childId }: { childId: string }) {
 }
 
 // The voice's bars: drawn, not measured.
-export const BARS = [10, 18, 8, 22, 14, 26, 12, 20, 9, 24, 16, 11, 22, 8, 18, 13, 24, 10, 16, 8];
+const BARS = [10, 18, 8, 22, 14, 26, 12, 20, 9, 24, 16, 11, 22, 8, 18, 13, 24, 10, 16, 8];
 
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;

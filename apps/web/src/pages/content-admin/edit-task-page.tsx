@@ -3,13 +3,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import {
+  COMPETENCIES,
+  type Competency,
   type Missing,
   type MissionForm,
   missionProblems,
   onPlanet,
   planetOf,
-  TASK_PLACES,
-  type TaskPlace,
   saveMission,
   sendToReview,
 } from "@/features/content-admin/add-content";
@@ -38,8 +38,8 @@ export function Component() {
   const e = dict.contentAdmin.editor;
   const state = useLocation().state as { id?: string; moveTo?: string } | null;
   const id = state?.id ?? "";
-  // Dragged to another planet, or to the family tasks, on Planets Content
-  const moveTo = TASK_PLACES.find((place) => place === state?.moveTo);
+  // Dragged to another planet on Planets Content
+  const moveTo = COMPETENCIES.find((planet) => planet === state?.moveTo);
   const [loaded, setLoaded] = useState<Loaded>({ stage: "loading" });
 
   const open = useCallback(async () => {
@@ -78,7 +78,7 @@ export function Component() {
   return <EditMission id={id} loaded={loaded.mission} moveTo={moveTo} />;
 }
 
-type EditProps = { id: string; loaded: LoadedMission; moveTo?: TaskPlace };
+type EditProps = { id: string; loaded: LoadedMission; moveTo?: Competency };
 
 function EditMission({ id, loaded, moveTo }: EditProps) {
   const { dict, locale } = useI18n();
@@ -97,6 +97,8 @@ function EditMission({ id, loaded, moveTo }: EditProps) {
   const [failed, setFailed] = useState<"failed" | "inUse" | null>(meta.inProgress ? "inUse" : null);
   const top = useRef<HTMLDivElement>(null);
   const language = useOneLanguage(locale, MISSION_WORDS, loaded.form, setForm);
+  const family = planetOf(loaded.form) === "family";
+  const title = family ? m.editFamilyTitle : m.editTitle;
   /** Its planet on Planets Content: as published, or the one it was just sent for. */
   const planetPage = (on: MissionForm) => {
     const planet = planetOf(on);
@@ -169,16 +171,16 @@ function EditMission({ id, loaded, moveTo }: EditProps) {
 
   return (
     <>
-      <PageTitle title={m.editTitle} />
+      <PageTitle title={title} />
       <div ref={top} className="flex scroll-mt-24 flex-col gap-4 md:flex-row md:items-center">
         <header className="flex min-w-0 flex-1 flex-col gap-1">
-          <h1 className="text-[2rem] leading-10 font-bold text-ink">{m.editTitle}</h1>
+          <h1 className="text-[2rem] leading-10 font-bold text-ink">{title}</h1>
           <p className="text-[13px] leading-5 font-medium text-ink-muted">{metaLine}</p>
         </header>
         <div className="hidden gap-3 md:flex">{actions}</div>
       </div>
 
-      {banner && <FixBanner shown={shown} one={language.one} />}
+      {banner && <FixBanner shown={shown} one={language.one} family={family} />}
       {failed && (
         <AlertBanner tone={failed === "inUse" ? "warning" : "danger"}>
           {failed === "inUse" ? p.inUse : t.failed}

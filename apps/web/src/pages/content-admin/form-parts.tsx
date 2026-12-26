@@ -8,6 +8,13 @@ import {
   useState,
 } from "react";
 import { type Locale } from "@/i18n/config";
+import {
+  AGE_BANDS,
+  LEVELS,
+  type AgeBand,
+  type Level,
+  ageLabel,
+} from "@/features/content-admin/content-list";
 import { formatDate } from "@/i18n/format";
 import { ELEVATION_3, filterFieldClasses } from "@/features/sessions/filter-select";
 import { DayButton } from "@/features/sessions/month-days";
@@ -546,6 +553,43 @@ export function ToggleChips<Value extends string>({
       </div>
       <FieldNote id={id} hint={hint} error={error} />
     </fieldset>
+  );
+}
+
+type ChipsProps<Value> = {
+  chosen: readonly Value[];
+  onChange: (next: Value[]) => void;
+  hint?: string;
+  error?: string;
+  disabled?: boolean;
+};
+
+/** One, several or all of the age bands. */
+export function AgeChips(props: ChipsProps<AgeBand>) {
+  const { dict, locale } = useI18n();
+  const t = dict.contentAdmin.add;
+  return (
+    <ToggleChips
+      legend={t.age}
+      all={t.who.all}
+      options={AGE_BANDS.map((value) => ({ value, label: ageLabel(value, locale) }))}
+      {...props}
+    />
+  );
+}
+
+/** One, several or all of the levels. */
+export function LevelChips(props: ChipsProps<Level>) {
+  const { dict } = useI18n();
+  const { who } = dict.contentAdmin.add;
+  const { levels } = dict.contentAdmin.content;
+  return (
+    <ToggleChips
+      legend={who.level}
+      all={who.allLevels}
+      options={LEVELS.map((value) => ({ value, label: levels[value] }))}
+      {...props}
+    />
   );
 }
 

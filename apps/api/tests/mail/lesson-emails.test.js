@@ -9,7 +9,7 @@ const lesson = {
   minutes: 30,
   topic: "Surah Al-Fil",
   timeZone: "Asia/Amman",
-  cancelHours: 24,
+  cancelMinutes: 15,
   sessionsUrl: (language) => `https://app.example.com/${language}/dashboard/sessions`,
 };
 
@@ -26,7 +26,7 @@ describe("the email after a booking", () => {
       "30 دقيقة",
       "Maryam",
       "Surah Al-Fil",
-      "up to 24 hours",
+      "anytime until 15 minutes",
     ]) {
       assert.ok(text.includes(detail), detail);
       assert.ok(html.includes(detail), detail);

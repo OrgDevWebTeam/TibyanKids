@@ -5,6 +5,8 @@ import {
   draftProblems,
   missionBody,
   missionProblems,
+  asFamilyTask,
+  asTask,
   onPlanet,
   saveMission,
 } from "./add-content";
@@ -100,13 +102,11 @@ describe("the mission the API gets", () => {
   });
 
   it("is on no planet as a family task", () => {
-    const family = { ...WHOLE, ...onPlanet(WHOLE, "family") };
+    const family = asFamilyTask(WHOLE);
     expect(missionProblems(family)).toEqual([]);
-    expect(missionBody(family)).toMatchObject({ domain: null, pillars: ["faith"] });
-    expect(missionBody({ ...family, ...onPlanet(family, "quran") })).toMatchObject({
-      domain: "quran",
-      pillars: ["quran", "faith"],
-    });
+    expect(missionBody(family)).toMatchObject({ domain: null, pillars: [], link: null });
+    // As a task again, it waits for its planet
+    expect(missionProblems(asTask(family))).toEqual(["planet"]);
   });
 
   it("sends an empty field as nothing", () => {

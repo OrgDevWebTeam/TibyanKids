@@ -98,14 +98,22 @@ describe("story task packages (FR-STORY-001)", () => {
       await rejectsWith(StoryTask.create(packageFor(story, { _id: newId() })), "taskId");
     });
 
-    it("needs both a story and a task", async () => {
+    it("always needs a story, but not a task", async () => {
       const data = packageFor(story, task);
       delete data.storyId;
       await rejectsWith(StoryTask.create(data), "storyId");
 
       const noTask = packageFor(story, task);
       delete noTask.taskId;
-      await rejectsWith(StoryTask.create(noTask), "taskId");
+      noTask.outcomes = [];
+      noTask.outcomeCompetencies = [];
+      const draft = await StoryTask.create(noTask);
+      assert.equal(draft.taskId, null);
+      draft.status = "published";
+      await draft.save();
+      // With a task, it needs its outcomes too
+      draft.taskId = task._id;
+      await rejectsWith(draft.save(), "outcomes");
     });
 
     it("one story has only one package", async () => {

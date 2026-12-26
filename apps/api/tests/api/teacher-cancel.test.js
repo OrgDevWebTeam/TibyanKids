@@ -21,6 +21,13 @@ const oid = (id) => new mongoose.Types.ObjectId(id);
 const MONDAY_AFTERNOON = [{ weekday: 1, start: "15:00", end: "18:00" }];
 const TUESDAY_ONLY = [{ weekday: 2, start: "15:00", end: "18:00" }];
 
+/** More than a week away, so a cancel is in time whatever minute the tests run. */
+function mondayAfterNext() {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + ((8 - date.getUTCDay()) % 7 || 7) + 7);
+  return date.toISOString().slice(0, 10);
+}
+
 describe("a teacher cancels a weekly lesson", () => {
   let admin;
   let teacher;
@@ -67,7 +74,7 @@ describe("a teacher cancels a weekly lesson", () => {
     const booked = await api(`/children/${child.id}/bookings`, {
       method: "POST",
       token: parent.token,
-      body: { teacherId: teacher.id, weekday: 1, start: "16:00" },
+      body: { teacherId: teacher.id, weekday: 1, start: "16:00", startsOn: mondayAfterNext() },
     });
     assert.equal(booked.status, 201);
     booking = booked.json.booking;

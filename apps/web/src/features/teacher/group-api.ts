@@ -96,13 +96,14 @@ export type GroupDraft = {
 };
 
 /** What creating a session, or changing its link, came to. */
-export type GroupAnswer = "done" | "link-taken" | "time-taken" | "gone" | "failed";
+export type GroupAnswer = "done" | "link-taken" | "time-taken" | "too-late" | "gone" | "failed";
 
 /** Reads the API's answer. Pure, so it is easy to test. */
 export function toGroupAnswer(result: ApiResult<unknown>): GroupAnswer {
   if (result.ok) return "done";
   if (result.error.code === "link_taken") return "link-taken";
   if (result.error.code === "time_taken") return "time-taken";
+  if (result.error.code === "too_late") return "too-late";
   return result.error.status === 404 ? "gone" : "failed";
 }
 
@@ -141,7 +142,7 @@ export async function saveGroupLink(token: string, id: string, url: string): Pro
   );
 }
 
-/** Cancels a session that has not started; the parents are told (PATCH .../cancel). */
+/** Cancels a session, until 15 minutes before it; the parents are told (PATCH .../cancel). */
 export async function cancelGroupSession(token: string, id: string): Promise<GroupAnswer> {
   return toGroupAnswer(
     await apiRequest<unknown>(`${sessionPath(id)}/cancel`, { method: "PATCH", token }),

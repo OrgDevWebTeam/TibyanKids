@@ -1,4 +1,4 @@
-import { forAge } from "../tasks/contentLinking.js";
+import { bandsOf, forAge, levelsOf } from "../tasks/contentLinking.js";
 import { z } from "zod";
 import { date, today } from "./reviewOperations.js";
 import { AGE_BANDS } from "../constants/index.js";
@@ -35,7 +35,7 @@ export async function reviewQueue(req, res) {
   if (!parsed.success) return invalidInput(res, parsed.error.issues);
   const { ageBand, sort, page, limit, q } = parsed.data;
   const rows = await Content.find({ status: "in_review", ...(ageBand && forAge(ageBand)) })
-    .select("code title ageBand ageBands type domain level assignedReviewer")
+    .select("code title ageBand ageBands type domain level levels assignedReviewer")
     .lean();
   const events = await AuditEvent.aggregate([
     {
@@ -74,7 +74,9 @@ export async function reviewQueue(req, res) {
         title: r.title,
         domain: r.domain ?? null,
         level: r.level ?? null,
+        levels: levelsOf(r),
         ageBand: r.ageBand,
+        ageBands: bandsOf(r),
         type: r.type,
         submittedAt: event?.submittedAt ?? null,
         submitter: byId.get(String(event?.actor))?.name ?? null,

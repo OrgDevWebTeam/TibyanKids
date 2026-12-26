@@ -104,7 +104,7 @@ is saved (`apps/api/src/billing/planLimits.js`). null is no limit.
   out. A job works out this month and the next two every 10 minutes; a lesson within a day is not changed.
 - **Planet time.** `GET` and `POST /api/v1/children/:id/planet-time/:planet` answer
   `{ limitMinutes, usedSeconds, over }`. The open planet sends the POST every 20 seconds and the API adds the
-  time since the last one, up to 45 seconds. Nothing is counted without a limit. When the time is over the
+  time since the last one, up to 45 seconds. It is counted without a limit too, and kept, because Child growth shows it (`child-dashboard.md`). When the time is over the
   child finishes the step they are on, and the planet opens again the next day (the platform's time zone).
   The API then opens no new Quran, Arabic, Faith or Character lesson (409 `plan_limit`). The Story planet is
   closed by the app only: its stories are also read outside the planet.

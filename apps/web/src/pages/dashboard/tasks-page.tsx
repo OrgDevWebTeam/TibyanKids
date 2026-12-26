@@ -17,9 +17,11 @@ import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { DOMAIN, domainColours } from "@/features/growth/growth-cards";
 import {
   dayProgress,
+  familyTasksOf,
   pendingFromEarlier,
   splitPending,
   stillOpen,
+  tasksOf,
   todaysMissions,
 } from "@/features/missions/mission-day";
 import {
@@ -37,12 +39,13 @@ import { useI18n } from "@/i18n/locale-data";
 import { useNameAmongSeveral, useSelectedChild } from "./dashboard-context";
 import { HOME_LINK } from "./home-card";
 
-// Family Tasks (Figma "Parent Dashboard", section 2), with the parent's observation (P03,
+// Tasks (Figma "Parent Dashboard", section 2, drawn as Family Tasks), with the parent's observation (P03,
 // FR-FAM-002): how a family task works, then today's timeline (today's progress, observations
 // still open from earlier days, today's tasks) with the rail beside it ("This week" and "How
 // observations help"). Missions are open all day, two a day (Ola). The week switcher goes back a
 // week at a time (#167); another week lists its own missions. This week's value (#178) heads the
-// rail on this week only (Osama, 14/12).
+// rail on this week only (Osama, 14/12). Under the child's tasks are the family tasks (Mohammad,
+// 25/12): suggestions of the day for the parents, which count in none of the progress.
 
 // Card: card/radius, border/subtle, 24px padding, Elevation/1.
 const CARD =
@@ -65,13 +68,16 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
   const start = weekStart(now, offset);
   // This week shows the latest missions, so one still open from last week waits under Pending
   // observations; another week shows exactly its own.
-  const { state, announcement, reload, observe, addNote } = useChildMissions(
+  const { state, announcement, reload, observe, finish, addNote } = useChildMissions(
     childId,
     t.saved,
     current ? undefined : dayKey(start),
   );
   const missions = state.status === "ready" ? state.missions : [];
-  const today = current ? todaysMissions(missions, now) : [];
+  const shown = current ? todaysMissions(missions, now) : missions;
+  const today = current ? tasksOf(shown) : [];
+  const family = familyTasksOf(shown);
+  const earlier = tasksOf(missions);
   const pending = current ? pendingFromEarlier(missions, now) : [];
   // Pending observations: the latest earlier day's, the others behind "1 more from Saturday", as on
   // the dashboard home (Ola, 14/12).
@@ -149,7 +155,7 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
             </AlertBanner>
           )}
 
-          {state.status === "ready" && current && today.length === 0 && pending.length === 0 && (
+          {state.status === "ready" && current && missions.length === 0 && (
             <EmptyState title={t.emptyTitle} description={t.emptyBody} headingLevel={2} />
           )}
 
@@ -157,12 +163,12 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
             <EmptyState title={t.week.emptyTitle} description={t.emptyBody} headingLevel={2} />
           )}
 
-          {!current && missions.length > 0 && (
+          {!current && earlier.length > 0 && (
             // Another week: its missions, newest first, each with its answer or still open. The
             // rail's card already carries the week's name as a region, so this one stays unnamed.
             <section className="flex flex-col gap-4">
               <h2 className="sr-only">{label}</h2>
-              {missions.map((mission) => (
+              {earlier.map((mission) => (
                 <TaskCard
                   key={mission.id}
                   t={t}
@@ -170,6 +176,7 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
                   mission={mission}
                   childName={nameShown}
                   onObserve={observe}
+                  onFinish={finish}
                 />
               ))}
             </section>
@@ -225,6 +232,7 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
                   meta={pendingMeta(mission)}
                   headingLevel={3}
                   onObserve={observe}
+                  onFinish={finish}
                   plain
                 />
               ))}
@@ -245,11 +253,15 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
             </section>
           )}
 
-          {today.length > 0 && (
+          {/* Always there, so a day without a planned task says so (25/12). */}
+          {current && missions.length > 0 && (
             <section aria-labelledby="tasks-today" className="flex flex-col gap-4">
               <h2 id="tasks-today" className="leading-6 font-bold text-ink-muted">
                 {t.todayHeading}
               </h2>
+              {today.length === 0 && (
+                <p className={`${CARD} leading-6 font-medium text-ink-muted`}>{t.todayEmpty}</p>
+              )}
               {/* In the day's order, as in the design: the morning's first. */}
               {[...today]
                 .sort((one, other) => one.assignedAt.localeCompare(other.assignedAt))
@@ -261,9 +273,32 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
                     mission={mission}
                     childName={nameShown}
                     onObserve={observe}
+                    onFinish={finish}
                     onAddNote={addNote}
                   />
                 ))}
+            </section>
+          )}
+
+          {family.length > 0 && (
+            <section aria-labelledby="family-tasks" className="flex flex-col gap-4">
+              <div className="flex flex-col">
+                <h2 id="family-tasks" className="leading-6 font-bold text-ink-muted">
+                  {t.familyHeading}
+                </h2>
+                <p className="text-sm leading-[22px] font-medium text-ink-muted">{t.familySub}</p>
+              </div>
+              {family.map((mission) => (
+                <TaskCard
+                  key={mission.id}
+                  t={t}
+                  locale={locale}
+                  mission={mission}
+                  childName={nameShown}
+                  onObserve={observe}
+                  onFinish={finish}
+                />
+              ))}
             </section>
           )}
         </div>
@@ -272,7 +307,7 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
           {state.status === "ready" && (
             <WeekCard
               title={current ? t.week.title : label}
-              days={weekProgress(missions, start, now)}
+              days={weekProgress(earlier, start, now)}
             />
           )}
           <ObservationsHelp childName={childName} />

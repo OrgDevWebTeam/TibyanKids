@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { changeText, statusBars } from "./child-status";
+import { PLANET_BARS } from "./growth-cards";
 
 describe("statusBars", () => {
   it("keeps the design's four domains in its order and leaves Quran out", () => {
@@ -23,6 +24,15 @@ describe("statusBars", () => {
       change: null,
       trend: null,
     });
+  });
+
+  it("adds Quran at the end for the dashboard", () => {
+    const bars = statusBars(
+      [{ domain: "quran", percentage: 30, change: 30, trend: "improved" }],
+      PLANET_BARS,
+    );
+    expect(bars).toHaveLength(5);
+    expect(bars.at(-1)).toMatchObject({ domain: "quran", percentage: 30 });
   });
 
   it("treats a domain the API leaves out as one with no evidence", () => {

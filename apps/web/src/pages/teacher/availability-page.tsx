@@ -71,6 +71,7 @@ import { getSession } from "@/lib/session/session-store";
 import {
   BookedLabel,
   BookedSessionSheet,
+  type CancelFailure,
   CancelSessionDialog,
   type OpenLesson,
   PhoneDayList,
@@ -181,7 +182,7 @@ function AvailabilityEditor({
   const [opened, setOpened] = useState<OpenLesson>();
   const [asking, setAsking] = useState<OpenLesson>();
   const [cancelBusy, setCancelBusy] = useState(false);
-  const [cancelFailed, setCancelFailed] = useState(false);
+  const [cancelFailed, setCancelFailed] = useState<CancelFailure>();
   // The week shown, counted from this one
   const [week, setWeek] = useState(0);
   const [openedGroup, setOpenedGroup] = useState<GridGroup>();
@@ -272,11 +273,11 @@ function AvailabilityEditor({
     const session = getSession();
     if (!asking || session.status !== "signed-in" || cancelBusy) return;
     setCancelBusy(true);
-    setCancelFailed(false);
+    setCancelFailed(undefined);
     const result = await cancelLesson(session.token, asking.booking.id);
     setCancelBusy(false);
     if (!result.ok && result.error.kind !== "not-found") {
-      setCancelFailed(true);
+      setCancelFailed(failureOf(result));
       return;
     }
     const lesson = asking.booking;
@@ -682,7 +683,7 @@ function AvailabilityEditor({
         onSaved={linkSaved}
         onCancel={(lesson) => {
           setOpened(undefined);
-          setCancelFailed(false);
+          setCancelFailed(undefined);
           setAsking(lesson);
         }}
       />
@@ -704,6 +705,9 @@ function AvailabilityEditor({
   );
 }
 
+const failureOf = (result: ApiResult<void>): CancelFailure =>
+  !result.ok && result.error.code === "too_late" ? "too-late" : "failed";
+
 /**
  * Modal · Booked hour: removing an hour with a weekly lesson cancels the lesson, and the API tells
  * the parent. Keep this hour closes it. If cancelling fails, the lesson stays and the dialog says
@@ -721,7 +725,7 @@ function BookedHourDialog({
   const { dict, locale } = useI18n();
   const t = dict.teacher.availability;
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<CancelFailure>();
   let body = "";
   if (booking) {
     const day = nextLessonDay(booking, zonedNow(new Date(), booking.timeZone));
@@ -736,11 +740,11 @@ function BookedHourDialog({
     const session = getSession();
     if (!booking || session.status !== "signed-in" || busy) return;
     setBusy(true);
-    setFailed(false);
+    setFailed(undefined);
     const result = await cancelLesson(session.token, booking.id);
     setBusy(false);
     if (result.ok || result.error.kind === "not-found") onCancelled(booking);
-    else setFailed(true);
+    else setFailed(failureOf(result));
   }
 
   return (
@@ -768,7 +772,9 @@ function BookedHourDialog({
       <p>{body}</p>
       {failed && (
         <div className="mt-4">
-          <AlertBanner tone="danger">{t.cancelFailed}</AlertBanner>
+          <AlertBanner tone="danger">
+            {failed === "too-late" ? dict.sessions.cancelClosed : t.cancelFailed}
+          </AlertBanner>
         </div>
       )}
     </Dialog>

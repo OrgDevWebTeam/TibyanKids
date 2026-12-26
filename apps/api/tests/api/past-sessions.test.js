@@ -262,6 +262,12 @@ describe("the parent's past sessions (FE-08)", () => {
         token: who.token,
         body: { text },
       });
+    /** The note's session goes to the parent: its path up to the session, then /submit. */
+    const submit = (path, who = teacher) =>
+      api(`/teacher/${path.replace(/(\/children\/\w+)?\/note$/, "")}/submit`, {
+        method: "POST",
+        token: who.token,
+      });
     const assign = () =>
       TeacherAssignment.collection.insertOne({
         teacherId: oid(teacher.id),
@@ -278,6 +284,7 @@ describe("the parent's past sessions (FE-08)", () => {
       await assign();
       assert.equal((await write(path, "Well read")).status, 200);
       assert.equal((await write(path, "Very well read")).status, 200);
+      assert.equal((await submit(path)).status, 200);
       const [first, second] = (await past()).json.sessions;
       assert.equal(first.note.text, "Very well read");
       assert.equal(first.note.reply, null);
@@ -291,10 +298,69 @@ describe("the parent's past sessions (FE-08)", () => {
         reply(first.note.id, "Hi"),
       ]);
       assert.deepEqual(answers.map((res) => res.status).sort(), [201, 409]);
-      // Nobody changes what was already answered
+      // Nobody changes what was already submitted
       assert.equal((await write(path, "Changed")).status, 409);
       const lessons = await api("/teacher/lessons/past", { token: teacher.token });
       assert.ok(lessons.json.lessons[0].note.reply.text);
+    });
+
+    it("is the teacher's draft until they submit it, and locked after that", async () => {
+      const bookingId = await weekly();
+      await assign();
+      const path = `bookings/${bookingId}/lessons/${yesterday()}/note`;
+      const remove = () => api(`/teacher/${path}`, { method: "DELETE", token: teacher.token });
+      const notices = () => Notification.countDocuments({ type: "session_note" });
+
+      const empty = await submit(path);
+      assert.deepEqual([empty.status, empty.json.error], [409, "nothing_to_submit"]);
+      assert.equal((await remove()).status, 404);
+
+      await Notification.deleteMany({});
+      const { note } = (await write(path, "Well raed")).json;
+      assert.equal(note.submitted, false);
+      // The parent neither sees it, nor is told, nor can answer it
+      assert.equal((await past()).json.sessions[0].note, null);
+      assert.equal(await notices(), 0);
+      assert.equal((await reply(note.id, "Hm?")).status, 404);
+      const edited = (await write(path, "Well read")).json.note;
+      assert.deepEqual([edited.id, edited.text], [note.id, "Well read"]);
+
+      // A draft can be deleted and written again
+      assert.equal((await remove()).status, 204);
+      await write(path, "Well read");
+      assert.equal((await submit(path, await makeStaff("teacher"))).status, 404);
+      assert.equal((await submit(path, parent)).status, 403);
+      const sent = await submit(path);
+      assert.equal(sent.status, 200);
+      assert.equal(sent.json.note.submitted, true);
+      assert.equal((await past()).json.sessions[0].note.text, "Well read");
+      assert.equal(await notices(), 1);
+
+      for (const refused of [await write(path, "Changed"), await remove()]) {
+        assert.deepEqual([refused.status, refused.json.error], [409, "already_submitted"]);
+      }
+      // Pressed twice: nothing changes and nobody is told again
+      assert.equal((await submit(path)).json.note.createdAt, sent.json.note.createdAt);
+      assert.equal(await notices(), 1);
+    });
+
+    it("still shows and locks a note sent before there were drafts", async () => {
+      const bookingId = await weekly();
+      await assign();
+      await SessionNote.collection.insertOne({
+        familyId,
+        childId: oid(child.id),
+        teacherId: oid(teacher.id),
+        kind: "weekly",
+        sessionId: oid(bookingId),
+        date: yesterday(),
+        text: "From before",
+        reply: null,
+        createdAt: new Date(),
+      });
+      assert.equal((await past()).json.sessions[0].note.text, "From before");
+      const path = `bookings/${bookingId}/lessons/${yesterday()}/note`;
+      assert.equal((await write(path, "Changed")).status, 409);
     });
 
     it("tells the parent once, and the notice is read with the note", async () => {
@@ -307,6 +373,8 @@ describe("the parent's past sessions (FE-08)", () => {
       };
       const { note } = (await write(path, "Well read")).json;
       await write(path, "Very well read");
+      await submit(path);
+      await submit(path);
 
       const [notice, ...more] = await inbox();
       assert.equal(more.length, 0);
@@ -335,6 +403,7 @@ describe("the parent's past sessions (FE-08)", () => {
       const groupId = await group();
       const path = `group-sessions/${groupId}/children/${child.id}/note`;
       assert.equal((await write(path, "Joined in")).status, 200);
+      assert.equal((await submit(path)).status, 200);
       assert.equal(await Notification.countDocuments({ userId: oid(parent.userId) }), 0);
       assert.equal((await past()).json.sessions[0].note.text, "Joined in");
     });
@@ -344,6 +413,7 @@ describe("the parent's past sessions (FE-08)", () => {
       await assign();
       const path = `bookings/${bookingId}/lessons/${yesterday()}/note`;
       const { note } = (await write(path, "Well read")).json;
+      await submit(path);
       // The teacher is not told when the parent read it
       assert.equal("readAt" in note, false);
       const read = (noteIds, who = parent, c = child) =>
@@ -385,6 +455,7 @@ describe("the parent's past sessions (FE-08)", () => {
       const path = `bookings/${bookingId}/lessons/${yesterday()}/note`;
       const { note } = (await write(path, "Well read")).json;
       assert.equal(note.replyReadAt, null);
+      await submit(path);
       const read = (id, who = teacher) =>
         api(`/teacher/session-notes/${id}/read`, { method: "PATCH", token: who.token });
       const listed = async () =>
@@ -431,7 +502,13 @@ describe("the parent's past sessions (FE-08)", () => {
       await assign();
       const path = `group-sessions/${groupId}/children/${child.id}/note`;
       assert.equal((await write(path, "Joined in")).status, 200);
+      assert.equal((await past()).json.sessions[0].note, null);
+      assert.equal((await submit(path)).status, 200);
       assert.equal((await past()).json.sessions[0].note.text, "Joined in");
+      assert.equal(
+        await Notification.countDocuments({ type: "session_note", childId: oid(child.id) }),
+        1,
+      );
       const coming = await group({ startsAt: new Date(Date.now() + HOUR) });
       const early = `group-sessions/${coming}/children/${child.id}/note`;
       assert.equal((await write(early, "Early")).status, 409);

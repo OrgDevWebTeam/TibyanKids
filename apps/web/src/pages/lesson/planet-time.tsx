@@ -19,7 +19,7 @@ import { getSession } from "@/lib/session/session-store";
 import { Celebration } from "./manners-planet";
 
 // The minutes a day the family's plan gives on a planet. While the planet is on the screen the API
-// is told every BEAT_MS and adds the time up. When it is used up the child finishes the step they
+// is told every BEAT_MS and adds the time up, also without a limit: Child growth shows it. When it is used up the child finishes the step they
 // are on; then the planet says "come back tomorrow".
 
 const BEAT_MS = 20_000;
@@ -38,14 +38,14 @@ export function PlanetTime({ children, ...props }: Props & { children: ReactNode
 
   useEffect(() => {
     let live = true;
-    // Until the first answer; a plan without a limit needs no more of them
-    let limited = true;
+    // Until the first answer; a planet that is not in the plan has no time to count
+    let inPlan = true;
     const beat = async () => {
       const session = getSession();
-      if (!live || !limited || session.status !== "signed-in") return;
+      if (!live || !inPlan || session.status !== "signed-in") return;
       const result = await onPlanet(session.token, childId, planet);
       if (!live || !result.ok) return;
-      limited = typeof result.data.limitMinutes === "number";
+      inPlan = result.data.limitMinutes !== 0;
       over.current = closedBy(result.data);
     };
     const whenVisible = () => {

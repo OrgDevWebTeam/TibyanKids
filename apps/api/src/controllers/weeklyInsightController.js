@@ -7,7 +7,9 @@ import {
   weeklyHistoryQuerySchema,
 } from "../validations/summaryValidation.js";
 import { weekOf, previousWeek } from "../summaries/weeks.js";
-import { addDays } from "../summaries/days.js";
+import { settings } from "../config/platformSettings.js";
+import { addDays, dayOf } from "../summaries/days.js";
+import { weekOverview } from "../summaries/weekOverview.js";
 import { contentDetails, getLearningTime } from "../summaries/learningTime.js";
 
 const DEFAULT_HISTORY_WEEKS = 12;
@@ -196,6 +198,28 @@ export async function getWeeklyInsight(req, res) {
   });
 }
 
+/**
+ * GET /children/:id/insights/weekly/overview: what happened in a week, this one when no week is given.
+ * Unlike the report, it has the week that is not over yet.
+ */
+export async function getWeekOverview(req, res) {
+  const child = await findMyChild(req);
+  if (!child) throw new AppError(404, "Child not found");
+
+  const query = weeklyInsightQuerySchema.safeParse(req.query);
+  if (!query.success) return invalidInput(res, query.error.issues);
+
+  const thisWeek = weekOf(dayOf(new Date(), settings.timeZone));
+  const { from = thisWeek.from, to = thisWeek.to } = query.data;
+  const period = weekOf(from);
+  if (period.from !== from || period.to !== to) {
+    throw new AppError(400, "The period must match one calendar week");
+  }
+  if (from > thisWeek.from) throw new AppError(400, "The week has not started yet");
+
+  res.status(200).json({ status: "success", week: await weekOverview(child, from) });
+}
+
 export async function listWeeklyInsightHistory(req, res) {
   const child = await findMyChild(req);
 
@@ -242,6 +266,8 @@ export async function listWeeklyInsightHistory(req, res) {
 
   res.status(200).json({
     status: "success",
+    // The week that is not over: it has an overview, and no report yet
+    current: weekOf(addDays(latest.to, 1)),
     weeks: history,
   });
 }

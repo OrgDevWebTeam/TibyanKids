@@ -314,10 +314,11 @@
     "starter": "Once, for each new child",
     "noDay": "No day of its own",
     "completedBy": "Completed by",
-    "byParent": "The parent, in Family tasks",
+    "byParent": "The parent, in Tasks",
     "stopsAt": "The video stops for this question at {time}",
     "afterVideo": "Asked after the video",
-    "video": "Video"
+    "video": "Video",
+    "outcome": "For parents · outcome {n}"
   },
   "meta": {
     "title": "Tibyan Kids",
@@ -1025,7 +1026,7 @@
     "body": "Tibyan Kids is being updated. Please try again a little later."
   },
   "familyTasks": {
-    "title": "Family tasks",
+    "title": "Tasks",
     "subtitle": "Real-life tasks linked to a value — never homework.",
     "status": {
       "pending": "Open",
@@ -1063,8 +1064,8 @@
     "saved": "Saved. Thank you!",
     "saveFailed": "We couldn't save it. Your answer is still here, try again.",
     "endedBody": "This task has ended.",
-    "emptyTitle": "No family tasks yet",
-    "emptyBody": "A task appears here on the day it is planned, or after your child finishes a lesson.",
+    "emptyTitle": "No tasks yet",
+    "emptyBody": "A task appears here on the day it is planned, or after your child finishes a lesson or a story.",
     "parentTip": "Parent tip",
     "now": "Now",
     "tip": "Tip: {tip}",
@@ -1081,7 +1082,7 @@
       "future_skills": "Future Skills"
     },
     "loop": {
-      "title": "How a family task works",
+      "title": "How a task works",
       "story": "Watch a story",
       "decision": "Decision challenge",
       "concept": "Learn the concept",
@@ -1131,7 +1132,7 @@
       "done": "{day}: all done",
       "partial": "{day}: {done} of {total} done",
       "none": "{day}: no tasks",
-      "emptyTitle": "No family tasks this week"
+      "emptyTitle": "No tasks this week"
     },
     "value": {
       "title": "This week's value: {value}",
@@ -1147,7 +1148,16 @@
     "observationsHelp": {
       "title": "Your taps shape the next journey",
       "body": "You observe — no need to test or grade. “Not yet” is fine: the next task adapts to {child}."
-    }
+    },
+    "todayEmpty": "No task is planned for today. One appears here on its planned day, or after your child finishes a lesson or a story.",
+    "suggestion": {
+      "label": "Family task",
+      "done": "Mark as done",
+      "failed": "We couldn't save it. Try again."
+    },
+    "aboutStory": "About the story “{title}”",
+    "familyHeading": "Family tasks",
+    "familySub": "Suggested things to do with your child."
   },
   "dashboard": {
     "accountMenu": "Account menu",
@@ -1180,7 +1190,7 @@
     "tabsLabel": "Child pages",
     "tabs": {
       "home": "Dashboard",
-      "tasks": "Family tasks",
+      "tasks": "Tasks",
       "growth": "Child growth",
       "weekly": "Weekly reports",
       "quran": "Quran progress"
@@ -1257,23 +1267,6 @@
       "nextGoals": "Next goals",
       "review": "Review this week · 4 min"
     },
-    "planetProgress": {
-      "title": "Progress on the learning planets",
-      "hint": "What your child has finished so far on each planet",
-      "loading": "Getting the planets’ progress…",
-      "failed": "We could not load the planets’ progress.",
-      "notStarted": "Not started",
-      "empty": "No lessons yet",
-      "meter": "{planet} planet",
-      "started": {
-        "zero": "{name} has started learning on {count} planets.",
-        "one": "{name} has started learning on {count} planet.",
-        "two": "{name} has started learning on {count} planets.",
-        "few": "{name} has started learning on {count} planets.",
-        "many": "{name} has started learning on {count} planets.",
-        "other": "{name} has started learning on {count} planets."
-      }
-    },
     "status": {
       "label": "Status at a glance",
       "loading": "Getting this week’s status…",
@@ -1288,7 +1281,7 @@
       "title": "Remove {child} from your family?",
       "lead": "Removing {child} permanently deletes:",
       "growth": "Growth history and weekly reports",
-      "tasks": "Family task observations",
+      "tasks": "Task observations",
       "quran": "Quran recordings and teacher feedback",
       "typeName": "Type {name} to confirm",
       "understand": "I understand this can’t be undone",
@@ -1374,8 +1367,8 @@
     "join": "Join this session",
     "joinFailed": "We couldn’t open the session link. Please try again in a moment.",
     "cancel": "Cancel session",
-    "cancelFree": "Free cancellation up to 24 hours before.",
-    "cancelClosed": "Cancellation closes 24 hours before the session.",
+    "cancelOpen": "You can cancel anytime until 15 minutes before it starts.",
+    "cancelClosed": "Cancellation closes 15 minutes before the session.",
     "cancelledTag": "Cancelled",
     "bookAgain": "Book again",
     "teacherFallback": "Teacher",
@@ -1428,7 +1421,7 @@
         "other": "Booked · {count} seats"
       },
       "failed": "We couldn’t book every seat. The session may be full, or a child has another session then.",
-      "cancelNote": "Group sessions can be cancelled up to 24 hours before they start. Your seats in {title} open up for other children.",
+      "cancelNote": "You can cancel anytime until 15 minutes before it starts. Your seats in {title} open up for other children.",
       "cancelled": "Your seats in {title} are free again."
     },
     "oneToOne": {
@@ -1445,7 +1438,7 @@
       "child": "For",
       "when": "When",
       "whenValue": "{day} · {time}",
-      "note": "This ends the weekly session for good, and it is removed for you and {teacher}. Sessions can be cancelled up to 24 hours before they start. We’ll let {teacher} and {child} know, and the time opens up again.",
+      "note": "This ends the weekly session for good, and it is removed for you and {teacher}. You can cancel anytime until 15 minutes before it starts. We’ll let {teacher} and {child} know, and the time opens up again.",
       "confirm": "Cancel session",
       "keep": "Keep session",
       "failedTitle": "We couldn’t cancel this session",
@@ -1624,7 +1617,7 @@
       "title": "Who reviews recordings",
       "body": "When our AI isn’t sure about a Quran recitation or an Arabic reading, this teacher listens and tells you how it went.",
       "label": "{child}’s {subject} reviewer",
-      "only": "You can choose another teacher after {child}’s first session with them.",
+      "only": "You can choose another teacher once {child}’s first session with them starts.",
       "none": "{child} has no teacher yet, so any available teacher reviews. The first teacher {child} has a one-to-one session with takes over.",
       "saved": "Saved.",
       "failed": "We couldn’t save this. Please try again.",
@@ -1894,8 +1887,9 @@
     "domains": {
       "character": "Manners",
       "arabic": "Arabic",
-      "future_skills": "Future Skills",
-      "faith": "Faith"
+      "future_skills": "Stories",
+      "faith": "Faith",
+      "quran": "Quran"
     },
     "chips": {
       "notAssessed": "Not assessed yet",
@@ -1903,42 +1897,7 @@
       "growing": "Growing",
       "strong": "Strong"
     },
-    "nextGoal": "Next goal: {goal}",
     "noGoal": "Lessons and family tasks will show what comes next.",
-    "sources": {
-      "observation": {
-        "zero": "{count} observations",
-        "one": "{count} observation",
-        "two": "{count} observations",
-        "few": "{count} observations",
-        "many": "{count} observations",
-        "other": "{count} observations"
-      },
-      "activity": {
-        "zero": "{count} activities",
-        "one": "{count} activity",
-        "two": "{count} activities",
-        "few": "{count} activities",
-        "many": "{count} activities",
-        "other": "{count} activities"
-      },
-      "assessment": {
-        "zero": "{count} assessments",
-        "one": "{count} assessment",
-        "two": "{count} assessments",
-        "few": "{count} assessments",
-        "many": "{count} assessments",
-        "other": "{count} assessments"
-      }
-    },
-    "evidence": {
-      "zero": "No evidence yet",
-      "one": "{count} piece of evidence",
-      "two": "{count} pieces of evidence",
-      "few": "{count} pieces of evidence",
-      "many": "{count} pieces of evidence",
-      "other": "{count} pieces of evidence"
-    },
     "loadFailed": "We could not load the growth map.",
     "subtitle": "How {name} is growing over time — not just what they did.",
     "history": {
@@ -1974,10 +1933,85 @@
       "table": {
         "caption": "Growth history, week by week",
         "captionMonth": "Growth history, month by month",
+        "captionDay": "Growth history, day by day",
+        "day": "Day",
         "week": "Week",
         "month": "Month",
-        "level": "{stage}, level {level} of 5",
-        "weekRow": "{week} · {day}"
+        "weekRow": "{week} · {day}",
+        "minutes": {
+          "zero": "{count} minutes a day",
+          "one": "{count} minute a day",
+          "two": "{count} minutes a day",
+          "few": "{count} minutes a day",
+          "many": "{count} minutes a day",
+          "other": "{count} minutes a day"
+        }
+      }
+    },
+    "counts": {
+      "observations": {
+        "zero": "{count} observations",
+        "one": "{count} observation",
+        "two": "{count} observations",
+        "few": "{count} observations",
+        "many": "{count} observations",
+        "other": "{count} observations"
+      },
+      "storyDecisions": {
+        "zero": "{count} story decisions",
+        "one": "{count} story decision",
+        "two": "{count} story decisions",
+        "few": "{count} story decisions",
+        "many": "{count} story decisions",
+        "other": "{count} story decisions"
+      },
+      "readingSessions": {
+        "zero": "{count} reading sessions",
+        "one": "{count} reading session",
+        "two": "{count} reading sessions",
+        "few": "{count} reading sessions",
+        "many": "{count} reading sessions",
+        "other": "{count} reading sessions"
+      },
+      "newLetters": {
+        "zero": "{count} new letters",
+        "one": "{count} new letter",
+        "two": "{count} new letters",
+        "few": "{count} new letters",
+        "many": "{count} new letters",
+        "other": "{count} new letters"
+      },
+      "challenges": {
+        "zero": "{count} challenges",
+        "one": "{count} challenge",
+        "two": "{count} challenges",
+        "few": "{count} challenges",
+        "many": "{count} challenges",
+        "other": "{count} challenges"
+      },
+      "projects": {
+        "zero": "{count} projects",
+        "one": "{count} project",
+        "two": "{count} projects",
+        "few": "{count} projects",
+        "many": "{count} projects",
+        "other": "{count} projects"
+      },
+      "routines": {
+        "zero": "{count} routines",
+        "one": "{count} routine",
+        "two": "{count} routines",
+        "few": "{count} routines",
+        "many": "{count} routines",
+        "other": "{count} routines"
+      },
+      "quranSessions": {
+        "zero": "{count} Quran sessions",
+        "one": "{count} Quran session",
+        "two": "{count} Quran sessions",
+        "few": "{count} Quran sessions",
+        "many": "{count} Quran sessions",
+        "other": "{count} Quran sessions"
       }
     }
   },
@@ -1985,10 +2019,6 @@
     "title": "Quran progress",
     "subtitle": "Listen, record, check — your teacher steps in when needed.",
     "place": "Surah {surah}, Ayah {ayah}",
-    "placeHint": {
-      "female": "Where {name} has reached this week",
-      "male": "Where {name} has reached this week"
-    },
     "practice": "How practice works",
     "practiceHint": "The child repeats until it feels easy",
     "steps": {
@@ -2033,14 +2063,11 @@
     "noneYet": "None yet",
     "emptyTitle": "No memorized surahs yet",
     "emptyBody": {
-      "female": "When {name} memorizes a surah and her teacher confirms it, it will show up here.",
-      "male": "When {name} memorizes a surah and his teacher confirms it, it will show up here."
+      "female": "When {name}’s Quran teacher marks a surah as memorized, it will show up here.",
+      "male": "When {name}’s Quran teacher marks a surah as memorized, it will show up here."
     },
     "loadFailed": "We could not load the Quran progress.",
     "teacherReviewsNamed": "If needed: {name} reviews",
-    "ayahToday": "Ayah {ayah} · today",
-    "ayahYesterday": "Ayah {ayah} · recorded yesterday",
-    "ayahOn": "Ayah {ayah} · recorded {date}",
     "unsureAbout": "AI unsure about {about} → sent to the teacher",
     "unsure": "AI unsure → sent to the teacher",
     "notChecked": "AI check was off → sent to the teacher",
@@ -2054,14 +2081,34 @@
     },
     "practiseMore": "Practise more",
     "play": "Play the recording of ayah {ayah}",
-    "noRecording": "Recordings are not kept yet",
-    "reviewed": "Reviewed ayah {ayah} · {ago}",
     "teacher": "The teacher",
     "noReview": "No review yet",
-    "noReviewBody": "When the teacher reviews a recitation, their note shows here.",
-    "noVoice": "No voice note yet",
+    "noReviewBody": "When the teacher reviews a recording, what they say about it shows here.",
     "notStarted": "Your child has not started the Quran journey yet.",
     "notStartedHint": "Every journey begins with one ayah.",
+    "overall": "Overall progress",
+    "overallHint": {
+      "female": "How much of the surahs {name} has learned so far",
+      "male": "How much of the surahs {name} has learned so far"
+    },
+    "learningNow": "Learning now",
+    "ofSurah": "{percent} of this surah",
+    "ayahOnly": "Ayah {ayah}",
+    "recordedToday": "Recorded today",
+    "recordedYesterday": "Recorded yesterday",
+    "recordedOn": "Recorded {date}",
+    "pause": "Pause the recording of ayah {ayah}",
+    "playVoice": "Play the teacher’s voice note",
+    "pauseVoice": "Pause the teacher’s voice note",
+    "voiceGone": "The teacher’s voice note is no longer kept (14 days).",
+    "reviews": "Teacher reviews",
+    "reviewsHint": "What the teacher said about each recording",
+    "reviewedBy": "Reviewed by {teacher}",
+    "childRecording": "{name}’s recording",
+    "note": "Teacher’s note",
+    "voiceNote": "Teacher’s voice note",
+    "showAll": "Show all {count} reviews",
+    "showLess": "Show fewer",
     "arabic": {
       "title": "Arabic reading",
       "hint": "Words and sentences our AI sent to a teacher to check. Their recordings are deleted after 14 days.",
@@ -2073,7 +2120,9 @@
         "needs_practice": "Needs practice",
         "poor_audio": "Audio unclear"
       }
-    }
+    },
+    "nothingPending": "No recordings are waiting for the teacher.",
+    "withNamed": "With {teacher}"
   },
   "weekly": {
     "title": "Weekly report",
@@ -2083,7 +2132,7 @@
     "period": "1 week: {from} to {to}",
     "summary": "Summary",
     "progress": "Progress",
-    "progressHint": "Compared with last week",
+    "progressHint": "XP on each planet, compared with last week",
     "rhythm": {
       "one": "A gentle rhythm — about {count} minute a day. Rest days are healthy.",
       "two": "A gentle rhythm — about {count} minutes a day. Rest days are healthy.",
@@ -2091,22 +2140,7 @@
       "many": "A gentle rhythm — about {count} minutes a day. Rest days are healthy.",
       "other": "A gentle rhythm — about {count} minutes a day. Rest days are healthy."
     },
-    "actionMinutes": {
-      "one": "{count} min",
-      "two": "{count} min",
-      "few": "{count} min",
-      "many": "{count} min",
-      "other": "{count} min"
-    },
-    "quran": "Quran",
     "consistency": "Consistency",
-    "reinforcement": "Needs reinforcement",
-    "reinforcementHint": "Small, playful practice works best",
-    "reinforcementEmpty": "Nothing needs reinforcement yet.",
-    "consistencyEmpty": "No days to show yet.",
-    "actionsEmpty": "Ideas to do together appear once the week has some activity.",
-    "actions": "Recommended actions",
-    "actionsHint": "Pick one — {name}’s next journey adapts",
     "pendingTitle": "This week’s report is on its way",
     "pendingBody": "We need a few more days of activity to write a useful insight",
     "daysGathered": "{active} of {total} days gathered",
@@ -2129,7 +2163,21 @@
     },
     "days": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
     "dayActive": "active",
-    "dayRest": "rest day"
+    "dayRest": "rest day",
+    "noReportTitle": "No report for this week",
+    "noReportBody": "There was too little activity to write one. Here is what happened.",
+    "soFar": "Here is the week so far. The report comes when the week is over.",
+    "tasks": "Tasks of the week",
+    "tasksCount": "{done} of {total} done",
+    "tasksDone": "Done",
+    "tasksNotDone": "Not done",
+    "tasksEmpty": "No tasks were given this week.",
+    "reviews": "Teacher reviews",
+    "reviewsHint": "What the teacher said this week",
+    "reviewsEmpty": "No teacher reviews this week.",
+    "reviewLesson": "Note after the lesson",
+    "reviewReading": "Reading",
+    "dayUpcoming": "still to come"
   },
   "notifications": {
     "title": "Notifications",
@@ -2566,7 +2614,7 @@
       "noteToParent": "Note to parent",
       "recording": "Session recording",
       "afterSession": "After the session",
-      "afterHelp": "You can send a note and upload the recording once the session ends.",
+      "afterHelp": "Once the session ends you can write a note, upload the recording and submit them to the parent.",
       "gone": "This session is no longer booked.",
       "upcomingTab": "Upcoming",
       "loading": "Loading your sessions…",
@@ -2593,18 +2641,15 @@
       "titleFailed": "We couldn’t save the title. Try again.",
       "cancel": "Cancel",
       "notesTitle": "Notes to {name}’s parent",
-      "noNotesTitle": "No notes sent yet",
+      "noNotesTitle": "No note yet",
       "noNotesBody": "Tell {name}’s parent how the session went. You can write a note and add a voice message.",
-      "sendNote": "Send note",
       "noteLabel": "How did the session go?",
       "noteCount": "{count}/{max}",
       "voiceTitle": "Voice message (optional)",
       "recordVoice": "Record voice message",
       "voiceLimit": "Up to 3 minutes.",
       "you": "You",
-      "noteFailed": "We couldn’t send the note. Try again.",
-      "notSentYet": "Not sent yet",
-      "sent": "Sent",
+      "noteFailed": "We couldn’t save the note. Try again.",
       "notUploaded": "Not uploaded yet",
       "newReply": "New reply",
       "noteSent": "Note sent",
@@ -2670,7 +2715,6 @@
         "onlyParent": "Only {name}’s parent and Tibyan’s admins can watch it.",
         "replace": "Replace video",
         "remove": "Remove",
-        "done": "Uploaded",
         "errors": {
           "too-large": "This video is too large.",
           "not-video": "Choose an MP4, WebM or MOV video.",
@@ -2743,8 +2787,8 @@
         "uploadRecording": "Upload recording",
         "needsChip": "Recording needed",
         "uploadedChip": "Recording uploaded",
-        "lockedTitle": "Upload the recording first",
-        "lockedBody": "You can leave this page once this session’s recording is uploaded.",
+        "lockedTitle": "Upload and submit the recording first",
+        "lockedBody": "You can leave this page once this session’s recording is submitted to the parents.",
         "stay": "Back to the upload",
         "lessonSoonTitle": "You have a session now",
         "lessonSoonBody": "You can leave this page to teach it. We bring you back to upload this recording once it ends.",
@@ -2752,7 +2796,25 @@
         "seatsRange": "From {min} to {max} seats",
         "openRecording": "Open the recording"
       },
-      "parentNote": "Note from the parent"
+      "parentNote": "Note from the parent",
+      "writeNote": "Write a note",
+      "saveNote": "Save note",
+      "editNote": "Edit note",
+      "deleteNote": "Delete",
+      "noteDeleteFailed": "We couldn’t delete the note. Try again.",
+      "notWritten": "Not written yet",
+      "submit": {
+        "title": "Submit to the parent",
+        "body": "{name}’s parent doesn’t see the note or the recording until you submit them. You can edit both until then, but not after.",
+        "groupBody": "The parents don’t see the recording until you submit it. You can replace or remove it until then, but not after.",
+        "action": "Submit to parent",
+        "groupAction": "Submit to parents",
+        "finishFirst": "Save the note and let the upload finish first.",
+        "failed": "We couldn’t submit it. Try again.",
+        "draft": "Not submitted yet",
+        "done": "Submitted",
+        "follow": "Sessions to submit"
+      }
     },
     "reviews": {
       "title": "Reviews",
@@ -3039,7 +3101,26 @@
       },
       "aiReadingBody": "It couldn’t tell if this was read right. Your review decides what {child}’s parent sees.",
       "checkedReading": "Reading",
-      "firstReading": "This is {child}’s first reading of it."
+      "firstReading": "This is {child}’s first reading of it.",
+      "voice": {
+        "title": "Voice note",
+        "hint": "Optional. Record it with your written note, or instead of it. {child}’s parent hears it with the review.",
+        "record": "Record a voice note",
+        "recording": "Recording…",
+        "time": "{time} / {max}",
+        "stop": "Stop",
+        "cancel": "Cancel",
+        "play": "Play your voice note",
+        "pause": "Pause your voice note",
+        "again": "Record again",
+        "remove": "Delete",
+        "gone": "Your voice note is no longer kept (14 days).",
+        "problems": {
+          "denied": "We can’t use the microphone. Allow it in your browser, then try again.",
+          "unsupported": "This browser can’t record. Try another one.",
+          "empty": "Nothing was recorded. Try again."
+        }
+      }
     },
     "students": {
       "title": "My students",
@@ -3077,7 +3158,7 @@
       },
       "notesFromYou": "{count} from you",
       "noneYet": "None yet",
-      "empty": "No students yet. A child appears here after their first one-to-one session with you.",
+      "empty": "No students yet. A child appears here as soon as their first one-to-one session with you starts.",
       "back": "Back to my students",
       "detailsIntro": "Only what helps you teach {child}. Other children’s data and other subjects stay hidden.",
       "blockedTitle": "You can’t see this child’s learning data",
@@ -3092,16 +3173,14 @@
         "needed": "Give a reason to see it",
         "choose": "Choose a reason"
       },
-      "repeatLesson": {
-        "title": "Quran lesson",
-        "body": "A child gets one lesson a day, and a finished lesson is not done again. Ask for the last lesson again when the child needs it: it opens the next time they come, even today.",
-        "button": "Repeat lesson",
-        "asked": "The last lesson opens again the next time the child comes.",
-        "open": "The child has a lesson to finish first.",
-        "none": "The child has not finished a lesson yet.",
-        "failed": "The lesson was not asked for again. Try again."
-      },
-      "levelNotInPlan": "This family’s plan doesn’t include moving up in levels."
+      "levelNotInPlan": "This family’s plan doesn’t include moving up in levels.",
+      "memorized": {
+        "title": "Memorized surahs",
+        "hint": "Check each surah {child} knows well by heart. {child}’s parent sees it in Quran progress.",
+        "ayat": "{done} of {all} ayahs recited correctly",
+        "failed": "Couldn’t save this. Try again.",
+        "loadFailed": "Couldn’t load the surahs."
+      }
     },
     "report": {
       "types": {
@@ -3296,7 +3375,7 @@
           "Our AI gives first feedback and can be wrong. Teachers review some recordings.",
           "We store the voice recordings a teacher reviews, and live session recordings, for 14 days. Other voice recordings are deleted after they are checked, within about a day.",
           "Paid plans renew until you cancel. You can cancel at any time.",
-          "You can cancel a live session until 24 hours before it starts."
+          "You can cancel a live session anytime until 15 minutes before it starts."
         ],
         "end": "This summary is here to help. The sections below are the agreement."
       },
@@ -3345,7 +3424,7 @@
         "heading": "5. Live sessions",
         "clauses": [
           "5.1 You can book one-to-one and group sessions with Tibyan Kids teachers. Sessions run on an external video platform, which has its own terms and privacy policy.",
-          "5.2 **Cancelling.** You can cancel a session, or give up a seat in a group session, until 24 hours before it starts. After that it can no longer be cancelled online.",
+          "5.2 **Cancelling.** You can cancel a session, or give up a seat in a group session, anytime until 15 minutes before it starts. After that it can no longer be cancelled online.",
           "5.3 A teacher may have to cancel, for example because of illness. We will let you know. **[WHAT THE FAMILY GETS: a replacement session, a credit or a refund.]**",
           "5.4 **Recording.** Group sessions are recorded by the teacher. A teacher may also record a one-to-one session. You can watch the recording from your dashboard, and we delete it after 14 days. The parents of every child in a group session can watch its recording.",
           "5.5 Do not share session links, let anyone else join, or make, copy or publish your own recording of a session.",
@@ -4349,7 +4428,8 @@
         "coupon.deleted": "Coupon deleted",
         "billing.coupon_added": "Coupon added to the next payment",
         "billing.coupon_removed": "Coupon removed from the next payment",
-        "payment.refunded": "Payment refunded"
+        "payment.refunded": "Payment refunded",
+        "child.surah_memorized": "Memorized surah marked by the teacher"
       },
       "roles": {
         "parent": "Parent",
@@ -5896,6 +5976,7 @@
       "anyTime": "Any time",
       "kinds": {
         "task": "Task",
+        "family": "Family task",
         "faith": "Faith",
         "manners": "Manners",
         "story": "Story",
@@ -6007,7 +6088,7 @@
         "story": "Published stories: {count}",
         "family": "Published tasks: {count}"
       },
-      "help": "Every planet has three levels, and a child gets the lessons of their level and age band. A lesson stays until you remove it. Drag a lesson to change its place, or to another level, or from Faith to Manners and back. Drag a task to another planet or to Family tasks.",
+      "help": "Every planet has three levels, and a child gets the lessons of their level and age band. A lesson stays until you remove it. Drag a lesson to change its place, or to another level, or from Faith to Manners and back. Drag a task to another planet. Family tasks are on no planet, so they are apart, under the planets.",
       "drag": "Drag to move",
       "dropHere": "Drop it here to move it to this planet",
       "showItem": "Show {name}",
@@ -6021,7 +6102,6 @@
       "ayat": "Ayat: {count}",
       "ages": "Ages {ages}",
       "quranNote": "Levels without a plan follow this order. A level with a plan practises only its plan’s days.",
-      "notInPlan": "Not in this level’s plan:",
       "editItem": "Edit {name}",
       "editPlan": "Edit plan",
       "addLesson": "Create a lesson",
@@ -6053,7 +6133,7 @@
       },
       "noLevel": "No level yet",
       "noLevelNote": "Children do not see these. Open one and choose its level.",
-      "tasksNote": "A task comes and goes with its days. Lessons stay until you remove them.",
+      "tasksNote": "What the child does in real life, on this planet. A task comes and goes with its days. Lessons stay until you remove them.",
       "remove": "Remove",
       "removeItem": "Remove {name}",
       "removeTitle": "Remove it for good?",
@@ -6063,57 +6143,43 @@
       "removed": "It was removed.",
       "moveTo": "Move to {planet}",
       "moveLevelBody": "“{title}” opens with the new level. Send it to review: children keep it at its level now until a Review admin approves the move.",
-      "familyNote": "Tasks of daily life that belong to no planet. Children see them under “Family tasks” in Today’s tasks.",
+      "familyNote": "Things parents can do with their children: only suggestions, on no planet. Parents see them under Family tasks on their day. Children don't see them.",
       "addFamilyTask": "Create a family task",
       "moveTaskBody": "“{title}” goes to review for its new place. Children keep it where it is now until a Review admin approves the move.",
       "moveTaskGo": "Send to review",
       "taskSent": "The task was sent to review for its new place.",
       "taskNotMoved": "The task was not moved. Try again.",
-      "dropFamily": "Drop it here to make it a family task",
       "dayLine": "Day {n}: {surah}, ayat {from} to {to}",
-      "daysCount": "Days: {count}"
+      "daysCount": "Days: {count}",
+      "stages": {
+        "letters": "letters",
+        "words": "words",
+        "sentences": "sentences"
+      },
+      "addArabic": "Add letters, words and sentences"
     },
     "add": {
       "plans": {
         "intro": "Each level saves on its own, and children at that level follow it from their next lesson.",
         "loadFailed": "The plans did not load. Try again in a moment.",
         "retry": "Try again",
-        "arabicTitle": "Arabic plan of each level",
-        "arabicSub": "Plan each level day by day: the letters (Beginner), words (Intermediate) or sentences (Advanced) children learn each day.",
         "quranTitle": "Quran plan of each level",
         "quranSub": "Plan each level day by day: the ayat children practise each day.",
-        "stages": {
-          "letters": "letters",
-          "words": "words",
-          "sentences": "sentences"
-        },
-        "arabicNow": "Days: {days} · {count} {stage}",
-        "arabicAll": "No plan: all {count} {stage}, {perDay} a day",
         "edit": "Edit plan",
         "editLabel": "Edit the {level} plan",
         "cancel": "Cancel",
         "save": "Save plan",
-        "useAll": "Use all {stage}",
         "chosen": "The plan's days, in order",
         "moveUp": "Move {item} up",
         "moveDown": "Move {item} down",
         "remove": "Remove {item}",
-        "add": "Add {item}",
-        "tooFew": "Choose at least 3.",
         "saved": "The plan is saved. Children at this level follow it from their next lesson.",
-        "cleared": "This level learns all its {stage} again.",
         "failed": "The plan was not saved. Try again.",
         "quranNow": "Days: {days} · Ayat: {count}",
         "day": "Day {n}",
         "addDay": "Add a day",
         "noDays": "Add at least one day.",
-        "repeatedAyah": "Day {n} has an ayah of an earlier day.",
-        "emptyDay": "Day {n} has nothing in it yet.",
-        "dayEmpty": "Nothing in this day yet.",
-        "filling": "Adding here",
-        "fillDay": "Add here",
-        "addTo": "Add to day {n}",
-        "dayFull": "A day has at most {max} items."
+        "repeatedAyah": "Day {n} has an ayah of an earlier day."
       },
       "title": "Add content",
       "crumb": "Add content",
@@ -6123,12 +6189,13 @@
       "typeLabel": "Content type",
       "typePlaceholder": "Choose a type",
       "typeHints": {
-        "task": "A task the child does in real life. It is not part of a story.",
+        "task": "A task the child does in real life, on a planet. It is not part of a story.",
+        "family": "Something parents can do with their children that day. It is only a suggestion, and is not on any planet.",
         "faith": "A Faith lesson. The video and the challenges are optional.",
         "manners": "A Manners lesson. The video and the challenges are optional.",
-        "story": "A story with a task after it. It always appears in the Story planet.",
+        "story": "A story on the Story planet. A task after it is optional.",
         "quran": "The Quran plan of each level: Beginner, Intermediate and Advanced.",
-        "arabic": "The Arabic plan of each level: Beginner, Intermediate and Advanced."
+        "arabic": "Add letters, words and sentences to the Arabic planet."
       },
       "details": "The task",
       "detailsSub": "Write it the way you would say it to a child.",
@@ -6146,7 +6213,7 @@
         "arabic": "Today's Arabic lesson",
         "loading": "Loading…",
         "gone": "Content that is no longer published",
-        "noneHint": "The parent marks it in Family tasks after the child does it.",
+        "noneHint": "The parent marks it in Tasks after the child does it.",
         "linkedHint": "It is done as soon as the child finishes that content. The parent does not mark it."
       },
       "who": {
@@ -6264,7 +6331,10 @@
           "fewChoices": "2 to 4 choices",
           "removeChoice": "Remove choice {letter}",
           "lessonMissionTitle": "Task title",
-          "lessonMissionHint": "The child sees it when the lesson ends, and the parent in Family tasks."
+          "lessonMissionHint": "The child sees it when the lesson ends, and the parent in Tasks.",
+          "parentTask": "What you suggest to parents",
+          "parentTaskHint": "Only parents read this, under Family tasks.",
+          "parentTaskError": "Add what you suggest to parents."
         },
         "ar": {
           "name": "العربية",
@@ -6299,7 +6369,10 @@
           "fewChoices": "من خيارين إلى 4 خيارات",
           "removeChoice": "احذف الخيار {letter}",
           "lessonMissionTitle": "عنوان المهمة",
-          "lessonMissionHint": "يراها الطفل عند انتهاء الدرس، ويراها ولي الأمر في مهام العائلة."
+          "lessonMissionHint": "يراها الطفل عند انتهاء الدرس، ويراها ولي الأمر في المهام.",
+          "parentTask": "ما تقترحه على الوالدين",
+          "parentTaskHint": "يقرؤه الوالدان فقط، ضمن المهام العائلية.",
+          "parentTaskError": "أضف ما تقترحه على الوالدين."
         }
       },
       "planetLesson": {
@@ -6416,16 +6489,16 @@
           "preview": "Preview"
         },
         "storyHeading": "1 · Story",
-        "storySub": "Add the story title. The video is optional, and you can add it later.",
+        "storySub": "Add the title, who the story is for and its video. You can fill the steps in any order.",
         "storyTitle": "Story title",
         "planetTitle": "Story planet",
-        "planetSub": "Every story appears here. There is no planet to choose.",
-        "video": "Story video · optional",
+        "planetSub": "Every story is on the Story planet. Children of the ages and levels you choose find it there.",
+        "video": "Story video · required",
         "drop": "Drag and drop the story video here",
         "missionHeading": "3 · Task",
-        "missionSub": "The story task appears after the child finishes the story. You can add a second task on a planet you choose.",
+        "missionSub": "Optional. A real-life task about the story, and a second one on a planet you choose.",
         "storyMission": "Story task",
-        "storyMissionSub": "Appears after the child finishes the story. Planet: Story.",
+        "storyMissionSub": "It joins the child's tasks when they finish the story, and stays there as long as the story is live on the Story planet.",
         "second": "Second task",
         "secondSub": "Optional. It belongs to the same story and appears on the planet and day you choose.",
         "addSecond": "Add a second task",
@@ -6469,7 +6542,13 @@
             "secondPlanet": "the second task's planet",
             "secondDate": "the second task's day and date",
             "outcomes": "at least one outcome",
-            "outcomeCompetencies": "a competency for each outcome"
+            "outcomeCompetencies": "at least one competency for each outcome",
+            "ages": "the story's age band",
+            "levels": "the story's level",
+            "video": "the story video",
+            "videoReady": "the story video, which is still being prepared",
+            "secondAges": "the second task's age band",
+            "outcomesArabic": "every outcome in Arabic"
           },
           "gapsOne": {
             "title": "the story title",
@@ -6481,44 +6560,44 @@
           },
           "sentSub": "This is the story you sent to review, as a learner sees it.",
           "answer": "2 · Answer the challenge",
-          "forParents": "For parents and teachers",
+          "forParents": "For parents, under the story's task",
           "noOutcomes": "No outcomes yet",
           "readyTitle": "Ready for review",
-          "readyBody": "Story, challenge, task and outcomes are complete. The Review Admin checks both languages before children see it.",
+          "readyBody": "Everything required is there. The Review Admin checks both languages before children see it.",
           "sentTitle": "Sent to review",
           "sentBody": "The Review Admin will approve or reject this story. Follow it on the Approvals page.",
           "refused": "The Review Admin's checks found something missing. Check every step, then send it again."
         },
         "challengeHeading": "2 · Challenge",
-        "challengeSub": "Optional. Add one question and mark its correct answer.",
+        "challengeSub": "Optional. A challenge is a question you add at the end of the video, about what the child has just watched. Mark its correct answer.",
         "includeChallenge": "Include a challenge",
         "challengeQuestionError": "Add the question.",
         "challengeChoicesError": "Add at least two choices.",
         "outcomesHeading": "4 · Outcomes",
-        "outcomesSub": "What should the child learn? Connect every outcome to a competency: Arabic, Quran, Faith or Manners.",
+        "outcomesSub": "What should parents know about the story? They read this under the story's task, in today's tasks, pending tasks and tasks of the week.",
         "outcome": "Outcome {n}",
-        "outcomeHint": "Write it the way a parent would explain it.",
-        "competency": "Competency",
+        "outcomeHint": "Write it to the parents, e.g. “This story teaches your child to give back what isn't theirs.”",
         "countsToward": "Counts toward {competency} in child growth",
         "addOutcome": "+ Add outcome",
         "sentToday": "Sent to review today, {time}",
         "openInReview": "Open Approvals",
-        "level": "Level",
-        "levelHint": "Only children at this level get the story.",
-        "ageHint": "Only children in this age band get the story and its task."
+        "levelHint": "Choose one, several or all. Only children at these levels get the story.",
+        "ageHint": "Choose one, several or all. Only these children get the story and its task.",
+        "levelError": "Choose at least one level.",
+        "addTask": "Add a task",
+        "taskNeedsOutcomes": "With a task, the story also needs at least one outcome, in the next step.",
+        "outcomesNoTask": "This story has no task, so it needs no outcomes. To write some, add a task in Step 3 first."
       },
       "waitingNote": "This is waiting for the reviewer. Saving a change takes it back from them until you send it to review again.",
       "alreadyPublished": "This was published while you were editing, so it can’t be changed here any more.",
       "taskPlanet": {
         "title": "Planet",
-        "sub": "Choose the planet the child does it on. A task of daily life belongs to no planet.",
+        "sub": "Choose the planet the child does it on.",
         "label": "Planet",
         "placeholder": "Choose a planet",
         "hint": "Children see it after a lesson on this planet, and in Today’s tasks on its day.",
         "linkedHint": "The planet of the related content.",
-        "error": "Choose the planet it belongs to.",
-        "none": "No planet · family task",
-        "familyHint": "For daily life, such as brushing teeth. Children see it under Family tasks."
+        "error": "Choose the planet it belongs to."
       },
       "recitations": {
         "title": "The reciter's recitation",
@@ -6555,28 +6634,30 @@
       },
       "arabicItems": {
         "title": "Your Arabic items",
-        "subtitle": "Write words, sentences and questions for the Arabic planet. They follow the same rules as the app's own: only the 28 letters, and a sentence's gap filled by one of the words. A word or a sentence needs the pet's voice before it can be planned.",
+        "subtitle": "Add letters, words, sentences and questions to the Arabic planet. A letter needs its name and its sound, and a word or a sentence needs the pet's voice. Then children get it after the others of its level: 3 letters, or 5 words or sentences a day. Drag them on Planets Content to change the order.",
         "loadFailed": "The Arabic items did not load. Try again in a moment.",
         "builtIn": "The app's own items ({count}), which cannot change",
         "none": "You have not written any items yet.",
         "add": {
+          "letter": "Add a letter",
           "word": "Add a word",
           "sentence": "Add a sentence",
           "letterQuestion": "Add a letter question"
         },
         "newTitle": {
+          "letter": "New letter",
           "word": "New word",
           "sentence": "New sentence",
           "letterQuestion": "New letter question"
         },
         "editTitle": "Edit the item",
         "kinds": {
+          "letter": "Letter",
           "word": "Word",
           "sentence": "Sentence",
           "letterQuestion": "Letter question"
         },
         "ready": "Ready for children",
-        "needsVoice": "Needs its voice",
         "word": "The word",
         "wordHint": "With its vowel marks, as the child reads it.",
         "meaningAr": "Meaning in Arabic",
@@ -6605,7 +6686,7 @@
         "delete": "Delete",
         "voice": "Voice",
         "failed": "It was not saved. Try again.",
-        "inUse": "A plan, a sentence or a child uses this item, so it cannot change this way. Write a new item instead.",
+        "inUse": "Another item or a child uses this item, so it cannot change this way. Add a new item instead.",
         "voiceIntro": "The pet says the text in a few takes. The checker marks the takes it hears the text in. Listen, then approve the best one.",
         "makeTakes": "Make takes",
         "moreTakes": "Make other takes",
@@ -6616,7 +6697,37 @@
         "notChecked": "Not checked",
         "play": "Play",
         "approve": "Approve",
-        "voiceFailed": "The voice is not available. Try again later."
+        "voiceFailed": "The voice is not available. Try again later.",
+        "needs": {
+          "recordings": "Needs its recordings",
+          "voice": "Needs its voice",
+          "other": "Waiting for its letter or word"
+        },
+        "letterHint": "One the app does not have yet, such as ة or ء.",
+        "letterNameAr": "Its name in Arabic",
+        "letterNameEn": "Its name in English",
+        "recordings": {
+          "intro": "Children hear both. Upload an mp3, m4a or wav file for each, 1 MB at most.",
+          "name": "The letter’s name",
+          "sound": "The letter’s sound",
+          "upload": "Upload",
+          "replace": "Replace",
+          "uploadLabel": "Upload: {recording}",
+          "replaceLabel": "Replace: {recording}",
+          "playLabel": "Play: {recording}",
+          "notAudio": "Choose an mp3, m4a or wav file.",
+          "tooLarge": "The file is larger than 1 MB.",
+          "failed": "It was not uploaded. Try again."
+        }
+      },
+      "familyTask": {
+        "details": "The family task",
+        "detailsSub": "Write it to the parents: something to do with their children.",
+        "whoSub": "Choose the ages and the level of the children whose parents get it.",
+        "levelHint": "Only parents of children at this level get it. All levels: every child of its age bands.",
+        "whenSub": "Parents see it under Family tasks on its day only. Children don't see it.",
+        "taskText": "what you suggest to parents",
+        "arabicTask": "what you suggest to parents in Arabic"
       }
     },
     "editor": {
@@ -6639,7 +6750,7 @@
       "details": "Content details",
       "titleLabel": "Title",
       "required": "required",
-      "video": "Video · optional",
+      "video": "Video · required",
       "dropLead": "Drop a video here or",
       "browse": "browse",
       "formats": "Video only: MP4, MOV, WebM, AVI or MKV · up to 200 MB",
@@ -6648,7 +6759,7 @@
       "removeVideo": "Remove {name}",
       "removeFailed": "The video could not be removed. Try again.",
       "challenge": "Challenge · optional",
-      "storyMission": "Story task",
+      "storyMission": "Story task · optional",
       "second": "Second task · optional",
       "secondSub": "It appears on the planet and day you choose.",
       "selected": {
@@ -6665,7 +6776,6 @@
       "addOutcome": "+ Add outcome",
       "tags": "Tags",
       "tagsSub": "Both are required before review",
-      "levelPlaceholder": "Choose a level",
       "planetLine": "Planet: Story"
     },
     "building": {
@@ -6742,7 +6852,8 @@
       },
       "story": "Story: {title}",
       "editTitle": "Edit task",
-      "editMeta": "{code} · published {date}"
+      "editMeta": "{code} · published {date}",
+      "editFamilyTitle": "Edit family task"
     }
   },
   "datePicker": {
@@ -7024,5 +7135,9 @@
       "denied": "You cannot approve a version you wrote.",
       "notInReview": "This version is not waiting for a review."
     }
+  },
+  "audioClip": {
+    "position": "Position in the recording",
+    "failed": "We can’t play this right now. Please try again."
   }
 }

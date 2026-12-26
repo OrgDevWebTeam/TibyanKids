@@ -116,7 +116,7 @@ const missionPairs = (mission: StoryMission): Pair[] => [
   { en: mission.title, ar: mission.arabicTitle, max: 200 },
   { en: mission.does, ar: mission.arabicDoes, max: 500 },
 ];
-const missionWith = <Mission extends StoryMission>(mission: Mission, take: () => Pair): Mission => {
+const missionWith = <Kind extends StoryMission>(mission: Kind, take: () => Pair): Kind => {
   const title = take();
   const does = take();
   return {
@@ -139,6 +139,7 @@ export const STORY_WORDS: FormWords<StoryForm> = {
     })),
     ...missionPairs(form.mission),
     ...missionPairs(form.second),
+    ...form.outcomes.map((outcome) => ({ en: outcome.text, ar: outcome.arabicText, max: 200 })),
   ],
   write: (form, pairs) => {
     const take = taker(pairs);
@@ -159,6 +160,10 @@ export const STORY_WORDS: FormWords<StoryForm> = {
       },
       mission: missionWith(form.mission, take),
       second: missionWith(form.second, take),
+      outcomes: form.outcomes.map((outcome) => {
+        const words = take();
+        return { ...outcome, text: words.en, arabicText: words.ar };
+      }),
     };
   },
 };

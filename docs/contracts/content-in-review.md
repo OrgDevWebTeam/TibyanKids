@@ -25,6 +25,7 @@ Content admins and platform admins. Only what the signed-in person made (`create
 | `tab`                 | `all`, `in_review`, `approved`, `rejected`       | `all`   |
 | `type`                | a content type                                   | —       |
 | `domain`              | a domain (Faith is `faith`, Manners `character`) | —       |
+| `family`              | `true`: only family tasks; `false`: none of them | —       |
 | `search`              | words of the title, or the code (`CW-0124`)      | —       |
 | `submittedWithinDays` | `1`, `7` or `30`                                 | —       |
 | `page`, `limit`       | as in `GET /content` (limit at most 100)         | 1, 20   |

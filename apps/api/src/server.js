@@ -10,7 +10,7 @@ import { startDailyPlans } from "./planner/dailyPlans.js";
 import { startSessionTimer } from "./quran/quranSessions.js";
 import { startSessionNotes } from "./notes/sessionNotes.js";
 import { startLessonReminders } from "./teaching/lessonReminders.js";
-import { startAssignAfterLessons } from "./teaching/assignAfterLessons.js";
+import { startAssigningStudents } from "./teaching/assignAtStart.js";
 import { startRecordingExpiry } from "./controllers/sessionRecordingController.js";
 import { startPlanLessons } from "./teaching/planLessons.js";
 import { startTaskReminders } from "./tasks/taskReminders.js";
@@ -46,7 +46,7 @@ mongoose.connect(config.databaseUrl).then(async () => {
   startSessionTimer();
   startSessionNotes();
   startLessonReminders();
-  startAssignAfterLessons();
+  startAssigningStudents();
   startRecordingExpiry();
   startTomorrowNotices();
   startTaskReminders();

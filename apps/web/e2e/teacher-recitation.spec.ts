@@ -1,8 +1,17 @@
 import { test, expect, type Page } from "@playwright/test";
+import { toneWav } from "./tone";
 
 // The teacher's recitation review (Figma "Teacher dashboard", 11 · Recitation review): what the AI
 // found in one recited ayah, and the teacher's decision with a note for the parent. Synthetic data:
 // the API answers are mocked, and calls the test does not answer get a 404.
+
+// A made-up sound in place of the microphone, for the teacher's voice note
+test.use({
+  permissions: ["microphone"],
+  launchOptions: {
+    args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
+  },
+});
 
 const LAYLA = { id: "c00000000000000000000001", name: "Layla", nickname: null };
 const AYAT = [1, 2, 3, 4].map((ayah) => ({
@@ -12,29 +21,6 @@ const AYAT = [1, 2, 3, 4].map((ayah) => ({
   surahNameEn: "Al-Ikhlas",
   text: ayah === 3 ? "لَمْ يَلِدْ وَلَمْ يُولَدْ" : "قُلْ",
 }));
-
-/** One second of a made-up tone as a WAV file: a sound for the player, never a voice. */
-function toneWav() {
-  const rate = 8000;
-  const data = Buffer.alloc(rate * 2);
-  for (let i = 0; i < rate; i += 1) {
-    data.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 220 * i) / rate) * 8000), i * 2);
-  }
-  const head = Buffer.alloc(44);
-  head.write("RIFF", 0);
-  head.writeUInt32LE(36 + data.length, 4);
-  head.write("WAVEfmt ", 8);
-  head.writeUInt32LE(16, 16);
-  head.writeUInt16LE(1, 20);
-  head.writeUInt16LE(1, 22);
-  head.writeUInt32LE(rate, 24);
-  head.writeUInt32LE(rate * 2, 28);
-  head.writeUInt16LE(2, 32);
-  head.writeUInt16LE(16, 34);
-  head.write("data", 36);
-  head.writeUInt32LE(data.length, 40);
-  return Buffer.concat([head, data]);
-}
 
 /**
  * The teacher's API: one recording waiting, and the decisions sent. With `recording`, the note's
@@ -50,6 +36,7 @@ async function mockTeacher(page: Page, { recording }: { recording?: string } = {
     status: "open",
     decision: null as string | null,
     comment: null as string | null,
+    voice: null as { available: boolean } | null,
     decisions: ["correct", "needs_practice", "poor_audio"],
     attemptId: "a00000000000000000000001",
     aiDecision: "uncertain",
@@ -111,15 +98,28 @@ async function mockTeacher(page: Page, { recording }: { recording?: string } = {
       return route.fulfill({ status: 201, json: { status: "success", report: { id: "r1" } } });
     }
     if (url.pathname === "/api/v1/teacher/notes/n1/decision" && request.method() === "POST") {
-      const body = request.postDataJSON() as { decision: string; comment?: string };
-      sent.push(body);
+      const form = request.headers()["content-type"]?.startsWith("multipart/")
+        ? (request.postDataBuffer()?.toString("latin1") ?? "")
+        : null;
+      const field = (name: string) =>
+        form?.match(new RegExp(`name="${name}"\\r\\n\\r\\n([^\\r]*)`))?.[1];
+      const body =
+        form === null
+          ? (request.postDataJSON() as { decision: string; comment?: string })
+          : { decision: field("decision") ?? "", comment: field("comment") };
+      const voice = form?.includes('name="audio"') ?? false;
+      sent.push(voice ? { ...body, voice } : body);
       Object.assign(note, {
         status: "closed",
         decision: body.decision,
         comment: body.comment ?? null,
+        voice: voice ? { available: true } : null,
         decidedAt: new Date().toISOString(),
       });
       return ok({});
+    }
+    if (note.voice && url.pathname === "/api/v1/teacher/notes/n1/voice") {
+      return route.fulfill({ status: 200, contentType: "audio/wav", body: toneWav() });
     }
     return route.fulfill({ status: 404, json: { message: "Not found" } });
   });
@@ -250,5 +250,44 @@ test.describe("Teacher's recitation review", () => {
     await dialog.getByRole("button", { name: "Request re-recording" }).click();
     await expect(page.getByText("Reviewed", { exact: true }).first()).toBeVisible();
     expect(sent).toEqual([{ decision: "poor_audio", comment: "The recording can’t be played" }]);
+  });
+});
+
+test.describe("The teacher's voice for the parent", () => {
+  test("records a voice note, hears it and sends it with no text", async ({ page }) => {
+    const sent = await mockTeacher(page, { recording: "audio/wav" });
+    await openRecording(page);
+
+    await page.getByRole("button", { name: "Record a voice note" }).click();
+    await expect(page.getByText("Recording…")).toBeVisible();
+    // Nothing is sent while the microphone is on
+    await expect(page.getByRole("button", { name: "Reviewed", exact: true })).toBeDisabled();
+    await expect(page.getByText("0:01 / 2:00")).toBeVisible();
+    await page.getByRole("button", { name: "Stop" }).click();
+
+    await page.getByRole("button", { name: "Play your voice note" }).click();
+    await expect(
+      page.getByRole("slider", { name: "Position in the recording" }).last(),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Reviewed", exact: true }).click();
+
+    await expect(page.getByRole("status").getByText("Review sent")).toBeVisible();
+    expect(sent).toEqual([{ decision: "correct", comment: undefined, voice: true }]);
+    await expect(page.getByRole("heading", { name: "Your note (sent)" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Play your voice note" })).toBeVisible();
+  });
+
+  test("a deleted voice note is not sent", async ({ page }) => {
+    const sent = await mockTeacher(page, { recording: "audio/wav" });
+    await openRecording(page);
+    await page.getByRole("button", { name: "Record a voice note" }).click();
+    await expect(page.getByText("0:01 / 2:00")).toBeVisible();
+    await page.getByRole("button", { name: "Stop" }).click();
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await page.getByRole("textbox", { name: /Your note for/ }).fill("Well done.");
+    await page.getByRole("button", { name: "Reviewed", exact: true }).click();
+    await expect(page.getByRole("status").getByText("Review sent")).toBeVisible();
+    expect(sent).toEqual([{ decision: "correct", comment: "Well done." }]);
+    await expect(page.getByRole("button", { name: "Play your voice note" })).toHaveCount(0);
   });
 });

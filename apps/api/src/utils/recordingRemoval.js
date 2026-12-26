@@ -1,4 +1,5 @@
-// Deletes recordings (the file and its record) and the voices of messages (the file only, SEC-006)
+// Deletes recordings (the file and its record) and the voices of messages and of teachers' reviews (the
+// file only, SEC-006)
 import AudioRecording from "../Models/AudioRecording.js";
 import Child from "../Models/Child.js";
 import TeacherNote from "../Models/TeacherNote.js";
@@ -33,20 +34,25 @@ async function removeWhere(filter) {
   }
 }
 
-// The messages whose voice file is still there
+// What can have a voice, and those whose voice file is still there
+const VOICE_MODELS = [TeacherMessage, TeacherNote];
 const WITH_VOICE = { "voice.storageKey": { $exists: true } };
 
-// Deletes the voice of every message that matches. The message itself stays.
-async function removeVoicesWhere(filter) {
-  const messages = await TeacherMessage.find({ ...WITH_VOICE, ...filter })
+// Deletes the voice of every message and review that matches. The message or the review itself stays.
+async function removeVoicesWhere(filter, models = VOICE_MODELS) {
+  for (const Model of models) await removeVoicesOf(Model, filter);
+}
+
+async function removeVoicesOf(Model, filter) {
+  const records = await Model.find({ ...WITH_VOICE, ...filter })
     .select("+voice.storageKey")
     .lean();
 
-  for (const { _id, voice } of messages) {
-    await safely(`remove the voice of message ${_id}`, async () => {
+  for (const { _id, voice } of records) {
+    await safely(`remove the voice of ${Model.modelName} ${_id}`, async () => {
       // The file first, for the same reason
       await audioStorage.remove(voice.storageKey);
-      await TeacherMessage.updateOne(
+      await Model.updateOne(
         { _id },
         { $unset: { "voice.storageKey": "" }, $set: { "voice.removedAt": new Date() } },
       );
@@ -54,19 +60,17 @@ async function removeVoicesWhere(filter) {
   }
 }
 
-/** The voice of one message. It never throws. */
-export async function discardVoice(messageId) {
-  await safely(`remove the voice of message ${messageId}`, () =>
-    removeVoicesWhere({ _id: messageId }),
+/** The voice of one message or review. It never throws. */
+export async function discardVoice(Model, id) {
+  await safely(`remove the voice of ${Model.modelName} ${id}`, () =>
+    removeVoicesWhere({ _id: id }, [Model]),
   );
 }
 
 // For after consent was withdrawn or the child was archived. It never throws.
 export async function discardChildRecordings(childId) {
   await safely(`remove the recordings of child ${childId}`, () => removeWhere({ childId }));
-  await safely(`remove the voice messages of child ${childId}`, () =>
-    removeVoicesWhere({ childId }),
-  );
+  await safely(`remove the voices for child ${childId}`, () => removeVoicesWhere({ childId }));
 }
 
 // The attempts, out of these, that a teacher reviews: only their recordings may stay
@@ -117,6 +121,7 @@ async function removeOfInactiveChildren() {
   const childIds = [
     ...(await AudioRecording.distinct("childId")),
     ...(await TeacherMessage.distinct("childId", WITH_VOICE)),
+    ...(await TeacherNote.distinct("childId", WITH_VOICE)),
   ];
   const active = await Child.distinct("_id", { _id: { $in: childIds }, status: "active" });
   const activeIds = new Set(active.map(String));
@@ -137,7 +142,8 @@ async function removeLostFiles() {
     await safely("remove a lost recording file", async () => {
       const needed =
         (await AudioRecording.exists({ storageKey: key })) ||
-        (await TeacherMessage.exists({ "voice.storageKey": key }));
+        (await TeacherMessage.exists({ "voice.storageKey": key })) ||
+        (await TeacherNote.exists({ "voice.storageKey": key }));
       if (!needed) await audioStorage.remove(key);
     });
   }

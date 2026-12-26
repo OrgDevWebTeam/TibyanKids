@@ -6,12 +6,12 @@ import { weekdayOf } from "../planner/planDay.js";
 import { isSkipped, lessonTimes } from "./lessonRoom.js";
 
 /**
- * The lessons of `booking` on the days `from` to `to` (YYYY-MM-DD, both included) that ended
- * before `now`, oldest first. Each one: { date, startsAt, opensAt, endsAt }.
+ * The lessons of `booking` on the days `from` to `to` (YYYY-MM-DD, both included) that started by
+ * `now`, the one that is on included, oldest first. Each one: { date, startsAt, opensAt, endsAt }.
  * A lesson counts only if the booking existed when it started and was not cancelled by then, and
  * neither was that date alone.
  */
-export function pastLessons(booking, { from, to, now = new Date() }) {
+export function startedLessons(booking, { from, to, now = new Date() }) {
   const lessons = [];
 
   for (let day = from; day <= to; day = addDays(day, 1)) {
@@ -21,12 +21,15 @@ export function pastLessons(booking, { from, to, now = new Date() }) {
     const { opensAt, startsAt, closesAt: endsAt } = lessonTimes(booking, day);
 
     const booked = booking.createdAt <= startsAt;
-    const over = endsAt <= now;
     const notCancelled = !booking.cancelledAt || startsAt < booking.cancelledAt;
-    if (!booked || !over || !notCancelled) continue;
+    if (!booked || startsAt > now || !notCancelled) continue;
 
     lessons.push({ date: day, startsAt, opensAt, endsAt });
   }
 
   return lessons;
 }
+
+/** Only those that are over. */
+export const pastLessons = (booking, { from, to, now = new Date() }) =>
+  startedLessons(booking, { from, to, now }).filter(({ endsAt }) => endsAt <= now);

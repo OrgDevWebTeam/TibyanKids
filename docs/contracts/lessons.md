@@ -3,7 +3,7 @@
 - Owners: Mousa (the API), Osama (the screens, FE-08), Ola (the design).
 - Status: proposed on 2026-12-12, for Qussai to agree. v1.1 (2026-12-13) adds the family's time
   zone, the lesson's topic,
-  cancelling one lesson and the 24-hour rule. v1.2 (2026-12-16) adds `biggestGap` to the
+  cancelling one lesson and the cancelling rule. v1.2 (2026-12-16) adds `biggestGap` to the
   teacher's bookings (Reserved sessions · Session details).
 - Code: `lessonRoomController.js`, `lessonCancelController.js`, `lessonTopicController.js`, `groupSessionController.js` in `apps/api/src/controllers`, and
   `lessonRoom.js`, `lessonReminders.js`, `teacherNotices.js` in `apps/api/src/teaching`.
@@ -88,8 +88,8 @@ No body. Each answers `{ booking }`, and every booking now also has:
 - **Show `nextLesson` instead of working out the day in the app,** or a cancelled lesson still shows.
 - `notInPlan` has the coming dates the family's plan has no session for ([limits](admin-plans.md#limits)): there is no lesson then.
 - `topics` and `cancelledDates` have today and the coming dates only. `nextLesson` is `null` for an ended lesson.
-- **The 24-hour rule:** a parent can cancel until 24 hours before the lesson starts. Ending the weekly
-  lesson follows the next lesson that is still on. The teacher has no limit before the start.
+- **The 15-minute rule:** the parent and the teacher can cancel anytime until 15 minutes before the lesson starts. Ending the weekly
+  lesson follows the next lesson that is still on. It is the same for both (Mohammad, 2026-12-25).
 - Both sides get a `lesson_cancelled` notification with the day, and `bookingId`: the parent also
   keeps the one they cancelled themselves.
 - `POST /children/:id/bookings` takes an optional `subject`, one the teacher gives (409 otherwise). It
@@ -98,11 +98,11 @@ No body. Each answers `{ booking }`, and every booking now also has:
   `teacher: { id, name }`.
 - A cancelled lesson sends no reminder, gives no link and is not in the teacher's past lessons.
 
-| Status | When                                                                                      |
-| ------ | ----------------------------------------------------------------------------------------- |
-| 400    | not a date, no lesson on that day, or more than 56 days ahead                             |
-| 404    | not this family's or this teacher's lesson                                                |
-| 409    | `error: "too_late"` with `cancelBefore` (parents only), already cancelled, or has started |
+| Status | When                                                                        |
+| ------ | --------------------------------------------------------------------------- |
+| 400    | not a date, no lesson on that day, or more than 56 days ahead               |
+| 404    | not this family's or this teacher's lesson                                  |
+| 409    | `error: "too_late"` with `cancelBefore` , already cancelled, or has started |
 
 ## Times and time zones
 
@@ -260,8 +260,8 @@ out, 90 at most.
 - `title` is the lesson's topic, or `null`. `subject` is `null` for a weekly lesson booked before
   subjects were kept.
 - A cancelled lesson is not in the list. The lessons of a teacher who no longer has the child are.
-- `note` is the teacher's note, or `null`.
-- `hasRecording` says whether the teacher uploaded the session's video. For a group session the
+- `note` is the note the teacher submitted, or `null`.
+- `hasRecording` says whether the teacher submitted the session's video. For a group session the
   parent watches it through `POST /children/:id/group-sessions/:sessionId/recording-link`.
 
 ### The teacher's note and the parent's reply
@@ -273,16 +273,36 @@ out, 90 at most.
 | `POST /children/:id/session-notes/:noteId/reply`                | parent  | `{ text }`    |
 | `PATCH /children/:id/session-notes/read`                        | parent  | `{ noteIds }` |
 
-Only for a session that is over (409). The teacher can change the note until the parent replies, and
-the parent replies once.
+Only for a session that is over (409). The parent replies once.
+
+### Drafts, and submitting to the parent (Mohammad, 2026-12-25)
+
+The note and the video of a session are the teacher's **drafts** until they submit them together.
+
+| Route                                                    | Who     | Body |
+| -------------------------------------------------------- | ------- | ---- |
+| `POST /teacher/bookings/:bookingId/lessons/:date/submit` | teacher | none |
+| `POST /teacher/group-sessions/:sessionId/submit`         | teacher | none |
+| `DELETE /teacher/bookings/:bookingId/lessons/:date/note` | teacher | none |
+
+- **Until then** the teacher saves the note again, deletes it, and replaces or removes the video. The
+  parent sees neither, is told nothing, and gets 404 for a link to the video or a reply. Platform admins
+  can already watch the video (`admin-sessions.md`).
+- **After it** changing or removing either is 409 `already_submitted`. What was not there yet, such as the
+  video after the note, can still be added and submitted in turn.
+- For the teacher, `note` and `recording` have `submitted`. `note.createdAt` is when it was submitted.
+- Submit answers `{ note, recording }` (a group: `{ recording }`). It can be repeated and then changes
+  nothing. 409 `nothing_to_submit` when there is neither a note nor a video.
+- What was sent before this change counts as submitted.
+- The video is still deleted `SESSION_VIDEO_RETENTION_DAYS` after its upload, submitted or not.
 
 For the parent, `note` also has `readAt`: the note is new while it is `null` and there is no `reply`.
 `PATCH /children/:id/session-notes/read` marks up to 100 of the child's notes as read and answers
 `{ read }`, how many were new. The first time is kept; a note of another child is left alone. The
 teacher does not see `readAt`.
 
-The first save of a note sends the parent a `session_note` notification, unless they turned
-`teacherNotes` off; a change to the note sends nothing new. It has `childId`, `noteId`, `subject`
+Submitting a note sends the parent a `session_note` notification, unless they turned
+`teacherNotes` off. It has `childId`, `noteId`, `subject`
 (when the session has one) and a `details` line with the session's topic, never the note's text.
 Marking the note as read marks its notification too.
 
@@ -335,8 +355,8 @@ have one. `GET /families/me/group-sessions` lists the sessions to come for every
 `enrolled`. `GET /families/me/teachers` and `GET /families/me/teachers/:teacherId/profile` answer as
 the routes under `/children/:id` do, with the teachers' own free times.
 
-A parent can give the seat back until 24 hours before it starts (409 `too_late` with `cancelBefore`),
-and the teacher is told.
+A parent can give the seat back, and the teacher can cancel the session, until 15 minutes before it starts (409 `too_late` with `cancelBefore`),
+and the other side is told.
 
 409 means: the time is taken, the session is full or has started, or the child already has a seat.
 When the teacher creates a session or saves its link, `error` says which: `time_taken`, or
@@ -350,9 +370,9 @@ Availability page shows them locked, in the week the session is in. The weekly h
 The teacher must upload the video of a group session once it is over (409 before).
 `GET /teacher/group-sessions/past` lists the last 28 days, newest first, with `children` (who had a
 seat), `recording` (`bytes`, `contentType`, `uploadedAt`, `expiresAt`, or `null`) and
-`needsRecording`: `true` until it is uploaded, when at least one child had a seat. The web app
+`needsRecording`: `true` until it is submitted, when at least one child had a seat. The web app
 sends the teacher to the session's upload page from any of their pages, as soon as the session ends,
-and they cannot leave it before the video is uploaded. Two exceptions: from 15 minutes before another
+and they cannot leave it before the video is submitted. Two exceptions: from 15 minutes before another
 lesson until it ends, and when the server answers that it takes no video.
 
 `meetingUrl` is required when the session is created, and `meeting-link` changes it but cannot
@@ -378,13 +398,13 @@ These were made so the work could go on. Mohammad can change any of them.
 4. **One link for one lesson.** Two families must never meet in the same room by mistake.
 5. **A weekly lesson can still be booked over a group session.** The other way round is refused (409).
    A session happens once, so it does not block a weekly time for good.
-6. **A teacher can cancel at any time before the lesson,** for example when ill. The 24 hours are for
-   parents.
+6. **Nobody can cancel in the last 15 minutes before a lesson,** the parent or the teacher (Mohammad,
+   2026-12-25; before, a parent had until 24 hours and a teacher until the start).
 7. **A cancelled lesson cannot be put back,** and its time is not offered to another family.
 8. **The parent can ask for a topic when booking, and the teacher can set another for a date.** The
    family cannot change the teacher's topic, and is not
    notified about it.
-9. **A child can leave a group session until 24 hours before it starts.**
+9. **A child can leave a group session until 15 minutes before it starts.**
 10. **The teacher does not see the family's time zone.**
 11. **Anyone who has a Meet link can try to join.** Google does not know our accounts, so the teacher
     must keep "Host must join first" and admitting people by hand turned on.

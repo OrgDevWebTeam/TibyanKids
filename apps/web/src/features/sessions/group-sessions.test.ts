@@ -66,9 +66,9 @@ describe("a group session over time", () => {
     expect(groupSessionsNow([free, booked], at("2026-12-17T14:45:00.000Z"))).toEqual([]);
   });
 
-  it("closes cancelling 24 hours before and opens Join 15 minutes before", () => {
-    expect(canLeave(family(), at("2026-12-16T14:00:00.000Z"))).toBe(true);
-    expect(canLeave(family(), at("2026-12-16T14:00:01.000Z"))).toBe(false);
+  it("closes cancelling and opens Join 15 minutes before", () => {
+    expect(canLeave(family(), at("2026-12-17T13:45:00.000Z"))).toBe(true);
+    expect(canLeave(family(), at("2026-12-17T13:45:01.000Z"))).toBe(false);
     expect(joinOpens(family(), at("2026-12-17T13:44:00.000Z"))).toBe(false);
     expect(joinOpens(family(), at("2026-12-17T13:45:00.000Z"))).toBe(true);
   });

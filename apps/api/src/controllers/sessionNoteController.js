@@ -1,60 +1,46 @@
 // The teacher's note after a session and the parent's one reply (FE-08, docs/contracts/lessons.md).
 import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
-import Booking from "../Models/Booking.js";
 import GroupEnrollment from "../Models/GroupEnrollment.js";
 import GroupSession from "../Models/GroupSession.js";
 import Notification from "../Models/Notification.js";
 import SessionNote from "../Models/SessionNote.js";
 import { findAssignedChild, findBookedChild } from "../teaching/assignedChild.js";
 import { seatedIn } from "../teaching/groupSeats.js";
-import { topicOf } from "../teaching/lessonRoom.js";
-import { tellSessionNote } from "../teaching/noteNotices.js";
-import { pastLessons } from "../teaching/pastLessons.js";
+import { DRAFT, SUBMITTED, alreadySubmitted } from "../teaching/sessionDrafts.js";
 import { showParentNote, showTeacherNote } from "../teaching/sessionNotes.js";
-import { lessonDateSchema } from "../validations/teacherValidation.js";
 import { myActiveChild } from "./bookingController.js";
+import { myPastLesson } from "./sessionRecordingController.js";
 
 const idOf = (value, what) => {
   if (!mongoose.isValidObjectId(value)) throw new AppError(404, `${what} not found`);
   return { $eq: String(value) };
 };
 
-/** Writes the note, or changes it while the parent has not replied. */
+/** Writes the note as a draft, or changes it until it is submitted. */
 async function saveNote(session, text) {
   const write = () =>
     SessionNote.findOneAndUpdate(
-      { childId: session.childId, sessionId: session.sessionId, date: session.date, reply: null },
+      { childId: session.childId, sessionId: session.sessionId, date: session.date, ...DRAFT },
       { $set: { text } },
       { returnDocument: "after", runValidators: true },
     );
   const changed = await write();
   if (changed) return changed;
   try {
-    return await SessionNote.create({ ...session, text });
+    return await SessionNote.create({ ...session, text, draft: true });
   } catch (error) {
     if (error.code !== 11000) throw error;
-    // Saved twice at the same moment, or the parent already replied to it
+    // Saved twice at the same moment, or already submitted
     const again = await write();
-    if (!again) throw new AppError(409, "The parent already replied to this note");
+    if (!again) throw alreadySubmitted("note");
     return again;
   }
 }
 
 /** PUT /teacher/bookings/:bookingId/lessons/:date/note */
 export async function saveLessonNote(req, res) {
-  const date = lessonDateSchema.safeParse(req.params.date);
-  if (!date.success) throw new AppError(404, "Lesson not found");
-  // Also a weekly lesson that has ended since: this lesson was still given
-  const booking = await Booking.findOne({
-    _id: idOf(req.params.bookingId, "Lesson"),
-    teacherId: req.user._id,
-  }).lean();
-  const found = booking && (await findBookedChild(req, booking));
-  if (!found) throw new AppError(404, "Lesson not found");
-  if (pastLessons(booking, { from: date.data, to: date.data }).length === 0) {
-    throw new AppError(409, "A note is for a lesson that is over");
-  }
+  const { booking, date } = await myPastLesson(req);
   const note = await saveNote(
     {
       familyId: booking.familyId,
@@ -62,17 +48,23 @@ export async function saveLessonNote(req, res) {
       teacherId: req.user._id,
       kind: "weekly",
       sessionId: booking._id,
-      date: date.data,
+      date,
     },
     req.body.text,
   );
-  await tellSessionNote(note, {
-    child: found.child,
-    teacher: req.user,
-    topic: topicOf(booking, date.data),
-    subject: booking.subject,
-  });
   res.status(200).json({ status: "success", note: showTeacherNote(note) });
+}
+
+/** DELETE /teacher/bookings/:bookingId/lessons/:date/note: only a note not submitted yet. */
+export async function deleteLessonNote(req, res) {
+  const { booking, date } = await myPastLesson(req);
+  const of = { childId: booking.childId, sessionId: booking._id, date };
+  const { deletedCount } = await SessionNote.deleteOne({ ...of, ...DRAFT });
+  if (deletedCount === 0) {
+    if (await SessionNote.exists(of)) throw alreadySubmitted("note");
+    throw new AppError(404, "Note not found");
+  }
+  res.status(204).end();
 }
 
 /** The child who was in this group session of the teacher, if the teacher may still see them. */
@@ -112,12 +104,6 @@ export async function saveGroupNote(req, res) {
     },
     req.body.text,
   );
-  await tellSessionNote(note, {
-    child: found.child,
-    teacher: req.user,
-    topic: session.title,
-    subject: session.subject,
-  });
   res.status(200).json({ status: "success", note: showTeacherNote(note) });
 }
 
@@ -147,7 +133,7 @@ export async function readNoteReply(req, res) {
 export async function readSessionNotes(req, res) {
   const child = await myActiveChild(req);
   const { modifiedCount } = await SessionNote.updateMany(
-    { _id: { $in: req.body.noteIds }, childId: child._id, readAt: null },
+    { _id: { $in: req.body.noteIds }, childId: child._id, readAt: null, ...SUBMITTED },
     { $set: { readAt: new Date() } },
   );
   // Their notices in the inbox say nothing new any more
@@ -161,7 +147,7 @@ export async function readSessionNotes(req, res) {
 /** POST /children/:id/session-notes/:noteId/reply: the parent answers once. */
 export async function replyToSessionNote(req, res) {
   const child = await myActiveChild(req);
-  const mine = { _id: idOf(req.params.noteId, "Note"), childId: child._id };
+  const mine = { _id: idOf(req.params.noteId, "Note"), childId: child._id, ...SUBMITTED };
   const note = await SessionNote.findOneAndUpdate(
     { ...mine, reply: null },
     { $set: { reply: { text: req.body.text, createdAt: new Date() } } },

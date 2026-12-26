@@ -16,10 +16,10 @@ import { arabicStage } from "../learner/arabicStage.js";
 import { arabicItemsToday } from "../controllers/arabicController.js";
 import { finishedRoots, rootOf } from "../content/finishedContent.js";
 import { LEVEL_DOMAINS, levelOf } from "../learner/childLevel.js";
-import { dayOf, startOfDay } from "../summaries/days.js";
+import { dayOf, dayRange, startOfDay } from "../summaries/days.js";
 import { familyZone } from "../utils/familyZone.js";
 import { inTransaction } from "../utils/inTransaction.js";
-import { forAge } from "./contentLinking.js";
+import { forAge, levelsOf } from "./contentLinking.js";
 import { STARTER, scheduledFilter } from "./missionSchedule.js";
 import { feedPet } from "./taskMeals.js";
 
@@ -38,7 +38,7 @@ const publishedItem = (link, filter = {}) =>
     hidden: { $ne: true },
     $and: [{ $or: [{ rootId: link.contentRoot }, { _id: link.contentRoot }] }, filter],
   })
-    .select("rootId type domain level title arabic.title material video.status")
+    .select("rootId type domain level levels title arabic.title material video.status")
     .lean();
 
 /** The linked lesson or story as this child can open it, or null when it is not for them. */
@@ -46,7 +46,8 @@ async function linkedItem(link, child) {
   const item = await publishedItem(link, forAge(child.ageBand));
   if (!item) return null;
   const levelled = item.type === "story" || LEVEL_DOMAINS.includes(item.domain);
-  return levelled && item.level && item.level !== levelOf(child) ? null : item;
+  const levels = levelsOf(item);
+  return levelled && levels.length > 0 && !levels.includes(levelOf(child)) ? null : item;
 }
 
 /**
@@ -82,7 +83,7 @@ export async function tasksToGive(child, { zone, now = new Date() }) {
       scheduledFilter(day, child.createdAt),
     ],
   })
-    .select("rootId starter link title arabic.title")
+    .select("rootId starter link domain title arabic.title")
     .lean();
   if (found.length === 0) return [];
 
@@ -110,6 +111,8 @@ export async function tasksToGive(child, { zone, now = new Date() }) {
 /** Gives the child today's planned tasks and, to a new child, the starter tasks. */
 export async function giveScheduledTasks(child, { zone, now = new Date() }) {
   for (const { task, scheduleKey, link } of await tasksToGive(child, { zone, now })) {
+    // On no planet: a suggestion for the parent, for this day only
+    const forParent = !task.domain && !link;
     try {
       await TaskAssignment.create({
         familyId: child.familyId,
@@ -118,6 +121,7 @@ export async function giveScheduledTasks(child, { zone, now = new Date() }) {
         taskRoot: rootOf(task),
         scheduleKey,
         ...(link ? { link } : {}),
+        ...(forParent ? { forParent, expiresAt: dayRange(dayOf(now, zone), zone).to } : {}),
         reasonRule: task.starter ? STARTER_REASON : SCHEDULED_REASON,
         assignedAt: now,
       });

@@ -5,6 +5,7 @@ import { invalidInput } from "../middlewares/validate.js";
 import { rewardJustNow } from "../rewards/rewardService.js";
 import {
   addTaskNote,
+  finishSuggestion,
   listTasks,
   observeTask,
   reflectOnTask,
@@ -153,6 +154,20 @@ export async function listChildTasks(req, res) {
 export async function observeChildTask(req, res) {
   const child = await childOfUrl(req);
   await sendObservation(res, child, await observeTask(await observationInput(req, child)));
+}
+
+/** POST /children/:id/tasks/:assignmentId/done: the parent did what was suggested to them. */
+export async function finishChildSuggestion(req, res) {
+  const child = await childOfUrl(req);
+  const { assignment, duplicate } = await finishSuggestion({
+    child,
+    assignmentId: req.params.assignmentId,
+  });
+  res.json({
+    status: "success",
+    duplicate,
+    task: { id: assignment._id, status: "completed", completedAt: assignment.completedAt },
+  });
 }
 
 export async function reflectChildTask(req, res) {

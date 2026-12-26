@@ -3,9 +3,8 @@
 // stored in Models/QuranLesson.js and read in src/quran/childLesson.js.
 //
 // A lesson never crosses into another surah, so one session recites it. The child can finish an
-// unfinished lesson later, but a finished one is not done again until the next day, unless the
-// teacher asks for it again (a repeat). After the plan's last ayah there is no next lesson: the
-// teacher confirms the level-up, or asks for a lesson again.
+// unfinished lesson later, but a finished one is never done again. After the plan's last
+// ayah there is no next lesson: the teacher confirms the level-up.
 
 /** Ayat in a lesson when the level has no plan (the user's choice, 2026-12-20). */
 export const DEFAULT_AYAT_PER_LESSON = 5;

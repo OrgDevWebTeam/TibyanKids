@@ -15,11 +15,12 @@ place, or a Faith or Manners lesson to another level or to the other planet.
 
 - `planets` has `quran`, `faith`, `character` (the Manners planet) and `story`, each a list in order.
   A surah is `{ id, title, ayat }`; the others are published content:
-  `{ id, contentId, code, title, ageBand, level }`. `id` is the first version's, so a new version keeps
+  `{ id, contentId, code, title, ageBand, ageBands, level, levels }`. A story for several levels is in the
+  list of each. `id` is the first version's, so a new version keeps
   its place; `contentId` is the published version.
 - `items` is every `id` of the planet, each once. 409 when the planet's content has changed since: load
-  it again. An unknown planet is 404. The Arabic planet's order is its plans
-  ([arabic-plan.md](arabic-plan.md)).
+  it again. An unknown planet is 404. The Arabic planet's order is saved apart
+  ([arabic-order.md](arabic-order.md)).
 - An order is saved at once, with no review, and writes the audit event `planet_order.saved`.
 
 ## Tasks, and what waits for review (v1.1)
@@ -34,17 +35,17 @@ things, both read from `GET /content` (all pages):
 
 Neither has an order to change. What waits is listed on its level. Tasks have a section of their own after
 the levels, since a task belongs to days; each shows its age bands and its level. A task on
-no planet (`domain: null`) is a **family task**: it has a card of its own after the planets, and a heading
-of its own in the child's Today's tasks. Tasks are made in Add content.
+no planet (`domain: null`) is a **family task**: something suggested to the parents, with a card of its own after
+the planets. Children do not see it. Tasks are made in Add content.
 
 ## Dragging tasks
 
 - **Order:** `GET /content/planets` also gives `tasks`, every published task as `{ id, contentId, linked }`
   in one order for them all. `PUT /content/planets/tasks/order` takes the tasks of one planet, or the family
   tasks, in their new order; the others keep their places. Children get a day's tasks in this order.
-- **Another planet, or Family tasks:** the page makes a new version with the new `domain` (`null` for a family
-  task) and sends it to review at once; children keep the published one until it is approved. A task that
+- **Another planet:** the page makes a new version with the new `domain` and sends it to review at once; children keep the published one until it is approved. A task that
   cannot go as it is, such as an older one with no day, opens in Edit task with its new place chosen.
+- A family task stays a family task, and no task becomes one: they are two kinds of content.
 - A story's task, and a task a lesson or story completes, stay on that content's planet.
 
 ## Levels, and lessons that stay (v1.2)
@@ -63,7 +64,7 @@ it shows, and it stays until the content admin removes it.
 - **Played again:** a child who has finished every lesson of their level gets them again, the one played
   longest ago first; a new lesson comes before them. A repeat gives no XP and saves no answers.
   `Progress.replayedAt` holds when it was last finished.
-- **Quran and Arabic:** each level shows its plan. A Quran level without one shows the surahs, in the order
+- **Quran and Arabic:** each Quran level shows its plan, and each Arabic level all its items. A Quran level without one shows the surahs, in the order
   those levels share.
 
 ## What follows the order

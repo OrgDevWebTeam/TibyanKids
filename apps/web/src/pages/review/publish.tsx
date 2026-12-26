@@ -4,7 +4,7 @@ import { Dialog, AlertBanner } from "@tibyan/ui";
 import { apiRequest } from "@/lib/api/client";
 import { useI18n } from "@/i18n/locale-data";
 import { formatDate } from "@/i18n/format";
-import { ageLabel } from "@/features/content-admin/content-list";
+import { ageLabel, levelsOf } from "@/features/content-admin/content-list";
 import { SearchIcon } from "@/features/dashboard/dashboard-icons";
 import { useReview } from "./review-layout";
 import { Records, separator } from "./moderation-list";
@@ -36,6 +36,7 @@ type Item = {
   domain?: Domain;
   type: Kind;
   level: string;
+  levels?: string[];
   ageBand: string;
   ageBands: string[];
   author: string | null;
@@ -213,7 +214,11 @@ export function Queue() {
               <td className="whitespace-nowrap">
                 <bdi>{item.ageBands.map((band) => ageLabel(band, locale)).join(", ")}</bdi>
               </td>
-              <td>{item.level ? (t[item.level as keyof typeof t] ?? item.level) : t.allLevels}</td>
+              <td>
+                {levelsOf(item)
+                  .map((level) => t[level])
+                  .join(", ") || t.allLevels}
+              </td>
               <td>
                 <span
                   className={

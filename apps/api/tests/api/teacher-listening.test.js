@@ -3,7 +3,7 @@
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -26,6 +26,8 @@ const { default: QuranSession } = await import("../../src/Models/QuranSession.js
 const { default: TeacherAvailability } = await import("../../src/Models/TeacherAvailability.js");
 const { default: TeacherProfile } = await import("../../src/Models/TeacherProfile.js");
 const { tellRecitationsToReview } = await import("../../src/teaching/teacherNotices.js");
+
+const { cleanUpRecordings } = await import("../../src/utils/recordingRemoval.js");
 
 const voice = Buffer.from("the voice of a child, for the teacher");
 
@@ -67,6 +69,7 @@ describe("teacher listening (FR-QUR-006)", () => {
 
   beforeEach(async () => {
     await TeacherNote.deleteMany({});
+    await TeacherAvailability.deleteMany({});
     await TeacherAssignment.deleteMany({});
     await AuditEvent.collection.deleteMany({});
     teacher = await makeStaff("teacher");
@@ -159,6 +162,118 @@ describe("teacher listening (FR-QUR-006)", () => {
       token: who.token,
       body: { decision: "correct", comment: "Well done" },
     });
+  // The start of a WebM file, then something to look for on the disk
+  const words = Buffer.concat([
+    Buffer.from([0x1a, 0x45, 0xdf, 0xa3]),
+    Buffer.from("what the teacher said"),
+  ]);
+  async function decideWithVoice(who, fields = {}, sound = words) {
+    const form = new FormData();
+    for (const [name, value] of Object.entries({ decision: "correct", ...fields })) {
+      form.set(name, value);
+    }
+    form.set("audio", new Blob([sound], { type: "audio/webm" }), "voice.webm");
+    const res = await fetch(apiUrl(`/teacher/notes/${noteId}/decision`), {
+      method: "POST",
+      headers: { authorization: `Bearer ${who.token}` },
+      body: form,
+    });
+    return { status: res.status, json: await res.json() };
+  }
+  const hear = (path, who) =>
+    fetch(apiUrl(path), { headers: { authorization: `Bearer ${who.token}` } });
+  const reviewVoice = (who = parent, c = child) =>
+    hear(`/children/${c.id}/recitation-attempts/${attempt._id}/review-voice`, who);
+  const progress = async () =>
+    (await api(`/children/${child.id}/quran-progress`, { token: parent.token })).json.progress;
+  const files = async () => (await readdir(folder, { recursive: true })).length;
+
+  it("the parent hears the waiting recording, then what the teacher said about it", async () => {
+    let now = await progress();
+    assert.deepEqual([now.waiting[0].hasRecording, now.reviews], [true, []]);
+
+    const sent = await decideWithVoice(teacher);
+    assert.equal(sent.status, 200, JSON.stringify(sent.json));
+    assert.deepEqual([sent.json.note.comment, sent.json.note.voice.available], [null, true]);
+    assert.doesNotMatch(JSON.stringify(sent.json), /storageKey|sha256/);
+
+    now = await progress();
+    const [review] = now.reviews;
+    assert.deepEqual(
+      [now.waiting, review.attemptId, review.hasRecording, review.comment, review.voice.available],
+      [[], attempt._id, true, null, true],
+    );
+    const heard = await reviewVoice();
+    assert.deepEqual([heard.status, heard.headers.get("content-type")], [200, "audio/webm"]);
+    assert.deepEqual(Buffer.from(await heard.arrayBuffer()), words);
+    const again = await hear(`/teacher/notes/${noteId}/voice`, teacher);
+    assert.deepEqual(Buffer.from(await again.arrayBuffer()), words);
+  });
+
+  it("a review has only what was sent: text, a voice, both or neither", async () => {
+    await decideWithVoice(teacher, { decision: "needs_practice", comment: " Slowly " });
+    let [review] = (await progress()).reviews;
+    assert.deepEqual([review.comment, review.voice.available], ["Slowly", true]);
+
+    await TeacherNote.updateOne(
+      { _id: noteId },
+      { $set: { status: "open", comment: null }, $unset: { voice: 1 } },
+    );
+    await decide(teacher);
+    [review] = (await progress()).reviews;
+    assert.deepEqual([review.comment, review.voice], ["Well done", null]);
+    assert.equal((await reviewVoice()).status, 404);
+  });
+
+  it("nobody else hears the teacher's voice", async () => {
+    await decideWithVoice(teacher);
+    const stranger = await registerParent();
+    const theirs = await createChild(stranger.token);
+    const sibling = await createChild(parent.token);
+    assert.equal((await reviewVoice(stranger)).status, 404);
+    assert.equal((await reviewVoice(stranger, theirs)).status, 404);
+    assert.equal((await reviewVoice(parent, sibling)).status, 404);
+    assert.equal((await hear(`/teacher/notes/${noteId}/voice`, otherTeacher)).status, 404);
+  });
+
+  it("keeps no file for a review that was refused", async () => {
+    const before = await files();
+    assert.equal(
+      (await decideWithVoice(teacher, {}, Buffer.from("<html>not a sound</html>"))).status,
+      400,
+    );
+    assert.equal((await decideWithVoice(teacher, { decision: "noted" })).status, 400);
+    assert.equal((await TeacherNote.findById(noteId)).status, "open");
+    await decide(teacher);
+    assert.equal((await decideWithVoice(teacher)).status, 409);
+    assert.equal(await files(), before);
+  });
+
+  it("deletes the voice on its date and when consent is withdrawn, and keeps the review", async () => {
+    const before = await files();
+    await decideWithVoice(teacher, { comment: "Well done" });
+    assert.equal(await files(), before + 1);
+    await TeacherNote.updateOne({ _id: noteId }, { "voice.expiresAt": new Date(Date.now() - 1) });
+    assert.equal((await reviewVoice()).status, 404);
+    await cleanUpRecordings();
+    assert.equal(await files(), before);
+    const [review] = (await progress()).reviews;
+    assert.deepEqual([review.comment, review.voice.available], ["Well done", false]);
+
+    await TeacherNote.updateOne(
+      { _id: noteId },
+      { $set: { status: "open" }, $unset: { voice: 1 } },
+    );
+    await decideWithVoice(teacher);
+    await api("/consents", {
+      method: "POST",
+      token: parent.token,
+      body: { childId: child.id, status: "withdrawn", policyVersion: "v1" },
+    });
+    const note = await TeacherNote.findById(noteId).select("+voice.storageKey");
+    assert.ok(note.voice.removedAt && !note.voice.storageKey);
+  });
+
   const noTeacher = () => TeacherAssignment.deleteMany({});
   const assign = (who) =>
     api("/admin/teacher-assignments", {
@@ -280,6 +395,48 @@ describe("teacher listening (FR-QUR-006)", () => {
     assert.equal(String(notices[0].userId), teacher.id);
     assert.equal(notices[0].childId, undefined);
     assert.equal(await QuranSession.countDocuments({}), 0);
+  });
+
+  it("goes only to the teachers who were available when it was recorded, or to all when nobody was", async () => {
+    await noTeacher();
+    // A Wednesday, 10:00 in Amman
+    await AudioRecording.collection.updateOne(
+      { attemptId: (await TeacherNote.findById(noteId)).attemptId },
+      { $set: { createdAt: new Date("2026-12-23T07:00:00.000Z") } },
+    );
+    const hours = (who, start, end) =>
+      TeacherAvailability.create({
+        teacherId: who.id,
+        timeZone: "Asia/Amman",
+        windows: [{ weekday: 3, start: start * 60, end: end * 60 }],
+      });
+    const seenBy = async (who) => (await queue(who)).notes.length;
+
+    // Nobody was there: every teacher can take it
+    await hours(teacher, 14, 16);
+    assert.deepEqual([await seenBy(teacher), await seenBy(otherTeacher)], [1, 1]);
+
+    await hours(otherTeacher, 9, 11);
+    assert.deepEqual([await seenBy(teacher), await seenBy(otherTeacher)], [0, 1]);
+    assert.equal((await open(teacher)).status, 404);
+
+    await Notification.deleteMany({});
+    await tellRecitationsToReview({
+      _id: attempt._id,
+      childId: child.id,
+      familyId: parent.familyId,
+    });
+    const told = await Notification.find({ type: "recitation_to_review" }).lean();
+    assert.deepEqual(
+      told.map((notice) => String(notice.userId)),
+      [otherTeacher.id],
+    );
+    assert.equal((await open(otherTeacher)).status, 200);
+
+    // Once the child has a teacher, it is that teacher's, whatever their hours
+    await TeacherNote.updateOne({ _id: noteId }, { $set: { claimedBy: null, claimedAt: null } });
+    await assign(teacher);
+    assert.deepEqual([await seenBy(teacher), await seenBy(otherTeacher)], [1, 0]);
   });
 
   it("a damaged or replaced file is never played", async () => {

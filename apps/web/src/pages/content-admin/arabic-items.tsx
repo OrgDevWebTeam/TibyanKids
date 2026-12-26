@@ -5,7 +5,9 @@ import {
   type ArabicItemKind,
   type BuiltIn,
   type ItemContent,
+  type LetterContent,
   type LetterQuestionContent,
+  type LetterRecording,
   type Question,
   type SentenceContent,
   type Text,
@@ -15,35 +17,46 @@ import {
   createArabicItem,
   deleteArabicItem,
   emptyContent,
+  letterRecording,
   listArabicItems,
   listVoiceTakes,
   makeVoiceTakes,
+  needOf,
   refusal,
   renumbered,
   spokenText,
   takeAudio,
   updateArabicItem,
+  uploadLetterRecording,
 } from "@/features/content-admin/arabic-items-api";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 
-// The content admin's own Arabic items, above the Arabic plans (no design from Ola yet): words with
-// their meaning question, sentences with their gap, and questions after a letter
-// (docs/contracts/arabic-items.md). The app's own items are listed to read. A word or a sentence
-// needs the pet's voice: the AI makes takes, marks those it hears the text in, and the content
-// admin approves one (docs/contracts/arabic-voice.md). Then it can be chosen in the plans.
+// The content admin's own Arabic items (no design from Ola yet): letters, words with their meaning
+// question, sentences with their gap, and questions after a letter (docs/contracts/arabic-items.md). The app's own items are listed to read. A letter needs
+// its name and its sound, uploaded here. A word or a sentence needs the pet's voice: the AI makes takes, marks those it hears the text in, and the content
+// admin approves one (docs/contracts/arabic-voice.md). Then children get it, after
+// the others of its level; Planets Content changes the order.
 
 const CARD = "flex flex-col gap-4 rounded-card bg-surface p-4 md:p-6";
 const SUBTITLE = "text-[13px] leading-5 font-medium text-ink-muted";
 const ITEM_CARD = "flex flex-col gap-3 rounded-card border border-line p-3 md:p-4";
-const KINDS: ArabicItemKind[] = ["word", "sentence", "letterQuestion"];
+const KINDS: ArabicItemKind[] = ["letter", "word", "sentence", "letterQuestion"];
 const MAX_CHOICES = 6;
 const MIN_CHOICES = 2;
 
 type Editing = { code: string | null; kind: ArabicItemKind; content: ItemContent };
 type Loaded = { builtIn: BuiltIn; items: ArabicItem[] };
+
+/** The app's letters, then the admin's. */
+const lettersOf = ({ builtIn, items }: Loaded): BuiltIn["letters"] => [
+  ...builtIn.letters,
+  ...items
+    .filter((item) => item.kind === "letter")
+    .map(({ code, content }) => ({ code, ...(content as LetterContent) })),
+];
 
 /** A question with two empty choices, the first one the answer. */
 const newQuestion = (): Question => ({
@@ -180,6 +193,36 @@ function ChoicesEditor({
         </div>
       )}
     </fieldset>
+  );
+}
+
+function LetterForm({
+  value,
+  onChange,
+}: {
+  value: LetterContent;
+  onChange: (v: LetterContent) => void;
+}) {
+  const a = useI18n().dict.contentAdmin.add.arabicItems;
+  const id = useId();
+  return (
+    <>
+      <TextField
+        id={id}
+        label={a.letter}
+        hint={a.letterHint}
+        dir="rtl"
+        lang="ar"
+        maxLength={2}
+        value={value.letter}
+        onChange={(event) => onChange({ ...value, letter: event.target.value })}
+      />
+      <TextPair
+        label={{ ar: a.letterNameAr, en: a.letterNameEn }}
+        value={value.name}
+        onChange={(name) => onChange({ ...value, name })}
+      />
+    </>
   );
 }
 
@@ -361,6 +404,9 @@ function ItemEditor({
       <h3 className="text-lg leading-7 font-bold text-ink">
         {editing.code ? a.editTitle : a.newTitle[editing.kind]}
       </h3>
+      {editing.kind === "letter" && (
+        <LetterForm value={content as LetterContent} onChange={setContent} />
+      )}
       {editing.kind === "word" && <WordForm value={content as WordContent} onChange={setContent} />}
       {editing.kind === "sentence" && (
         <SentenceForm value={content as SentenceContent} onChange={setContent} words={words} />
@@ -369,7 +415,7 @@ function ItemEditor({
         <LetterQuestionForm
           value={content as LetterQuestionContent}
           onChange={setContent}
-          letters={loaded.builtIn.letters}
+          letters={lettersOf(loaded)}
         />
       )}
       {problem && <AlertBanner tone="danger">{problem}</AlertBanner>}
@@ -504,6 +550,92 @@ function VoicePanel({ item, onApproved }: { item: ArabicItem; onApproved: () => 
   );
 }
 
+/** One recording of a letter: choose its file, and listen to it. */
+function RecordingRow({
+  item,
+  kind,
+  onUploaded,
+}: {
+  item: ArabicItem;
+  kind: LetterRecording;
+  onUploaded: () => void;
+}) {
+  const a = useI18n().dict.contentAdmin.add.arabicItems;
+  const input = useRef<HTMLInputElement>(null);
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const uploaded = item.recordings?.[kind] ?? false;
+  const label = a.recordings[kind];
+
+  async function upload(file: File | undefined) {
+    const token = tokenNow();
+    if (!file || !token) return;
+    setBusy(true);
+    setProblem(null);
+    const result = await uploadLetterRecording(token, item.code, kind, file);
+    setBusy(false);
+    audio.current = null;
+    if (result.ok) onUploaded();
+    else if (result.error.status === 415) setProblem(a.recordings.notAudio);
+    else if (result.error.status === 413) setProblem(a.recordings.tooLarge);
+    else setProblem(a.recordings.failed);
+  }
+
+  async function play() {
+    const token = tokenNow();
+    if (!token) return;
+    if (!audio.current) {
+      const url = await letterRecording(token, item.code, kind);
+      if (!url) return;
+      audio.current = new Audio(url);
+    }
+    audio.current.currentTime = 0;
+    void audio.current.play();
+  }
+
+  return (
+    <li className="flex flex-col gap-2" aria-busy={busy}>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="min-w-32 flex-1 leading-6 font-bold text-ink">{label}</span>
+        <input
+          ref={input}
+          type="file"
+          accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,.mp3,.m4a,.wav"
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(event) => {
+            void upload(event.target.files?.[0]);
+            event.target.value = "";
+          }}
+        />
+        {uploaded && (
+          <Button
+            variant="secondary"
+            aria-label={a.recordings.playLabel.replace("{recording}", label)}
+            onClick={() => void play()}
+          >
+            {a.play}
+          </Button>
+        )}
+        <Button
+          variant={uploaded ? "secondary" : "primary"}
+          loading={busy}
+          aria-label={(uploaded ? a.recordings.replaceLabel : a.recordings.uploadLabel).replace(
+            "{recording}",
+            label,
+          )}
+          onClick={() => input.current?.click()}
+        >
+          {uploaded ? a.recordings.replace : a.recordings.upload}
+        </Button>
+      </div>
+      {problem && <AlertBanner tone="danger">{problem}</AlertBanner>}
+    </li>
+  );
+}
+
 /** One of the admin's items: its text, whether children get it, and what can be done. */
 function ItemRow({
   item,
@@ -520,6 +652,8 @@ function ItemRow({
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const spoken = spokenText(item);
+  const need = needOf(item);
+  const mine = item.kind === "letter" ? (item.content as LetterContent) : null;
   const question = item.kind === "letterQuestion" ? (item.content as LetterQuestionContent) : null;
   const letter = question && letters.find((one) => one.code === question.letterCode);
 
@@ -535,15 +669,27 @@ function ItemRow({
     <li className={ITEM_CARD}>
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge tone="info">{a.kinds[item.kind]}</StatusBadge>
-        {item.ready ? (
-          <StatusBadge tone="success">{a.ready}</StatusBadge>
+        {need ? (
+          <StatusBadge tone="warning">{a.needs[need]}</StatusBadge>
         ) : (
-          <StatusBadge tone="warning">{a.needsVoice}</StatusBadge>
+          <StatusBadge tone="success">{a.ready}</StatusBadge>
         )}
       </div>
       <p dir="rtl" lang="ar" className="text-xl leading-9 text-ink">
-        {spoken ?? `${letter?.letter ?? ""} · ${question?.prompt.ar ?? ""}`}
+        {mine
+          ? withMeaning(mine.letter, mine.name.ar)
+          : (spoken ?? `${letter?.letter ?? ""} · ${question?.prompt.ar ?? ""}`)}
       </p>
+      {mine && (
+        <div className="flex flex-col gap-3 rounded-card bg-surface-muted p-3">
+          <p className={SUBTITLE}>{a.recordings.intro}</p>
+          <ul className="flex flex-col gap-3">
+            {(["name", "sound"] as const).map((kind) => (
+              <RecordingRow key={kind} item={item} kind={kind} onUploaded={onChanged} />
+            ))}
+          </ul>
+        </div>
+      )}
       {problem && <AlertBanner tone="danger">{problem}</AlertBanner>}
       <div className="flex flex-wrap gap-3">
         <Button variant="secondary" onClick={onEdit}>
@@ -604,8 +750,8 @@ function BuiltInItems({ builtIn }: { builtIn: BuiltIn }) {
   );
 }
 
-/** Above the Arabic plans: the content admin's own words, sentences and letter questions. */
-export function ArabicItems({ onChanged }: { onChanged?: () => void }) {
+/** The content admin's own letters, words, sentences and letter questions. */
+export function ArabicItems() {
   const { dict } = useI18n();
   const a = dict.contentAdmin.add.arabicItems;
   const [loaded, setLoaded] = useState<Loaded | "loading" | "failed">("loading");
@@ -624,7 +770,6 @@ export function ArabicItems({ onChanged }: { onChanged?: () => void }) {
   function changed() {
     setEditing(null);
     void load();
-    onChanged?.();
   }
 
   return (
@@ -639,7 +784,7 @@ export function ArabicItems({ onChanged }: { onChanged?: () => void }) {
           tone="danger"
           action={
             <Button variant="secondary" onClick={() => void load()}>
-              {dict.contentAdmin.add.plans.retry}
+              {dict.contentAdmin.planets.retry}
             </Button>
           }
         >
@@ -678,7 +823,7 @@ export function ArabicItems({ onChanged }: { onChanged?: () => void }) {
                 <ItemRow
                   key={item.code}
                   item={item}
-                  letters={loaded.builtIn.letters}
+                  letters={lettersOf(loaded)}
                   onEdit={() =>
                     setEditing({ code: item.code, kind: item.kind, content: item.content })
                   }

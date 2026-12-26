@@ -1,9 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 
 // Cancelling a one-to-one session (Figma "Parent Dashboard", 14 · Sessions: Cancel session hover,
-// pop-up, failed, Session cancelled and Cancel disabled within 24 h; Dev note · Cancel session
+// pop-up, failed, Session cancelled and Cancel disabled in the last 15 minutes; Dev note · Cancel session
 // availability). Cancel ends the session for good (docs/contracts/lessons.md). Synthetic data: the API answers are mocked and the clock is fixed,
-// so one lesson is under 24 hours away and one is not.
+// so one lesson is under 15 minutes away and one is not.
 
 const LAYLA = "c00000000000000000000001";
 const TEACHER = "64b000000000000000000001";
@@ -34,13 +34,13 @@ const lesson = (
     cancelledDates: [],
   };
 };
-// Today at 18:00, in 50 minutes, left to the teacher; and Saturday at 16:00, two days less 70
+// Today at 17:20, in 10 minutes, left to the teacher; and Saturday at 16:00, two days less 70
 // minutes away, with the parent's topic.
 const SOON = lesson(
   "b00000000000000000000001",
   4,
-  { start: "18:00", end: "18:30" },
-  { date: "2026-12-03", start: "15:00" },
+  { start: "17:20", end: "17:50" },
+  { date: "2026-12-03", start: "14:20" },
   null,
 );
 const LATER = {
@@ -120,7 +120,7 @@ async function openSessions(page: Page, locale: "en" | "ar" = "en", fixed = true
 }
 
 test.describe("Cancelling a session", () => {
-  test("closes cancelling 24 hours before, asks, retries and takes the card away", async ({
+  test("closes cancelling 15 minutes before, asks, retries and takes the card away", async ({
     page,
   }) => {
     const cancels = await mockParent(page);
@@ -139,8 +139,8 @@ test.describe("Cancelling a session", () => {
     await expect(later.getByText("Quran", { exact: true })).toBeVisible();
     await expect(soon.getByText(/^(Quran|Arabic)$/)).toHaveCount(0);
     await expect(soon.getByRole("button", { name: "Cancel session" })).toBeDisabled();
-    await expect(soon).toContainText("Cancellation closes 24 hours before the session.");
-    await expect(later).toContainText("Free cancellation up to 24 hours before.");
+    await expect(soon).toContainText("Cancellation closes 15 minutes before the session.");
+    await expect(later).toContainText("You can cancel anytime until 15 minutes before it starts.");
 
     // Keep session closes the pop-up and cancels nothing.
     await later.getByRole("button", { name: "Cancel session" }).click();
@@ -149,9 +149,7 @@ test.describe("Cancelling a session", () => {
     await expect(dialog).toContainText("Quran · one-to-one");
     await expect(dialog).toContainText("Layla");
     await expect(dialog).toContainText("Sat 5 Dec · 4:00–4:30 PM");
-    await expect(dialog).toContainText(
-      "Sessions can be cancelled up to 24 hours before they start.",
-    );
+    await expect(dialog).toContainText("You can cancel anytime until 15 minutes before it starts.");
     await dialog.getByRole("button", { name: "Keep session" }).click();
     await expect(dialog).toBeHidden();
     expect(cancels).toHaveLength(0);
@@ -173,10 +171,10 @@ test.describe("Cancelling a session", () => {
     await expect(page.getByRole("heading", { name: "Surah Al-Fil · recitation" })).toHaveCount(0);
   });
 
-  test("turns Cancel off right at 24 hours before, without a reload", async ({ page }) => {
+  test("turns Cancel off right at 15 minutes before, without a reload", async ({ page }) => {
     await mockParent(page);
-    // Friday 4 December, 12:59:30 UTC: Saturday's lesson starts in 24 hours and 30 seconds.
-    await page.clock.install({ time: new Date(Date.UTC(2026, 11, 4, 12, 59, 30)) });
+    // Saturday 5 December, 12:44:30 UTC: the lesson starts in 15 minutes and 30 seconds.
+    await page.clock.install({ time: new Date(Date.UTC(2026, 11, 5, 12, 44, 30)) });
     await openSessions(page, "en", false);
 
     const later = page
@@ -187,7 +185,7 @@ test.describe("Cancelling a session", () => {
     await expect(cancel).toBeEnabled();
     await page.clock.runFor(31_000);
     await expect(cancel).toBeDisabled();
-    await expect(later).toContainText("Cancellation closes 24 hours before the session.");
+    await expect(later).toContainText("Cancellation closes 15 minutes before the session.");
   });
 
   test("reads right to left in Arabic", async ({ page }) => {
@@ -195,10 +193,10 @@ test.describe("Cancelling a session", () => {
     await openSessions(page, "ar");
 
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-    await expect(page.getByText("يُغلق الإلغاء قبل الجلسة بـ24 ساعة.")).toBeVisible();
+    await expect(page.getByText("يُغلق الإلغاء قبل الجلسة بـ15 دقيقة.")).toBeVisible();
     await page.getByRole("button", { name: "إلغاء الجلسة" }).nth(1).click();
     const dialog = page.getByRole("dialog", { name: "إلغاء هذه الجلسة؟" });
-    await expect(dialog).toContainText("يمكن إلغاء الجلسات حتى 24 ساعة قبل موعد بدئها.");
+    await expect(dialog).toContainText("يمكن الإلغاء في أي وقت حتى 15 دقيقة قبل بدء الجلسة.");
     await expect(dialog.getByRole("button", { name: "الإبقاء على الجلسة" })).toBeVisible();
   });
 });

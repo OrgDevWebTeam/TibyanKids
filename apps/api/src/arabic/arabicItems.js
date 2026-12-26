@@ -86,11 +86,19 @@ export const arabicFileSchema = z
           letter: z.string().min(1).max(2),
           name: text,
           // The file name of Ismail's recordings, without "_name.mp3" or "_sound.mp3"
-          audio: z.string().regex(/^\d{2}_[a-z]{1,10}$/),
+          audio: z
+            .string()
+            .regex(/^\d{2}_[a-z]{1,10}$/)
+            .optional(),
+          // The content admin's letter: its recordings are in Models/LetterRecording.js
+          recorded: z.literal(true).optional(),
           audioUrl,
           questions: z.array(letterQuestion).max(10).optional(),
         })
-        .strict(),
+        .strict()
+        .refine((letter) => Boolean(letter.audio) !== Boolean(letter.recorded), {
+          message: "A letter has its recordings in a file or in the database",
+        }),
     ),
     words: z.array(
       z
@@ -139,8 +147,11 @@ export const arabicFileSchema = z
     if (new Set(codes).size !== codes.length) {
       ctx.addIssue({ code: "custom", message: "Item codes must be different" });
     }
-    // Every word is spelled by its letters' names: only the 28 letters of the file
+    // Every word is spelled by its letters' names: only letters children have
     const letters = new Set(file.letters.map((l) => l.letter));
+    if (letters.size !== file.letters.length) {
+      ctx.addIssue({ code: "custom", message: "This letter is already there" });
+    }
     for (const w of file.words) {
       const unknown = [...w.word].filter((ch) => isLetter(ch.codePointAt(0)) && !letters.has(ch));
       if (unknown.length > 0) {
@@ -181,8 +192,8 @@ export const BUILT_IN = Object.freeze(
 );
 
 /**
- * The file's content with the content admin's own items added (Models/ArabicItem.js): a word adds
- * its meaning question if it has one, a letter question goes inside its letter.
+ * The file's content with the content admin's own items added (Models/ArabicItem.js): letters after
+ * the 28, a word with its meaning question if it has one, a letter question inside its letter.
  */
 export function withAdminItems(adminItems) {
   const kind = (name) => adminItems.filter((item) => item.kind === name);
@@ -201,7 +212,15 @@ export function withAdminItems(adminItems) {
   ];
   return {
     ...BUILT_IN,
-    letters: BUILT_IN.letters.map((letter) => {
+    letters: [
+      ...BUILT_IN.letters,
+      ...kind("letter").map(({ code: itemCode, content }) => ({
+        code: itemCode,
+        letter: content.letter,
+        name: content.name,
+        recorded: true,
+      })),
+    ].map((letter) => {
       const questions = questionsOf(letter);
       return questions.length > 0 ? { ...letter, questions } : letter;
     }),

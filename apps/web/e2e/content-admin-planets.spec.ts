@@ -127,11 +127,9 @@ async function openPlanets(page: Page, answer: Answer = () => null) {
       ];
       return route.fulfill({ json: { status: "success", plans } });
     }
-    if (path === "/api/v1/content/arabic-plans") {
-      const plans = [
-        { level: "intermediate", stage: "words", days: null, updatedAt: null, options: WORDS },
-      ];
-      return route.fulfill({ json: { status: "success", plans } });
+    if (path === "/api/v1/content/arabic-levels") {
+      const levels = [{ level: "intermediate", stage: "words", items: WORDS }];
+      return route.fulfill({ json: { status: "success", levels } });
     }
     if (method === "PUT") return route.fulfill({ json: { status: "success" } });
     return route.fulfill({ status: 404, json: { message: "Not found" } });
@@ -183,8 +181,14 @@ test("each planet opens with its arrow and shows its content", async ({ page }) 
   await show(page, "Story planet");
   await expect(page.getByText("No stories at this level yet.")).toHaveCount(0);
 
-  await planet(page, "Arabic planet").getByRole("link", { name: "Edit plan" }).click();
-  await expect(page.getByRole("heading", { name: "Arabic plan of each level" })).toBeVisible();
+  // Arabic has no days to plan: the admin adds to it
+  await expect(planet(page, "Arabic planet").getByRole("link", { name: "Edit plan" })).toHaveCount(
+    0,
+  );
+  await planet(page, "Arabic planet")
+    .getByRole("link", { name: "Add letters, words and sentences" })
+    .click();
+  await expect(page.getByRole("heading", { name: "Your Arabic items" })).toBeVisible();
 });
 
 test("dragging an item, or its menu, changes the order and saves it", async ({ page }) => {
@@ -210,7 +214,6 @@ test("dragging an item, or its menu, changes the order and saves it", async ({ p
   await expect(surahs.last()).toContainText("An-Nas");
   await expect(page.getByText("The new order is saved.")).toBeAttached();
 
-  // The Arabic planet's order is its level's plan
   await show(page, "Arabic planet");
   await openLevel(page, "Arabic planet", "Intermediate");
   await page.getByRole("button", { name: "Move باب" }).click();
@@ -218,8 +221,8 @@ test("dragging an item, or its menu, changes the order and saves it", async ({ p
   await expect
     .poll(() => sent.at(-1))
     .toMatchObject({
-      path: "/api/v1/content/arabic-plans/intermediate",
-      body: { days: [["W-3", "W-0", "W-1", "W-2"]] },
+      path: "/api/v1/content/arabic-levels/intermediate/order",
+      body: { items: ["W-3", "W-0", "W-1", "W-2"] },
     });
 });
 
@@ -430,7 +433,10 @@ test("a lesson is created on its level, and moves to another", async ({ page }) 
   await level(page, "Story planet", "Intermediate")
     .getByRole("link", { name: "Create a story" })
     .click();
-  await expect(page.getByRole("combobox", { name: "Level" })).toHaveText("Intermediate");
+  await expect(page.getByRole("button", { name: "Intermediate" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await page.goBack();
 
   await show(page, "Manners planet");
@@ -528,12 +534,16 @@ test("family tasks are apart from every planet", async ({ page }) => {
 
   await family.getByRole("link", { name: "Create a family task" }).click();
   await expect(page).toHaveURL(/\/en\/admin\/content\/new$/);
-  await expect(page.getByRole("combobox", { name: "Planet" })).toHaveText(
-    "No planet · family task",
-  );
+  await expect(page.getByRole("combobox", { name: "Content type" })).toHaveText("Family task");
+  await expect(page.getByRole("combobox", { name: "Planet" })).toHaveCount(0);
+  // It is written to the parent, and only they read it
+  await expect(page.getByRole("textbox", { name: "What you suggest to parents" })).toBeVisible();
+  await expect(page.getByText(/Children don't see it\.$/)).toBeVisible();
 });
 
-test("a task is dragged to another place, planet or the family tasks", async ({ page }) => {
+test("a task is dragged to another place or planet, and never to the family tasks", async ({
+  page,
+}) => {
   const { sent } = await openPlanets(page, (method, path) => {
     if (path === "/api/v1/content/t11/new-version") return { content: { _id: "v2" } };
     if (path === "/api/v1/content/v2") return { content: { _id: "v2" } };
@@ -564,15 +574,19 @@ test("a task is dragged to another place, planet or the family tasks", async ({ 
   await expect(page.getByRole("menuitem")).toHaveCount(4);
   await page.keyboard.press("Escape");
 
-  // To the family tasks: a new version goes to review
+  // A family task is another kind of thing
   sent.length = 0;
   await row(page, "Synthetic starter task").dragTo(planet(page, "Family tasks"));
-  const dialog = page.getByRole("dialog", { name: "Move to Family tasks?" });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // To another planet: a new version goes to review
+  await row(page, "Synthetic starter task").dragTo(planet(page, "Faith planet"));
+  const dialog = page.getByRole("dialog", { name: "Move to Faith planet?" });
   await dialog.getByRole("button", { name: "Send to review" }).click();
   await expect(page.getByText("The task was sent to review for its new place.")).toBeAttached();
   expect(sent).toEqual([
     { method: "POST", path: "/api/v1/content/t11/new-version", body: null },
-    { method: "PATCH", path: "/api/v1/content/v2", body: { domain: null } },
+    { method: "PATCH", path: "/api/v1/content/v2", body: { domain: "faith" } },
     { method: "PATCH", path: "/api/v1/content/v2/submit-review", body: null },
   ]);
 

@@ -127,9 +127,19 @@ async function openAddContent(page: Page, translator = true) {
   return calls;
 }
 
+/** A story cannot be sent without its video. Synthetic bytes: the mocked API says it is ready. */
+async function addVideo(page: Page) {
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "kind-words.mp4",
+    mimeType: "video/mp4",
+    buffer: Buffer.from("synthetic video"),
+  });
+  await expect(page.getByText("kind-words.mp4")).toBeVisible();
+}
+
 async function chooseMission(page: Page) {
   await page.getByRole("combobox", { name: "Content type" }).click();
-  await page.getByRole("option", { name: "Task" }).click();
+  await page.getByRole("option", { name: "Task", exact: true }).click();
 }
 
 test("waits for a type, then asks for the task in the app's language only", async ({ page }) => {
@@ -183,7 +193,6 @@ test("translates the task, and sends it for all ages on several days", async ({ 
     "Quran planet",
     "Faith planet",
     "Manners planet",
-    "No planet · family task",
   ]);
   await page.getByRole("option", { name: "Faith planet" }).click();
   await page.getByRole("button", { name: "Save draft" }).click();
@@ -224,6 +233,28 @@ test("translates the task, and sends it for all ages on several days", async ({ 
     link: null,
   });
   expect(calls[1]?.body).not.toHaveProperty("type");
+});
+
+test("sends a family task, with no planet and nothing that completes it", async ({ page }) => {
+  const calls = await openAddContent(page);
+  await page.getByRole("combobox", { name: "Content type" }).click();
+  await page.getByRole("option", { name: "Family task" }).click();
+  await expect(page.getByRole("combobox", { name: "Planet" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "How it is completed" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Faith" })).toHaveCount(0);
+
+  await page.getByRole("textbox", { name: "Task title" }).fill("Cook together");
+  await page.getByRole("button", { name: "Send to review" }).click();
+  await expect(page.getByRole("alert")).toContainText("What you suggest to parents, and day.");
+  await page
+    .getByRole("textbox", { name: "What you suggest to parents" })
+    .fill("Let your child stir the soup.");
+  await page.getByRole("button", { name: "All ages" }).click();
+  await page.getByRole("button", { name: "Next month" }).click();
+  await page.getByRole("button", { name: / 15 / }).click();
+  await page.getByRole("button", { name: "Send to review" }).click();
+  await expect(page).toHaveURL(/\/en\/admin\/content$/);
+  expect(calls[0]?.body).toMatchObject({ type: "task", domain: null, link: null });
 });
 
 test("links a starter task to a lesson, for the children who can open it", async ({ page }) => {
@@ -433,26 +464,38 @@ test("keeps a story with its mission and a second task as a draft", async ({ pag
   // A story goes to review only from a Preview with nothing missing
   await expect(page.getByRole("button", { name: "Send to review" }).first()).toBeDisabled();
 
-  await page.getByRole("button", { name: "Next: Challenge" }).click();
+  // Every step opens with nothing filled in; only keeping the draft needs a title
+  for (const name of ["Challenge", "Task", "Outcomes", "Preview"]) {
+    await page.getByRole("button", { name: `Next: ${name}` }).click();
+    await expect(page.getByRole("heading", { name: new RegExp(`· ${name}$`) })).toBeVisible();
+    // The task is optional, and the outcomes come with it
+    if (name === "Outcomes") {
+      await expect(page.getByText(/This story has no task, so it needs no outcomes/)).toBeVisible();
+    }
+  }
+  await expect(page.getByText(/^Missing: the story title, the story video\./)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send to review" }).first()).toBeDisabled();
+  await page.getByRole("button", { name: "Save draft" }).first().click();
   await expect(page.getByText("Add the story title first.")).toBeVisible();
   expect(calls).toHaveLength(0);
 
   await page.getByRole("textbox", { name: "Title", exact: true }).fill("The lost lantern");
-  await page.getByRole("combobox", { name: "Age band" }).click();
-  await page.getByRole("option", { name: "9–11" }).click();
+  await page.getByRole("button", { name: "9–11" }).click();
+  await page.getByRole("button", { name: "All levels" }).click();
   await page.getByRole("button", { name: "Next: Challenge" }).click();
   await expect(page.getByRole("heading", { name: "2 · Challenge" })).toBeVisible();
   await expect(page.getByText(/autosaved/)).toBeVisible();
   expect(calls[0]?.body).toMatchObject({
     type: "story",
     domain: "future_skills",
-    ageBand: "9-11",
-    level: "beginner",
+    ageBands: ["6-8", "9-11"],
+    levels: ["beginner", "intermediate", "advanced"],
   });
   // The challenge is optional: off, it goes straight on
   await page.getByRole("button", { name: "Next: Task" }).click();
   await expect(page.getByRole("heading", { name: "3 · Task" })).toBeVisible();
 
+  await page.getByRole("switch", { name: "Add a task", exact: true }).click();
   await page.locator("#story-mission-title-en").fill("Return something that isn't yours");
   await page.getByRole("switch", { name: "Add a second task" }).click();
   await page.locator("#story-second-title-en").fill("Thank someone who helped you");
@@ -460,15 +503,15 @@ test("keeps a story with its mission and a second task as a draft", async ({ pag
   await page.getByRole("option", { name: "Manners" }).click();
   await page.getByRole("button", { name: "Save draft" }).first().click();
 
-  await expect
-    .poll(() => calls.some((call) => call.path.startsWith("/api/v1/stories/")))
-    .toBe(true);
+  await expect.poll(() => calls.at(-1)?.body?.secondTaskId).toBeTruthy();
   const missions = calls.filter((call) => call.body?.type === "task");
   expect(missions.map((call) => call.body?.domain)).toEqual(["future_skills", "character"]);
+  // The story's own task is for the same children, and at none of their levels only
+  expect(missions[0]?.body).toMatchObject({ ageBands: ["6-8", "9-11"], level: null });
   expect(calls.at(-1)).toMatchObject({
     method: "PUT",
     path: "/api/v1/stories/m1/task",
-    // The story is saved at steps 1 and 2 and again now, so its missions are the 4th and 5th calls
+    // The story and its package were saved at step 1, and are again now with the missions
     body: { taskId: "m4", secondTaskId: "m5" },
   });
 });
@@ -489,6 +532,7 @@ test("builds a story on Building a Story and shows what it misses on the Preview
   await page.getByRole("textbox", { name: "Title", exact: true }).fill("The lost lantern");
   await page.getByRole("button", { name: "Next: Challenge" }).click();
   await page.getByRole("button", { name: "Next: Task" }).click();
+  await page.getByRole("switch", { name: "Add a task", exact: true }).click();
   await page.locator("#story-mission-title-en").fill("Return something that isn't yours");
   await page.getByRole("switch", { name: "Add a second task" }).click();
   await page.locator("#story-second-title-en").fill("Thank someone who helped you");
@@ -528,20 +572,22 @@ test("builds a story in all five steps and sends it to review with its missions"
 
   // 1 · Story
   await page.getByRole("textbox", { name: "Title", exact: true }).fill("The lost lantern");
+  await addVideo(page);
   await page.getByRole("button", { name: "Next: Challenge" }).click();
 
-  // 2 · Challenge (233-243934): on, it needs its English question and two English choices
+  // 2 · Challenge (233-243934): one that was begun is kept only with two choices
+  await expect(page.getByText(/a question you add at the end of the video/)).toBeVisible();
   await page.getByRole("switch", { name: "Include a challenge" }).click();
-  await page.getByRole("button", { name: "Next: Task" }).click();
-  await expect(page.getByText("Add the question.")).toBeVisible();
-  await expect(page.getByText("Add at least two choices.")).toBeVisible();
   await page.locator("#story-question-en").fill("What did Asia do with the lantern she found?");
+  await page.getByRole("button", { name: "Save draft" }).first().click();
+  await expect(page.getByText("Add at least two choices.")).toBeVisible();
   await page.getByRole("textbox", { name: "Choice A" }).fill("She gave it back to its owner");
   await page.getByRole("textbox", { name: "Choice B" }).fill("She kept it for herself");
   await page.getByRole("radio", { name: "Correct answer: A" }).check();
   await page.getByRole("button", { name: "Next: Task" }).click();
 
   // 3 · Mission
+  await page.getByRole("switch", { name: "Add a task", exact: true }).click();
   await page.locator("#story-mission-title-en").fill("Return something that isn't yours");
   await page.locator("#story-mission-does-en").fill("Give one thing back to its owner today.");
   await page.getByRole("button", { name: "Next: Outcomes" }).click();
@@ -551,18 +597,29 @@ test("builds a story in all five steps and sends it to review with its missions"
   await page
     .getByRole("textbox", { name: "Outcome 1" })
     .fill("Tell the truth, even when it is hard");
-  await page.getByText("Manners", { exact: true }).click();
-  await expect(page.getByText("Counts toward Manners in child growth")).toBeVisible();
+  await page.getByRole("button", { name: "Faith", exact: true }).click();
+  await page.getByRole("button", { name: "Manners", exact: true }).click();
+  await expect(page.getByText("Counts toward Faith, Manners in child growth")).toBeVisible();
   await page.getByRole("button", { name: "Next: Preview" }).click();
 
   // 5 · Preview (233-244079): the challenge, the outcomes, and Ready for review
   await expect(page.getByText("2 · Answer the challenge")).toBeVisible();
-  await expect(page.getByText("Tell the truth, even when it is hard · Manners")).toBeVisible();
+  await expect(
+    page.getByText("Tell the truth, even when it is hard · Faith · Manners"),
+  ).toBeVisible();
   await expect(page.getByText("Ready for review")).toBeVisible();
-  const pkg = calls.filter((call) => call.path === "/api/v1/stories/m1/task").at(-1);
+  const packages = () => calls.filter((call) => call.path === "/api/v1/stories/m1/task");
+  await expect
+    .poll(() => packages().at(-1)?.body?.outcomes)
+    .toEqual(["Tell the truth, even when it is hard"]);
+  // The parents read them in their own language
+  expect(calls.filter((call) => call.path === "/api/v1/content/m1").at(-1)?.body).toMatchObject({
+    arabic: { outcomes: ["[ar] Tell the truth, even when it is hard"] },
+  });
+  const pkg = packages().at(-1);
   expect(pkg?.body).toMatchObject({
     outcomes: ["Tell the truth, even when it is hard"],
-    outcomeCompetencies: ["character"],
+    outcomeCompetencies: [["faith", "character"]],
     challenge: {
       prompt: "What did Asia do with the lantern she found?",
       arabicPrompt: "[ar] What did Asia do with the lantern she found?",

@@ -14,9 +14,8 @@ import {
   saveMission,
   sendToReview,
   takeBack,
-  TASK_PLACES,
-  type TaskPlace,
-  onPlanet,
+  asFamilyTask,
+  asTask,
 } from "@/features/content-admin/add-content";
 import {
   EMPTY_PLANET,
@@ -34,7 +33,7 @@ import { MissionCards } from "./mission-form";
 import { StorySteps, useStoryBuilder } from "./story-builder";
 import { LessonParts } from "./lesson-parts";
 import { PlanetCard, PlanetDetails } from "./planet-form";
-import { ArabicPlans, QuranPlans } from "./lesson-plans";
+import { QuranPlans } from "./lesson-plans";
 import { ArabicItems } from "./arabic-items";
 import { ReferenceRecitations } from "./reference-recitations";
 import { FixBanner } from "./fix-banner";
@@ -48,13 +47,12 @@ import { zonedNow } from "@/features/sessions/weekly-time";
 
 // Add content (tibyan v2, "content admin" · 16 · Add content, /admin/content/new): choose the type,
 // then its form. "Save draft" keeps it; "Send to review" checks everything first and lists what is
-// missing ("Fix 3 things"). Task (the mission), Faith and Manners have their forms. Story has the
-// builder of Building a Story (story-builder.tsx). Quran and Arabic are not in the type menu: Planets
-// Content's "Edit plan" opens each level's plan here (lesson-plans.tsx; no design from Ola). The plans
-// save on their own, so they have no buttons. Under the Quran plans the content admin uploads the
-// reciter's surahs (reference-recitations.tsx); above the Arabic plans they write their own items
-// (arabic-items.tsx). Drafts'
-// Continue editing opens a saved mission, Faith or Manners lesson here, its id in the link's state.
+// missing ("Fix 3 things"). Task (the mission), Family task, Faith and Manners have their forms. Story has the
+// builder of Building a Story (story-builder.tsx). Quran and Arabic are not in the type menu: they
+// open here from Planets Content (no design from Ola). Quran has each level's plan (lesson-plans.tsx)
+// and under it the reciter's surahs to upload (reference-recitations.tsx); Arabic has the letters,
+// words and sentences the content admin adds (arabic-items.tsx). They save on their own, so they have
+// no buttons. Drafts' Continue editing opens a saved mission, Faith or Manners lesson here, its id in the link's state.
 
 /** Card: radius/2xl on the page's lavender, 24px inside. */
 const CARD = "flex flex-col gap-4 rounded-card bg-surface p-4 md:p-6";
@@ -79,7 +77,6 @@ export function Component() {
   const state = useLocation().state as {
     type?: unknown;
     id?: unknown;
-    planet?: unknown;
   } | null;
   const id = typeof state?.id === "string" ? state.id : null;
   const [opening, setOpening] = useState<Opening>(
@@ -100,10 +97,9 @@ export function Component() {
   }, [id]);
 
   if (opening.stage === "ready") {
-    // Planets Content opens it with Task and the planet picked, or to edit the Quran or Arabic plan
-    const start = (["task", "quran", "arabic"] as const).find((type) => type === state?.type);
-    const planet = TASK_PLACES.find((item) => item === state?.planet);
-    return <AddContent draft={opening.draft} start={start ?? null} on={planet ?? null} />;
+    // Planets Content opens it for a family task, or to edit the Quran or Arabic plan
+    const start = (["family", "quran", "arabic"] as const).find((type) => type === state?.type);
+    return <AddContent draft={opening.draft} start={start ?? null} />;
   }
   const t = dict.contentAdmin.add;
   return (
@@ -134,16 +130,7 @@ export function Component() {
   );
 }
 
-function AddContent({
-  draft,
-  start,
-  on,
-}: {
-  draft: OpenedDraft | null;
-  start: ContentType | null;
-  /** The planet a new task is for, or a family task. */
-  on: TaskPlace | null;
-}) {
+function AddContent({ draft, start }: { draft: OpenedDraft | null; start: ContentType | null }) {
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.add;
   const navigate = useNavigate();
@@ -151,7 +138,9 @@ function AddContent({
   const [plansKey, setPlansKey] = useState(0);
   const [type, setType] = useState<ContentType | null>(
     draft?.kind === "task"
-      ? "task"
+      ? draft.form.planet === "family"
+        ? "family"
+        : "task"
       : draft?.kind === "planet"
         ? draft.planet === "faith"
           ? "faith"
@@ -161,7 +150,9 @@ function AddContent({
   const [form, setForm] = useState<MissionForm>(
     draft?.kind === "task"
       ? draft.form
-      : { ...EMPTY_MISSION, ...(on ? onPlanet(EMPTY_MISSION, on) : {}) },
+      : start === "family"
+        ? asFamilyTask(EMPTY_MISSION)
+        : EMPTY_MISSION,
   );
   const [lesson, setLesson] = useState<PlanetForm>(
     draft?.kind === "planet" ? draft.form : EMPTY_PLANET,
@@ -179,7 +170,7 @@ function AddContent({
   const missionWords = useOneLanguage(locale, MISSION_WORDS, form, setForm);
   const lessonWords = useOneLanguage(locale, PLANET_WORDS, lesson, setLesson);
 
-  const mission = type === "task";
+  const mission = type === "task" || type === "family";
   const planet = planetOf(type);
   const isStory = type === "story";
   // Quran and Arabic plan the lessons of each level: each card saves on its own
@@ -305,13 +296,13 @@ function AddContent({
       </Button>
     </>
   );
-  // A plan is part of its planet on Planets Content: it is named after it and leads back to it
+  // Quran and Arabic are part of their planet on Planets Content: the page is named after it and leads back to it
   const planets = dict.contentAdmin.planets;
   const page = isPlan
     ? {
         title: planets.names[type],
         subtitle: t.typeHints[type],
-        crumb: planets.editPlan,
+        crumb: type === "quran" ? planets.editPlan : planets.addArabic,
         from: planets.title,
         back: `planets-content?open=${type}`,
       }
@@ -362,7 +353,7 @@ function AddContent({
         {!isPlan && <div className="hidden gap-3 md:flex">{actions}</div>}
       </div>
 
-      {banner && <FixBanner shown={shown} one={language.one} />}
+      {banner && <FixBanner shown={shown} one={language.one} family={type === "family"} />}
       {(isStory ? story.failed : failed) && (
         <AlertBanner tone="danger">
           {!isStory && failed === "published" ? t.alreadyPublished : t.failed}
@@ -382,6 +373,9 @@ function AddContent({
             }))}
             onChange={(next) => {
               setType(next);
+              // The words stay; only a task the child does has a planet
+              if (next === "family") setForm(asFamilyTask);
+              if (next === "task") setForm(asTask);
               setShown([]);
               setBanner(false);
             }}
@@ -425,12 +419,7 @@ function AddContent({
           <ReferenceRecitations onSurahReady={() => setPlansKey((key) => key + 1)} />
         </>
       )}
-      {type === "arabic" && (
-        <>
-          <ArabicItems onChanged={() => setPlansKey((key) => key + 1)} />
-          <ArabicPlans key={plansKey} />
-        </>
-      )}
+      {type === "arabic" && <ArabicItems />}
       {/* On phones the design puts them under the form */}
       {!isPlan && <div className="flex flex-col-reverse gap-3 md:hidden">{actions}</div>}
     </>

@@ -150,7 +150,7 @@ export async function childrenOf(user) {
 
 /**
  * The children a teacher has: assigned to them, or with a weekly lesson booked. A child is assigned
- * only after the first lesson (assignAfterLessons.js), so the bookings count too.
+ * only when the first lesson starts (assignAtStart.js), so the bookings count too.
  */
 async function teachersChildren(teacherId, session = null) {
   const mine = { teacherId, status: "active" };

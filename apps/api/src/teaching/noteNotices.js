@@ -1,12 +1,12 @@
-// What the parent is told when the teacher writes a note about a session (FR-NOT-001, design "13 ·
-// Notifications"): once per note. A change to the note sends nothing new.
+// What the parent is told when the teacher submits a note about a session (FR-NOT-001, design "13 ·
+// Notifications"): once per note.
 import Family from "../Models/Family.js";
 import Notification from "../Models/Notification.js";
 import User from "../Models/User.js";
 
 /**
- * Tells the child's parent, unless they turned teacher notes off. Runs after every save of the
- * note: if it failed the first time, the next save sends it. `about`: the session's topic and
+ * Tells the child's parent, unless they turned teacher notes off. Runs each time
+ * the session is submitted: if it failed the first time, submitting again sends it. `about`: the session's topic and
  * subject, each null when it has none.
  */
 export async function tellSessionNote(note, { child, teacher, topic, subject }) {

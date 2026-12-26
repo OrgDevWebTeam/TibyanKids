@@ -10,7 +10,13 @@ import {
 import { CHALLENGE_TYPE, EDITOR_LIMITS } from "../content/editorLimits.js";
 import { LEVELS, levelName } from "../content/contentLevels.js";
 import { CODE_PATTERN, nextContentCode } from "../content/contentCode.js";
-import { FAITH_SOURCES, MANNERS_PLACES, PLANET_TEXT_MAX } from "../content/planetLessons.js";
+import {
+  FAITH_SOURCES,
+  MANNERS_PLACES,
+  PLANET_TEXT_MAX,
+  hasOutcomes,
+  isPlanetStory,
+} from "../content/planetLessons.js";
 import { VIDEO_STATUSES, VIDEO_TYPES } from "../content/planetVideos.js";
 import { LINK_KINDS, MAX_TASK_DAYS } from "../tasks/familyLoopRules.js";
 
@@ -129,8 +135,8 @@ const contentSchema = new mongoose.Schema(
 
     ageBand: { type: String, enum: AGE_BANDS, required: true },
 
-    // Every age band of a task (Add content · Who it is for); `ageBand` is the first of them.
-    // Empty: only `ageBand`, as everything else.
+    // Every age band of a task or a story; `ageBand` is the first of them. Empty: only `ageBand`,
+    // as everything else.
     ageBands: { type: [{ type: String, enum: AGE_BANDS }], default: undefined },
 
     language: {
@@ -153,6 +159,9 @@ const contentSchema = new mongoose.Schema(
     // A mission (type task) has neither: Ola's Add content form asks for no level and no time, and
     // the task picker reads a mission without a level as fitting every level.
     level: { type: String, enum: LEVELS, required: needsLevel, set: levelName },
+
+    // Every level of a story (Building a Story); `level` is the first of them. Empty: only `level`.
+    levels: { type: [{ type: String, enum: LEVELS }], default: undefined },
 
     estimatedMinutes: { type: Number, min: 1, required: needsMinutes },
 
@@ -247,6 +256,11 @@ const contentSchema = new mongoose.Schema(
             maxlength: EDITOR_LIMITS.questionLength,
             default: null,
           },
+          // A story's outcomes in Arabic, in the same order; "" while one is not written yet
+          outcomes: {
+            type: [{ type: String, trim: true, maxlength: EDITOR_LIMITS.outcomeLength }],
+            default: undefined,
+          },
         },
         { _id: false },
       ),
@@ -325,15 +339,24 @@ contentSchema.pre("validate", function () {
     this.invalidate("faith", "The Faith card is for a Faith lesson");
   if (this.manners && (this.domain !== "character" || this.type !== "lesson"))
     this.invalidate("manners", "The Manners card is for a Manners lesson");
+  // A draft from when a story could suggest something to the parents: its outcomes do now
+  if (this.type === "story" && this.mission && !this.isModified("mission")) this.mission = null;
   if (this.mission && !this.faith && !this.manners)
     this.invalidate("mission", "Only a Faith or Manners lesson has its own task");
+  // One age band and one level for what reads only one
+  if (["task", "story"].includes(this.type) && this.ageBands?.length) {
+    const chosen = AGE_BANDS.filter((band) => this.ageBands.includes(band));
+    this.ageBands = chosen;
+    this.ageBand = chosen[0];
+  }
+  if (this.levels?.length) {
+    if (this.type !== "story") this.invalidate("levels", "Only a story has several levels");
+    const chosen = LEVELS.filter((level) => this.levels.includes(level));
+    this.levels = chosen;
+    this.level = chosen[0];
+  }
   if (this.type === "task") {
-    // One age band and one day for what reads only one
-    if (this.ageBands?.length) {
-      const chosen = AGE_BANDS.filter((band) => this.ageBands.includes(band));
-      this.ageBands = chosen;
-      this.ageBand = chosen[0];
-    }
+    // One day for what reads only one
     if (this.isModified("taskDates") && this.taskDates) {
       const days = [...new Set(this.taskDates)].sort();
       this.taskDates = days;
@@ -352,9 +375,14 @@ contentSchema.pre("validate", function () {
     this.reviewRequired = true;
   }
   if (this.status === "published") {
-    // A mission and a planet lesson are mapped by their pillars: Ola's forms have no competency list
-    const mappedByPillars = this.type === "task" || Boolean(this.faith || this.manners);
-    if (!mappedByPillars && (!this.competencies || this.competencies.length === 0)) {
+    // A mission, a planet lesson and a story of the Story planet are mapped by their pillars, and any
+    // other story by its outcomes: Ola's forms have no competency list
+    const mapped =
+      this.type === "task" ||
+      Boolean(this.faith || this.manners) ||
+      isPlanetStory(this) ||
+      hasOutcomes(this);
+    if (!mapped && (!this.competencies || this.competencies.length === 0)) {
       this.invalidate("competencies", "Published content must map to at least one competency");
     }
     if (this.reviewRequired && (!this.reviewedBy || !this.approvedAt)) {

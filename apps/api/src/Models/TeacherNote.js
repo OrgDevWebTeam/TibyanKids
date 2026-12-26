@@ -6,11 +6,12 @@ import {
   TEACHER_COMMENT_MAX,
   TEACHER_ERROR_CODES,
 } from "../notes/noteRules.js";
+import { indexVoices, voiceSchema } from "./voiceSchema.js";
 
 // Something a teacher checks after a Quran session (BE-10, FR-QUR-006; the CRS "TeacherReview"):
 // an ayah the model was not sure about, a session that ran out of time, or an accepted ayah from
 // the review sample. Made by src/notes/sessionNotes.js; a teacher decides and closes it.
-// No audio and no transcript. The only free text is the teacher's comment: it is about a child, so it
+// Never the child's audio or a transcript. The teacher's comment, as text or voice, is about a child, so it
 // never goes to the audit log, a notification or the training export.
 // An Arabic word or sentence the child could not read is checked the same way: `stage` and
 // `itemCode` in place of the surah and the ayah (src/arabic/arabicReviews.js).
@@ -90,6 +91,8 @@ const teacherNoteSchema = new mongoose.Schema(
     ],
     // What the teacher wrote for the parent, saved once with the decision. null when they wrote nothing.
     comment: { type: String, trim: true, maxlength: TEACHER_COMMENT_MAX, default: null },
+    // What they said for the parent, saved with the decision too. A review can have both, one or neither.
+    voice: { type: voiceSchema, default: undefined },
     decidedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     decidedAt: { type: Date, default: null },
   },
@@ -99,6 +102,7 @@ const teacherNoteSchema = new mongoose.Schema(
 // The job never makes the same note twice, even when two runs overlap
 teacherNoteSchema.index({ sessionId: 1, source: 1, ayah: 1 }, { unique: true });
 teacherNoteSchema.index({ childId: 1, status: 1, createdAt: -1 });
+indexVoices(teacherNoteSchema);
 
 const TeacherNote = mongoose.model("TeacherNote", teacherNoteSchema);
 export default TeacherNote;

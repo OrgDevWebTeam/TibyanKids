@@ -1,5 +1,6 @@
 import Content from "../Models/Content.js";
 import { teamView, withStories } from "./contentController.js";
+import { familyOnly } from "../tasks/contentLinking.js";
 import { sentContentQuery } from "../validations/contentValidation.js";
 
 // In review (tibyan v2, "content admin" · In review, 434-166809): "Everything you sent to the
@@ -21,14 +22,14 @@ const DAY = 24 * 60 * 60 * 1000;
 
 /** GET /content/sent */
 export async function listSent(req, res) {
-  const { tab, type, domain, search, submittedWithinDays, page, limit } = sentContentQuery.parse(
-    req.query,
-  );
+  const { tab, type, domain, family, search, submittedWithinDays, page, limit } =
+    sentContentQuery.parse(req.query);
 
   // What every tab shares: the person, the type and domain, the search and the days
   const shared = [{ createdBy: req.user._id }];
   if (type) shared.push({ type });
   if (domain) shared.push({ domain });
+  if (family) shared.push(familyOnly(family === "true"));
   if (submittedWithinDays) {
     shared.push({ submittedAt: { $gte: new Date(Date.now() - submittedWithinDays * DAY) } });
   }

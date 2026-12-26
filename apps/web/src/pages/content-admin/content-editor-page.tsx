@@ -250,10 +250,11 @@ function Editor({ id, story }: { id: string; story: LoadedStory }) {
           <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.72fr)_minmax(0,1fr)]">
             <div className="xl:order-last">
               <TagsCard
-                age={form.age}
-                level={form.level}
-                onAge={(age) => change({ age })}
-                onLevel={(level) => change({ level })}
+                ages={form.ages}
+                levels={form.levels}
+                disabled={readOnly}
+                onAges={(ages) => change({ ages })}
+                onLevels={(levels) => change({ levels })}
               />
             </div>
 
@@ -323,7 +324,7 @@ function Editor({ id, story }: { id: string; story: LoadedStory }) {
 
               <section className={SECTION} aria-labelledby="editor-mission">
                 <h3 id="editor-mission" className={SECTION_TITLE}>
-                  <Required text={e.storyMission} />
+                  {e.storyMission}
                 </h3>
                 <MissionFields
                   id="story-mission"

@@ -46,11 +46,11 @@ describe("optional parts of the question files", () => {
     }
   });
 
-  it("a Future skills story needs its video before it is published", () => {
+  it("a Future skills story needs its video before review and before it is published", () => {
     const story = { type: "story", domain: "future_skills", competencies: ["x"] };
     const codes = (content, step) => contentProblems(content, step).map((item) => item.code);
     assert.ok(codes(story, "publish").includes("video_missing"));
-    assert.ok(!codes(story, "submit").includes("video_missing"));
+    assert.ok(codes(story, "submit").includes("video_missing"));
     assert.ok(
       !codes({ ...story, material: { format: "video" } }, "publish").includes("video_missing"),
     );

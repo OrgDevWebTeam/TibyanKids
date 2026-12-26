@@ -93,6 +93,16 @@ const childSchema = new mongoose.Schema(
       arabic: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     },
 
+    // The surahs a teacher of the Quran says the child knows by heart (memorizedSurahController.js)
+    memorizedSurahs: [
+      {
+        _id: false,
+        surah: { type: Number, required: true, min: 1, max: 114 },
+        markedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+        markedAt: { type: Date, required: true },
+      },
+    ],
+
     preferredSchedule: { type: String, trim: true },
 
     // The file name of the profile picture in the photo store, not the picture itself.
@@ -145,6 +155,8 @@ const childSchema = new mongoose.Schema(
       // The PIN fields never reach a response, even when a query loaded them. hasPin says enough.
       transform: (_doc, ret) => {
         delete ret.photoKey;
+        // The parent reads these in Quran progress
+        delete ret.memorizedSurahs;
         delete ret.nameClips;
         delete ret.pinHash;
         delete ret.pinSetAt;

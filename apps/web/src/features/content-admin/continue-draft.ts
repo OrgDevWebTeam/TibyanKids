@@ -1,7 +1,7 @@
 import { apiRequest, type ApiResult } from "@/lib/api/client";
 import { type MissionForm } from "./add-content";
 import { type Planet, type PlanetForm, type SavedVideo } from "./add-planet";
-import { EMPTY_STORY, type StoryForm, type StoryIds, stepsOf } from "./add-story";
+import { type StoryForm, type StoryIds, stepsOf } from "./add-story";
 import { type ApiMission, missionFormOf } from "./edit-mission";
 import { type ApiPlanet, planetFormOf } from "./edit-planet";
 import { loadStory } from "./story-editor";
@@ -84,12 +84,13 @@ export async function loadStoryDraft(token: string, id: string): Promise<ApiResu
       form: {
         title: form.title,
         arabicTitle: form.arabicTitle,
-        // A story from before it had one: the author sees it on step 1
-        level: form.level ?? EMPTY_STORY.level,
+        ages: form.ages,
+        // None for a story from before it had one: the Preview asks for it
+        levels: form.levels,
         mission: form.mission,
         second: form.second,
         // Steps 2 and 4 from the package, or the story's own question and outcomes before it had one
-        ...stepsOf(meta.rest, form),
+        ...stepsOf(meta.rest, { ...form, arabicOutcomes: form.saved.arabic }),
       },
       ids,
       savedAt: meta.updatedAt,

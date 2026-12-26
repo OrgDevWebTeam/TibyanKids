@@ -64,7 +64,7 @@ export async function activeTeachers(childId) {
 /**
  * The teachers a parent can book for this child: the child's own teachers, and every other active
  * teacher who has set weekly hours. There is no admin step: once the first session with one of the
- * others is over, the child is assigned to that teacher (src/teaching/assignAfterLessons.js).
+ * others starts, the child is assigned to that teacher (src/teaching/assignAtStart.js).
  * `assignment` is null for a teacher the child does not have yet. Without a child, it is every
  * active teacher with weekly hours.
  */
@@ -336,7 +336,7 @@ export async function createBooking(req, res) {
       familyId: child.familyId,
       childId: child._id,
       teacherId: match.teacher._id,
-      // Null for a teacher the child does not have yet: assigned after the first session
+      // Null for a teacher the child does not have yet: assigned when the first session starts
       assignmentId: match.assignment?._id ?? null,
       ...slot,
       // Only the date the parent picked: left out, the lessons start from the booking on

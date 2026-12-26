@@ -8,13 +8,17 @@ import { type GrowthDomain, type NextGoal } from "./growth-api";
 export const GROWTH_CARDS = ["character", "arabic", "future_skills", "faith"] as const;
 export type GrowthCard = (typeof GROWTH_CARDS)[number];
 
+/** The planets of the dashboard's "Status at a glance": the design's four, then Quran. */
+export const PLANET_BARS = [...GROWTH_CARDS, "quran"] as const;
+export type PlanetBar = (typeof PLANET_BARS)[number];
+
 /**
  * color/domain/*: each domain's text and tint, as on the design's chips and icon tiles, and its
  * fill (color/domain/<name>/fill), for the history lines, the legend and the weekly bars. Each has
- * the design's light and dark value.
+ * the design's light and dark value. Quran has its planet's violet.
  */
 type Colours = { text: string; tint: string; fill: string };
-export const GROWTH_COLOURS: Record<GrowthCard, { light: Colours; dark: Colours }> = {
+export const GROWTH_COLOURS: Record<PlanetBar, { light: Colours; dark: Colours }> = {
   character: {
     light: { text: "#d46247", tint: "#ffe9e2", fill: "#f04828" },
     dark: { text: "#ffb49f", tint: "#5d2215", fill: "#ff7a59" },
@@ -31,6 +35,10 @@ export const GROWTH_COLOURS: Record<GrowthCard, { light: Colours; dark: Colours 
     light: { text: "#853a6b", tint: "#ffe8f7", fill: "#e42374" },
     dark: { text: "#ffbbe8", tint: "#60224b", fill: "#ff8ad8" },
   },
+  quran: {
+    light: { text: "#6442e0", tint: "#ece7ff", fill: "#7c5cff" },
+    dark: { text: "#c9bcff", tint: "#35257a", fill: "#9c8eff" },
+  },
 };
 
 // A domain's colours follow the page's theme: domainColours() gives an element both sets, and
@@ -41,7 +49,7 @@ const DOMAIN_DARK =
   "in-data-[theme=dark]:[--growth-fill:var(--growth-fill-dark)] in-data-[theme=dark]:[--growth-text:var(--growth-text-dark)] in-data-[theme=dark]:[--growth-tint:var(--growth-tint-dark)]";
 export const DOMAIN = `${DOMAIN_LIGHT} ${DOMAIN_DARK}`;
 
-export function domainColours(name: GrowthCard): CSSProperties {
+export function domainColours(name: PlanetBar): CSSProperties {
   const { light, dark } = GROWTH_COLOURS[name];
   return {
     ["--growth-text-light" as string]: light.text,

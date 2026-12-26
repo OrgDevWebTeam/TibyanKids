@@ -87,6 +87,7 @@ describe("review workspace", () => {
       domain: "character",
       ageBands: ["9-11"],
       level: "beginner",
+      levels: ["beginner"],
       active: true,
       used: 1,
       competencies: [],

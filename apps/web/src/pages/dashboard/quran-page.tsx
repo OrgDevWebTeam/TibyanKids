@@ -4,6 +4,7 @@ import blueUrl from "@/assets/dashboard/planet-blue.webp";
 import { PageTitle } from "@/components/page-title";
 import { fill } from "@/features/auth/auth-rules";
 import {
+  BookOpenIcon,
   BotIcon,
   ChevronForwardIcon,
   CircleCheckIcon,
@@ -12,19 +13,19 @@ import {
   HeadphonesIcon,
   MapIcon,
   MicIcon,
-  PlayIcon,
   RotateCcwIcon,
 } from "@/features/dashboard/dashboard-icons";
 import { Avatar } from "@/features/dashboard/parent-frame";
-import { type TeacherMessage } from "@/features/messages/messages-api";
 import {
+  type Overall,
   type Practice,
   type QuranProgress,
   type Review,
+  type SurahName,
   type Waiting,
   getQuranProgress,
 } from "@/features/quran/quran-progress";
-import { listTeachers, type Teacher } from "@/features/sessions/sessions-api";
+import { isolate } from "@/features/sessions/session-format";
 import { formatAgo, formatDate, formatNumber, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
@@ -32,19 +33,14 @@ import { getSession } from "@/lib/session/session-store";
 import { ArabicReviewsCard } from "./arabic-reviews-card";
 import { useSelectedChild } from "./dashboard-context";
 import { CHIP } from "./domain-bars";
-import { BARS, ReplyComposer, SentReply } from "./home-cards";
+import { RecordingClip, TeacherVoice } from "./review-clips";
 
 // Quran progress (SCR-P05): Figma "Parent Dashboard", section 5 "Quran Progress", with its "No
 // memorized surahs yet" and "Not started" frames. From GET /children/:id/quran-progress (#173, #184):
-// where the child has reached and how much of that surah is memorized, how practice works, the
-// recitations waiting for the teacher, the surahs the child knows by heart, and the teacher's latest
-// review with their comment. "Reply" writes to that teacher as on the dashboard home (the design has
-// no frame of its own for it). The teacher's card shows even before any review, so the parent knows
-// what it is for (Osama, 15/12).
-//
-// Drawn as the design has them, waiting on the API (docs: design-api-audit, section 6): the play
-// buttons and the teacher's voice note (off until there is something to play), what the AI was
-// unsure about, and the attempts to practise more.
+// how much of all the surahs is memorized and where the child is now, how practice works, the
+// recordings waiting for the teacher, which the parent can play, the surahs the child knows by heart,
+// and what the teacher said about each recording: text, a voice or both, only what was sent. The
+// reviews card shows even before any review, so the parent knows what it is for (Osama, 15/12).
 
 /** The design's cards: card/radius, the surface, Elevation/1, border/subtle. */
 const CARD =
@@ -57,7 +53,7 @@ const BUBBLE =
 /** The dashed boxes: the teacher's step, and the empty memorized surahs. */
 const DASHED = "rounded-2xl border border-dashed border-line";
 
-/** The rows of Pending review and the teacher's comment: the raised tint. */
+/** The rows of Pending review and Teacher reviews, and where the child is: the raised tint. */
 const TINT = "rounded-2xl bg-raised";
 
 export function Component() {
@@ -69,16 +65,11 @@ function QuranProgressTab({ childId }: { childId: string }) {
   const { dict } = useI18n();
   const t = dict.quranProgress;
   const [progress, setProgress] = useState<ApiResult<QuranProgress>>();
-  const [teachers, setTeachers] = useState<Teacher[]>([]);
 
   const load = useCallback(async () => {
     const session = getSession();
     if (session.status !== "signed-in") return;
     setProgress(undefined);
-    // The child's teachers name the card before any review; the tab does not wait on them.
-    void listTeachers(session.token, childId).then((result) => {
-      if (result.ok) setTeachers(result.data.teachers);
-    });
     setProgress(await getQuranProgress(session.token, childId));
   }, [childId]);
 
@@ -110,8 +101,8 @@ function QuranProgressTab({ childId }: { childId: string }) {
             {dict.common.retry}
           </Button>
         </div>
-      ) : progress.data.current ? (
-        <Progress progress={progress.data} teachers={teachers} />
+      ) : progress.data.current || progress.data.memorized.length > 0 ? (
+        <Progress progress={progress.data} />
       ) : (
         <NotStarted />
       )}
@@ -133,55 +124,19 @@ function NotStarted() {
   );
 }
 
-function Progress({ progress, teachers }: { progress: QuranProgress; teachers: Teacher[] }) {
+function Progress({ progress }: { progress: QuranProgress }) {
   const { dict, locale } = useI18n();
   const t = dict.quranProgress;
   const child = useSelectedChild();
   const gender = child.gender ?? "male";
   const named = (text: string) => text.replace("{name}", child.name);
-  const { current, memorized, review } = progress;
-  const percent = current ? `${current.percent}%` : "";
-  // Who reviews: the teacher of the latest review, or else the child's first teacher.
-  const assigned = teachers[0];
-  const teacher: ReviewTeacher | undefined = review?.teacher
-    ? { id: review.teacher.id, name: review.teacher.name ?? undefined }
-    : assigned && { id: assigned.id, name: assigned.name };
+  const { current, memorized, reviews, overall, reviewer } = progress;
+  // Only what there is to hear; the API does the same for what waits
+  const practice = progress.practice.filter((item) => item.hasRecording);
 
   return (
     <>
-      {current && (
-        <section className={CARD}>
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 flex-col">
-              <h3 className="text-lg leading-6 font-bold text-ink">
-                {t.place
-                  .replace("{surah}", current.name[locale])
-                  .replace("{ayah}", String(current.ayah))}
-              </h3>
-              <p className="text-sm leading-5 font-medium text-ink-muted">
-                {named(t.placeHint[gender])}
-              </p>
-            </div>
-            <span className={`${CHIP} shrink-0 bg-success-tint text-success`} dir="ltr">
-              {percent}
-            </span>
-          </div>
-          <div
-            role="meter"
-            aria-label={current.name[locale]}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={current.percent}
-            aria-valuetext={percent}
-            className="h-2 overflow-hidden rounded-full bg-line"
-          >
-            <div
-              className="h-full rounded-full bg-primary"
-              style={{ width: `${current.percent}%` }}
-            />
-          </div>
-        </section>
-      )}
+      <OverallCard overall={overall} current={current} hint={named(t.overallHint[gender])} />
 
       <Card icon={RotateCcwIcon} title={t.practice} hint={t.practiceHint}>
         <ol className="flex flex-col gap-4 lg:flex-row lg:items-start">
@@ -210,8 +165,8 @@ function Progress({ progress, teachers }: { progress: QuranProgress; teachers: T
         >
           <span className="flex items-center gap-2 leading-6 font-bold text-ink">
             <GraduationCapIcon className="size-5 shrink-0 text-primary" />
-            {teacher?.name ? (
-              <bdi>{fill(t.teacherReviewsNamed, { name: teacher.name })}</bdi>
+            {reviewer?.name ? (
+              <bdi>{fill(t.teacherReviewsNamed, { name: reviewer.name })}</bdi>
             ) : (
               t.teacherReviews
             )}
@@ -224,7 +179,7 @@ function Progress({ progress, teachers }: { progress: QuranProgress; teachers: T
         </div>
       </Card>
 
-      {/* Desktop: Pending review and the teacher in the first column, the surahs in the second.
+      {/* Desktop: what waits and the surahs in the first column, the reviews in the second.
           Phones: one after the other, in that order. */}
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="flex flex-col gap-6">
@@ -238,52 +193,58 @@ function Progress({ progress, teachers }: { progress: QuranProgress; teachers: T
               </span>
             }
           >
-            {(progress.waiting.length > 0 || progress.practice.length > 0) && (
+            {progress.waiting.length + practice.length > 0 ? (
               <ul className="flex flex-col gap-3">
                 {progress.waiting.map((item) => (
-                  <WaitingRow key={item.attemptId} item={item} />
+                  <WaitingRow key={item.attemptId} item={item} teacher={reviewer?.name} />
                 ))}
-                {progress.practice.map((item) => (
-                  <PracticeRow key={item.attemptId} item={item} />
+                {practice.map((item) => (
+                  <PracticeRow key={item.attemptId} item={item} name={current?.name} />
                 ))}
               </ul>
+            ) : (
+              <p
+                className={`${DASHED} px-6 py-6 text-center text-sm leading-5 font-medium text-ink-muted`}
+              >
+                {t.nothingPending}
+              </p>
             )}
           </Card>
-          <TeacherCard review={review} teacher={teacher} />
+          <Card
+            icon={MapIcon}
+            title={t.memorized}
+            hint={
+              memorized.length > 0
+                ? named(plural(locale, memorized.length, t.memorizedCount[gender]))
+                : t.noneYet
+            }
+          >
+            {memorized.length > 0 ? (
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {memorized.map(({ surah, name }) => (
+                  <li
+                    key={surah}
+                    className="flex items-center gap-2 rounded-2xl bg-success-tint px-4 py-3"
+                  >
+                    <CircleCheckIcon className="size-5 shrink-0 text-success" />
+                    <span className="min-w-0 leading-6 font-bold text-ink">{name[locale]}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className={`${DASHED} flex flex-col items-center gap-2 px-6 py-8 text-center`}>
+                <span aria-hidden="true" className={`${BUBBLE} size-10`}>
+                  <MapIcon className="size-5" />
+                </span>
+                <p className="text-lg leading-6 font-bold text-ink">{t.emptyTitle}</p>
+                <p className="text-sm leading-5 font-medium text-ink-muted">
+                  {named(t.emptyBody[gender])}
+                </p>
+              </div>
+            )}
+          </Card>
         </div>
-        <Card
-          icon={MapIcon}
-          title={t.memorized}
-          hint={
-            memorized.length > 0
-              ? named(plural(locale, memorized.length, t.memorizedCount[gender]))
-              : t.noneYet
-          }
-        >
-          {memorized.length > 0 ? (
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {memorized.map(({ surah, name }) => (
-                <li
-                  key={surah}
-                  className="flex items-center gap-2 rounded-2xl bg-success-tint px-4 py-3"
-                >
-                  <CircleCheckIcon className="size-5 shrink-0 text-success" />
-                  <span className="min-w-0 leading-6 font-bold text-ink">{name[locale]}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className={`${DASHED} flex flex-col items-center gap-2 px-6 py-8 text-center`}>
-              <span aria-hidden="true" className={`${BUBBLE} size-10`}>
-                <MapIcon className="size-5" />
-              </span>
-              <p className="text-lg leading-6 font-bold text-ink">{t.emptyTitle}</p>
-              <p className="text-sm leading-5 font-medium text-ink-muted">
-                {named(t.emptyBody[gender])}
-              </p>
-            </div>
-          )}
-        </Card>
+        <TeacherReviews reviews={reviews} />
       </div>
     </>
   );
@@ -296,20 +257,16 @@ const STEPS = [
   { key: "repeat", icon: RotateCcwIcon },
 ] as const;
 
-type ReviewTeacher = { id: string; name?: string };
-
-/** "Ayah 4 · today", "Ayah 4 · recorded yesterday", or the day it was recorded. */
-function useAyahLine() {
+/** "Recorded today", "Recorded yesterday", or the day it was recorded. */
+function useRecordedOn() {
   const { dict, locale } = useI18n();
   const t = dict.quranProgress;
-  return (ayah: number, recordedAt: string) => {
+  return (recordedAt: string) => {
     const date = new Date(recordedAt);
-    const values = { ayah: formatNumber(locale, ayah) };
     const days = calendarDaysAgo(date, new Date());
-    if (days <= 0) return fill(t.ayahToday, values);
-    if (days === 1) return fill(t.ayahYesterday, values);
-    return fill(t.ayahOn, {
-      ...values,
+    if (days <= 0) return t.recordedToday;
+    if (days === 1) return t.recordedYesterday;
+    return fill(t.recordedOn, {
       date: formatDate(locale, date, { day: "numeric", month: "short" }),
     });
   };
@@ -322,11 +279,71 @@ function calendarDaysAgo(date: Date, now: Date): number {
   return day(now) - day(date);
 }
 
-/** A waiting recitation: play, the ayah and when, why it went to the teacher, "With teacher". */
-function WaitingRow({ item }: { item: Waiting }) {
+/** "Surah Al-Ikhlas, Ayah 4", or "Ayah 4" when the surah has no name. */
+function usePlace() {
   const { dict, locale } = useI18n();
   const t = dict.quranProgress;
-  const line = useAyahLine();
+  return (name: SurahName | null | undefined, ayah: number) => {
+    const values = { ayah: formatNumber(locale, ayah) };
+    return name ? fill(t.place, { ...values, surah: name[locale] }) : fill(t.ayahOnly, values);
+  };
+}
+
+/** Overall progress: how much of all the surahs is memorized, and where the child is now. */
+function OverallCard({
+  overall,
+  current,
+  hint,
+}: {
+  overall: Overall;
+  current: QuranProgress["current"];
+  hint: string;
+}) {
+  const { dict, locale } = useI18n();
+  const t = dict.quranProgress;
+  const place = usePlace();
+  const percent = (value: number) => `${formatNumber(locale, value)}%`;
+  return (
+    <Card
+      icon={BookOpenIcon}
+      title={t.overall}
+      hint={hint}
+      badge={
+        <span className="shrink-0 text-[32px] leading-10 font-bold text-primary" dir="ltr">
+          {percent(overall.percent)}
+        </span>
+      }
+    >
+      <div
+        role="meter"
+        aria-label={t.overall}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={overall.percent}
+        aria-valuetext={percent(overall.percent)}
+        className="h-3 overflow-hidden rounded-full bg-line"
+      >
+        <div className="h-full rounded-full bg-primary" style={{ width: `${overall.percent}%` }} />
+      </div>
+      {current && (
+        <dl className={`${TINT} flex flex-col gap-0.5 px-4 py-3`}>
+          <dt className="text-sm leading-5 font-medium text-ink-muted">{t.learningNow}</dt>
+          <dd className="flex flex-wrap items-baseline justify-between gap-x-3 text-lg leading-7 font-bold text-ink">
+            <bdi>{place(current.name, current.ayah)}</bdi>
+            <span className="text-sm leading-5 font-medium text-ink-muted">
+              {fill(t.ofSurah, { percent: percent(current.percent) })}
+            </span>
+          </dd>
+        </dl>
+      )}
+    </Card>
+  );
+}
+
+/** A waiting recitation: the ayah and when, why it went to the teacher, and its recording. */
+function WaitingRow({ item, teacher }: { item: Waiting; teacher?: string | null }) {
+  const { dict, locale } = useI18n();
+  const t = dict.quranProgress;
   const why =
     item.reason === "not_checked"
       ? t.notChecked
@@ -335,25 +352,24 @@ function WaitingRow({ item }: { item: Waiting }) {
         : t.unsure;
   return (
     <AttemptRow
-      ayah={item.ayah}
-      hasRecording={item.hasRecording}
-      title={line(item.ayah, item.recordedAt)}
+      item={item}
       hint={why}
-      chip={<span className={`${CHIP} bg-warning-tint text-warning`}>{t.withTeacher}</span>}
+      chip={
+        <span className={`${CHIP} bg-warning-tint text-warning`}>
+          {teacher ? fill(t.withNamed, { teacher: isolate(teacher) }) : t.withTeacher}
+        </span>
+      }
     />
   );
 }
 
-/** An attempt to practise more: play, the ayah and when, the tries left, "Practise more". */
-function PracticeRow({ item }: { item: Practice }) {
+/** An attempt to practise more: the ayah and when, the tries left, and its recording. */
+function PracticeRow({ item, name }: { item: Practice; name: SurahName | undefined }) {
   const { dict, locale } = useI18n();
   const t = dict.quranProgress;
-  const line = useAyahLine();
   return (
     <AttemptRow
-      ayah={item.ayah}
-      hasRecording={item.hasRecording}
-      title={line(item.ayah, item.recordedAt)}
+      item={{ ...item, name: name ?? null }}
       hint={plural(locale, item.triesLeft, t.polish)}
       chip={<span className={`${CHIP} bg-secondary text-on-secondary`}>{t.practiseMore}</span>}
     />
@@ -361,121 +377,126 @@ function PracticeRow({ item }: { item: Practice }) {
 }
 
 function AttemptRow({
-  ayah,
-  hasRecording,
-  title,
+  item,
   hint,
   chip,
 }: {
-  ayah: number;
-  hasRecording: boolean;
-  title: string;
+  item: Pick<Waiting, "attemptId" | "name" | "ayah" | "recordedAt">;
   hint: string;
   chip: ReactNode;
 }) {
-  const { dict, locale } = useI18n();
-  const t = dict.quranProgress;
+  const child = useSelectedChild();
+  const place = usePlace();
+  const recordedOn = useRecordedOn();
   return (
-    <li className={`${TINT} flex items-center gap-4 p-4`}>
-      {/* No recording is kept yet (contract decision 7), so play stays off until there is one. */}
-      <button
-        type="button"
-        disabled={!hasRecording}
-        aria-label={fill(t.play, { ayah: formatNumber(locale, ayah) })}
-        title={hasRecording ? undefined : t.noRecording}
-        className="grid size-12 shrink-0 place-items-center rounded-full bg-surface text-primary shadow-[0_2px_6px_color-mix(in_srgb,var(--tibyan-shadow)_15%,transparent)] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed"
-      >
-        <PlayIcon className="size-5" />
-      </button>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="leading-6 font-bold text-ink">{title}</span>
-        <span className="text-sm leading-5 font-medium text-ink-muted">{hint}</span>
-      </span>
-      <span className="shrink-0">{chip}</span>
+    <li className={`${TINT} flex flex-col gap-3 p-4`}>
+      <div className="flex items-start gap-3">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <p className="leading-6 font-bold text-ink">{place(item.name, item.ayah)}</p>
+          <p className="text-sm leading-5 font-medium text-ink-muted">
+            {recordedOn(item.recordedAt)}
+          </p>
+          <p className="text-sm leading-5 font-medium text-ink-muted">{hint}</p>
+        </div>
+        <span className="shrink-0">{chip}</span>
+      </div>
+      <RecordingClip childId={child.id} attemptId={item.attemptId} ayah={item.ayah} />
     </li>
   );
 }
 
+/** How many reviews show before "Show all". */
+const REVIEWS_SHOWN = 3;
+
 /**
- * The teacher's latest review: who, which ayah and when, their comment and voice note, and Reply.
- * Before any review it still shows, with who will review and what will appear here.
+ * What the teacher said about each recording, the newest first. Before any review it still shows, with what will appear here.
  */
-function TeacherCard({ review, teacher }: { review: Review | null; teacher?: ReviewTeacher }) {
+function TeacherReviews({ reviews }: { reviews: Review[] }) {
   const { dict, locale } = useI18n();
   const t = dict.quranProgress;
-  const child = useSelectedChild();
-  const id = useId();
-  const [reply, setReply] = useState<TeacherMessage | null>(null);
-  const name = teacher?.name ?? t.teacher;
-  const sub = review
-    ? fill(t.reviewed, {
-        ayah: formatNumber(locale, review.ayah),
-        ago: formatAgo(locale, new Date(review.reviewedAt), new Date()),
-      })
-    : t.noReview;
-  const comment = review?.comment ?? null;
-  const quote = comment && (locale === "ar" ? `«${comment}»` : `“${comment}”`);
+  const [all, setAll] = useState(false);
+  const shown = all ? reviews : reviews.slice(0, REVIEWS_SHOWN);
 
   return (
-    <section aria-labelledby={id} className={CARD}>
-      <div className="flex items-center gap-3">
-        <Avatar name={name} size="row" letters={2} />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <h3 id={id} className="text-lg leading-6 font-bold text-ink">
-            <bdi>{name}</bdi>
-          </h3>
-          <p className="text-sm leading-5 font-medium text-ink-muted">{sub}</p>
+    <Card icon={GraduationCapIcon} title={t.reviews} hint={t.reviewsHint}>
+      {reviews.length === 0 ? (
+        <div className={`${DASHED} flex flex-col gap-1 px-6 py-6 text-center`}>
+          <p className="leading-6 font-bold text-ink">{t.noReview}</p>
+          <p className="text-sm leading-5 font-medium text-ink-muted">{t.noReviewBody}</p>
         </div>
-      </div>
-      <div className={`${TINT} flex flex-col gap-3 p-4`}>
-        <p className="leading-6 font-medium text-ink rtl:leading-7">
-          {quote ? <bdi>{quote}</bdi> : t.noReviewBody}
-        </p>
-        <VoiceNote />
-      </div>
-      {teacher &&
-        (reply ? (
-          <SentReply reply={reply} />
-        ) : (
-          <ReplyComposer
-            key={`${child.id}-${teacher.id}`}
-            childId={child.id}
-            teacherId={teacher.id}
-            name={name}
-            onSent={setReply}
-          />
-        ))}
-    </section>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {shown.map((review) => (
+            <ReviewRow key={`${review.attemptId}-${review.reviewedAt}`} review={review} />
+          ))}
+        </ul>
+      )}
+      {reviews.length > REVIEWS_SHOWN && (
+        <Button
+          variant="ghost"
+          aria-expanded={all}
+          onClick={() => setAll((value) => !value)}
+          className="self-start"
+        >
+          {all ? t.showLess : fill(t.showAll, { count: formatNumber(locale, reviews.length) })}
+        </Button>
+      )}
+    </Card>
   );
 }
 
-/**
- * The teacher's voice note, as drawn: play, the bars and the length. The API has no voice comment
- * yet (asked of Mohammad and Maya), so play is off and says so.
- */
-function VoiceNote() {
-  const { dict } = useI18n();
+/** One review: the recording it is about, the decision, and only what the teacher sent. */
+function ReviewRow({ review }: { review: Review }) {
+  const { dict, locale } = useI18n();
   const t = dict.quranProgress;
+  const child = useSelectedChild();
+  const place = usePlace();
+  const name = review.teacher?.name ?? t.teacher;
   return (
-    <div className="flex items-center gap-3 rounded-full bg-surface p-1.5 pe-4">
-      <button
-        type="button"
-        disabled
-        aria-label={t.noVoice}
-        title={t.noVoice}
-        className="grid size-10 shrink-0 cursor-not-allowed place-items-center rounded-full bg-primary text-on-primary opacity-60"
-      >
-        <PlayIcon className="size-4 fill-current" />
-      </button>
-      <span aria-hidden="true" className="flex h-7 flex-1 items-center justify-between gap-0.5">
-        {BARS.map((height, index) => (
-          <span
-            key={index}
-            className="w-0.5 rounded-full bg-primary/50"
-            style={{ height: `${height}px` }}
-          />
-        ))}
-      </span>
+    <li className={`${TINT} flex flex-col gap-4 p-4`}>
+      <div className="flex items-start gap-3">
+        <Avatar name={name} size="row" letters={2} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <p className="leading-6 font-bold text-ink">{place(review.name, review.ayah)}</p>
+          <p className="text-sm leading-5 font-bold text-ink">
+            {fill(t.reviewedBy, { teacher: isolate(name) })}
+          </p>
+          <p className="text-sm leading-5 font-medium text-ink-muted">
+            {formatAgo(locale, new Date(review.reviewedAt), new Date())}
+          </p>
+        </div>
+        <span
+          className={`${CHIP} shrink-0 ${review.decision === "correct" ? "bg-success-tint text-success" : "bg-warning-tint text-warning"}`}
+        >
+          {t.arabic.decisions[review.decision]}
+        </span>
+      </div>
+      {review.hasRecording && (
+        <Part label={fill(t.childRecording, { name: isolate(child.name) })}>
+          <RecordingClip childId={child.id} attemptId={review.attemptId} ayah={review.ayah} />
+        </Part>
+      )}
+      {review.comment && (
+        <Part label={t.note}>
+          <p className="border-s-4 border-primary ps-3 leading-6 font-medium whitespace-pre-line text-ink rtl:leading-7">
+            <bdi>{review.comment}</bdi>
+          </p>
+        </Part>
+      )}
+      {review.voice && (
+        <Part label={t.voiceNote}>
+          <TeacherVoice childId={child.id} attemptId={review.attemptId} voice={review.voice} />
+        </Part>
+      )}
+    </li>
+  );
+}
+
+function Part({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="text-sm leading-5 font-bold text-ink-muted">{label}</p>
+      {children}
     </div>
   );
 }

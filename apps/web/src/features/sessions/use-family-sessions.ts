@@ -93,7 +93,7 @@ export function useFamilySessions(kids: { id: string; status: string }[]) {
    * Cancels the session for good ("Cancel this session?"): the weekly lesson ends, or a request the
    * teacher has not accepted is withdrawn, and it is gone for the family and the teacher, who are
    * both told. When it is already gone (404) it leaves the list; when it cannot be cancelled after
-   * all (409: within 24 hours) the lessons load again, so Cancel shows how things are now.
+   * all (409: within 15 minutes) the lessons load again, so Cancel shows how things are now.
    */
   const cancel = useCallback(
     async (booking: Booking): Promise<ApiResult<Booking>> => {

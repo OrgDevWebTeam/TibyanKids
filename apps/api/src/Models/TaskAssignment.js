@@ -39,9 +39,17 @@ const taskAssignmentSchema = new mongoose.Schema(
       immutable: true,
     },
 
-    // A planned task: every version of it, and the day (YYYY-MM-DD, the family's) or "starter"
+    // A planned task: every version of it, and the day (YYYY-MM-DD, the family's) or "starter".
+    // A story's task: "story:" and its story
     taskRoot: { type: mongoose.Schema.Types.ObjectId, ref: "Content", immutable: true },
     scheduleKey: { type: String, immutable: true },
+
+    // The story this task came with, whatever its version. The task stays while the story is live
+    // (tasks/storyTasks.js).
+    storyRoot: { type: mongoose.Schema.Types.ObjectId, ref: "Content", immutable: true },
+
+    // A suggestion for the parent (a family task): the parent marks it done on its day. The child does not see it, so it gives no meal, XP or evidence and lights no streak.
+    forParent: { type: Boolean, immutable: true },
 
     // The content that finishes it, as it was when the task was given
     link: {

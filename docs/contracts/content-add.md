@@ -10,7 +10,7 @@
 - The author writes one language and the translator the other: `content-translation.md`.
 - Design: tibyan v2, "content admin" · 16 · Add content (`/admin/content/new`): Choose type and Task.
 - The type list has the four types of the Content page: Task, Faith, Manners and Story (Mohammad,
-  2026-12-21). The Quran and Arabic plans open from Planets Content.
+  2026-12-21). The Quran plans and the Arabic items open from Planets Content.
 - Code: `apps/api/src/Models/Content.js`, `apps/api/src/validations/contentValidation.js`,
   `apps/api/src/content/contentProblems.js`, `apps/api/src/tasks/missionSchedule.js`,
   `apps/api/src/content/planetLessons.js`, `apps/api/src/content/planetVideos.js`,
@@ -58,16 +58,26 @@ the task's words in `GET /children/:id/tasks`.
 ### When a task appears
 
 On each of its days, by the day in the **family's own time zone**, a task is given once to every child
-of its age bands and its level. A task linked to a lesson or story goes by that content's level. It is in Today's tasks and in Family tasks until that day ends. A starter task is
+of its age bands and its level. A task linked to a lesson or story goes by that content's level. It is in Today's tasks, the child's and the parent's, until that day ends. A starter task is
 given once. Nothing is given before the task is published.
+
+### Family tasks are suggestions for parents
+
+A task on no planet (`domain: null`, no `link`) is a suggestion for the **parent** to do that day
+(Mohammad, 2026-12-25). Tasks and family tasks are two types in Add content: the Family task form has no
+planet, no competencies and no "How it is completed". It comes with their tasks with `forParent: true`, until
+the family's day ends; the pages show it under a heading of its own and count only the child's tasks. The child does not see it, so it gives no meal, XP or evidence and does not count for the
+streak. The parent marks it done with `POST /children/:id/tasks/:assignmentId/done` (no body): 200 with
+`duplicate`, 409 when its day is over or the task is not a suggestion. `observe` answers 409 for it. Family
+tasks given before this change stay as they were.
 
 ### What completes a task
 
-| `link`                                          | Done when                                            |
-| ----------------------------------------------- | ---------------------------------------------------- |
-| `null`                                          | the parent answers "How did it go?" in Family tasks  |
-| `{ "kind": "quran" }` or `{ "kind": "arabic" }` | the child finishes that day's Quran or Arabic lesson |
-| `{ "kind": "content", "contentRoot": "…" }`     | the child finishes that lesson or story              |
+| `link`                                          | Done when                                                                 |
+| ----------------------------------------------- | ------------------------------------------------------------------------- |
+| `null`                                          | the parent answers "How did it go?" in Tasks, or marks a family task done |
+| `{ "kind": "quran" }` or `{ "kind": "arabic" }` | the child finishes that day's Quran or Arabic lesson                      |
+| `{ "kind": "content", "contentRoot": "…" }`     | the child finishes that lesson or story                                   |
 
 - The content must be published and playable on its planet: a lesson with questions, or a story with a
   video. Anything else is refused with `400`.
@@ -184,24 +194,25 @@ and 576-235879). Steps 1 and 3 are below; steps 2, 4 and 5 and "Send to review" 
 
 **Step 1 · Story** saves the story itself (`POST`/`PATCH /api/v1/content`):
 
-| Field                   | Value                                                                                                                         |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `type`                  | `"story"`                                                                                                                     |
-| `title`, `arabic.title` | the story title in English and Arabic                                                                                         |
-| `domain`, `pillars`     | `"future_skills"`: every story is on the Story planet                                                                         |
-| `ageBand`               | chosen in this step; the story task has the same one                                                                          |
-| `level`                 | chosen in this step, and needed for review: children only get the stories of their level ([planet-order.md](planet-order.md)) |
-| `estimatedMinutes`      | not required for a story: Ola's form does not ask for it                                                                      |
+| Field                   | Value                                                                                                                                                    |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`                  | `"story"`                                                                                                                                                |
+| `title`, `arabic.title` | the story title in English and Arabic                                                                                                                    |
+| `domain`, `pillars`     | `"future_skills"`: every story is on the Story planet                                                                                                    |
+| `ageBands`              | one, several or all; the story task has the same ones. `ageBand` becomes the first                                                                       |
+| `levels`                | one, several or all, and needed for review: children only get the stories of their level ([planet-order.md](planet-order.md)). `level` becomes the first |
+| `estimatedMinutes`      | not required for a story: Ola's form does not ask for it                                                                                                 |
 
-The optional story video uses the same `PUT /api/v1/content/:id/video` as Faith and Manners, now
+The story video, required before review, uses the same `PUT /api/v1/content/:id/video` as Faith and Manners, now
 also for a story. A ready video counts as the story's video (the `video_missing` check).
 
 **Step 3 · Task** saves two tasks and links them with the existing package,
 `PUT /api/v1/stories/:id/task`:
 
 - **The story task**: a task (`type: "task"`) on `future_skills` plus the competencies chosen,
-  with `daily: false` and `taskDate: null`. The child gets it when they finish the story, as the
-  package already does. It is the package's `taskId`.
+  with `daily: false` and `taskDate: null`. The child gets it when they finish the story, even
+  with three tasks open, and it stays open as long as the story is published and active. It is the
+  package's `taskId`.
 - **The second task** (optional): a task on the planet and day the author chose, like any dated
   task. **New:** the package's `secondTaskId` (an id or `null`) links it to the story. Turning it
   off sends `null` and archives that task (`DELETE /api/v1/content/:id`). The second task must be

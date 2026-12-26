@@ -1,5 +1,10 @@
 import { type ApiResult, apiRequest } from "@/lib/api/client";
-import { type ApiLessonNote, type LessonNote, toLessonNote } from "./teacher-api";
+import {
+  type ApiLessonNote,
+  type LessonNote,
+  type SessionRecording,
+  toLessonNote,
+} from "./teacher-api";
 
 // One lesson of the teacher's (Reserved sessions · Session details): its Google Meet room for Join
 // and its title (docs/contracts/lessons.md), and the note to the parent after it (SessionNote,
@@ -49,10 +54,10 @@ export async function saveLessonTitle(
 }
 
 /**
- * Sends the parent the note about one past lesson (PUT .../lessons/:date/note). 409 once the parent
- * replied, or before the lesson is over.
+ * Saves the note about one past lesson as a draft (PUT .../lessons/:date/note). 409 once it was
+ * submitted, or before the lesson is over.
  */
-export async function sendLessonNote(
+export async function saveLessonNote(
   token: string,
   lesson: { bookingId: string; date: string },
   text: string,
@@ -62,6 +67,40 @@ export async function sendLessonNote(
     { method: "PUT", token, body: { text } },
   );
   return result.ok ? { ok: true, data: toLessonNote(result.data.note) } : result;
+}
+
+/** Deletes a note that was not submitted yet (DELETE .../lessons/:date/note). */
+export const deleteLessonNote = (
+  token: string,
+  lesson: { bookingId: string; date: string },
+): Promise<ApiResult<void>> =>
+  apiRequest<void>(
+    `${lessonPath(lesson.bookingId)}/lessons/${encodeURIComponent(lesson.date)}/note`,
+    { method: "DELETE", token },
+  );
+
+/** What a teacher prepared after a session. A group session has no note here. */
+export type Submitted = { note: LessonNote | null; recording: SessionRecording | null };
+
+/**
+ * Sends the note and the video of a session to the parent (POST .../submit). Neither can be changed
+ * after that.
+ */
+export async function submitSession(
+  token: string,
+  session: { bookingId: string; date: string } | { groupSessionId: string },
+): Promise<ApiResult<Submitted>> {
+  const path =
+    "groupSessionId" in session
+      ? `${BASE}/group-sessions/${encodeURIComponent(session.groupSessionId)}`
+      : `${lessonPath(session.bookingId)}/lessons/${encodeURIComponent(session.date)}`;
+  const result = await apiRequest<{
+    note?: ApiLessonNote | null;
+    recording: SessionRecording | null;
+  }>(`${path}/submit`, { method: "POST", token });
+  if (!result.ok) return result;
+  const { note, recording } = result.data;
+  return { ok: true, data: { note: note ? toLessonNote(note) : null, recording } };
 }
 
 /** The teacher read the parent's reply (PATCH /teacher/session-notes/:noteId/read). */

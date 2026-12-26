@@ -1,6 +1,7 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import AuditEvent from "../../src/Models/AuditEvent.js";
+import Child from "../../src/Models/Child.js";
 import Competency from "../../src/Models/Competency.js";
 import { DOMAINS } from "../../src/constants/index.js";
 import { recordEvidence } from "../../src/growth/growthService.js";
@@ -146,11 +147,21 @@ describe("growth map endpoint (API-004, FR-GRW-001, FR-GRW-003)", () => {
     assert.equal((await read(staff.token)).status, 403);
   });
 
-  it("returns eight completed weeks of growth history", async () => {
+  it("returns the weeks since the child was added, up to today", async () => {
+    const added = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000);
+    await Child.collection.updateOne(
+      { _id: (await Child.findById(child._id))._id },
+      { $set: { createdAt: added } },
+    );
     const res = await read(owner.token);
 
     assert.equal(res.status, 200);
-    assert.equal(res.json.history.length, 8);
+    assert.equal(res.json.step, "week");
+    // 61 days touch 9 or 10 calendar weeks
+    assert.ok([9, 10].includes(res.json.history.length));
+    assert.equal(res.json.createdOn, added.toISOString().slice(0, 10));
+    assert.equal(res.json.from, res.json.createdOn);
+    assert.equal(res.json.to, new Date().toISOString().slice(0, 10));
 
     for (const week of res.json.history) {
       assert.match(week.from, /^\d{4}-\d{2}-\d{2}$/);
@@ -161,7 +172,7 @@ describe("growth map endpoint (API-004, FR-GRW-001, FR-GRW-003)", () => {
         DOMAINS,
       );
 
-      assert.ok(week.from < week.to);
+      assert.ok(week.from <= week.to);
     }
 
     for (let i = 1; i < res.json.history.length; i += 1) {
@@ -169,10 +180,12 @@ describe("growth map endpoint (API-004, FR-GRW-001, FR-GRW-003)", () => {
     }
   });
 
-  it("does not count current-week evidence in previous weeks", async () => {
+  it("counts this week's evidence in this week only", async () => {
     const res = await read(owner.token);
+    const now = res.json.history.at(-1).domains.find((d) => d.domain === "quran");
+    assert.equal(now.evidenceCount, 3);
 
-    for (const week of res.json.history) {
+    for (const week of res.json.history.slice(0, -1)) {
       const quran = week.domains.find((d) => d.domain === "quran");
 
       assert.equal(quran.status, "not_assessed");
@@ -187,7 +200,7 @@ describe("growth map endpoint (API-004, FR-GRW-001, FR-GRW-003)", () => {
     await evidence(q1, { occurredAt: past });
 
     const res = await read(owner.token);
-    const latest = res.json.history.at(-1);
+    const latest = res.json.history.at(-2);
     const quran = latest.domains.find((d) => d.domain === "quran");
 
     assert.equal(quran.status, "assessed");
@@ -201,15 +214,15 @@ describe("growth map endpoint (API-004, FR-GRW-001, FR-GRW-003)", () => {
     assert.equal(oldQuran.level, null);
   });
 
-  it("returns six completed months for the monthly view", async () => {
+  it("returns the months since the child was added for the monthly view", async () => {
     const res = await api(`/children/${child._id}/growth?period=month`, { token: owner.token });
 
     assert.equal(res.status, 200);
     assert.equal(res.json.period, "month");
-    assert.equal(res.json.history.length, 6);
+    assert.equal(res.json.step, "month");
+    assert.equal(res.json.from, res.json.createdOn);
 
     for (const month of res.json.history) {
-      assert.match(month.from, /^\d{4}-\d{2}-01$/);
       assert.equal(month.from.slice(0, 7), month.to.slice(0, 7));
     }
 
@@ -217,7 +230,11 @@ describe("growth map endpoint (API-004, FR-GRW-001, FR-GRW-003)", () => {
     assert.equal(res.json.to, res.json.history.at(-1).to);
   });
 
-  it("returns twelve monthly points for the yearly view", async () => {
+  it("returns the last twelve months for the yearly view", async () => {
+    await Child.collection.updateOne(
+      { _id: (await Child.findById(child._id))._id },
+      { $set: { createdAt: new Date(Date.now() - 500 * 24 * 60 * 60 * 1000) } },
+    );
     const res = await api(`/children/${child._id}/growth?period=year`, { token: owner.token });
 
     assert.equal(res.status, 200);
@@ -282,7 +299,7 @@ describe("growth map endpoint (API-004, FR-GRW-001, FR-GRW-003)", () => {
     }
   });
 
-  it("returns a bilingual narrative when historical evidence is insufficient", async () => {
+  it("says in both languages that a period had no time on the planets", async () => {
     const res = await api(
       `/children/${child._id}/growth?period=month&from=2025-01-01&to=2025-03-31`,
       { token: owner.token },
@@ -290,28 +307,8 @@ describe("growth map endpoint (API-004, FR-GRW-001, FR-GRW-003)", () => {
 
     assert.equal(res.status, 200);
     assert.deepEqual(res.json.narrative, {
-      en: "Not enough evidence to identify a growth trend.",
-      ar: "لا توجد أدلة كافية لتحديد اتجاه النمو.",
-    });
-  });
-
-  it("reports improvement when historical growth levels increase", async () => {
-    const initial = new Date("2025-01-10T12:00:00Z");
-    const later = new Date("2025-02-10T12:00:00Z");
-
-    await evidence(q1, { occurredAt: initial });
-    await evidence(q1, { occurredAt: later });
-    await evidence(q1, { occurredAt: later });
-
-    const res = await api(
-      `/children/${child._id}/growth?period=month&from=2025-01-01&to=2025-02-28`,
-      { token: owner.token },
-    );
-
-    assert.equal(res.status, 200);
-    assert.deepEqual(res.json.narrative, {
-      en: "Growth improved during the selected period.",
-      ar: "شهد النمو تحسنًا خلال الفترة المحددة.",
+      en: "No time on the planets in this period yet.",
+      ar: "لا وقت على الكواكب في هذه الفترة بعد.",
     });
   });
 });

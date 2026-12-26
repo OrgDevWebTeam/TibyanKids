@@ -46,11 +46,12 @@ import {
   levelLine,
 } from "./recitation-parts";
 import { noteLine } from "./note-line";
+import { VoiceRecorder } from "./voice-recorder";
 
 // Recitation review (Figma "Teacher dashboard", 11 · Recitation review). The teacher reads what
 // the AI found in one recited ayah and decides (POST /teacher/notes/:id/decision), with a note
-// the child's parent reads. The child's recording plays when the note has one (only recordings a
-// teacher reviews are kept, for 14 days); the voice message waits for a decision, so it is left out.
+// the child's parent reads, or a voice they hear, or both. The child's recording plays when the note has one (only recordings a
+// teacher reviews are kept, for 14 days).
 
 type Data = { ayat: Ayah[] };
 
@@ -178,6 +179,14 @@ export function Component() {
   const item = note?.ok ? note.data : undefined;
   const focus = useFocusAreas(item?.childId ?? undefined);
   const draft = useDraft(item?.status === "open" ? item.id : undefined);
+  // The voice for the parent: kept only until the review is sent or the page is left
+  const [voice, setVoice] = useState<Blob>();
+  const [recording, setRecording] = useState(false);
+  const noteId = item?.id;
+  useEffect(() => {
+    setVoice(undefined);
+    setRecording(false);
+  }, [noteId]);
   // Review sent (for the child named) or Report sent, at the top of the page.
   const [toast, setToast] = useState<{ sentFor: string } | "report">();
   const closeToast = useCallback(() => setToast(undefined), []);
@@ -298,11 +307,18 @@ export function Component() {
                 text={draft.text}
                 onChange={draft.change}
                 savedAt={draft.savedAt}
-              />
+              >
+                <VoiceRecorder
+                  key={item.id}
+                  childName={name}
+                  voice={voice}
+                  onVoice={setVoice}
+                  recording={recording}
+                  onRecording={setRecording}
+                />
+              </NoteCard>
             )}
-            {!open && item.comment && (
-              <SentNoteCard comment={item.comment} decidedAt={item.decidedAt} />
-            )}
+            {!open && (item.comment || item.voice) && <SentNoteCard note={item} />}
           </div>
           <div className="flex min-w-0 flex-col gap-6">
             <PriorAttemptsCard
@@ -328,10 +344,13 @@ export function Component() {
             note={item}
             childName={name}
             comment={draft.text}
+            voice={voice}
+            recording={recording}
             assessing={assessing}
             onAssessing={setAssessing}
             onSent={() => {
               draft.clear();
+              setVoice(undefined);
               setToast({ sentFor: name });
               reload();
             }}
@@ -405,6 +424,8 @@ function ReviewActions({
   note,
   childName,
   comment,
+  voice,
+  recording,
   assessing: openWith,
   onAssessing,
   onSent,
@@ -412,6 +433,9 @@ function ReviewActions({
   note: NoteDetail;
   childName: string;
   comment: string;
+  voice: Blob | undefined;
+  /** The microphone is on: nothing is sent until it is stopped. */
+  recording: boolean;
   /** The Cannot assess dialog is open, with this reason first; null: closed. */
   assessing: Reason | null;
   onAssessing: (reason: Reason | null) => void;
@@ -434,10 +458,10 @@ function ReviewActions({
 
   async function send(decision: NoteDecision, text?: string) {
     const session = getSession();
-    if (session.status !== "signed-in" || busy) return;
+    if (session.status !== "signed-in" || busy || recording) return;
     setBusy(decision);
     setProblem(undefined);
-    const result = await decideNote(session.token, note.id, decision, text);
+    const result = await decideNote(session.token, note.id, decision, text, voice);
     setBusy(undefined);
     if (result === "sent") {
       setAssessing(false);
@@ -477,7 +501,7 @@ function ReviewActions({
             <Button
               onClick={() => void send("correct", comment)}
               loading={busy === "correct"}
-              disabled={closed || (busy !== undefined && busy !== "correct")}
+              disabled={closed || recording || (busy !== undefined && busy !== "correct")}
               className="order-1 w-full sm:order-3 sm:w-auto"
             >
               {t.markReviewed}
@@ -488,7 +512,7 @@ function ReviewActions({
               variant="secondary"
               onClick={() => void send("needs_practice", comment)}
               loading={busy === "needs_practice"}
-              disabled={closed || (busy !== undefined && busy !== "needs_practice")}
+              disabled={closed || recording || (busy !== undefined && busy !== "needs_practice")}
               className="order-2 w-full sm:w-auto"
             >
               {t.markPractice}
@@ -498,7 +522,7 @@ function ReviewActions({
             <Button
               variant="ghost"
               onClick={() => setAssessing(true)}
-              disabled={closed || busy !== undefined}
+              disabled={closed || recording || busy !== undefined}
               className="order-3 w-full sm:order-first sm:me-auto sm:w-auto"
             >
               {t.cannotAssess}

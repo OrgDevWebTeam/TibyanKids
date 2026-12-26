@@ -6,6 +6,7 @@ import { fill } from "@/features/sessions/session-format";
 import { recordingUrl } from "@/features/teacher/teacher-api";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
+import { clock, readWaveform } from "@/lib/waveform";
 
 // The child's recording in the recitation review (Figma "Teacher dashboard", 11 · Recitation
 // review: Default, Audio loading, Audio unsupported). Only recordings a teacher reviews are kept,
@@ -24,32 +25,11 @@ type State =
   | { kind: "unsupported"; type: string }
   | { kind: "ready"; src: string; peaks: number[]; type: string };
 
-/** "0:42" */
-export function clock(seconds: number) {
-  if (!Number.isFinite(seconds) || seconds < 0) return "--:--";
-  const whole = Math.floor(seconds);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
-}
-
 /** ".3gp" for audio/3gpp: the file type named in "We can't play this recording". */
 export function fileType(contentType: string) {
   const sub = contentType.split(";")[0]?.split("/")[1] ?? "";
   const known: Record<string, string> = { "3gpp": "3gp", mpeg: "mp3", mp4: "m4a", "x-m4a": "m4a" };
   return `.${known[sub] ?? (sub || "?")}`;
-}
-
-/** The loudest sample of each of `bars` equal parts, from 0 to 1. Pure, so it is easy to test. */
-export function peaksOf(samples: Float32Array, bars = BARS): number[] {
-  const size = Math.max(1, Math.floor(samples.length / bars));
-  const peaks = Array.from({ length: bars }, (_, bar) => {
-    let peak = 0;
-    for (let i = bar * size; i < Math.min(samples.length, (bar + 1) * size); i += 1) {
-      peak = Math.max(peak, Math.abs(samples[i] ?? 0));
-    }
-    return peak;
-  });
-  const top = Math.max(...peaks, 0.0001);
-  return peaks.map((peak) => peak / top);
 }
 
 /** Reads the recording, and its waveform when the browser can decode it. */
@@ -65,14 +45,8 @@ async function load(noteId: string, signal: AbortSignal): Promise<State> {
   if (document.createElement("audio").canPlayType(type) === "") {
     return { kind: "unsupported", type };
   }
-  let peaks: number[] = [];
-  try {
-    const context = new OfflineAudioContext(1, 1, 44100);
-    const decoded = await context.decodeAudioData(await blob.arrayBuffer());
-    peaks = peaksOf(decoded.getChannelData(0));
-  } catch {
-    // The audio element may still play what Web Audio cannot decode: a flat waveform then
-  }
+  // The audio element may still play what Web Audio cannot decode: a flat waveform then
+  const peaks = (await readWaveform(blob, BARS))?.peaks ?? [];
   return { kind: "ready", src: URL.createObjectURL(blob), peaks, type };
 }
 

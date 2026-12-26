@@ -20,11 +20,12 @@ const CONTENT_TEAM = ["content_admin", "reviewer", "platform_admin"];
 const packageView = (pkg) => ({
   id: pkg._id,
   storyId: pkg.storyId,
-  taskId: pkg.taskId,
+  taskId: pkg.taskId ?? null,
   secondTaskId: pkg.secondTaskId ?? null,
   status: pkg.status,
   outcomes: [...pkg.outcomes],
-  outcomeCompetencies: [...(pkg.outcomeCompetencies ?? [])],
+  // Packages from before an outcome could have several hold one name, or null, for each
+  outcomeCompetencies: (pkg.outcomeCompetencies ?? []).map((names) => [names ?? []].flat()),
   vocabulary: pkg.vocabulary.map(({ word, meaning }) => ({ word, meaning })),
   challenge: {
     prompt: pkg.challenge?.prompt ?? null,

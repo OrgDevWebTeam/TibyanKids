@@ -9,7 +9,9 @@ import TaskAssignment from "../Models/TaskAssignment.js";
 import User from "../Models/User.js";
 import { dayOf } from "../summaries/days.js";
 import { familyZone } from "../utils/familyZone.js";
+import { expiryFor } from "./familyLoopRules.js";
 import { settleLinkedTasks, tasksToGive } from "./scheduledTasks.js";
+import { storiesOf, storyIsOver } from "./storyTasks.js";
 
 const MINUTE_MS = 60 * 1000;
 // The design's time. A run missed by a restart is made up until noon, never in the evening.
@@ -35,11 +37,17 @@ async function openTasks(child, { zone, now }) {
     assignedAt: { $lte: now },
     expiresAt: { $gt: now },
   })
-    .select("taskId")
+    .select("taskId storyRoot assignedAt")
     .sort({ assignedAt: 1, _id: 1 })
     .lean();
+  // A story's task stays open with its story, but the family is reminded of it only as long as of
+  // any other
+  const stories = await storiesOf(given);
+  const due = given.filter(
+    (item) => !item.storyRoot || (!storyIsOver(item, stories) && expiryFor(item.assignedAt) > now),
+  );
   const contents = await Content.find({
-    _id: { $in: given.map((item) => item.taskId) },
+    _id: { $in: due.map((item) => item.taskId) },
     hidden: { $ne: true },
   })
     .select("title arabic.title")
@@ -48,7 +56,7 @@ async function openTasks(child, { zone, now }) {
   // Read only: the tasks themselves are given when the family opens them
   const planned = await tasksToGive(child, { zone, now });
   return [
-    ...given.map((item) => byId.get(String(item.taskId))).filter(Boolean),
+    ...due.map((item) => byId.get(String(item.taskId))).filter(Boolean),
     ...planned.map(({ task }) => task),
   ];
 }

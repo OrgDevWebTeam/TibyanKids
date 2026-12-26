@@ -81,7 +81,7 @@ function lessonEmail({ lesson, preview, parts }) {
  * @param lesson `startsAt` is the first lesson
  * @param sessionsUrl the parent's sessions page for a language
  */
-export const lessonBookedEmail = ({ cancelHours, sessionsUrl, ...lesson }) =>
+export const lessonBookedEmail = ({ cancelMinutes, sessionsUrl, ...lesson }) =>
   lessonEmail({
     lesson,
     preview: "تفاصيل جلستك في تبيان كيدز · Your Tibyan Kids session details",
@@ -91,7 +91,7 @@ export const lessonBookedEmail = ({ cancelHours, sessionsUrl, ...lesson }) =>
         intro: "حجزت جلسة أسبوعية لطفلك. هذه تفاصيل الجلسة الأولى:",
         after: [
           "تتكرر الجلسة كل أسبوع في الموعد نفسه.",
-          `يمكنك إلغاء أي جلسة حتى ${cancelHours} ساعة قبل موعدها.`,
+          `يمكنك إلغاء أي جلسة في أي وقت حتى ${minutesText("ar", cancelMinutes)} قبل موعدها.`,
         ],
         open: "عرض الجلسات",
         url: sessionsUrl("ar"),
@@ -101,7 +101,7 @@ export const lessonBookedEmail = ({ cancelHours, sessionsUrl, ...lesson }) =>
         intro: "You booked a weekly session for your child. Here are the details of the first one:",
         after: [
           "The session repeats every week at the same time.",
-          `You can cancel any session up to ${cancelHours} hours before it starts.`,
+          `You can cancel any session anytime until ${minutesText("en", cancelMinutes)} before it starts.`,
         ],
         open: "See your sessions",
         url: sessionsUrl("en"),

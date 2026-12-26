@@ -3,7 +3,7 @@ import { Dialog } from "@tibyan/ui";
 import { apiRequest } from "@/lib/api/client";
 import { useI18n } from "@/i18n/locale-data";
 import { formatNumber } from "@/i18n/format";
-import { ageLabel } from "@/features/content-admin/content-list";
+import { ageLabel, levelsOf } from "@/features/content-admin/content-list";
 import { CheckIcon, CloseIcon, PencilIcon, SearchIcon } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { Records } from "./moderation-list";
@@ -181,7 +181,9 @@ export function Taxonomy() {
                     <bdi>{item.ageBands.map((band) => ageLabel(band, locale)).join(", ")}</bdi>
                   </td>
                   <td>
-                    {item.level ? (t[item.level as keyof typeof t] ?? item.level) : t.allLevels}
+                    {levelsOf(item)
+                      .map((level) => t[level])
+                      .join(", ") || t.allLevels}
                   </td>
                   <td>
                     <span className="flex items-center gap-3">

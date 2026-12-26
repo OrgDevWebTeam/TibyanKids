@@ -1,10 +1,25 @@
-# Quran progress contract (v1.2 proposal)
+# Quran progress contract (v1.3)
 
 - Owners: Mousa (the API), Osama (the parent's Quran progress tab, SCR-P05), Ola (the design).
 - Status: proposed on 2026-12-13, for Qussai to agree. v1.1 (2026-12-14) adds `waiting`, the
   teacher's name and their comment. Nothing from v1.0 was removed or renamed.
 - Code: `quranProgressController.js` in `apps/api/src/controllers`, the rules in
   `apps/api/src/quran/quranProgress.js`.
+
+## v1.3 additions (2026-12-25)
+
+- `waiting[]` and `waitingForTeacher` have only what the parent can hear: a recitation without a kept
+  recording is left out, and the teacher still has it. (Not for the child's own login, which cannot play any.)
+- `waiting[]`, `practice[]` and `reviews[]` have a real `hasRecording`: true while the child's recording is
+  kept (14 days). The parent plays it through `POST
+/children/:id/recitation-attempts/:attemptId/recording-link`, then `GET /recordings?token=`. Always false
+  for the child's own login.
+- `reviews[]` has the `attemptId` of the recording it is about.
+- `reviews[].voice` is what the teacher said: `{ available, contentType, bytes, expiresAt }`, or `null` when
+  they left no voice. `available` is false once it was deleted. The sound is `GET
+/children/:id/recitation-attempts/:attemptId/review-voice`, for the parent, with the normal login.
+- A review can have a `comment`, a `voice`, both or neither. The page shows only what is there.
+- The page's overall percent is worked out from `surahs[]` (`ayatMemorized` of `ayat`).
 
 ## v1.2 additions
 
@@ -18,7 +33,7 @@ type Practice = {
   ayah: number;
   recordedAt: string; // ISO 8601
   triesLeft: number;
-  hasRecording: false;
+  hasRecording: boolean;
 };
 ```
 
@@ -27,8 +42,7 @@ Only attempts counted in the session with an error and no teacher decision are l
 The session rules count unclear tries too, but those have no saved attempt ID and get no row.
 A teacher's historical `needs_practice` decision does not grant extra tries.
 
-Under decisions 7 and 8, `waiting[].about` is always null and both lists return
-`hasRecording: false`. Every review has `voice: null` while review audio is unsupported.
+Under decision 8, `waiting[].about` is always null.
 
 ## Route
 
@@ -58,7 +72,7 @@ Under decisions 7 and 8, `waiting[].about` is always null and both lists return
         "reason": "ai_unsure",
         "status": "waiting",
         "about": null,
-        "hasRecording": false
+        "hasRecording": true
       }
     ],
     "practice": [],
@@ -77,6 +91,7 @@ Under decisions 7 and 8, `waiting[].about` is always null and both lists return
     ],
     "reviews": [
       {
+        "attemptId": "693d4c1ab7e4d3a1c0f9e8d6",
         "surah": 112,
         "name": { "en": "Al-Ikhlas", "ar": "الإخلاص" },
         "ayah": 2,
@@ -84,6 +99,7 @@ Under decisions 7 and 8, `waiting[].about` is always null and both lists return
         "errors": [{ "wordIndex": 1, "code": "ERR_TAJ_GHONNA_OMIT" }],
         "comment": "Great effort. Repeat the second word slowly.",
         "teacher": { "id": "665f1c2ab7e4d3a1c0f9e8d7", "name": "Maryam" },
+        "hasRecording": true,
         "voice": null,
         "reviewedAt": "2026-12-12T09:00:00.000Z"
       }
@@ -102,7 +118,7 @@ Under decisions 7 and 8, `waiting[].about` is always null and both lists return
 | `surahs`            | always the 5 surahs of the prototype, in the order of learning                           |
 | `status`            | `not_started`, `in_progress` or `memorized`                                              |
 | `tries`             | the child's attempts in the surah                                                        |
-| `memorizedAt`       | when the last missing ayah was right; `null` before that                                 |
+| `memorizedAt`       | when the teacher marked it memorized; `null` before that                                 |
 | `reviews`           | the teacher's last 20 decisions, newest first                                            |
 | `decision`          | `correct`, `needs_practice` or `poor_audio` (not the child's mistake: record again)      |
 | `comment`           | what the teacher wrote for the parent, or `null`                                         |
@@ -118,7 +134,11 @@ A recording is counted in `waitingForTeacher` up to 5 minutes after its session 
 { "decision": "needs_practice", "comment": "Great effort. Repeat the second word slowly." }
 ```
 
-- Up to 500 characters, text only. An empty one is saved as `null`.
+- Up to 500 characters. An empty one is saved as `null`.
+- A voice goes with it or in its place: send the same fields as `multipart/form-data`, with the sound in
+  `audio` (at most 5 MB; the app stops at 2 minutes). `errors` is for JSON only. 400: not a sound. 503: the
+  server keeps no recordings. It is encrypted and deleted after 14 days, and with the child's recordings when
+  consent is withdrawn. The teacher hears it again at `GET /teacher/notes/:noteId/voice`.
 - It is saved once, with the decision, and cannot be changed (409).
 - 400 for a note with no `attemptId` (a session that ran out of time): the parent never sees those,
   so hide the box there.
@@ -131,16 +151,20 @@ A recording is counted in `waitingForTeacher` up to 5 minutes after its session 
 
 ## Decisions
 
-1. **An ayah is memorized from the first time it is right,** by the AI or the teacher. The teacher wins:
+1. **Only the child's Quran teacher says a surah is memorized** (Mohammad, 2026-12-25), on the child's
+   page in My students ([teacher-students.md](teacher-students.md)). `status` is `memorized` only then, and
+   `percent` is 100. A surah with every ayah right stays `in_progress` until the teacher marks it.
+   **An ayah counts from the first time it is right,** by the AI or the teacher. The teacher wins:
    if they say it needs practice, that attempt does not count.
 2. **A later mistake does not take an ayah back,** so a child's progress does not fall for trying again.
 3. **An ayah the AI was not sure about does not count** until the teacher says it is correct. So a
    finished session can be under 100%.
 4. **`percent` is rounded down,** so 100 always means complete.
 5. **The parent does not see the quality sample** (accepted ayat a teacher checks for us) as waiting.
-6. **To confirm with Mohammad:** that one right recitation is enough to call an ayah memorized.
-7. **There is nothing to play.** Children's recordings are never saved (Mohammad, 2026-12-14), so
-   `attemptId` is only a key for the list. Do not show a play button.
+6. **`reviewer`** is the teacher who reviews this child's recitations, `{ id, name }`, or `null` while the
+   child has none (and for the child's own login).
+7. **The parent can play a recording while it is kept** (Mohammad, 2026-12-25). It replaces "there is
+   nothing to play" (2026-12-14). With `hasRecording: false`, show no play button.
 8. **The parent does not see which mistakes the AI suspects** in a waiting recitation, because nobody
    has confirmed them.
 9. **The comment is about a child,** so it is never copied to the audit log, a notification or the AI
@@ -151,4 +175,3 @@ A recording is counted in `waitingForTeacher` up to 5 minutes after its session 
 
 1. How does a teacher decide an ayah they cannot hear? Proposed: the child recites it again in the
    next lesson.
-2. May a teacher leave a voice comment? It is an adult's voice, but it uses the same storage setting.

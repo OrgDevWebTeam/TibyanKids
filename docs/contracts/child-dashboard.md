@@ -88,10 +88,22 @@ When a part ends, `placement` has no item. After the Arabic part:
 
 Each domain in the growth answer also has `summary: { ar, en }`, or null before anything is assessed, and `evidenceBySource`: the number of pieces of evidence from each source.
 
+What the child did on the planets counts too, also when its content has no competency: Arabic steps, Faith and Character answers, finished lessons and stories, placement tests and home tasks the parent saw (`apps/api/docs/growth-model.md`).
+
+`history` runs from `createdOn`, the day the child was added, to today, the running week or month included. `?period=week` gives a point a week, `month` a point a month and `year` a point a month for the last 12 months at most. `step` (`day`, `week` or `month`) is what one point covers: with fewer than three points, a finer step is used. `?from=&to=` picks other days, up to 366.
+
+In `history` each domain also has `minutes`: the minutes a day the child was on its planet, an average over the days of the point. `future_skills` is the Story planet. The app counts the time while a planet is open (`planet-time`, `admin-plans.md`); a day without a count is estimated from what the child did, as in the weekly report. `narrative` says where that time is heading.
+
+Each domain has `counts`, or null for Quran: `{ observations, storyDecisions }` for Character, `{ readingSessions, newLetters }` for Arabic, `{ challenges, projects }` (stories finished, story missions done at home) for Future Skills and `{ routines, quranSessions }` (home tasks done, Quran sessions) for Faith.
+
+## Status at a glance
+
+`GET /children/:id/status` gives each domain, Quran too, its `xp` of the last seven days, `percentage` (100 XP on one planet fill it), `previousPercentage` of the seven days before, and `change` and `trend` between them, both null when neither week had XP. The XP is the child's own rewards: a story counts for the Story planet (`future_skills`), a home mission for its domain, and a placement test for none. `evidenceStatus` is `sufficient` ("On track this week") with at least three rewards on two different days on one planet. `summary` is the sentence about the child.
+
 ## Pet and missions
 
 - `GET /children/:id` under `/api/v1` returns `child.pet`, initially null. `PUT /pet` takes `{ "pet": "cat" }` and returns `{ "status": "success", "pet": "cat" }`. Other choices are rabbit, dog and bird.
-- The child does not mark a task (Mohammad, 2026-12-21; the old `POST /tasks/:assignmentId/done` is no longer used). The parent confirms it with `POST /children/:id/tasks/:assignmentId/observe`: "On their own" and "After a reminder" set `childDoneAt` and feed the pet, "Not yet" closes the task without a meal. A task with a `link` is done on its own when the child finishes that content, and `observe` answers 409.
+- The child does not mark a task (Mohammad, 2026-12-21). `POST .../tasks/:assignmentId/done` is only for a suggestion to the parent, which the child does not see (`forParent: true`, `content-add.md`). The parent confirms the child's task with `POST /children/:id/tasks/:assignmentId/observe`: "On their own" and "After a reminder" set `childDoneAt` and feed the pet, "Not yet" closes the task without a meal. A task with a `link` is done on its own when the child finishes that content, and `observe` answers 409.
 - `GET /tasks` gives the tasks planned for the family's day first (`content-add.md`). Each row has `today`, `childDoneAt` or null, `task.arabicTitle`, `task.text: { en, ar }`, and `link: { planet, contentId, title } | null`. It returns the current day's `meals` even when filtering by week. `meals.total` is the number of tasks given that day and `meals.eaten` those done, so it follows what the content admin planned (Osama, 2026-12-23): 0 on a day with no tasks, and it can grow when a lesson gives a task. A task confirmed late is a meal of the day it was given. Changing pets preserves the receipts.
 - `GET /children/:id/faith/lesson` and `/character/lesson` take `?open=<contentId>`: a linked task's Start opens its own lesson. An id the child cannot open is ignored.
 - `POST /tasks/after-planet` takes `{ "domain": "arabic" }` (`arabic`, `quran`, `faith` or `character`) when the child finishes a lesson on that planet, and returns `{ "status": "success", "task": <a row of GET /tasks> }`. It returns the newest task of that domain the child still has to do, or gives a new one of that domain. `task` is null when no published task suits the child or three tasks are already open. Asking again returns the same task until it is done. With `lessonId` (optional, the lesson just finished) that lesson's own `mission` comes before all of these, once per child, and it does not count in the three open tasks (`content-add.md`). A finished lesson also gives a task of its own domain first, and any other suitable task when there is none; with an open task of that planet the child still has to do, it gives none.
@@ -100,7 +112,7 @@ Each domain in the growth answer also has `summary: { ar, en }`, or null before 
 ## Stories and letter questions
 
 - `GET /content?childId=` adds `done` to every item: true when this child finished it, in this edition or an earlier one.
-- A Future skills story needs its video before it is published (`video_missing`), and `GET /planet-progress` counts only the Future skills stories that have one.
+- A Future skills story needs its video before it is sent to review and published (`video_missing`), and `GET /planet-progress` counts only the Future skills stories that have one.
 - A letter in `GET /arabic/items` can have `audioUrl` and up to 10 `questions: [{ code, prompt, audioUrl?, choices }]`, without their answers. `POST /arabic/questions/:code/answer` takes the same body and gives the same answer as `/arabic/meanings/:code/answer`.
 
 ## Planet progress

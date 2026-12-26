@@ -61,6 +61,22 @@ The existing `domain` remains the activity's subject.
 
 **Always write "about".** It is an estimate: the app does not time the child.
 
+## The week's overview
+
+`GET /api/v1/children/:id/insights/weekly/overview` gives what the page's cards show, for one calendar week
+(`from` and `to`) or for the week that is not over yet when they are left out. It is worked out when it is
+opened; the report above is still made once a week is finished, and gives the page its summary.
+`/history` names the week that is not over in `current`.
+
+| Field           | Notes                                                                                                                                                                                                                                  |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `progress`      | each domain, Quran too, as in `GET /children/:id/status`; a week not over compares the same days                                                                                                                                       |
+| `dailyActivity` | the seven days, and whether the child learned on each; `today` says which are still to come                                                                                                                                            |
+| `tasks`         | the tasks given that week: `title` and `text` (`{ en, ar }`, what it says; either may be null), `forParent`, `story` (the story it came with and its notes for parents, or null, `story-package.md`) and `done`. "Not yet" is not done |
+| `reviews`       | the recordings teachers decided on that week (with `attemptId`, `comment` and `voice`) and their notes after a lesson, the newest first                                                                                                |
+
+It takes the place of `reinforcement` and `recommendedActions` on the page (25/12). The API still sends both.
+
 ## How the minutes are worked out
 
 | What the child did           | Minutes                                                                           |

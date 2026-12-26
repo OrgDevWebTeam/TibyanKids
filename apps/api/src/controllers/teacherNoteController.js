@@ -16,6 +16,16 @@ import { reviewAccess, reviewScope, reviewTeachers } from "../teaching/reviewTea
 import { refreshLearnerProfile } from "../learner/learnerProfile.js";
 import { readingText } from "../arabic/arabicItems.js";
 import { attemptDecisionFor, categoryOf, decisionsFor, subjectOf } from "../notes/noteRules.js";
+import { discardVoice } from "../utils/recordingRemoval.js";
+import {
+  PLAYABLE_VOICE,
+  VOICE_FILE,
+  dropVoiceFile,
+  keepVoice,
+  sendVoice,
+  voiceView,
+} from "../utils/voiceFiles.js";
+import Child from "../Models/Child.js";
 import { listNotesQuery } from "../validations/teacherValidation.js";
 
 const PAGE_SIZE = 50;
@@ -41,6 +51,7 @@ const show = (note, child) => ({
   decision: note.decision,
   errors: (note.errors ?? []).map(({ wordIndex, code }) => ({ wordIndex, code })),
   comment: note.comment ?? null,
+  voice: voiceView(note.voice),
   // What the teacher may answer for this note
   decisions: decisionsFor(note.source),
   decidedAt: note.decidedAt,
@@ -182,7 +193,8 @@ export async function getMyNote(req, res) {
 
 /**
  * The teacher decides and closes the note, once. For an ayah, the decision replaces the model's
- * on the attempt, and the learner profile follows (Architecture §7.2).
+ * on the attempt, and the learner profile follows (Architecture §7.2). What they tell the parent is
+ * text, a voice (multipart, the sound in "audio"), both or nothing.
  */
 export async function decideNote(req, res) {
   const { note, child, shown } = await findMyNote(req);
@@ -215,22 +227,43 @@ export async function decideNote(req, res) {
     ]);
   }
 
+  if (req.file && !note.attemptId) {
+    return invalidInput(res, [{ path: ["audio"], message: "Only for the review of a recitation" }]);
+  }
+  if (note.status !== "open") throw new AppError(409, "This note is already closed");
+
+  const voice = req.file ? await keepVoice(req.file) : undefined;
   const now = new Date();
-  const closed = await TeacherNote.findOneAndUpdate(
-    { _id: note._id, status: "open" },
-    {
-      $set: {
-        status: "closed",
-        decision,
-        errors: unique,
-        comment,
-        decidedBy: req.user._id,
-        decidedAt: now,
+  let closed;
+  try {
+    closed = await TeacherNote.findOneAndUpdate(
+      { _id: note._id, status: "open" },
+      {
+        $set: {
+          status: "closed",
+          decision,
+          errors: unique,
+          comment,
+          ...(voice && { voice }),
+          decidedBy: req.user._id,
+          decidedAt: now,
+        },
       },
-    },
-    { returnDocument: "after" },
-  );
-  if (!closed) throw new AppError(409, "This note is already closed");
+      { returnDocument: "after" },
+    );
+  } catch (error) {
+    if (voice) await dropVoiceFile(voice);
+    throw error;
+  }
+  if (!closed) {
+    // Another teacher, or another tab, was first
+    if (voice) await dropVoiceFile(voice);
+    throw new AppError(409, "This note is already closed");
+  }
+  // Consent may have been withdrawn, or the child archived, while the voice was being saved
+  if (voice && !(await Child.exists({ _id: child._id, status: "active" }))) {
+    await discardVoice(TeacherNote, closed._id);
+  }
 
   const attemptDecision = attemptDecisionFor(decision);
   if (arabic) {
@@ -280,4 +313,13 @@ export async function noteRecordingLink(req, res) {
 
   const token = audioTokens.create({ recordingId: recording._id, userId: req.user._id });
   res.status(201).json({ status: "success", token, expiresInSeconds: config.audioLinkSeconds });
+}
+
+/** The voice the teacher left with their decision, to hear it again. */
+export async function playNoteVoice(req, res) {
+  const { note } = await findMyNote(req);
+  await sendVoice(
+    res,
+    await TeacherNote.findOne({ _id: note._id, ...PLAYABLE_VOICE() }).select(VOICE_FILE),
+  );
 }

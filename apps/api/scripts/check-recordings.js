@@ -1,4 +1,4 @@
-// Checks that every recording and voice message can still be found and unlocked, for the backup drill (NFR-BACKUP001,
+// Checks that every recording and voice (of a message or a review) can still be found and unlocked, for the backup drill (NFR-BACKUP001,
 // docs/SECURITY-GATES.md drill B). Run from apps/api with the settings of the environment to check:
 //   node --env-file=.env scripts/check-recordings.js
 // It only reads: nothing is changed or deleted. It prints counts, never file names or child ids.
@@ -8,6 +8,7 @@ import dns from "node:dns";
 import mongoose from "mongoose";
 import AudioRecording from "../src/Models/AudioRecording.js";
 import TeacherMessage from "../src/Models/TeacherMessage.js";
+import TeacherNote from "../src/Models/TeacherNote.js";
 
 // `storage` is the app's audio storage (src/utils/childRecordings.js). Tests pass their own.
 export async function checkRecordings(storage, now = new Date()) {
@@ -21,13 +22,14 @@ export async function checkRecordings(storage, now = new Date()) {
   };
   const known = new Set();
 
-  const messages = await TeacherMessage.find({ "voice.storageKey": { $exists: true } })
-    .select("+voice.storageKey")
-    .lean();
-  const recordings = [
-    ...(await AudioRecording.find().select("+storageKey").lean()),
-    ...messages.map((message) => message.voice),
-  ];
+  const voices = [];
+  for (const Model of [TeacherMessage, TeacherNote]) {
+    const found = await Model.find({ "voice.storageKey": { $exists: true } })
+      .select("+voice.storageKey")
+      .lean();
+    voices.push(...found.map((record) => record.voice));
+  }
+  const recordings = [...(await AudioRecording.find().select("+storageKey").lean()), ...voices];
   for (const { storageKey, expiresAt } of recordings) {
     counts.records += 1;
     known.add(storageKey);

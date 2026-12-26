@@ -166,11 +166,17 @@ export function Component() {
   );
 }
 
-type Follow = "reply" | "sent" | "none";
+type Follow = "reply" | "draft" | "sent" | "none";
 
-/** Where the note to the parent stands: they wrote back, it was sent, or there is none yet. */
-const followOf = (lesson: PastLesson): Follow =>
-  lesson.newReply ? "reply" : lesson.note ? "sent" : "none";
+/**
+ * Where the session stands: the parent wrote back, its note or video is not submitted yet, the note
+ * was sent, or there is none yet.
+ */
+function followOf({ newReply, note, recording }: PastLesson): Follow {
+  if (newReply) return "reply";
+  if (note?.submitted === false || recording?.submitted === false) return "draft";
+  return note ? "sent" : "none";
+}
 
 const CHIP =
   "items-center gap-1.5 self-start rounded-full px-2.5 py-0.5 text-xs leading-5 font-bold whitespace-nowrap";
@@ -186,6 +192,9 @@ function FollowChip({ follow, place }: { follow: Follow; place: string }) {
         {t.newReply}
       </span>
     );
+  }
+  if (follow === "draft") {
+    return <span className={`${chip} bg-warning-tint text-warning`}>{t.submit.draft}</span>;
   }
   if (follow === "sent") {
     return (
@@ -205,6 +214,7 @@ function FollowUp({ lessons }: { lessons: PastLesson[] }) {
   const count = (follow: Follow) => lessons.filter((lesson) => followOf(lesson) === follow).length;
   const rows = [
     { follow: "reply", label: t.followReplies, icon: <MessageCircleIcon className="size-5" /> },
+    { follow: "draft", label: t.submit.follow, icon: <ClockIcon className="size-5" /> },
     { follow: "none", label: t.followNoNote, icon: <ClockIcon className="size-5" /> },
     { follow: "sent", label: t.followSent, icon: <CircleCheckIcon className="size-5" /> },
   ] as const;

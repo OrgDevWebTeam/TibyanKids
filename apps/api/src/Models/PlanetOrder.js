@@ -6,7 +6,7 @@ export const TASKS = "tasks";
 
 // The order the content admin gave a planet's content (src/planets/planetOrder.js): surah numbers
 // for Quran, else the first version's id of each lesson or story, so a new version keeps its place.
-// The Arabic planet's order is its plans (Models/ArabicPlan.js).
+// The Arabic planet's order is apart (Models/ArabicPlan.js).
 export default mongoose.model(
   "PlanetOrder",
   new mongoose.Schema(

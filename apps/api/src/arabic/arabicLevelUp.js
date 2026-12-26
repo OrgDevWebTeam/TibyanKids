@@ -5,7 +5,7 @@
 import ArabicAttempt from "../Models/ArabicAttempt.js";
 import { ARABIC_STAGE, levelOf } from "../learner/levelName.js";
 import { ARABIC_STAGES_IN_ORDER, COUNTED, TRIES, arabicLevelFor, isFinished } from "./arabicDay.js";
-import { stageCodes } from "./arabicPlan.js";
+import { stageCodes } from "./arabicOrder.js";
 
 /** The first level of the next stage, by stage; none after sentences. */
 const NEXT_LEVEL = Object.freeze({ letters: 2, words: 4, sentences: null });

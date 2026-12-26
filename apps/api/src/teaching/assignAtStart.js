@@ -1,5 +1,5 @@
-// A child is assigned to a teacher once their first session together is over: a parent books any
-// teacher, and only after a lesson has really been given does the teacher get the child as a
+// A child is assigned to a teacher the moment their first session together starts (Mohammad,
+// 2026-12-25): a parent books any teacher, and from the start of the lesson the teacher has the child as a
 // student (My students, messages, reviews). Until then the booking alone lets the teacher reach
 // the child, for its sessions only (src/teaching/assignedChild.js, bookedChildFor).
 import Booking from "../Models/Booking.js";
@@ -9,16 +9,16 @@ import { recordAudit } from "../utils/audit.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import { dayOf } from "../summaries/days.js";
 import { bookedChildFor } from "./assignedChild.js";
-import { pastLessons } from "./pastLessons.js";
+import { startedLessons } from "./pastLessons.js";
 
 const MINUTE_MS = 60 * 1000;
 
-/** Whether one lesson of the booking, after the teacher accepted it, is over by `now`. */
-function hadALesson(booking, now) {
+/** Whether one lesson of the booking has started by `now`; one over before the accept is none. */
+function hasStarted(booking, now) {
   const from = dayOf(booking.acceptedAt ?? booking.createdAt, booking.timeZone);
   const to = dayOf(now, booking.timeZone);
-  return pastLessons(booking, { from, to, now }).some(
-    ({ startsAt }) => !booking.acceptedAt || startsAt >= booking.acceptedAt,
+  return startedLessons(booking, { from, to, now }).some(
+    ({ endsAt }) => !booking.acceptedAt || endsAt > booking.acceptedAt,
   );
 }
 
@@ -26,7 +26,7 @@ function hadALesson(booking, now) {
  * Assigns the child of one booking to its teacher, or links the booking to the assignment the
  * child already has with them. Gives back true when the booking was linked.
  */
-export async function assignAfterLesson(booking) {
+export async function assignStudent(booking) {
   const found = await bookedChildFor(booking.teacherId, booking);
   if (!found) return false;
   if (!(await User.exists({ _id: booking.teacherId, role: "teacher", status: "active" }))) {
@@ -55,7 +55,7 @@ export async function assignAfterLesson(booking) {
       await recordAudit({
         action: "teacher.assigned",
         target: { type: "Child", id: booking.childId },
-        meta: { reason: `teacher ${booking.teacherId}, after the first session` },
+        meta: { reason: `teacher ${booking.teacherId}, at the first session` },
         session,
       });
     }
@@ -68,8 +68,8 @@ export async function assignAfterLesson(booking) {
   });
 }
 
-/** Every accepted booking without an assignment whose first lesson is over. Gives back how many. */
-export async function assignAfterLessons(now = new Date()) {
+/** Every accepted booking without an assignment whose first lesson has started. Gives back how many. */
+export async function assignStartedLessons(now = new Date()) {
   const bookings = await Booking.find({
     assignmentId: null,
     approval: { $ne: "pending" },
@@ -81,9 +81,9 @@ export async function assignAfterLessons(now = new Date()) {
   }).lean();
   let assigned = 0;
   for (const booking of bookings) {
-    if (!hadALesson(booking, now)) continue;
+    if (!hasStarted(booking, now)) continue;
     try {
-      if (await assignAfterLesson(booking)) assigned += 1;
+      if (await assignStudent(booking)) assigned += 1;
     } catch (error) {
       // Two servers at the same moment: the other one made the assignment, the next run links it
       if (error.code !== 11000) throw error;
@@ -94,14 +94,24 @@ export async function assignAfterLessons(now = new Date()) {
 
 async function runSafely() {
   try {
-    await assignAfterLessons();
+    await assignStartedLessons();
   } catch (error) {
-    console.error(`Assigning after lessons failed: ${error.message}`);
+    console.error(`Assigning students failed: ${error.message}`);
   }
 }
 
-/** Checks every minute, so a child is a student of the teacher soon after the first lesson. */
-export function startAssignAfterLessons() {
+/** Checks now and as each minute begins: lessons start on a minute, so the child is assigned then. */
+export function startAssigningStudents() {
   void runSafely();
-  setInterval(runSafely, MINUTE_MS).unref();
+  const next = () => {
+    setTimeout(
+      () => {
+        void runSafely();
+        next();
+      },
+      // A little into the minute, so the timer never fires just before it
+      MINUTE_MS - (Date.now() % MINUTE_MS) + 50,
+    ).unref();
+  };
+  next();
 }

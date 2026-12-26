@@ -1,77 +1,50 @@
-const DOMAIN_NAMES = {
-  character: {
-    en: "manners and values",
-    ar: "الآداب والقيم",
-  },
-  arabic: {
-    en: "Arabic",
-    ar: "اللغة العربية",
-  },
-  future_skills: {
-    en: "future skills",
-    ar: "مهارات المستقبل",
-  },
-  faith: {
-    en: "faith",
-    ar: "الإيمان",
-  },
+// The sentence about the child on "Status at a glance" (Figma "Parent Dashboard", section 1:
+// "Layla is growing steadily. Kindness is shining; Arabic letters need a little practice."), from the
+// XP of each planet. The Arabic takes no verb with the child's name, so it suits a girl and a boy.
+const NAMES = {
+  character: { en: "Manners", ar: "الأخلاق" },
+  arabic: { en: "Arabic", ar: "العربية" },
+  quran: { en: "Quran", ar: "القرآن" },
+  future_skills: { en: "Stories", ar: "القصص" },
+  faith: { en: "Faith", ar: "الإيمان" },
 };
+const VERB = { future_skills: ["are", "need"], character: ["are", "need"] };
 
-export function buildChildStatusSummary({ domains, sufficientDomains, activeDays }) {
-  const eligible = domains.filter(
-    (item) =>
-      sufficientDomains.includes(item.domain) &&
-      DOMAIN_NAMES[item.domain] &&
-      item.percentage != null,
-  );
+/** `domains`: weeklyPlanetXp's. `onTrack`: whether the week holds enough to say it. */
+export function buildChildStatusSummary({ name, domains, onTrack, activeDays }) {
+  const earned = domains.filter((item) => item.xp > 0).sort((a, b) => b.xp - a.xp);
+  const best = earned[0];
 
-  const improved = eligible
-    .filter((item) => item.change > 0)
-    .sort((a, b) => b.change - a.change)[0];
-
-  const reinforcement = eligible
-    .filter((item) => item.change < 0)
-    .sort((a, b) => a.change - b.change)[0];
-
-  const steady = eligible.find((item) => item.trend === "steady");
-
-  const summary = { en: "", ar: "" };
-
-  if (improved) {
-    const name = DOMAIN_NAMES[improved.domain];
-
-    summary.en = `Recent learning shows progress in ${name.en}.`;
-
-    summary.ar = `تُظهر الأنشطة الأخيرة تقدمًا في ${name.ar}.`;
-  } else if (steady) {
-    const name = DOMAIN_NAMES[steady.domain];
-
-    summary.en = `Recent results remain steady in ${name.en}.`;
-
-    summary.ar = `تُظهر النتائج الأخيرة استقرارًا في ${name.ar}.`;
-  } else if (eligible.length > 0) {
-    summary.en = "Recent learning provides a clearer picture of your child's progress.";
-
-    summary.ar = "تساعد الأنشطة الأخيرة على تكوين صورة أوضح عن تقدم طفلك.";
-  } else if (activeDays === 0) {
-    return {
-      en: "No recent learning activity has been recorded. Every new activity is an opportunity to grow.",
-      ar: "لم تُسجّل أنشطة تعليمية مؤخرًا. كل نشاط جديد فرصة للنمو والتقدم.",
-    };
-  } else {
-    return {
-      en: "More learning evidence will help build a clearer picture of your child's progress.",
-      ar: "ستساعد المزيد من الشواهد التعليمية على تكوين صورة أوضح عن تقدم طفلك.",
-    };
+  if (!best) {
+    return activeDays === 0
+      ? {
+          en: "No recent learning activity has been recorded. Every new activity is an opportunity to grow.",
+          ar: "لم تُسجّل أنشطة تعليمية مؤخرًا. كل نشاط جديد فرصة للنمو والتقدم.",
+        }
+      : {
+          en: `${name} has been learning this week. The first XP is close.`,
+          ar: `${name}: تعلّم هذا الأسبوع، وأول نقاط الخبرة قريبة.`,
+        };
   }
 
-  if (reinforcement) {
-    const name = DOMAIN_NAMES[reinforcement.domain];
+  // The planet that went down the most, or else the one with the least XP among those started
+  const others = domains.filter((item) => item !== best && item.trend !== null);
+  const practice = others.sort((a, b) => a.change - b.change || a.xp - b.xp)[0];
+  const weak = practice && (practice.change < 0 || practice.xp < best.xp) ? practice : null;
 
-    summary.en += ` Gentle practice in ${name.en} may help reinforce learning.`;
+  const [is] = VERB[best.domain] ?? ["is"];
+  const opening = onTrack
+    ? { en: `${name} is growing steadily.`, ar: `${name}: نموّ ثابت.` }
+    : { en: `${name} has made a start this week.`, ar: `${name}: بداية جيدة هذا الأسبوع.` };
+  const shining = {
+    en: `${NAMES[best.domain].en} ${is} shining`,
+    ar: `الأكثر تألقًا: ${NAMES[best.domain].ar}`,
+  };
+  if (!weak) return { en: `${opening.en} ${shining.en}.`, ar: `${opening.ar} ${shining.ar}.` };
 
-    summary.ar += ` قد يساعد التدريب التدريجي في ${name.ar} على تعزيز التعلم.`;
-  }
-
-  return summary;
+  const need = VERB[weak.domain]?.[1] ?? "needs";
+  return {
+    en: `${opening.en} ${shining.en}; ${NAMES[weak.domain].en} ${need} a little practice.`,
+    ar: `${opening.ar} ${shining.ar}، ويفيد قليل من التدريب في ${NAMES[weak.domain].ar}.`,
+  };
 }

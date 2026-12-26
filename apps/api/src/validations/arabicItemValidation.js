@@ -4,7 +4,7 @@ import { z } from "zod";
 export const MAX_SEED = 40;
 
 // The content admin's Arabic items (Models/ArabicItem.js). Their format here; that they fit the
-// app's content (the 28 letters, the gap and its word, different codes) is checked with the whole
+// app's content (its letters, the gap and its word, different codes) is checked with the whole
 // content (contentProblems, src/arabic/arabicItems.js).
 const text = z
   .object({ ar: z.string().trim().min(1).max(200), en: z.string().trim().min(1).max(200) })
@@ -14,6 +14,20 @@ const choices = z
   .min(2)
   .max(6);
 const question = { choices, answer: z.string().regex(/^[a-z]$/) };
+
+// One letter, or two written as one (لا); not a vowel mark or the line that stretches a word (ـ)
+export const letterContent = z
+  .object({
+    letter: z
+      .string()
+      .trim()
+      .normalize("NFC")
+      .regex(/^[\u0621-\u063a\u0641-\u064a]{1,2}$/),
+    name: z
+      .object({ ar: z.string().trim().min(1).max(40), en: z.string().trim().min(1).max(40) })
+      .strict(),
+  })
+  .strict();
 
 export const wordContent = z
   .object({
@@ -45,6 +59,7 @@ export const letterQuestionContent = z
   .strict();
 
 export const CONTENT_OF_KIND = {
+  letter: letterContent,
   word: wordContent,
   sentence: sentenceContent,
   letterQuestion: letterQuestionContent,
@@ -53,7 +68,7 @@ export const CONTENT_OF_KIND = {
 // POST /content/arabic-items
 export const newArabicItemSchema = z
   .object({
-    kind: z.enum(["word", "sentence", "letterQuestion"]),
+    kind: z.enum(["letter", "word", "sentence", "letterQuestion"]),
     content: z.object({}).passthrough(),
   })
   .strict();

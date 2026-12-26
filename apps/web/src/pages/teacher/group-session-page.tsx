@@ -22,9 +22,10 @@ import { groupTimes } from "./group-sessions";
 import { type RecordingDuty, UPLOAD_PAGE } from "./recording-due";
 import { Detail, StatusChip } from "./session-parts";
 import { RecordingCard } from "./session-recording-card";
+import { SubmitCard } from "./submit-card";
 
 // A group session that is over: when it was, who was in it, and its recording, which the teacher
-// uploads here for the parents of the children who were in it. Until it is uploaded the teacher
+// uploads here and submits to the parents of the children who were in it. Until then the teacher
 // cannot leave this page, except for a lesson that is on or about to start.
 
 export async function loader(): Promise<ApiResult<PastGroupSession[]>> {
@@ -92,6 +93,7 @@ function PastGroup({ session }: { session: PastGroupSession }) {
   const [recording, setRecording] = useState(session.recording);
   // Also after the teacher removes the video here
   const [needed, setNeeded] = useState(session.needsRecording);
+  const [uploading, setUploading] = useState(false);
   // The server cannot take the video: the teacher is not held for that
   const [refused, setRefused] = useState(false);
   const { lessonSoon, onRefused } = useOutletContext<RecordingDuty>();
@@ -162,13 +164,26 @@ function PastGroup({ session }: { session: PastGroupSession }) {
           recording={recording}
           timeZone={timeZone}
           card={TEACHER_CARD}
+          onUploading={setUploading}
           onChange={(changed) => {
             setRecording(changed);
-            setNeeded(changed === null);
+            // Also a new one: it has to be submitted
+            setNeeded(true);
           }}
           onRefused={() => {
             setRefused(true);
             onRefused(session.id);
+          }}
+        />
+      )}
+      {recording && !recording.submitted && (
+        <SubmitCard
+          lesson={{ groupSessionId: session.id }}
+          busy={uploading}
+          card={TEACHER_CARD}
+          onSubmitted={(sent) => {
+            setRecording(sent.recording);
+            setNeeded(false);
           }}
         />
       )}

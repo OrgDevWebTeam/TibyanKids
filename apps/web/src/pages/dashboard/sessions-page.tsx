@@ -78,7 +78,7 @@ export function Component() {
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
-  // Cancel turns off right at 24 hours before a lesson, not up to CLOCK_MS later.
+  // Cancel turns off right at 15 minutes before a lesson, not up to CLOCK_MS later.
   const bookings = state.status === "ready" ? state.family.bookings : undefined;
   const cancelCloses = bookings && nextCancelClose(bookings, now)?.getTime();
   useEffect(() => {

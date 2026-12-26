@@ -18,6 +18,20 @@ export const isPlanetLesson = (content) =>
 /** Both languages of one sentence, or what is missing from it. */
 const missingIn = (words) => !words?.en || !words?.ar;
 
+/** A story's outcomes say what it works on (Building a Story asks for no competency ids). */
+export const hasOutcomes = (content) =>
+  content.type === "story" && Boolean(content.outcomes?.some((outcome) => outcome.trim() !== ""));
+
+/** A story of the Story planet: its form asks for no competency ids, and its outcomes are optional. */
+export const isPlanetStory = (content) =>
+  content.type === "story" && content.domain === "future_skills";
+
+/** Children watch a story of the Story planet, so it needs a video that is ready to play. */
+export const storyVideoMissing = (content) =>
+  isPlanetStory(content) &&
+  content.material?.format !== "video" &&
+  content.video?.status !== "ready";
+
 /**
  * What a planet lesson still needs before it goes to review: [code, field, message, missing].
  * The video and the questions are optional (Ola: "You can send the content to review without a

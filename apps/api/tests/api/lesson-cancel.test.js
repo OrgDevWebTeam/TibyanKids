@@ -1,4 +1,4 @@
-// One lesson of a weekly booking: cancelling it, the parent's 24-hour rule, and its topic (FE-08,
+// One lesson of a weekly booking: cancelling it, the 15-minute rule, and its topic (FE-08,
 // docs/contracts/lessons.md)
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
@@ -122,16 +122,27 @@ describe("one lesson of a weekly booking", () => {
     assert.deepEqual(mine.json.bookings[0].cancelledDates, [date]);
   });
 
-  it("the parent is too late less than 24 hours before, the teacher is not", async () => {
-    const { id, date, startsAt } = await lessonIn(5);
-    for (const res of [await byParent(id, date), await weekly(id)]) {
+  it("neither the parent nor the teacher can cancel in the last 15 minutes", async (t) => {
+    const { id, date, startsAt } = await lessonIn(1);
+    const endByTeacher = () => patch(`/teacher/bookings/${id}/cancel`, teacher);
+    // The clock moves to `minutes` before the lesson
+    const at = (minutes) => t.mock.timers.setTime(startsAt.getTime() - minutes * MINUTE);
+    t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+    at(14);
+    const late = [byParent, byTeacher].map((cancel) => () => cancel(id, date));
+    for (const ask of [...late, () => weekly(id), endByTeacher]) {
+      const res = await ask();
       assert.equal(res.status, 409);
       assert.equal(res.json.error, "too_late");
-      assert.equal(res.json.cancelBefore, new Date(startsAt.getTime() - DAY).toISOString());
+      assert.equal(res.json.cancelBefore, new Date(startsAt.getTime() - 15 * MINUTE).toISOString());
     }
     assert.equal((await listed()).length, 1);
     assert.equal((await notices(teacher)).length, 0);
+    // Once it has started too
+    at(-1);
+    assert.equal((await endByTeacher()).json.error, "too_late");
 
+    at(15);
     assert.equal((await byTeacher(id, date)).status, 200);
     const [notice] = await notices(parent);
     assert.equal(notice.type, "lesson_cancelled");
@@ -169,15 +180,15 @@ describe("one lesson of a weekly booking", () => {
     assert.equal(res.status, 409);
   });
 
-  it("the parent can cancel the weekly lesson in time, and the teacher is told", async () => {
-    const { id } = await lessonIn(25);
+  it("the parent can cancel the weekly lesson an hour before, and the teacher is told", async () => {
+    const { id } = await lessonIn(1);
     assert.equal((await weekly(id)).status, 200);
     const [notice] = await notices(teacher);
     assert.equal(notice.type, "lesson_cancelled");
     assert.equal((await listed()).length, 0);
   });
 
-  it("a lesson already cancelled does not hold the 24 hours", async () => {
+  it("a lesson already cancelled does not close the weekly one", async () => {
     const { id, date } = await lessonIn(5);
     assert.equal((await byTeacher(id, date)).status, 200);
     // The next lesson is now more than a week away
@@ -238,7 +249,7 @@ describe("one lesson of a weekly booking", () => {
   });
 
   it("sends no reminder and gives no link for a cancelled lesson", async () => {
-    const { id, date, startsAt } = await lessonIn(0);
+    const { id, date, startsAt } = await lessonIn(1);
     const link = { url: "https://meet.google.com/abc-defg-hij" };
     await api(`/teacher/bookings/${id}/meeting-link`, {
       method: "PUT",

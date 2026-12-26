@@ -9,7 +9,11 @@ export type WaitingReading = Reading & { recordedAt: string };
 /** What a teacher said about a reading. */
 export type ReadingReview = Reading & {
   decision: "correct" | "needs_practice" | "poor_audio";
+  /** The recording it is about, for the teacher's voice. */
+  attemptId?: string;
   comment: string | null;
+  /** What the teacher said; null when they left no voice. */
+  voice?: { available: boolean } | null;
   /** Null when the account has no name, or no longer exists. */
   teacherName: string | null;
   reviewedAt: string;

@@ -41,6 +41,10 @@ export const uploadLimiter = rateLimit({
   message: { status: "fail", message: "Too many recordings, please try again later" },
 });
 
+// The same limit for a request that may carry a voice: one without a file is not counted
+export const voiceLimiter = (req, res, next) =>
+  req.is("multipart/form-data") ? uploadLimiter(req, res, next) : next();
+
 // Translations a content admin asks for: each one keeps the translation service busy for seconds
 export const translateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,

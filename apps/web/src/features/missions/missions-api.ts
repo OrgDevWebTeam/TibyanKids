@@ -41,6 +41,16 @@ export type FamilyMission = {
   today?: boolean;
   /** What completes it on its own; without it the parent confirms it. */
   link?: MissionLink;
+  /** A suggestion for the parent to do that day: they mark it done, and the child does not see it. */
+  forParent?: boolean;
+  /** The story it came with. */
+  story?: MissionStory;
+};
+
+/** A story, and what its author says to the parents about it (its outcomes). */
+export type MissionStory = {
+  title: { en: string; ar: string | null };
+  notes: { en: string; ar: string | null }[];
 };
 
 /** The planet, and the lesson or story in it (none for the day's own Quran or Arabic lesson). */
@@ -99,14 +109,16 @@ type ApiMission = {
   /** The API calls missions tasks since #119. */
   task: {
     title: string;
-    description?: string;
+    description?: string | null;
     estimatedMinutes?: number;
-    domain?: MissionDomain;
+    domain?: MissionDomain | null;
     arabicTitle?: string | null;
     text?: { en: string | null; ar: string | null };
   } | null;
   today?: boolean;
   link?: MissionLink | null;
+  forParent?: boolean;
+  story?: MissionStory | null;
   observation: {
     status: Observation;
     note?: string | null;
@@ -122,7 +134,7 @@ function toFamilyMission(item: ApiMission): FamilyMission {
     title: item.task?.title ?? "",
     description: item.task?.description ?? "",
     estimatedMinutes: item.task?.estimatedMinutes,
-    domain: item.task?.domain,
+    domain: item.task?.domain ?? undefined,
     assignedAt: item.assignedAt,
     completedAt: item.completedAt ?? undefined,
     observation: item.observation
@@ -137,6 +149,8 @@ function toFamilyMission(item: ApiMission): FamilyMission {
     ...(item.task?.text ? { text: item.task.text } : {}),
     ...(item.today !== undefined ? { today: item.today } : {}),
     ...(item.link ? { link: item.link } : {}),
+    ...(item.forParent ? { forParent: true } : {}),
+    ...(item.story ? { story: item.story } : {}),
   };
 }
 
@@ -226,6 +240,18 @@ export function observeMission(
   return apiRequest<unknown>(
     `/api/v1/children/${encodeURIComponent(childId)}/tasks/${encodeURIComponent(missionId)}/observe`,
     { method: "POST", token, body: observation },
+  );
+}
+
+/** The parent did what was suggested to them (POST /api/v1/children/:id/tasks/:assignmentId/done). */
+export function finishSuggestion(
+  token: string,
+  childId: string,
+  missionId: string,
+): Promise<ApiResult<unknown>> {
+  return apiRequest<unknown>(
+    `/api/v1/children/${encodeURIComponent(childId)}/tasks/${encodeURIComponent(missionId)}/done`,
+    { method: "POST", token },
   );
 }
 

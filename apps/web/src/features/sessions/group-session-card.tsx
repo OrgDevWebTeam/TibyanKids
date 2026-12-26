@@ -32,7 +32,7 @@ type Props = {
  * PD/Session card, Group (Figma "Parent Dashboard", 14 · Sessions: Overview, Choosing children, Seat
  * booked): the date tile, the subject and the ages, the title, the teacher and the hours, then Book
  * your seat. It opens the seat picker inside the card, where the parent chooses one child, several
- * or all. With a seat: who it is for, Booked with how many, and Cancel session with its 24-hour
+ * or all. With a seat: who it is for, Booked with how many, and Cancel session with its 15-minute
  * rule. From 15 minutes before the start, Join takes Booked's place, as on a one-to-one.
  */
 export function GroupSessionCard({
@@ -100,7 +100,7 @@ export function GroupSessionCard({
             {t.cancel}
           </button>
           <p id={ruleId} className="text-xs leading-4 font-medium text-ink-muted">
-            {leaving ? t.cancelFree : t.cancelClosed}
+            {leaving ? t.cancelOpen : t.cancelClosed}
           </p>
         </div>
       </>

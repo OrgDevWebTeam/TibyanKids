@@ -12,13 +12,14 @@ import {
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { formatNumber } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
-import { ChipChoice, Sides, Switch } from "./form-parts";
+import { Sides, Switch, ToggleChips } from "./form-parts";
 import { CARD, CardHeading, SUBTITLE } from "./planet-form";
 import { PANEL } from "./story-form";
 
 // Building a Story's step 2 · Challenge (tibyan v2, "content admin", 233-243934): one optional
 // question in English and Arabic with two or three choices and the correct one, and step 4 ·
-// Outcomes (233-243885): what the child should learn, each with the competency it counts toward.
+// Outcomes (233-243885): what the parents should know about the story, each with the competencies it
+// counts toward. They read it under the story's task, so a story with no task has none.
 
 type Props = {
   form: StoryForm;
@@ -155,7 +156,7 @@ export function StoryStepTwo({ form, set, shown }: Props) {
   );
 }
 
-/** Step 4: each outcome in its lavender panel with its competency, then "+ Add outcome". */
+/** Step 4: each outcome in its lavender panel with its competencies, then "+ Add outcome". */
 export function StoryStepFour({ form, set }: Omit<Props, "shown">) {
   const { dict, locale } = useI18n();
   const s = dict.contentAdmin.add.story;
@@ -167,6 +168,14 @@ export function StoryStepFour({ form, set }: Omit<Props, "shown">) {
       ),
     });
 
+  if (!form.mission.on) {
+    return (
+      <section className={CARD} aria-labelledby="story-step">
+        <CardHeading id="story-step" title={s.outcomesHeading} sub={s.outcomesSub} />
+        <p className={`${PANEL} leading-6 text-ink`}>{s.outcomesNoTask}</p>
+      </section>
+    );
+  }
   return (
     <section className={CARD} aria-labelledby="story-step">
       <CardHeading id="story-step" title={s.outcomesHeading} sub={s.outcomesSub} />
@@ -174,26 +183,44 @@ export function StoryStepFour({ form, set }: Omit<Props, "shown">) {
         const name = s.outcome.replace("{n}", formatNumber(locale, place + 1));
         return (
           <div key={place} className={PANEL}>
-            <TextField
-              id={`story-outcome-${place}`}
-              label={name}
-              value={outcome.text}
-              maxLength={200}
-              onChange={(event) => change(place, { text: event.target.value })}
-              hint={s.outcomeHint}
-              className="min-h-16!"
-            />
+            <Sides>
+              {(lang) => (
+                <TextField
+                  id={`story-outcome-${place}-${lang}`}
+                  label={name}
+                  value={lang === "en" ? outcome.text : outcome.arabicText}
+                  dir={lang === "ar" ? "rtl" : "ltr"}
+                  maxLength={200}
+                  onChange={({ target }) =>
+                    change(
+                      place,
+                      lang === "en" ? { text: target.value } : { arabicText: target.value },
+                    )
+                  }
+                  hint={s.outcomeHint}
+                  className="min-h-16!"
+                />
+              )}
+            </Sides>
             <div className="flex flex-col gap-2">
-              <ChipChoice
-                legend={s.competency}
-                name={`story-outcome-${place}-competency`}
+              <ToggleChips
+                legend={dict.contentAdmin.add.competencies}
                 options={COMPETENCIES.map((value) => ({ value, label: pillars[value] }))}
-                value={outcome.competency}
-                onChange={(competency) => change(place, { competency })}
+                chosen={outcome.competencies}
+                onChange={(chosen) =>
+                  change(place, {
+                    competencies: COMPETENCIES.filter((item) => chosen.includes(item)),
+                  })
+                }
               />
-              {outcome.competency && (
+              {outcome.competencies.length > 0 && (
                 <p className={SUBTITLE}>
-                  {s.countsToward.replace("{competency}", pillars[outcome.competency])}
+                  {s.countsToward.replace(
+                    "{competency}",
+                    outcome.competencies
+                      .map((item) => pillars[item])
+                      .join(locale === "ar" ? "، " : ", "),
+                  )}
                 </p>
               )}
             </div>

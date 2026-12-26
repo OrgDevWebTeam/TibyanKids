@@ -73,6 +73,7 @@ async function mockTeacher(page: Page, pastLessons: object[] = PAST, more: objec
   const cancels: string[] = [];
   const sent: object[] = [];
   const links: unknown[] = [];
+  const draft: { note?: object; recording?: object } = {};
   let bookings: object[] = [SATURDAY, ...more];
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
@@ -102,9 +103,23 @@ async function mockTeacher(page: Page, pastLessons: object[] = PAST, more: objec
     ) {
       const body = request.postDataJSON() as { text: string };
       sent.push({ note: body });
-      return ok({
-        note: { ...NOTE, id: "n3", text: body.text, createdAt: "2026-12-03T14:05:00Z" },
-      });
+      draft.note = { ...NOTE, id: "n3", ...body, createdAt: "2026-12-03T14:05:00Z" };
+      return ok({ note: { ...draft.note, submitted: false } });
+    }
+    if (path === "/api/v1/teacher/bookings/b00000000000000000000002/lessons/2026-12-02/recording") {
+      sent.push({ recording: request.method() });
+      draft.recording = {
+        bytes: 2048,
+        contentType: "video/mp4",
+        uploadedAt: "2026-12-03T14:10:00.000Z",
+        expiresAt: "2027-01-02T14:10:00.000Z",
+      };
+      return ok({ recording: { ...draft.recording, submitted: false } });
+    }
+    if (path === "/api/v1/teacher/bookings/b00000000000000000000002/lessons/2026-12-02/submit") {
+      sent.push({ submit: true });
+      const submitted = (item?: object) => (item ? { ...item, submitted: true } : null);
+      return ok({ note: submitted(draft.note), recording: submitted(draft.recording) });
     }
     if (
       path === `/api/v1/teacher/session-notes/${REPLIED.id}/read` &&
@@ -191,7 +206,9 @@ test.describe("Teacher's past sessions", () => {
     await page.waitForURL(/\/teacher\/sessions$/);
   });
 
-  test("shows where each note stands, and sends the note about a lesson", async ({ page }) => {
+  test("the note and the recording can be edited until they are submitted together", async ({
+    page,
+  }) => {
     const { sent } = await mockTeacher(page);
     await openPage(page, "Reserved sessions");
     await page.getByRole("link", { name: "Past" }).click();
@@ -206,16 +223,43 @@ test.describe("Teacher's past sessions", () => {
     await page.waitForURL(/\/teacher\/sessions\/details$/);
     await expect(page.getByRole("heading", { name: "Session details" })).toBeVisible();
     await expect(page.getByText("Session ended").first()).toBeVisible();
-    await expect(page.getByText("Not sent yet")).toBeVisible();
+    await expect(page.getByText("Not written yet")).toBeVisible();
+    const submit = page.getByRole("button", { name: "Submit to parent" });
+    await expect(submit).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Send note" }).click();
-    await page.getByLabel("How did the session go?").fill("Layla read Al-Ikhlas well.");
+    const field = page.getByLabel("How did the session go?");
+    await page.getByRole("button", { name: "Write a note" }).click();
+    await field.fill("Layla raed Al-Ikhlas well.");
     await expect(page.getByText("26/1000")).toBeVisible();
-    await page.getByRole("button", { name: "Send note" }).click();
+    await page.getByRole("button", { name: "Save note" }).click();
+    await expect(page.getByText("Layla raed Al-Ikhlas well.")).toBeVisible();
 
+    // Edited before it is submitted; not while the form is open
+    await page.getByRole("button", { name: "Edit note" }).click();
+    await expect(field).toHaveValue("Layla raed Al-Ikhlas well.");
+    await expect(submit).toBeDisabled();
+    await field.fill("Layla read Al-Ikhlas well.");
+    await page.getByRole("button", { name: "Save note" }).click();
+
+    const video = { name: "session.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(2048) };
+    await page.locator('input[type="file"]').setInputFiles(video);
+    await expect(page.getByRole("button", { name: "Replace video" })).toBeVisible();
+    await page.locator('input[type="file"]').setInputFiles(video);
+    await expect.poll(() => sent.length).toBe(4);
+
+    await submit.click();
+    await expect(page.getByText("Submitted", { exact: true })).toHaveCount(2);
     await expect(page.getByText("Layla read Al-Ikhlas well.")).toBeVisible();
-    await expect(page.getByText("Sent", { exact: true })).toBeVisible();
-    expect(sent).toEqual([{ note: { text: "Layla read Al-Ikhlas well." } }]);
+    for (const name of ["Edit note", "Replace video", "Remove", "Submit to parent"]) {
+      await expect(page.getByRole("button", { name })).toHaveCount(0);
+    }
+    expect(sent).toEqual([
+      { note: { text: "Layla raed Al-Ikhlas well." } },
+      { note: { text: "Layla read Al-Ikhlas well." } },
+      { recording: "PUT" },
+      { recording: "PUT" },
+      { submit: true },
+    ]);
   });
 
   test("opening a session with a new reply shows it and marks it read", async ({ page }) => {

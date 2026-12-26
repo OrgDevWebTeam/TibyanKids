@@ -3,20 +3,19 @@ import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import { type QuranPlan, listQuranPlans } from "@/features/admin/quran-plan-api";
-import { TASK_PLACES, type TaskPlace } from "@/features/content-admin/add-content";
+import { COMPETENCIES, type Competency } from "@/features/content-admin/add-content";
 import { moveTask } from "@/features/content-admin/edit-mission";
 import {
-  type ArabicPlan,
-  daysOf,
-  listArabicPlans,
-  regrouped,
-  saveArabicPlan,
-} from "@/features/content-admin/arabic-plan-api";
+  type ArabicLevel as Arabic,
+  listArabicLevels,
+  saveArabicOrder,
+} from "@/features/content-admin/arabic-order-api";
 import {
   type ContentRow,
   LEVELS,
   type Level,
   ageLabel,
+  bandsOf,
   removeContent,
 } from "@/features/content-admin/content-list";
 import {
@@ -26,6 +25,7 @@ import {
   type Planets,
   type Shelf,
   canDrop,
+  isAtLevel,
   listPlanets,
   savePlanetOrder,
   shelfName,
@@ -71,7 +71,6 @@ import {
   TaskList,
   TaskSection,
   WaitingList,
-  taughtBy,
 } from "./planet-parts";
 import { useDropArea } from "./use-drop-area";
 
@@ -84,10 +83,11 @@ import { useDropArea } from "./use-drop-area";
 // shows. It stays until the admin removes it. It is dragged to another place, level or planet; a new
 // level or planet opens it in Edit planet content, since a Review admin approves the change. Quran
 // and Arabic are the lessons that come with the app: their order can change, never their words, since
-// each has its recordings and its AI check. What was sent to review is on its level from that moment.
+// each has its recordings and its AI check. The admin adds letters, words and sentences to Arabic. What was sent to review is on its level from that moment.
 // A planet's tasks, which belong to days, are apart from its lessons. They are dragged too: to another
-// place, planet or the family tasks, which sends the task to review for its new place. Family tasks ("Brush your teeth")
-// are on no planet, so they have a card of their own after the planets.
+// place or planet, which sends the task to review for its new planet. Family tasks are not tasks of the
+// child's: they are suggested to the parents and on no planet, so they have a card of their own after
+// the planets, and stay in it.
 
 const ICONS = {
   quran: BookOpenIcon,
@@ -98,12 +98,12 @@ const ICONS = {
   family: UsersIcon,
 };
 
-type Data = { planets: Planets; arabic: ArabicPlan[]; quran: QuranPlan[]; work: PlanetWork };
+type Data = { planets: Planets; arabic: Arabic[]; quran: QuranPlan[]; work: PlanetWork };
 
 async function load(token: string): Promise<ApiResult<Data>> {
   const [planets, arabic, quran, work] = await Promise.all([
     listPlanets(token),
-    listArabicPlans(token),
+    listArabicLevels(token),
     listQuranPlans(token),
     listPlanetWork(token),
   ]);
@@ -115,7 +115,7 @@ async function load(token: string): Promise<ApiResult<Data>> {
     ok: true,
     data: {
       planets: planets.data,
-      arabic: arabic.data.plans,
+      arabic: arabic.data.levels,
       quran: quran.data.plans,
       work: work.data,
     },
@@ -172,7 +172,7 @@ export function Component() {
 
 type PlanetListProps = { data: Data; onChange: (data: Data) => void; read: () => Promise<void> };
 type Moving = { item: PlanetItem; moveTo?: Planet; level?: Level };
-type MovingTask = { row: ContentRow; to: TaskPlace };
+type MovingTask = { row: ContentRow; to: Competency };
 type Removing = { id: string; title: string; story: boolean };
 
 function PlanetList({ data, onChange, read }: PlanetListProps) {
@@ -214,16 +214,11 @@ function PlanetList({ data, onChange, read }: PlanetListProps) {
       savePlanetOrder(token, planet, ids),
     );
   }
-  // A new order keeps the plan's days, each with as many items as before
-  const orderArabic = (plan: ArabicPlan) => (ids: string[]) => {
-    const days = regrouped(daysOf(plan), ids);
-    change(
-      {
-        ...data,
-        arabic: data.arabic.map((item) => (item.level === plan.level ? { ...item, days } : item)),
-      },
-      (token) => saveArabicPlan(token, plan.level, days),
-    );
+  const orderArabic = (level: Arabic) => (ids: string[]) => {
+    const byCode = new Map(level.items.map((item) => [item.code, item]));
+    const items = ids.flatMap((id) => byCode.get(id) ?? []);
+    const arabic = data.arabic.map((one) => (one === level ? { ...one, items } : one));
+    change({ ...data, arabic }, (token) => saveArabicOrder(token, level.level, ids));
   };
 
   /** Asks before an item of the list `from` moves to another level, planet or both. */
@@ -253,7 +248,7 @@ function PlanetList({ data, onChange, read }: PlanetListProps) {
       savePlanetOrder(token, "tasks", ids),
     );
   }
-  function askToMoveTask(id: string, to: TaskPlace) {
+  function askToMoveTask(id: string, to: Competency) {
     const item = data.planets.tasks.find((task) => task.id === id);
     const row = PLACES.flatMap((place) => data.work[place].tasks).find(
       (task) => task.id === item?.contentId,
@@ -285,28 +280,31 @@ function PlanetList({ data, onChange, read }: PlanetListProps) {
     items: tasksAt(place),
     onOrder: orderTasks,
     onRemove: ({ id, title }: ContentRow) => setRemoving({ id, title, story: false }),
-    moves: TASK_PLACES.filter((to) => to !== place).map((to) => ({
-      label: t.moveTo.replace("{planet}", t.names[to]),
-      onMove: (id: string) => askToMoveTask(id, to),
-    })),
+    // A family task is on no planet and stays with the others
+    moves:
+      place === "family"
+        ? []
+        : COMPETENCIES.filter((to) => to !== place).map((to) => ({
+            label: t.moveTo.replace("{planet}", t.names[to]),
+            onMove: (id: string) => askToMoveTask(id, to),
+          })),
     dragged,
     onDrag: setDragged,
   });
 
-  const dropOn = (to: { planet: Place; level?: Level }) =>
+  const dropOn = (to: { planet: Planet; level?: Level }) =>
     dragged && !dragged.stays && canDrop(dragged.list, to)
       ? () => {
-          const place = TASK_PLACES.find((item) => item === to.planet);
-          if (taskPlaceOf(dragged.list) && place) askToMoveTask(dragged.id, place);
-          else if (to.planet !== "family")
-            askToMove(dragged.list, dragged.id, { planet: to.planet, level: to.level });
+          const planet = COMPETENCIES.find((item) => item === to.planet);
+          if (taskPlaceOf(dragged.list) && planet) askToMoveTask(dragged.id, planet);
+          else askToMove(dragged.list, dragged.id, { planet: to.planet, level: to.level });
           setDragged(null);
         }
       : undefined;
 
   const count: Record<Planet, number> = {
     quran: data.planets.quran.length,
-    arabic: data.arabic.reduce((sum, plan) => sum + taughtBy(plan).length, 0),
+    arabic: data.arabic.reduce((sum, level) => sum + level.items.length, 0),
     faith: data.planets.faith.length,
     character: data.planets.character.length,
     story: data.planets.story.length,
@@ -329,7 +327,14 @@ function PlanetList({ data, onChange, read }: PlanetListProps) {
       title: (
         <span className="flex flex-wrap items-center gap-x-2">
           <bdi>{name}</bdi>
-          <Chip text={t.ages.replace("{ages}", ageLabel(item.ageBand, locale))} />
+          <Chip
+            text={t.ages.replace(
+              "{ages}",
+              bandsOf(item)
+                .map((band) => ageLabel(band, locale))
+                .join(", "),
+            )}
+          />
         </span>
       ),
       note: item.code,
@@ -351,9 +356,9 @@ function PlanetList({ data, onChange, read }: PlanetListProps) {
 
   /** The lessons of a planet at one level, and what waits for review there. */
   function levelOf(planet: Shelf["planet"], level: Level | null) {
-    const items = data.planets[planet].filter((item) => item.level === level);
+    const items = data.planets[planet].filter((item) => isAtLevel(item, level));
     const waiting = data.work[planet].waiting.filter(
-      (row) => row.type !== "task" && (LEVELS.find((item) => item === row.level) ?? null) === level,
+      (row) => row.type !== "task" && isAtLevel(row, level),
     );
     // Only stories from before they were asked for a level can be without one
     if (level === null && items.length + waiting.length === 0) return null;
@@ -426,8 +431,8 @@ function PlanetList({ data, onChange, read }: PlanetListProps) {
       ));
     }
     if (planet === "arabic") {
-      return data.arabic.map((plan) => (
-        <ArabicLevel key={plan.level} plan={plan} onOrder={orderArabic(plan)} {...dragProps} />
+      return data.arabic.map((level) => (
+        <ArabicLevel key={level.level} level={level} onOrder={orderArabic(level)} {...dragProps} />
       ));
     }
     return [...LEVELS, null].map((level) => levelOf(planet, level));
@@ -467,8 +472,12 @@ function PlanetList({ data, onChange, read }: PlanetListProps) {
                 state={{ type: planet }}
                 className={`${buttonClasses("secondary")} gap-2 self-start`}
               >
-                <PencilIcon className="size-5 shrink-0" />
-                {t.editPlan}
+                {planet === "quran" ? (
+                  <PencilIcon className="size-5 shrink-0" />
+                ) : (
+                  <PlusIcon className="size-5 shrink-0" />
+                )}
+                {planet === "quran" ? t.editPlan : t.addArabic}
               </Link>
             )}
             <TaskSection {...taskProps(planet)} />
@@ -481,13 +490,12 @@ function PlanetList({ data, onChange, read }: PlanetListProps) {
         work={{ tasks: [], waiting: family.waiting }}
         open={open.includes("family")}
         onToggle={() => toggle("family")}
-        drop={dropOn({ planet: "family" })}
       >
         <p className={MUTED}>{t.familyNote}</p>
         <TaskList {...taskProps("family")} label={t.names.family} />
         <Link
           to={`/${locale}/admin/content/new`}
-          state={{ type: "task", planet: "family" }}
+          state={{ type: "family" }}
           className={`${buttonClasses("secondary")} gap-2 self-start`}
         >
           <PlusIcon className="size-5 shrink-0" />
@@ -588,13 +596,7 @@ function PlanetCard({ planet, count, work, open, onToggle, drop, children }: Pla
             <span id={id} className="text-xl leading-7 font-bold text-ink">
               {t.names[planet]}
             </span>
-            <span className={MUTED}>
-              {drop
-                ? planet === "family"
-                  ? t.dropFamily
-                  : t.dropHere
-                : summary.filter(Boolean).join(" · ")}
-            </span>
+            <span className={MUTED}>{drop ? t.dropHere : summary.filter(Boolean).join(" · ")}</span>
           </span>
           <ChevronDownIcon
             className={`size-6 shrink-0 text-ink-muted ${open ? "rotate-180" : ""}`}

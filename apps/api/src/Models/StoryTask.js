@@ -67,23 +67,25 @@ const storyTaskSchema = new mongoose.Schema(
       immutable: true,
     },
 
-    // The family task the child gets after the story. It can change while the package is a draft.
-    taskId: { type: mongoose.Schema.Types.ObjectId, ref: "Content", required: true },
+    // The task the child gets after the story, or null: a story may come without one. It can change
+    // while the package is a draft.
+    taskId: { type: mongoose.Schema.Types.ObjectId, ref: "Content", default: null },
 
     // Ola's optional "Second mission" (Add content · Story, step 3): a mission of the same story that
     // shows on the planet and day it has, like any dated mission. It is not given out with the story.
     secondTaskId: { type: mongoose.Schema.Types.ObjectId, ref: "Content", default: null },
 
-    // What the child should understand after the story, one short sentence each
+    // What the parents should know about the story, one short sentence each. They read it under the
+    // story's task, so a story with no task needs none.
     outcomes: {
       type: [{ type: String, trim: true, maxlength: STORY_TASK_LIMITS.outcomeLength }],
       validate: maxItems(STORY_TASK_LIMITS.outcomes, "learning outcomes"),
     },
 
-    // The competency of each outcome, in the same order (step 4). null while it is not chosen yet.
-    // Older packages have an empty list.
+    // The competencies of each outcome, one or several, in the same order (step 4). An empty list
+    // while none is chosen yet. Older packages have one name for each outcome, or an empty list.
     outcomeCompetencies: {
-      type: [{ type: String, enum: [...OUTCOME_COMPETENCIES, null], default: null }],
+      type: [[{ type: String, enum: OUTCOME_COMPETENCIES }]],
       validate: maxItems(STORY_TASK_LIMITS.outcomes, "outcome competencies"),
     },
 
@@ -147,10 +149,10 @@ storyTaskSchema.pre("validate", async function () {
 });
 
 storyTaskSchema.pre("validate", function () {
-  // A safety net: a published package always has its learning outcomes
+  // A safety net: a published task always has its outcomes
   if (this.status === "published") {
     const written = this.outcomes.filter((outcome) => outcome && outcome.trim());
-    if (written.length < LINK_RULES.MIN_OUTCOMES) {
+    if (this.taskId && written.length < LINK_RULES.MIN_OUTCOMES) {
       this.invalidate("outcomes", "A published package needs at least one learning outcome");
     }
     if (!this.publishedAt) this.publishedAt = new Date();
@@ -168,9 +170,9 @@ storyTaskSchema.pre("validate", function () {
   if (answer !== null && answer !== undefined && answer >= options.length) {
     this.invalidate("challenge.answer", "The correct answer must be one of the choices");
   }
-  // Each outcome has at most one competency, in the same order
+  // Each list of competencies belongs to one outcome, in the same order
   if (this.outcomeCompetencies.length > this.outcomes.length) {
-    this.invalidate("outcomeCompetencies", "Each competency belongs to one outcome");
+    this.invalidate("outcomeCompetencies", "Each list of competencies belongs to one outcome");
   }
 });
 

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { toneWav } from "./tone";
 
 // The parent's Quran progress tab (SCR-P05, #173) with synthetic data: the API answers are
 // mocked, so a child part of the way through, a child with nothing memorized yet and an error can
@@ -23,11 +24,15 @@ const names = {
 
 type Status = "not_started" | "in_progress" | "memorized";
 
+const AYAT = { 1: 7, 108: 3, 112: 4, 113: 5, 114: 6 } as const;
+
 const surahs = (statuses: Record<keyof typeof names, Status>) =>
   (Object.keys(names) as unknown as (keyof typeof names)[]).map((surah) => ({
     surah: Number(surah),
     name: names[surah],
     status: statuses[surah],
+    ayat: AYAT[surah],
+    ayatMemorized: { not_started: 0, in_progress: 2, memorized: AYAT[surah] }[statuses[surah]],
   }));
 
 const TEACHER = { id: "t00000000000000000000001", name: "Maryam" };
@@ -40,6 +45,7 @@ const yesterday = new Date(Date.now() - 24 * HOUR).toISOString();
 const ON_THE_WAY = {
   current: { surah: 112, name: names[112], ayah: 3, ayat: 4, ayatMemorized: 2, percent: 50 },
   surahsMemorized: 2,
+  reviewer: TEACHER,
   waitingForTeacher: 2,
   waiting: [
     {
@@ -50,6 +56,7 @@ const ON_THE_WAY = {
       recordedAt: yesterday,
       reason: "ai_unsure",
       status: "waiting",
+      hasRecording: true,
     },
     {
       attemptId: "a2",
@@ -59,6 +66,7 @@ const ON_THE_WAY = {
       recordedAt: today,
       reason: "not_checked",
       status: "waiting",
+      hasRecording: true,
     },
   ],
   surahs: surahs({
@@ -70,14 +78,30 @@ const ON_THE_WAY = {
   }),
   reviews: [
     {
+      attemptId: "a3",
       surah: 112,
       name: names[112],
       ayah: 2,
       decision: "needs_practice",
       errors: [],
+      hasRecording: true,
+      voice: null,
       comment: "Clear and confident. Hold the long vowel for two counts.",
       teacher: TEACHER,
       reviewedAt: new Date(Date.now() - 2 * HOUR).toISOString(),
+    },
+    {
+      attemptId: "a4",
+      surah: 112,
+      name: names[112],
+      ayah: 1,
+      decision: "correct",
+      errors: [],
+      comment: null,
+      hasRecording: false,
+      voice: { available: true },
+      teacher: TEACHER,
+      reviewedAt: new Date(Date.now() - 30 * HOUR).toISOString(),
     },
   ],
 };
@@ -86,6 +110,7 @@ const ON_THE_WAY = {
 const NOTHING_YET = {
   current: { surah: 108, name: names[108], ayah: 1, ayat: 3, ayatMemorized: 0, percent: 0 },
   surahsMemorized: 0,
+  reviewer: null,
   waitingForTeacher: 0,
   surahs: surahs({
     1: "not_started",
@@ -146,6 +171,15 @@ async function mockParent(page: Page, progress: Answer | (() => Answer), arabic?
     if (path === `/api/v1/children/${LAYLA}/quran-progress`) {
       const { status, body } = typeof progress === "function" ? progress() : progress;
       return route.fulfill({ status, json: body });
+    }
+    if (path.endsWith("/recording-link")) {
+      return route.fulfill({
+        status: 201,
+        json: { status: "success", token: "e2e-link", expiresInSeconds: 300 },
+      });
+    }
+    if (path === "/api/v1/recordings" || path.endsWith("/a4/review-voice")) {
+      return route.fulfill({ status: 200, contentType: "audio/wav", body: toneWav() });
     }
     return route.fulfill({ status: 404, json: { message: "Not found" } });
   });
@@ -209,13 +243,13 @@ test("shows where the child is, how practice works, what waits and what is memor
     page.getByText("Listen, record, check — your teacher steps in when needed."),
   ).toBeVisible();
 
-  await expect(page.getByRole("heading", { name: "Surah Al-Ikhlas, Ayah 3" })).toBeVisible();
-  await expect(page.getByText("Where Layla has reached this week")).toBeVisible();
-  await expect(page.getByRole("meter", { name: "Al-Ikhlas" })).toHaveAttribute(
-    "aria-valuenow",
-    "50",
-  );
-  await expect(page.getByText("50%", { exact: true })).toBeVisible();
+  // All the surahs together, not only the one of this week: 11 of their 25 ayahs
+  const overall = page.getByRole("region", { name: "Overall progress" });
+  await expect(overall.getByText("How much of the surahs Layla has learned so far")).toBeVisible();
+  await expect(overall.getByRole("meter")).toHaveAttribute("aria-valuenow", "44");
+  await expect(overall.getByText(/memorized$/)).toHaveCount(0);
+  await expect(overall.getByText("Surah Al-Ikhlas, Ayah 3")).toBeVisible();
+  await expect(overall.getByText("50% of this surah")).toBeVisible();
 
   const practice = page.getByRole("region", { name: "How practice works" });
   await expect(practice.getByRole("listitem")).toHaveText([
@@ -231,22 +265,25 @@ test("shows where the child is, how practice works, what waits and what is memor
   await expect(pending.getByText("Recordings the AI couldn't confirm")).toBeVisible();
   await expect(pending.getByText("2", { exact: true })).toBeVisible();
   await expect(pending.getByRole("listitem")).toHaveText([
-    /Ayah 4 · recorded yesterday\s*AI unsure → sent to the teacher\s*With teacher/,
-    /Ayah 3 · today\s*AI check was off → sent to the teacher\s*With teacher/,
+    /Surah Al-Ikhlas, Ayah 4\s*Recorded yesterday\s*AI unsure → sent to the teacher\s*With .*Maryam/,
+    /Surah Al-Ikhlas, Ayah 3\s*Recorded today\s*AI check was off → sent to the teacher\s*With .*Maryam/,
   ]);
-  // No recording is kept yet, so play is off.
-  await expect(
-    pending.getByRole("button", { name: "Play the recording of ayah 4" }),
-  ).toBeDisabled();
+  await expect(pending.getByRole("button")).toHaveCount(2);
 
-  const teacher = page.getByRole("region", { name: "Maryam" });
-  await expect(teacher.getByText("Reviewed ayah 2 · 2 hours ago")).toBeVisible();
-  await expect(
-    teacher.getByText("“Clear and confident. Hold the long vowel for two counts.”"),
-  ).toBeVisible();
-  await expect(teacher.getByRole("button", { name: "No voice note yet" })).toBeDisabled();
-  await teacher.getByRole("button", { name: "Reply" }).click();
-  await expect(teacher.getByRole("textbox", { name: "Your reply to Maryam" })).toBeFocused();
+  const teacher = page.getByRole("region", { name: "Teacher reviews" });
+  const [written, spoken] = [0, 1].map((row) => teacher.getByRole("listitem").nth(row));
+  await expect(written!).toContainText("Surah Al-Ikhlas, Ayah 2");
+  await expect(written!).toContainText("2 hours ago");
+  await expect(written!).toContainText("Needs practice");
+  // Each review shows only what the teacher sent: text here, a voice there.
+  await expect(written!).toContainText("Clear and confident. Hold the long vowel for two counts.");
+  await expect(written!.getByRole("button")).toHaveAccessibleName("Play the recording of ayah 2");
+  await expect(spoken!).toContainText("Well read");
+  await expect(spoken!).not.toContainText("Teacher’s note");
+  await expect(spoken!.getByRole("button")).toHaveAccessibleName("Play the teacher’s voice note");
+  await expect(teacher.getByText(/Reviewed by .*Maryam/)).toHaveCount(2);
+  // The parent only reads the reviews
+  await expect(teacher.getByRole("button", { name: "Reply" })).toHaveCount(0);
 
   const memorized = page.getByRole("region", { name: "Memorized surahs" });
   await expect(memorized.getByText("2 surahs Layla knows by heart")).toBeVisible();
@@ -254,26 +291,58 @@ test("shows where the child is, how practice works, what waits and what is memor
   await expect(memorized.getByRole("listitem")).toHaveText(["Al-Kawthar", "An-Nas"]);
 });
 
+test("the parent plays a waiting recording and the teacher's voice, one at a time", async ({
+  page,
+}) => {
+  await mockParent(page, answer(ON_THE_WAY));
+  await openQuran(page);
+
+  const pending = page.getByRole("region", { name: "Pending review" });
+  await pending.getByRole("button", { name: "Play the recording of ayah 4" }).click();
+  const position = pending.getByRole("slider", { name: "Position in the recording" });
+  await expect(position).toHaveAttribute("aria-valuetext", /\/ 0:01$/);
+  // A second of sound: it ends, and Play comes back
+  await expect(pending.getByRole("button", { name: "Play the recording of ayah 4" })).toBeVisible();
+
+  const reviews = page.getByRole("region", { name: "Teacher reviews" });
+  await reviews.getByRole("button", { name: "Play the teacher’s voice note" }).click();
+  await expect(reviews.getByRole("slider")).toHaveCount(1);
+});
+
+test("says so when a recording cannot be played", async ({ page }) => {
+  await mockParent(page, answer(ON_THE_WAY));
+  await page.route("**/recording-link", (route) =>
+    route.fulfill({ status: 404, json: { message: "Recording not found" } }),
+  );
+  await openQuran(page);
+  const pending = page.getByRole("region", { name: "Pending review" });
+  await pending.getByRole("button", { name: "Play the recording of ayah 4" }).click();
+  await expect(pending.getByRole("alert")).toHaveText(
+    "We can’t play this right now. Please try again.",
+  );
+});
+
 test("a child with nothing memorized yet sees the empty card", async ({ page }) => {
   await mockParent(page, answer(NOTHING_YET));
   await openQuran(page);
 
-  await expect(page.getByRole("heading", { name: "Surah Al-Kawthar, Ayah 1" })).toBeVisible();
+  await expect(page.getByText("Surah Al-Kawthar, Ayah 1")).toBeVisible();
+  await expect(page.getByText("No recordings are waiting for the teacher.")).toBeVisible();
   const memorized = page.getByRole("region", { name: "Memorized surahs" });
   await expect(memorized.getByText("None yet")).toBeVisible();
   await expect(memorized.getByText("No memorized surahs yet")).toBeVisible();
   await expect(
     memorized.getByText(
-      "When Layla memorizes a surah and her teacher confirms it, it will show up here.",
+      "When Layla’s Quran teacher marks a surah as memorized, it will show up here.",
     ),
   ).toBeVisible();
   await expect(memorized.getByRole("listitem")).toHaveCount(0);
 
-  // The teacher's card shows before any review, so the parent knows what it is for.
-  const teacher = page.getByRole("region", { name: "Maryam" });
+  // The reviews card shows before any review, so the parent knows what it is for.
+  const teacher = page.getByRole("region", { name: "Teacher reviews" });
   await expect(teacher.getByText("No review yet")).toBeVisible();
   await expect(
-    teacher.getByText("When the teacher reviews a recitation, their note shows here."),
+    teacher.getByText("When the teacher reviews a recording, what they say about it shows here."),
   ).toBeVisible();
 });
 
@@ -300,7 +369,7 @@ test("a failed load can be tried again", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("We could not load the Quran progress.");
   failing = false;
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByRole("heading", { name: "Surah Al-Ikhlas, Ayah 3" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Overall progress" })).toBeVisible();
 });
 
 test("reads right to left in Arabic, with the child's gender", async ({ page }) => {
@@ -308,13 +377,13 @@ test("reads right to left in Arabic, with the child's gender", async ({ page }) 
   await openQuran(page, "ar");
 
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-  await expect(page.getByRole("heading", { name: "سورة الإخلاص، الآية 3" })).toBeVisible();
-  await expect(page.getByText("وصلت Layla إلى هنا هذا الأسبوع")).toBeVisible();
+  const overall = page.getByRole("region", { name: "التقدّم العام" });
+  await expect(overall.getByText("سورة الإخلاص، الآية 3")).toBeVisible();
+  await expect(overall.getByText("كم تعلّمت Layla من السور حتى الآن")).toBeVisible();
   await expect(page.getByText("عند الحاجة: تراجع Maryam")).toBeVisible();
   const pending = page.getByRole("region", { name: "بانتظار المراجعة" });
-  await expect(pending.getByText("الآية 4 · سُجّلت أمس")).toBeVisible();
-  await expect(pending.getByText("لدى المعلّمة")).toHaveCount(2);
-  await expect(page.getByRole("button", { name: "الرد" })).toBeVisible();
+  await expect(pending.getByText("سُجّلت أمس")).toBeVisible();
+  await expect(pending.getByText(/لدى .*Maryam/)).toHaveCount(2);
   const memorized = page.getByRole("region", { name: "السور المحفوظة" });
   await expect(memorized.getByText("سورتان تحفظهما Layla")).toBeVisible();
   await expect(memorized.getByRole("listitem")).toHaveText(["الكوثر", "الناس"]);
