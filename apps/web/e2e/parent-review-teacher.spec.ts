@@ -1,7 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 
-// Sessions · Who reviews recordings (docs/contracts/teacher-reviews.md): for the Quran and for
-// Arabic, the child's first teacher until the parent chooses another of the child's teachers. Synthetic data: the API is mocked.
+// Sessions · Who reviews recordings (docs/contracts/teacher-reviews.md): for the Quran, the child's
+// first teacher until the parent chooses another of the child's teachers. The API has an Arabic
+// reviewer too, which the page leaves out. Synthetic data: the API is mocked.
 
 const LAYLA = "c00000000000000000000001";
 const OMAR = "c00000000000000000000002";
@@ -76,10 +77,11 @@ test("the parent changes the teacher who reviews, and sees who reviews without o
 }) => {
   const chosen = await openSessions(page);
   const card = page.getByRole("region", { name: "Who reviews recordings" });
-  const select = card.getByRole("combobox", { name: /Layla.*Arabic reviewer/ });
-  const quran = card.getByRole("combobox", { name: /Layla.*Quran reviewer/ });
+  const select = card.getByRole("combobox", { name: /Layla.*Quran reviewer/ });
   await expect(select).toHaveValue(MARIAM.id);
-  await expect(card).toContainText(/Omar.* has no teacher yet, so any available teacher reviews\./);
+  await expect(card.getByRole("combobox")).toHaveCount(1);
+  await expect(card).not.toContainText("Arabic");
+  await expect(card).toContainText(/Omar.* has no Quran teacher yet/);
 
   await select.selectOption({ label: NOOR.name });
   await expect(card).toContainText("We couldn’t save this.");
@@ -87,8 +89,7 @@ test("the parent changes the teacher who reviews, and sees who reviews without o
   await select.selectOption({ label: NOOR.name });
   await expect(card.getByText("Saved.")).toBeVisible();
   await expect(select).toHaveValue(NOOR.id);
-  await expect(quran).toHaveValue(MARIAM.id);
-  const choice = { subject: "arabic", teacherId: NOOR.id };
+  const choice = { subject: "quran", teacherId: NOOR.id };
   expect(chosen).toEqual([choice, choice]);
   await card.screenshot({ path: test.info().outputPath("card.png") });
 });
@@ -96,6 +97,6 @@ test("the parent changes the teacher who reviews, and sees who reviews without o
 test("is in Arabic too", async ({ page }) => {
   await openSessions(page, "ar");
   const card = page.getByRole("region", { name: "من يراجع التسجيلات" });
-  await expect(card.getByRole("combobox")).toHaveCount(2);
+  await expect(card.getByRole("combobox")).toHaveCount(1);
   await card.screenshot({ path: test.info().outputPath("card-ar.png") });
 });

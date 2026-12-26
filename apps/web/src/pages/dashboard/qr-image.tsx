@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { encode } from "uqr";
 
-/** The QR drawn as one SVG path: dark modules on the white card, with the quiet zone around them. */
+/** The QR drawn as one SVG path in the text's colour; its box leaves the quiet zone around it. */
 export function QrImage({
   value,
   label,
@@ -28,7 +28,7 @@ export function QrImage({
       shapeRendering="crispEdges"
       className={className}
     >
-      <path d={path.d} fill="#1a1238" />
+      <path d={path.d} fill="currentColor" />
     </svg>
   );
 }

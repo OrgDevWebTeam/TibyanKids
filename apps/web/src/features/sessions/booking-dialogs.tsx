@@ -1,5 +1,5 @@
 import { PlanLimit, isPlanLimit } from "@/components/plan-limit";
-import { AlertBanner, Button, CloseIcon } from "@tibyan/ui";
+import { AlertBanner, Button, CloseIcon, SelectField } from "@tibyan/ui";
 import { type ReactNode, useId, useState } from "react";
 import { type Locale } from "@/i18n/config";
 import { useI18n, type Dictionary } from "@/i18n/locale-data";
@@ -28,14 +28,12 @@ import {
   firstOfMonth,
   type FreeTime,
   freeTimesOn,
+  hoursOn,
   isoDay,
   monthWeeks,
   nextMonth,
   sameDay,
   soonestFree,
-  timeOn,
-  toClock,
-  toMinute,
   zonedNow,
 } from "./weekly-time";
 
@@ -87,7 +85,7 @@ type PickProps = {
   teacher?: FamilyTeacher;
   /**
    * "free" (Book): only the teacher's free times, as chips. "any" (Pick another time): the parent
-   * types the time they want, any day; the teacher accepts or declines it.
+   * chooses any hour of any day; the teacher accepts or declines it.
    */
   mode: "free" | "any";
   /** The time chosen first (Book: the soonest, or the filter's); else the teacher's soonest. */
@@ -104,7 +102,7 @@ type PickProps = {
 
 /**
  * The booking pop-up (760px): the calendar beside the time and the child. From Book, the teacher's
- * free times; from Pick another time, a time the parent types.
+ * free times; from Pick another time, every hour of the day.
  */
 export function PickTimeDialog(props: PickProps) {
   const titleId = useId();
@@ -148,8 +146,6 @@ function PickTime({
   const [day, setDay] = useState<CalendarDay>(soonest?.day ?? today);
   const [month, setMonth] = useState<CalendarDay>(firstOfMonth(soonest?.day ?? today));
   const [start, setStart] = useState<number | undefined>(soonest?.start);
-  // Pick another time: what the parent typed, "HH:MM" in the family's time zone
-  const [typed, setTyped] = useState(soonest ? toClock(soonest.start) : "");
   const [chosenSubject, setChosenSubject] = useState(subject);
   const [subjectMissing, setSubjectMissing] = useState(false);
   const [note, setNote] = useState("");
@@ -165,25 +161,18 @@ function PickTime({
     ...busyTimes.map((time) => ({ time, busy: true })),
   ].sort((a, b) => a.time.at - b.time.at);
 
-  // Pick another time: the typed time, on 5 minutes, still to come, and not in an hour the teacher
-  // is busy (a lesson takes the whole hour from its start)
-  const typedMinute = /^\d{2}:\d{2}$/.test(typed) ? toMinute(typed) : undefined;
-  const offStep = typedMinute !== undefined && typedMinute % 5 !== 0;
-  const asked =
-    typedMinute === undefined || offStep ? undefined : timeOn(teacher, day, typedMinute, now);
-  const passed = typedMinute !== undefined && !offStep && !asked;
-  const HOUR_MS = 60 * 60_000;
-  const clash = asked && busyTimes.some((time) => Math.abs(time.at - asked.at) < HOUR_MS);
-  const inHours = asked && times.some((time) => time.at === asked.at);
+  // Pick another time: every hour still to come in which the teacher is not busy
+  const hours = mode === "any" ? hoursOn(teacher, busyTimes, day, now) : [];
 
-  const chosen =
-    mode === "free" ? times.find((time) => time.start === start) : clash ? undefined : asked;
+  const chosen = (mode === "free" ? times : hours).find((time) => time.start === start);
+  const inHours = chosen && times.some((time) => time.at === chosen.at);
   const child = kids.find((kid) => kid.id === childId);
   const teacherName = teacher.name ?? t.teacherFallback;
 
   function chooseDay(next: CalendarDay) {
     setDay(next);
-    setStart(freeTimesOn(teacher, next, now)[0]?.start);
+    // Pick another time keeps the hour from day to day
+    if (mode === "free") setStart(freeTimesOn(teacher, next, now)[0]?.start);
     setError(undefined);
   }
 
@@ -273,23 +262,27 @@ function PickTime({
             </fieldset>
           ) : (
             <div className="flex flex-col gap-2">
-              <label htmlFor={`${radioName}-typed`} className="leading-6 font-bold text-ink">
-                {fill(tp.timeLabel, { day: shortDay(locale, day) })}
-              </label>
-              <input
-                id={`${radioName}-typed`}
-                type="time"
-                step={300}
-                value={typed}
-                onChange={(event) => {
-                  setTyped(event.target.value);
-                  setError(undefined);
-                }}
-                className="w-40 rounded-control border-2 border-control bg-surface px-4 py-2 leading-6 font-bold text-ink hover:border-control-hover focus:border-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
-              />
-              <p className="text-sm leading-[22px] font-medium text-ink-muted">
-                {fill(tp.timeHint, { teacher: isolate(teacherName) })}
-              </p>
+              {hours.length > 0 ? (
+                <SelectField
+                  id={`${radioName}-hour`}
+                  label={fill(tp.timeLabel, { day: shortDay(locale, day) })}
+                  hint={fill(tp.timeHint, { teacher: isolate(teacherName) })}
+                  value={chosen?.start ?? ""}
+                  options={[
+                    ...(chosen ? [] : [{ value: "", label: tp.chooseHour }]),
+                    ...hours.map((hour) => ({
+                      value: String(hour.start),
+                      label: formatTime(locale, hour.start),
+                    })),
+                  ]}
+                  onChange={(event) => {
+                    setStart(event.target.value ? Number(event.target.value) : undefined);
+                    setError(undefined);
+                  }}
+                />
+              ) : (
+                <p className="text-sm leading-[22px] font-medium text-ink-muted">{tp.noHours}</p>
+              )}
               {times.length > 0 && (
                 <p className="text-sm leading-[22px] font-medium text-ink-muted">
                   {fill(tp.usualHours, {
@@ -305,13 +298,6 @@ function PickTime({
                     times: busyTimes.map((time) => formatTime(locale, time.start)).join(", "),
                   })}
                 </p>
-              )}
-              {offStep && <AlertBanner tone="danger">{tp.timeStep}</AlertBanner>}
-              {passed && <AlertBanner tone="danger">{tp.timePassed}</AlertBanner>}
-              {clash && (
-                <AlertBanner tone="danger">
-                  {fill(tp.timeBusy, { teacher: isolate(teacherName) })}
-                </AlertBanner>
               )}
               {chosen && !inHours && (
                 <AlertBanner tone="info">

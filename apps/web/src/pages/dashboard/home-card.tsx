@@ -30,7 +30,7 @@ export function HomeCardHeader({
   bubble?: string;
 }) {
   return (
-    <div className="flex items-start gap-3">
+    <div className="flex items-center gap-3">
       <span className={`grid size-10 shrink-0 place-items-center rounded-full ${bubble}`}>
         {icon}
       </span>

@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -26,16 +27,14 @@ import { onScreenChange, screenSize } from "./orbit-size";
 import { type PlanetProgress } from "./planet-progress";
 import {
   EDGES,
-  FRAME,
   LINE,
   RING_UNITS,
-  ROCKET,
-  SPOTS,
   type Size,
   type Spot,
   cardPlace,
   edgeLine,
   mapFlight,
+  mapLayout,
   parkSpot,
 } from "./planet-map";
 import { ProgressRing } from "./space-home";
@@ -47,8 +46,8 @@ import "./space-home.css";
 // map"), in Phone landscape (844×390), Tablet (1024×768) and Desktop (1440×1024), English and
 // Arabic: the five planets still, as a constellation, a thin line between each two neighbours, and
 // the rocket resting in the middle until its first flight. Each planet shows its
-// progress ring and percentage (planet-progress.ts). The frame is drawn whole and centred, smaller
-// on a smaller screen. In Arabic it is mirrored and the rocket leans the other way. The sky, the
+// progress ring and percentage (planet-progress.ts). The map covers the whole screen, with larger
+// planets than the frames' (mapLayout). In Arabic it is mirrored and the rocket leans the other way. The sky, the
 // bottom bar and the missions pop-up are the map's (home-parts).
 //
 // The design has no frame for a tap on a planet: as on the 9–11 orbit, the rocket flies there (1.6s
@@ -62,18 +61,15 @@ const GROWS: ReadonlySet<HomePlanet> = new Set(["arabic", "quran"]);
 /** How the rocket leans before its first flight. */
 const MIDDLE_LEAN = { en: 28, ar: -28 };
 
-/** The screen's size and how much bigger or smaller than its frame it is ("desktop:0.938"). */
-function screenKey(): string {
-  const size = screenSize();
-  const frame = FRAME[size];
-  const fit = Math.min(window.innerWidth / frame.width, window.innerHeight / frame.height);
-  return `${size}:${fit.toFixed(3)}`;
-}
+const screenKey = () => `${screenSize()}:${window.innerWidth}:${window.innerHeight}`;
 
-function useFrame() {
+/** The map laid out on this screen, again when its size changes. */
+function useMapLayout() {
   const key = useSyncExternalStore(onScreenChange, screenKey);
-  const [size, fit] = key.split(":") as [Size, string];
-  return { size, fit: Number(fit) };
+  return useMemo(() => {
+    const [size, width, height] = key.split(":") as [Size, string, string];
+    return mapLayout(size, Number(width), Number(height));
+  }, [key]);
 }
 
 type PlanetMapHomeProps = TodaysCount & {
@@ -111,10 +107,9 @@ export function PlanetMapHome({
   const rtl = locale === "ar";
   // The map has the Manners words in its own order, on a curve; the Story planet has none.
   const words = { ...dict.placement.welcome.words, manners: t.mannersWords, story: undefined };
-  const { size, fit } = useFrame();
-  const frame = FRAME[size];
-  const line = LINE[size];
-  const rocket = ROCKET[size];
+  const map = useMapLayout();
+  const { rocket } = map;
+  const line = LINE[map.size];
   /** The rocket's planet; none before its first flight, when it rests in the middle. */
   const [home, setHome] = useState(() => lastPlanet(childId));
   const [selected, setSelected] = useState<HomePlanet>();
@@ -124,28 +119,23 @@ export function PlanetMapHome({
   const stage = useRef<HTMLDivElement>(null);
   const popup = useRef<HTMLDialogElement>(null);
 
-  // The frame is drawn in English: Arabic mirrors it.
+  // The map is laid out in English: Arabic mirrors it.
   const spotOf = useCallback(
     (planet: HomePlanet): Spot => {
-      const spot = SPOTS[size][planet];
-      return rtl ? { ...spot, x: frame.width - spot.x } : spot;
+      const spot = map.spots[planet];
+      return rtl ? { ...spot, x: map.width - spot.x } : spot;
     },
-    [size, rtl, frame.width],
+    [map, rtl],
   );
 
   const placeAt = useCallback(
     (card: HTMLDivElement) =>
       selected &&
-      cardPlace(
-        spotOf(selected),
-        { width: card.offsetWidth, height: card.offsetHeight },
-        size,
-        rtl,
-      ),
-    [selected, spotOf, size, rtl],
+      cardPlace(spotOf(selected), { width: card.offsetWidth, height: card.offsetHeight }, map, rtl),
+    [selected, spotOf, map, rtl],
   );
 
-  const parked = home ? parkSpot(home, spotOf(home), size) : rocket[locale];
+  const parked = home ? parkSpot(home, spotOf(home), map) : map.middle[locale];
 
   function choose(planet: HomePlanet) {
     if (flyingTo) return;
@@ -215,14 +205,13 @@ export function PlanetMapHome({
         <div
           ref={stage}
           className="cw-map-stage"
-          style={{ width: frame.width, height: frame.height, scale: String(fit) }}
           onClick={(event) => {
             if (event.target === event.currentTarget) setSelected(undefined);
           }}
         >
           <svg
             className="cw-map-lines"
-            viewBox={`0 0 ${frame.width} ${frame.height}`}
+            viewBox={`0 0 ${map.width} ${map.height}`}
             style={{ strokeWidth: line.stroke }}
             aria-hidden="true"
           >
@@ -311,9 +300,9 @@ export function PlanetMapHome({
                   ref={flightLine}
                   d={mapFlight(
                     parked,
-                    parkSpot(flyingTo, spotOf(flyingTo), size),
+                    parkSpot(flyingTo, spotOf(flyingTo), map),
                     [home, flyingTo],
-                    size,
+                    map,
                   )}
                   stroke={home ? PLANET_COLOR[home] : "#a99bdb"}
                 />

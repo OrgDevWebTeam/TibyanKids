@@ -19,10 +19,20 @@ export type WeeklyInsight = {
   summaryTitle: Words | null;
   summary: Words | null;
   progress: Words[];
+  /** Something to do together, with its minutes and its domain. */
+  recommendedActions: RecommendedAction[];
   /** About how many minutes a day, over the days with learning (#173); null when there were none. */
   averageMinutes: number | null;
   /** The "limited evidence" note, or null. */
   message: Words | null;
+};
+
+export type RecommendedAction = Words & {
+  contentId: string;
+  /** The activity's minutes, or null when the API does not know them. */
+  minutes: number | null;
+  /** faith, quran, arabic, character or future_skills, or null. */
+  domain: string | null;
 };
 
 export type DayActivity = { date: string; active: boolean };
@@ -37,7 +47,15 @@ export type InsightWeek = {
   current?: true;
 };
 
-type ApiInsight = Omit<WeeklyInsight, "summaryTitle" | "summary" | "averageMinutes"> & {
+type ApiInsight = Omit<
+  WeeklyInsight,
+  "summaryTitle" | "summary" | "averageMinutes" | "recommendedActions"
+> & {
+  recommendedActions?: (Words & {
+    contentId: string;
+    minutes?: number | null;
+    domain?: string | null;
+  })[];
   summaryTitle?: Words | null;
   summary?: Words | null;
   learningTime?: { averageMinutes?: number | null; learningDays?: number | null } | null;
@@ -79,6 +97,15 @@ export async function getWeeklyInsight(
       summaryTitle: insight.summaryTitle ?? null,
       summary: insight.summary ?? null,
       progress,
+      recommendedActions: (insight.recommendedActions ?? []).map(
+        ({ en, ar, contentId, minutes, domain }) => ({
+          en,
+          ar,
+          contentId,
+          minutes: minutesOrNull(minutes),
+          domain: domain ?? null,
+        }),
+      ),
       averageMinutes: insight.learningTime?.learningDays
         ? minutesOrNull(insight.learningTime.averageMinutes)
         : null,

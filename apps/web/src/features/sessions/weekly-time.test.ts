@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { type FreeSlot } from "./sessions-api";
 import {
   addDays,
-  timeOn,
   type CalendarDay,
   freeTimesOn,
+  hoursOn,
   instantOf,
   minutesUntil,
   type Openings,
@@ -170,18 +170,49 @@ describe("soonestFree", () => {
   });
 });
 
-describe("timeOn", () => {
+describe("hoursOn", () => {
   const teacher = { timeZone: "Asia/Amman", familyTimeZone: "UTC", freeSlots: [] };
   const now = new Date("2026-12-18T12:00:00Z");
+  const monday = { year: 2026, month: 12, day: 21 };
+  const startsOf = (hours: { start: number }[]) => hours.map((hour) => toClock(hour.start));
 
-  it("gives the typed time in the teacher's time zone, as the API takes it", () => {
-    // Monday 21 Dec, 4:05 PM UTC is 7:05 PM in Amman (UTC+3)
-    const time = timeOn(teacher, { year: 2026, month: 12, day: 21 }, 16 * 60 + 5, now);
-    expect(time?.slot).toEqual({ weekday: 1, start: "19:05" });
-    expect(time?.at).toBe(Date.parse("2026-12-21T16:05:00Z"));
+  it("gives every hour of the day, in the teacher's time zone as the API takes it", () => {
+    const hours = hoursOn(teacher, [], monday, now);
+    expect(hours).toHaveLength(24);
+    // Monday 21 Dec, 4 PM UTC is 7 PM in Amman (UTC+3)
+    expect(hours[16]).toEqual({
+      day: monday,
+      start: 16 * 60,
+      at: Date.parse("2026-12-21T16:00:00Z"),
+      slot: { weekday: 1, start: "19:00" },
+    });
+    // 10 PM UTC is already Tuesday there
+    expect(hours[22]?.slot).toEqual({ weekday: 2, start: "01:00" });
   });
 
-  it("refuses a time that has already started", () => {
-    expect(timeOn(teacher, { year: 2026, month: 12, day: 18 }, 11 * 60, now)).toBeUndefined();
+  it("leaves out the hours that have started", () => {
+    const hours = hoursOn(teacher, [], { year: 2026, month: 12, day: 18 }, now);
+    expect(startsOf(hours)[0]).toBe("13:00");
+    expect(hoursOn(teacher, [], { year: 2026, month: 12, day: 17 }, now)).toEqual([]);
+  });
+
+  it("leaves out an hour the teacher is busy in, even for a part of it", () => {
+    const busyAt = (start: string) => ({
+      day: monday,
+      start: toMinute(start),
+      at: Date.parse(`2026-12-21T${start}:00Z`),
+      slot: { weekday: 1 as const, start },
+    });
+    const starts = startsOf(hoursOn(teacher, [busyAt("09:00"), busyAt("15:30")], monday, now));
+    expect(starts).toHaveLength(21);
+    for (const taken of ["09:00", "15:00", "16:00"]) expect(starts).not.toContain(taken);
+    expect(starts).toContain("10:00");
+  });
+
+  it("keeps the teacher's whole hours for a family half an hour away", () => {
+    // Kolkata is UTC+5:30, Amman UTC+3
+    const hours = hoursOn({ ...teacher, familyTimeZone: "Asia/Kolkata" }, [], monday, now);
+    expect(startsOf(hours)[0]).toBe("00:30");
+    expect(hours[0]?.slot).toEqual({ weekday: 0, start: "22:00" });
   });
 });

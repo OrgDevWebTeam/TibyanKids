@@ -2,24 +2,114 @@ import { describe, expect, it } from "vitest";
 import { HOME_PLANETS } from "./home-world";
 import {
   EDGES,
-  FRAME,
   LINE,
-  ROCKET,
-  SPOTS,
+  type MapLayout,
+  RING_UNITS,
+  type Size,
   cardPlace,
   edgeLine,
   mapFlight,
+  mapLayout,
   parkSpot,
 } from "./planet-map";
 
+/** The size orbit-size.ts gives a window. */
+function sizeOf(width: number, height: number): Size {
+  if (height < 501 || width < 768) return "phone";
+  return width < 1280 ? "tablet" : "desktop";
+}
+
+const layout = (width: number, height: number) => mapLayout(sizeOf(width, height), width, height);
+
+/** Phones, tablets, laptops' browsers and large screens, lying and upright. */
+const SCREENS = [568, 667, 740, 844, 932, 768, 820, 1024, 1194, 1280, 1366, 1440, 1536, 1920, 2560]
+  .flatMap((width) =>
+    [320, 375, 390, 430, 560, 600, 650, 730, 768, 834, 950, 1024, 1180, 1300].map(
+      (height) => [width, height] as const,
+    ),
+  )
+  .map(([width, height]) => [`${width}×${height}`, layout(width, height)] as const);
+
+/** Every point of a flight's path. */
+function way(d: string) {
+  const [x0, y0, cx, cy, x1, y1] = d.match(/-?[\d.]+/g)!.map(Number) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
+  return Array.from({ length: 51 }, (_, step) => {
+    const t = step / 50;
+    const at = (a: number, b: number, c: number) =>
+      (1 - t) ** 2 * a + 2 * t * (1 - t) * b + t ** 2 * c;
+    return { x: at(x0, cx, x1), y: at(y0, cy, y1) };
+  });
+}
+
+/** A planet with its percentage above it and its name under it. */
+function box(map: MapLayout, planet: (typeof HOME_PLANETS)[number]) {
+  const { x, y, ring } = map.spots[planet];
+  const percent = map.size === "phone" ? 10 : 19.2;
+  return {
+    left: x - ring / 2,
+    right: x + ring / 2,
+    top: y - (92.3 / RING_UNITS) * ring - percent,
+    bottom: y + (126 / RING_UNITS) * ring,
+  };
+}
+
+describe("mapLayout", () => {
+  it("draws larger planets than the design's frames, over the whole screen", () => {
+    // The rings were 166px in the Desktop frame, 120px in the Tablet one and 73px in the Phone one,
+    // and smaller still on a laptop, whose browser is lower than the frame
+    expect(layout(1440, 1024).spots.story.ring).toBeCloseTo(249, 0);
+    expect(layout(1024, 768).spots.story.ring).toBeGreaterThan(170);
+    expect(layout(844, 390).spots.story.ring).toBeGreaterThan(90);
+    expect(layout(1366, 650).spots.story.ring).toBeGreaterThan(165);
+    for (const [screen, { spots, width }] of SCREENS) {
+      expect(spots.story.x - spots.story.ring / 2, screen).toBeLessThan(85);
+      expect(spots.manners.x, screen).toBeCloseTo(width - spots.story.x);
+    }
+  });
+
+  it("keeps the planets between the bars, clear of one another", () => {
+    const nav = { desktop: 88, tablet: 74, phone: 56 };
+    // The bottom bar: how high it is, and how far its pills reach from either side
+    const bar = { desktop: 116, tablet: 94, phone: 66 };
+    const pills = { desktop: 373, tablet: 333, phone: 286 };
+    for (const [screen, map] of SCREENS) {
+      for (const planet of HOME_PLANETS) {
+        const at = box(map, planet);
+        expect(at.left, `${planet} on ${screen}`).toBeGreaterThan(0);
+        expect(at.right, `${planet} on ${screen}`).toBeLessThan(map.width);
+        expect(at.top, `${planet} on ${screen}`).toBeGreaterThan(nav[map.size]);
+        const amid = at.left > pills[map.size] && at.right < map.width - pills[map.size];
+        const floor = map.height - (amid ? 0 : bar[map.size]);
+        expect(at.bottom, `${planet} on ${screen}`).toBeLessThan(floor);
+        for (const other of HOME_PLANETS) {
+          if (other === planet) continue;
+          const next = box(map, other);
+          const apart =
+            at.right <= next.left ||
+            at.left >= next.right ||
+            at.bottom <= next.top ||
+            at.top >= next.bottom;
+          expect(apart, `${planet} by ${other} on ${screen}`).toBe(true);
+        }
+      }
+    }
+  });
+});
+
 describe("edgeLine", () => {
-  it("draws Story → Quran where the desktop frame has it", () => {
-    const line = edgeLine(SPOTS.desktop.story, SPOTS.desktop.quran, LINE.desktop.gap);
-    // "Line · Story → Quran": left 308.8, top 188.13, 310.11 × 28.7, in a layer 96px down.
-    expect(line.x1).toBeCloseTo(308.8, 0);
-    expect(line.y1).toBeCloseTo(312.83, 0);
-    expect(line.x2).toBeCloseTo(618.91, 0);
-    expect(line.y2).toBeCloseTo(284.13, 0);
+  it("stops short of both rings", () => {
+    const { quran, story } = layout(1440, 1024).spots;
+    const line = edgeLine(story, quran, LINE.desktop.gap);
+    expect(Math.hypot(line.x1 - story.x, line.y1 - story.y)).toBeCloseTo(story.ring / 2 + 9.4);
+    expect(Math.hypot(line.x2 - quran.x, line.y2 - quran.y)).toBeCloseTo(quran.ring / 2 + 9.4);
+    expect(line.x1).toBeLessThan(line.x2);
   });
 
   it("joins the five planets in one ring of lines", () => {
@@ -34,62 +124,54 @@ describe("cardPlace", () => {
   const card = { width: 254, height: 150 };
 
   it("opens after the ring, and on its left in Arabic", () => {
-    const spot = SPOTS.desktop.arabic;
-    expect(cardPlace(spot, card, "desktop", false).left).toBeCloseTo(461.2 + 83.2 + 16);
-    expect(cardPlace(spot, card, "desktop", true).left).toBeCloseTo(461.2 - 83.2 - 16 - 254);
+    const map = layout(1440, 1024);
+    const { arabic } = map.spots;
+    expect(cardPlace(arabic, card, map, false).left).toBeCloseTo(arabic.x + arabic.ring / 2 + 16);
+    expect(cardPlace(arabic, card, map, true).left).toBeCloseTo(
+      arabic.x - arabic.ring / 2 - 16 - 254,
+    );
   });
 
-  it("goes to the other side when there is no room, and stays under the nav bar", () => {
-    const place = cardPlace(SPOTS.desktop.manners, card, "desktop", false);
-    expect(place.left + card.width).toBeLessThanOrEqual(FRAME.desktop.width - 16);
-    expect(place.left).toBeCloseTo(1224.2 - 83.2 - 16 - 254);
-    expect(cardPlace(SPOTS.phone.quran, card, "phone", false).top).toBe(72);
+  it("goes to the other side when there is no room", () => {
+    const map = layout(1440, 1024);
+    const { manners } = map.spots;
+    expect(cardPlace(manners, card, map, false).left).toBeCloseTo(
+      manners.x - manners.ring / 2 - 16 - 254,
+    );
   });
-});
 
-describe("mapFlight", () => {
-  it.each(["desktop", "tablet", "phone"] as const)("crosses no planet (%s)", (size) => {
-    const spots = SPOTS[size];
-    const reach = ROCKET[size].width / 2;
-    for (const from of HOME_PLANETS) {
-      for (const to of HOME_PLANETS) {
-        if (from === to) continue;
-        const d = mapFlight(
-          parkSpot(from, spots[from], size),
-          parkSpot(to, spots[to], size),
-          [from, to],
-          size,
-        );
-        const [x0, y0, cx, cy, x1, y1] = d.match(/-?[\d.]+/g)!.map(Number) as [
-          number,
-          number,
-          number,
-          number,
-          number,
-          number,
-        ];
-        for (let t = 0; t <= 1; t += 0.02) {
-          const at = (a: number, b: number, c: number) =>
-            (1 - t) ** 2 * a + 2 * t * (1 - t) * b + t ** 2 * c;
-          const x = at(x0, cx, x1);
-          const y = at(y0, cy, y1);
-          for (const planet of HOME_PLANETS) {
-            const { x: px, y: py, ring } = spots[planet];
-            const clear = Math.hypot(x - px, y - py) - ring / 2 - reach;
-            expect(clear, `${from} → ${to} by ${planet}`).toBeGreaterThan(-1);
-          }
-        }
+  it("stays inside every screen, between the bars", () => {
+    const nav = { desktop: 88, tablet: 76, phone: 64 };
+    const bar = { desktop: 116, tablet: 94, phone: 66 };
+    for (const [screen, map] of SCREENS) {
+      for (const planet of HOME_PLANETS) {
+        const place = cardPlace(map.spots[planet], card, map, false);
+        expect(place.left, screen).toBeGreaterThanOrEqual(16);
+        expect(place.left + card.width, screen).toBeLessThanOrEqual(map.width - 16);
+        expect(place.top, screen).toBeGreaterThanOrEqual(nav[map.size] + 8);
+        if (map.height < 400) continue;
+        expect(place.top + card.height, screen).toBeLessThan(map.height - bar[map.size]);
       }
     }
   });
 });
 
-describe("SPOTS", () => {
-  it("keeps the rings clear of the nav bar", () => {
-    const navBottom = { desktop: 88, tablet: 76, phone: 64 };
-    for (const size of ["desktop", "tablet", "phone"] as const) {
-      for (const spot of Object.values(SPOTS[size])) {
-        expect(spot.y - spot.ring / 2).toBeGreaterThan(navBottom[size]);
+describe("mapFlight", () => {
+  it("crosses no planet, from the middle or from another planet", () => {
+    for (const [screen, map] of SCREENS) {
+      for (const from of [undefined, ...HOME_PLANETS]) {
+        for (const to of HOME_PLANETS) {
+          if (from === to) continue;
+          const start = from ? parkSpot(from, map.spots[from], map) : map.middle.en;
+          const end = parkSpot(to, map.spots[to], map);
+          const path = way(mapFlight(start, end, [from, to], map));
+          for (const planet of HOME_PLANETS) {
+            const { x, y, ring } = map.spots[planet];
+            const near = Math.min(...path.map((at) => Math.hypot(at.x - x, at.y - y)));
+            const clear = near - ring / 2 - map.rocket.width / 2;
+            expect(clear, `${from} → ${to} by ${planet} on ${screen}`).toBeGreaterThan(-1);
+          }
+        }
       }
     }
   });

@@ -7,17 +7,14 @@ import {
 } from "@/features/sessions/sessions-api";
 import { fill, isolate } from "@/features/sessions/session-format";
 import { useI18n } from "@/i18n/locale-data";
-import { type Subject } from "@/lib/api/teacher-profile";
 import { getSession } from "@/lib/session/session-store";
 import { SESSIONS_CARD } from "./sessions-header";
 
-// Who reviews each child's recitations and Arabic reading (not in the design): the first teacher of
-// the subject the child had a one-to-one session with, until the parent chooses another of the
-// child's teachers here.
+// Who reviews each child's Quran recitations (not in the design): the first Quran teacher the child
+// had a one-to-one session with, until the parent chooses another of the child's teachers here. The
+// API keeps an Arabic reviewer too; the review asked to leave that choice out of the page.
 
 type Kid = { id: string; name: string; status: string };
-
-const SUBJECTS: Subject[] = ["quran", "arabic"];
 
 export function ReviewTeacherCard({ kids }: { kids: Kid[] }) {
   const t = useI18n().dict.sessions.reviewTeacher;
@@ -87,51 +84,36 @@ function ChildChoices({
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<"saved" | "failed">();
 
-  async function choose(subject: Subject, teacherId: string) {
+  async function choose(teacherId: string) {
     const session = getSession();
     if (session.status !== "signed-in" || busy) return;
     setBusy(true);
     setResult(undefined);
-    const answer = await saveReviewTeacher(session.token, kid.id, subject, teacherId);
+    const answer = await saveReviewTeacher(session.token, kid.id, "quran", teacherId);
     setBusy(false);
     setResult(answer.ok ? "saved" : "failed");
     if (answer.ok) onSaved(answer.data);
   }
 
-  const reviewed = SUBJECTS.filter((subject) => choice[subject].reviewTeacherId !== null);
-  if (reviewed.length === 0) {
-    return <p className={`${LINE} text-ink`}>{fill(t.none, { child })}</p>;
+  const { reviewTeacherId, teachers } = choice.quran;
+  const names = { child, subject: dict.sessions.subjects.quran };
+  if (reviewTeacherId === null) {
+    return <p className={`${LINE} text-ink`}>{fill(t.noneOf, names)}</p>;
   }
   return (
     <div className="flex flex-col gap-3">
-      {SUBJECTS.map((subject) => {
-        const { reviewTeacherId, teachers } = choice[subject];
-        const names = { child, subject: dict.sessions.subjects[subject] };
-        if (reviewTeacherId === null) {
-          return (
-            <p key={subject} className={`${LINE} text-ink`}>
-              {fill(t.noneOf, names)}
-            </p>
-          );
-        }
-        return (
-          <SelectField
-            key={subject}
-            id={`review-teacher-${kid.id}-${subject}`}
-            label={fill(t.label, names)}
-            options={teachers.map(({ id, name }) => ({
-              value: id,
-              label: name ?? dict.sessions.teacherFallback,
-            }))}
-            value={reviewTeacherId}
-            disabled={teachers.length < 2 || busy}
-            onChange={(event) => void choose(subject, event.target.value)}
-          />
-        );
-      })}
-      {reviewed.every((subject) => choice[subject].teachers.length < 2) && (
-        <p className={`${LINE} text-ink-muted`}>{fill(t.only, { child })}</p>
-      )}
+      <SelectField
+        id={`review-teacher-${kid.id}`}
+        label={fill(t.label, names)}
+        options={teachers.map(({ id, name }) => ({
+          value: id,
+          label: name ?? dict.sessions.teacherFallback,
+        }))}
+        value={reviewTeacherId}
+        disabled={teachers.length < 2 || busy}
+        onChange={(event) => void choose(event.target.value)}
+      />
+      {teachers.length < 2 && <p className={`${LINE} text-ink-muted`}>{fill(t.only, { child })}</p>}
       <p role="status" className={`${LINE} text-success empty:hidden`}>
         {result === "saved" && fill(t.saved, { child })}
       </p>

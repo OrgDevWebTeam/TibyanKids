@@ -177,26 +177,32 @@ export function freeTimesOn(teacher: Openings, day: CalendarDay, now: Date): Fre
 /** How far ahead a parent can pick the first lesson, as the API allows (BOOK_AHEAD_DAYS). */
 export const BOOK_AHEAD_DAYS = 90;
 
+const HOUR_MS = 60 * MINUTE_MS;
+
 /**
- * The time a parent typed (Pick another time), at `minute` of the family's `day`, as the API takes
- * it: the weekday and start in the teacher's time zone. Undefined when it has already started.
- * Any time can be asked for: the teacher accepts or declines it.
+ * The hours a parent can ask for on one of the family's days (Pick another time): every whole hour
+ * still ahead, as the API takes it, except those in which the teacher is busy (a lesson takes the
+ * whole hour from its start). They are whole hours on the teacher's clock, like the teacher's free
+ * times, so a family half an hour away reads 4:30. The teacher accepts or declines the time.
  */
-export function timeOn(
-  teacher: Openings,
-  day: CalendarDay,
-  minute: number,
-  now: Date,
-): FreeTime | undefined {
-  const at = instantOf(day, minute, teacher.familyTimeZone);
-  if (at <= now.getTime()) return undefined;
-  const there = zonedNow(new Date(at), teacher.timeZone);
-  return {
-    day,
-    start: minute,
-    at,
-    slot: { weekday: weekdayOf(there.today), start: toClock(there.minute) },
-  };
+export function hoursOn(teacher: Openings, busy: FreeTime[], day: CalendarDay, now: Date) {
+  const { timeZone, familyTimeZone } = teacher;
+  const from = instantOf(day, 0, familyTimeZone);
+  const to = instantOf(addDays(day, 1), 0, familyTimeZone);
+  const past = zonedNow(new Date(from), timeZone).minute % 60;
+
+  const hours: FreeTime[] = [];
+  for (let at = from + ((60 - past) % 60) * MINUTE_MS; at < to; at += HOUR_MS) {
+    if (at <= now.getTime() || busy.some((time) => Math.abs(time.at - at) < HOUR_MS)) continue;
+    const there = zonedNow(new Date(at), timeZone);
+    hours.push({
+      day,
+      start: zonedNow(new Date(at), familyTimeZone).minute,
+      at,
+      slot: { weekday: there.weekday, start: toClock(there.minute) },
+    });
+  }
+  return hours;
 }
 
 /** The teacher's soonest free time from now, within the coming week. */

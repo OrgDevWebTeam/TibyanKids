@@ -373,6 +373,13 @@ test("shows the sign-in QR, the same one as the pop-up", async ({ page }) => {
   await expect(drawn).toBeVisible();
   await expect(card).toContainText("This code changes regularly for security.");
   const before = await drawn.getAttribute("d");
+  // Dark on white; on the dark theme light on the page's colour, whatever the device's own theme
+  const box = card.locator("div", { has: page.getByRole("img", { name: /Layla/ }) });
+  await expect(box).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(drawn).toHaveCSS("fill", "rgb(26, 18, 56)");
+  await page.getByRole("button", { name: "Dark mode" }).click();
+  await expect(box).toHaveCSS("background-color", "rgb(18, 12, 43)");
+  await expect(drawn).toHaveCSS("fill", "rgb(243, 240, 255)");
   // One code only: a second request would end the code the card shows.
   const made = calls.codes;
   expect(made).toBe(1);

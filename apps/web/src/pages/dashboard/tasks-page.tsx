@@ -38,14 +38,16 @@ import { formatDate, formatNumber, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { useNameAmongSeveral, useSelectedChild } from "./dashboard-context";
 import { HOME_LINK } from "./home-card";
+import { RecommendedActions } from "./recommended-actions";
 
-// Tasks (Figma "Parent Dashboard", section 2, drawn as Family Tasks), with the parent's observation (P03,
+// Family tasks (Figma "Parent Dashboard", section 2), with the parent's observation (P03,
 // FR-FAM-002): how a family task works, then today's timeline (today's progress, observations
 // still open from earlier days, today's tasks) with the rail beside it ("This week" and "How
 // observations help"). Missions are open all day, two a day (Ola). The week switcher goes back a
 // week at a time (#167); another week lists its own missions. This week's value (#178) heads the
-// rail on this week only (Osama, 14/12). Under the child's tasks are the family tasks (Mohammad,
-// 25/12): suggestions of the day for the parents, which count in none of the progress.
+// rail on this week only (Osama, 14/12). Under the child's tasks is "Recommended actions": the
+// family tasks suggested to the parents that day (Mohammad, 25/12), which count in none of the
+// progress, and the last weekly report's ideas.
 
 // Card: card/radius, border/subtle, 24px padding, Elevation/1.
 const CARD =
@@ -280,26 +282,16 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
             </section>
           )}
 
-          {family.length > 0 && (
-            <section aria-labelledby="family-tasks" className="flex flex-col gap-4">
-              <div className="flex flex-col">
-                <h2 id="family-tasks" className="leading-6 font-bold text-ink-muted">
-                  {t.familyHeading}
-                </h2>
-                <p className="text-sm leading-[22px] font-medium text-ink-muted">{t.familySub}</p>
-              </div>
-              {family.map((mission) => (
-                <TaskCard
-                  key={mission.id}
-                  t={t}
-                  locale={locale}
-                  mission={mission}
-                  childName={nameShown}
-                  onObserve={observe}
-                  onFinish={finish}
-                />
-              ))}
-            </section>
+          {state.status === "ready" && (
+            <RecommendedActions
+              childId={childId}
+              childName={childName}
+              tasks={family}
+              current={current}
+              nameShown={nameShown}
+              onObserve={observe}
+              onFinish={finish}
+            />
           )}
         </div>
         <div className="flex flex-col gap-6">
