@@ -1,44 +1,55 @@
-// What a parent is told about the family's plan: in the app's inbox, and by email for a receipt and a
-// payment that failed. Telling never stops the payment itself: a problem here only goes to the log.
+// What a parent is told about the family's plan: in the app's inbox and by email, and by email alone
+// for what the parent just did on the Subscription page. Telling never stops the payment itself: a problem here only goes to the log.
 import Family from "../Models/Family.js";
 import Notification from "../Models/Notification.js";
 import User from "../Models/User.js";
 import { mailer } from "../utils/mailer.js";
 import { familyZone } from "../utils/familyZone.js";
 import { nameOf } from "./plans.js";
+import { nextPaymentOf } from "./quote.js";
 
 export const planName = (plan, language) => (plan.name ?? nameOf(plan.key))[language];
 
 const TITLES = {
   payment_failed: {
-    en: "Your last payment didn't go through",
+    en: "Your payment was unsuccessful",
     ar: "لم تتم دفعتكم الأخيرة",
   },
   renewal_soon: {
-    en: "Your plan renews soon",
+    en: "Your subscription will renew soon",
     ar: "ستتجدد خطتكم قريبًا",
   },
   subscription_ended: {
-    en: "Your plan has ended",
+    en: "Your subscription has ended",
     ar: "انتهت خطتكم",
   },
   // By a platform admin
   plan_changed: {
-    en: "Tibyan changed your plan",
+    en: "Tibyan Kids has changed your plan",
     ar: "غيّر فريق تبيان خطتكم",
   },
   plan_cancelled: {
-    en: "Tibyan cancelled your plan",
+    en: "Tibyan Kids has cancelled your plan",
     ar: "ألغى فريق تبيان خطتكم",
   },
   payment_refunded: {
-    en: "We refunded your payment",
+    en: "Your refund has been issued",
     ar: "أعدنا إليكم مبلغًا من دفعتكم",
   },
   plan_price_changing: {
-    en: "The price of your plan is changing",
+    en: "The price of your plan will change",
     ar: "سيتغيّر سعر خطتكم",
   },
+};
+
+// By email only: the parent has just done it, and the page shows it
+const MAIL_TITLES = {
+  trial_started: { en: "Your free trial has started", ar: "بدأت فترتكم التجريبية" },
+  trial_changed: { en: "Your plan has been changed", ar: "تم تغيير خطتكم" },
+  plan_scheduled: { en: "Your plan change is scheduled", ar: "ستتغير خطتكم" },
+  parent_cancelled: { en: "Your subscription has been cancelled", ar: "ألغيتم خطتكم" },
+  plan_paused: { en: "Your subscription will be paused", ar: "ستتوقف خطتكم مؤقتًا" },
+  plan_resumed: { en: "Your subscription will continue", ar: "تستمر خطتكم" },
 };
 
 const safely = (work) =>
@@ -70,31 +81,53 @@ export const tellInApp = (account, type, key) =>
   });
 
 /**
- * Tells a parent in the app and by email that the plan or its price changes. `date` is the plan's
- * last day, or the day of the next payment when there is an `amountCents`.
- * @returns true when it is in the parent's inbox
+ * Emails a parent about the plan. `date` is the plan's last day, or the day of the next payment when
+ * there is an `amountCents`; `resumesAt` is when a paused plan starts again.
  */
-export async function tellPlan(account, type, { key, plan, date, amountCents = null }) {
-  const told = await tellInApp(account, type, key);
-  if (!told) return false;
-  await safely(async () => {
+export const mailPlan = (
+  account,
+  type,
+  { key, plan, date, amountCents = null, resumesAt = null },
+) =>
+  safely(async () => {
     const parent = await parentOf(account.familyId);
     if (!parent) return;
     await mailer.sendPlanNoticeEmail({
       to: parent.email,
       noticeKey: `${type}/${account._id}/${key}`,
       type,
-      title: TITLES[type],
+      title: TITLES[type] ?? MAIL_TITLES[type],
       planNames: { en: planName(plan, "en"), ar: planName(plan, "ar") },
       date,
       amountCents,
+      resumesAt,
       timeZone: parent.timeZone,
     });
   });
+
+/**
+ * Tells a parent in the app and by email that the plan or its price changes, as mailPlan takes it.
+ * @returns true when it is in the parent's inbox
+ */
+export async function tellPlan(account, type, about) {
+  const told = await tellInApp(account, type, about.key);
+  if (!told) return false;
+  await mailPlan(account, type, about);
   return true;
 }
 
-/** The receipt, by email, to the address the parent chose for receipts. */
+/** A payment that was too late to be used changed no plan: it is only received. */
+function planPaidFor({ subscription }, payment) {
+  const { periodEnd } = payment.change;
+  const used =
+    subscription?.status === "active" && Number(subscription.periodEnd) === Number(periodEnd);
+  if (!used) return { kind: "other", renewsAt: null };
+  // After a coupon the next payment is another amount, so the receipt says it
+  const nextCents = payment.coupon ? (nextPaymentOf(subscription)?.cents ?? null) : null;
+  return { kind: payment.kind, renewsAt: periodEnd, nextCents };
+}
+
+/** What the payment did to the plan, with the receipt, by email, to the address the parent chose for receipts. */
 export const tellPaid = (account, payment) =>
   safely(async () => {
     const parent = await parentOf(account.familyId);
@@ -102,6 +135,7 @@ export const tellPaid = (account, payment) =>
     await mailer.sendReceiptEmail({
       to: payment.billedTo?.email ?? parent.email,
       paymentId: String(payment._id),
+      ...planPaidFor(account, payment),
       receiptNumber: payment.receiptNumber,
       paidAt: payment.paidAt,
       planNames: { en: planName(payment.plan, "en"), ar: planName(payment.plan, "ar") },

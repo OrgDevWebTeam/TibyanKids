@@ -1,9 +1,9 @@
-// The child's PIN (FR-AUTH-002). Only the child's own parent can set, remove or check it.
+// The child's PIN (FR-AUTH-002). Only the child's own parent can set, read, remove or check it.
 // The error codes and the 423 status are the ones the web app reads (apps/web children-api.ts).
 import Child from "../Models/Child.js";
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
-import { checkChildPin, hashPin } from "../utils/childPin.js";
+import { checkChildPin, readChildPin, storedPin } from "../utils/childPin.js";
 import { findMyChild } from "../utils/findMyChild.js";
 
 async function myChild(req) {
@@ -12,15 +12,25 @@ async function myChild(req) {
   return child;
 }
 
+/** GET /children/:id/pin: for Child Profile. `pin` is null for one set before it could be shown. */
+export async function getChildPin(req, res) {
+  const child = await myChild(req);
+  res.set("Cache-Control", "no-store").json({
+    status: "success",
+    hasPin: child.hasPin,
+    pin: await readChildPin(child._id),
+  });
+}
+
 // Sets or changes the PIN. A new PIN also ends a lock and starts the count again.
 export async function setChildPin(req, res) {
   const child = await myChild(req);
-  const pinHash = await hashPin(req.body.pin);
+  const stored = await storedPin(req.body.pin);
 
   await Child.updateOne(
     { _id: child._id },
     {
-      $set: { pinHash, pinSetAt: new Date() },
+      $set: { ...stored, pinSetAt: new Date() },
       $unset: { pinFailedAttempts: "", pinLockedUntil: "" },
     },
   );
@@ -34,7 +44,7 @@ export async function removeChildPin(req, res) {
     { _id: child._id },
     {
       $set: { pinSetAt: null },
-      $unset: { pinHash: "", pinFailedAttempts: "", pinLockedUntil: "" },
+      $unset: { pinHash: "", pinSealed: "", pinFailedAttempts: "", pinLockedUntil: "" },
     },
   );
   res.status(204).end();

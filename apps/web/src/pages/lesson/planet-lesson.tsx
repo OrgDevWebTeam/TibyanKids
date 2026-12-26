@@ -23,7 +23,7 @@ import { useChildLesson } from "@/pages/use-child-lesson";
 import { LessonVideo, PlaybackGlyph, useContentVideo } from "./lesson-video";
 import { LeaveDialog, MissionProgress, ResumeCard } from "./manners-planet";
 import { LessonEnd } from "./planet-task";
-import { useStepDone } from "./planet-time";
+import { PlanetClock, useStepDone } from "./planet-time";
 import "@/pages/arabic-planet.css";
 
 /** The pet says hi for 3s, docks in the console (700ms), and the step opens 0.8s after that. */
@@ -79,6 +79,8 @@ type PlanetLessonProps = {
    * name when the API made it. Without it the pet is quiet, as on the Faith planet.
    */
   voice?: { version: VoiceVersion; nameClip: Blob | null };
+  /** "Next lesson" at the end: opens it. */
+  onNext?: () => void;
 };
 
 /** What the pet says when a step opens; the step's sound plays after it. */
@@ -111,6 +113,7 @@ export function PlanetLesson({
   video,
   lessonId,
   voice,
+  onNext,
 }: PlanetLessonProps) {
   const { dict, locale } = useI18n();
   // The words every planet's lesson says.
@@ -234,7 +237,16 @@ export function PlanetLesson({
   const step = lesson.steps[index];
   // A lesson that is only a video ends once it was saved (endFilm)
   if (!step && filmOver) {
-    return <LessonEnd childId={childId} pet={pet} planet={planet} xp={xp} lessonId={lessonId} />;
+    return (
+      <LessonEnd
+        childId={childId}
+        pet={pet}
+        planet={planet}
+        xp={xp}
+        lessonId={lessonId}
+        {...(onNext ? { onContinue: onNext, continueLabel: t.nextLesson } : {})}
+      />
+    );
   }
 
   /** The video goes on, or it is over when it already reached its end. */
@@ -401,6 +413,7 @@ export function PlanetLesson({
 
       <div className="mp-window">
         <SpaceBackground />
+        <PlanetClock />
         {video && (
           <>
             {watching && opening === "steps" && <h1 className="sr-only">{video.plate}</h1>}

@@ -54,18 +54,33 @@ export const PLAN_LIMITS = Object.freeze({
   customMinutes: [5, 600],
 });
 
+/** The same number of minutes on every planet. */
+export const onEachPlanet = (minutes) =>
+  Object.freeze(Object.fromEntries(PLANETS.map((planet) => [planet, minutes])));
+
 /**
  * What a plan allows, for each child: the one-to-one and group sessions a month, the minutes a day
- * on each planet (the same on all of them), whether the child moves up a level, and whether a teacher reviews their readings.
- * `children` is the family's. null: no limit.
+ * on each planet by its name, whether the child moves up a level, whether a teacher reviews their
+ * readings, and whether they take the placement test (without it they start as a beginner). `children` is the family's. null: no limit.
  */
 const NO_LIMITS = Object.freeze({
   children: null,
   oneToOne: null,
   groupSessions: null,
-  minutes: null,
+  minutes: onEachPlanet(null),
   levelUp: true,
   teacherReview: true,
+  placementTest: true,
+});
+/** The free plan until an admin sets its limits: a look at the planets for one child. */
+const FREE_LIMITS = Object.freeze({
+  children: 1,
+  oneToOne: 0,
+  groupSessions: 0,
+  minutes: onEachPlanet(30),
+  levelUp: false,
+  teacherReview: false,
+  placementTest: false,
 });
 /** The limits a line of a plan can take its number from. */
 export const LINE_RULES = Object.freeze(["children", "oneToOne", "groupSessions"]);
@@ -83,6 +98,7 @@ export const KINDS = Object.freeze({
   },
   review: { en: "Teacher review", ar: "مراجعة المعلّم" },
   level_up: { en: "Moving up in levels", ar: "التقدّم في المستويات" },
+  placement: { en: "Placement test", ar: "اختبار تحديد المستوى" },
   // The lines of the limits (limitLines)
   one_to_one: {
     en: "One-to-one sessions a month for each child",
@@ -93,7 +109,7 @@ export const KINDS = Object.freeze({
     ar: "الجلسات الجماعية شهريًا لكل طفل",
   },
   minutes: { en: "Minutes a day on each planet", ar: "الدقائق يوميًا في كل كوكب" },
-  // The planets of a custom plan
+  // When the planets do not all have the same, and in a custom plan
   minutes_quran: { en: "Minutes a day on Quran", ar: "الدقائق يوميًا في القرآن" },
   minutes_arabic: { en: "Minutes a day on Arabic", ar: "الدقائق يوميًا في العربية" },
   minutes_faith: { en: "Minutes a day on Faith", ar: "الدقائق يوميًا في الإيمان" },
@@ -104,13 +120,20 @@ export const KINDS = Object.freeze({
   unlimited_one_to_one: { en: "Unlimited one-to-one sessions", ar: "جلسات فردية غير محدودة" },
   unlimited_group_sessions: { en: "Unlimited group sessions", ar: "جلسات جماعية غير محدودة" },
   unlimited_minutes: { en: "Unlimited time on each planet", ar: "وقت غير محدود في كل كوكب" },
+  unlimited_minutes_quran: { en: "Unlimited time on Quran", ar: "وقت غير محدود في القرآن" },
+  unlimited_minutes_arabic: { en: "Unlimited time on Arabic", ar: "وقت غير محدود في العربية" },
+  unlimited_minutes_faith: { en: "Unlimited time on Faith", ar: "وقت غير محدود في الإيمان" },
+  unlimited_minutes_character: { en: "Unlimited time on Manners", ar: "وقت غير محدود في الأخلاق" },
+  unlimited_minutes_story: { en: "Unlimited time on Story", ar: "وقت غير محدود في القصص" },
 });
 
 export function kindOf({ label, count }) {
   const [kind] =
     Object.entries(KINDS).find(([, own]) => own.en === label.en && own.ar === label.ar) ?? [];
   // "Up to {count} children" needs its number, and a review has none
-  return kind && /^(review|level_up|unlimited_.*)$/.test(kind) === (count === null) ? kind : null;
+  return kind && /^(review|level_up|placement|unlimited_.*)$/.test(kind) === (count === null)
+    ? kind
+    : null;
 }
 
 const line = (kind, count = null) => ({ label: KINDS[kind], count });
@@ -137,6 +160,7 @@ export const DEFAULT_PLAN_VALUES = Object.freeze({
       },
       { label: { en: "No card needed", ar: "لا حاجة إلى بطاقة" }, count: null },
     ],
+    limits: FREE_LIMITS,
   },
   plans: [
     {
@@ -208,7 +232,6 @@ const LIMIT_KINDS = {
   children: "children",
   oneToOne: "one_to_one",
   groupSessions: "group_sessions",
-  minutes: "minutes",
 };
 
 /**
@@ -219,7 +242,11 @@ const renamed = (items) =>
   items.filter((item) => !item.rule || !RULE_OF[kindOf({ ...item, count: item.count ?? 0 })]);
 
 /** What is on or off in a plan, and its line while it is on. */
-const SWITCH_KINDS = { levelUp: "level_up", teacherReview: "review" };
+const SWITCH_KINDS = {
+  levelUp: "level_up",
+  teacherReview: "review",
+  placementTest: "placement",
+};
 const switchLines = (limits) =>
   Object.entries(SWITCH_KINDS)
     .filter(([name]) => limits[name])
@@ -229,20 +256,31 @@ const switchLines = (limits) =>
 const OLD_LINES = ["Learning tracks", "Children move up levels"];
 const isSwitchLine = (item) => Object.values(SWITCH_KINDS).includes(kindOf(item));
 
+const timeLine = (kind, minutes) =>
+  minutes === null ? line(`unlimited_${kind}`) : line(kind, minutes);
+/** The time on the planets: one line while it is the same on all of them, else one for each. */
+function timeLines(minutes) {
+  const [first, ...others] = PLANETS.map((planet) => minutes[planet]);
+  return others.every((other) => other === first)
+    ? [timeLine("minutes", first)]
+    : PLANETS.map((planet) => timeLine(`minutes_${planet}`, minutes[planet]));
+}
+
 /**
  * The lines of the limits. 0 has no line. Without a limit the line says "unlimited"; the free plan's
  * card only says so about the time, or it would look like more than the paid ones.
  */
 function limitLines({ items, limits }, free) {
-  return Object.entries(LIMIT_KINDS).flatMap(([rule, kind]) => {
+  const lines = Object.entries(LIMIT_KINDS).flatMap(([rule, kind]) => {
     const own = items.find((item) => item.rule === rule)?.label;
     if (limits[rule]) return [{ label: own ?? KINDS[kind], count: limits[rule] }];
-    if (limits[rule] === 0 || (free && rule !== "minutes")) return [];
+    if (limits[rule] === 0 || free) return [];
     const label = own
       ? { en: `${own.en}: unlimited`, ar: `${own.ar}: بلا حدود` }
       : KINDS[`unlimited_${kind}`];
     return [{ label, count: null }];
   });
+  return [...lines, ...timeLines(limits.minutes)];
 }
 
 /** Everything a plan's card says: its limits, then the lines an admin wrote. */
@@ -252,12 +290,31 @@ const linesOfPlan = (plan, free = false) => [
   ...plan.items.filter((item) => !item.rule).map(({ label, count }) => ({ label, count })),
 ];
 
-/** Limits saved when each planet had its own minutes: the most of them, so nobody loses time. */
-const sameTime = (limits) => {
-  if (!limits?.minutes || typeof limits.minutes !== "object") return limits;
-  const each = Object.values(limits.minutes);
-  return { ...limits, minutes: each.includes(null) ? null : Math.max(...each) };
+/**
+ * The minutes by planet. Saved while there was one number for all of them, each planet has that one.
+ * A planet without a number gets the most of the others, so nobody loses time.
+ */
+const timeOfEach = (limits) => {
+  if (!limits) return limits;
+  const { minutes = null } = limits;
+  if (minutes === null || typeof minutes === "number")
+    return { ...limits, minutes: onEachPlanet(minutes) };
+  const given = Object.values(minutes);
+  const most = given.length === 0 || given.includes(null) ? null : Math.max(...given);
+  return {
+    ...limits,
+    minutes: Object.fromEntries(
+      PLANETS.map((name) => [name, minutes[name] === null ? null : minutes[name] || most]),
+    ),
+  };
 };
+
+/**
+ * Saved limits as they are read now. The placement test came later as a limit: until an admin saves
+ * the plan again, every plan but the free one has it.
+ */
+const limitsRead = (limits, { placementTest = true } = {}) =>
+  limits && { placementTest, ...timeOfEach(limits) };
 
 /** Learning tracks are not something a plan gives any more: a line about them is not kept. */
 const ownLines = (items) =>
@@ -266,7 +323,7 @@ const ownLines = (items) =>
 /** A plan saved before plans had limits allows what its lines say. */
 function withLimits(plan) {
   const lines = ownLines(plan.items);
-  if (plan.limits) return { ...plan, items: renamed(lines), limits: sameTime(plan.limits) };
+  if (plan.limits) return { ...plan, items: renamed(lines), limits: limitsRead(plan.limits) };
   const items = lines.map((item) => ({ ...item, rule: RULE_OF[kindOf(item)] ?? null }));
   const said = Object.fromEntries(
     items.filter((item) => item.rule).map((item) => [item.rule, item.count]),
@@ -286,11 +343,11 @@ export function completeValues(saved) {
   const freeItems = ownLines(all.free.items);
   return {
     ...all,
-    // Nothing is limited for free until an admin says so, whatever its lines say
     free: {
       ...all.free,
       items: renamed(freeItems.map((item) => ({ ...item, rule: item.rule ?? null }))),
-      limits: sameTime(all.free.limits) ?? NO_LIMITS,
+      limits:
+        limitsRead(all.free.limits, { placementTest: false }) ?? DEFAULT_PLAN_VALUES.free.limits,
     },
     plans: all.plans.map((plan) => {
       const { discount = 0, ...rest } = withLimits(plan);
@@ -300,7 +357,7 @@ export function completeValues(saved) {
     }),
     custom: customOf(all.custom),
     deleted: all.deleted.map((plan) =>
-      plan.limits ? { ...plan, limits: sameTime(plan.limits) } : plan,
+      plan.limits ? { ...plan, limits: limitsRead(plan.limits) } : plan,
     ),
   };
 }
@@ -335,7 +392,8 @@ export function limitsOfPlan(plan) {
     const { planets, ...limits } = picked;
     // A planet that was not picked is closed
     const minutes = Object.fromEntries(PLANETS.map((planet) => [planet, planets[planet] ?? 0]));
-    return { ...limits, children: plan.children, minutes };
+    // It is part of every paid plan, so there is nothing to pick
+    return { ...limits, children: plan.children, minutes, placementTest: true };
   }
   const found = offerOf(plan.key) ?? values.deleted.find(({ key }) => key === plan.key);
   return found?.limits ?? NO_LIMITS;

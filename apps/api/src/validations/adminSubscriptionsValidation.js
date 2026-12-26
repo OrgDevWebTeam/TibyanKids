@@ -57,10 +57,12 @@ const written = {
     children: most("Children", "children"),
     oneToOne: most("One-to-one sessions", "oneToOne"),
     groupSessions: most("Group sessions", "groupSessions"),
-    // The same on each planet
-    minutes: most("Minutes", "minutes"),
+    minutes: z.strictObject(
+      Object.fromEntries(PLANETS.map((planet) => [planet, most("Minutes", "minutes")])),
+    ),
     levelUp: z.boolean(),
     teacherReview: z.boolean(),
+    placementTest: z.boolean(),
   }),
   items: z
     .array(

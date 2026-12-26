@@ -5,8 +5,12 @@ import { ROLES } from "../constants/index.js";
 import { SUSPEND_REASONS } from "../validations/adminUserValidation.js";
 import mongoose from "mongoose";
 import AuditEvent from "../Models/AuditEvent.js";
+import Child from "../Models/Child.js";
+import Family from "../Models/Family.js";
 import User from "../Models/User.js";
 import { recordAudit } from "../utils/audit.js";
+import { aboutAction, actionsOf } from "../utils/auditCatalog.js";
+import { withTargets } from "../utils/auditTargets.js";
 import { asCsv } from "../utils/csv.js";
 import {
   auditEventsQuery,
@@ -21,8 +25,8 @@ const isId = (value) => /^[0-9a-f]{24}$/i.test(value);
 
 /**
  * `q`: the whole id of an event, of its actor or of its target; or else letters of the name or email
- * of the account that acted or was acted on. A child is found by their id only: their name is not
- * searched here.
+ * of an account: what it did, and what was done to it, to its family and to its children. A child is
+ * found by their id only: their name is not searched here.
  */
 async function searchFilter(q) {
   if (isId(q)) {
@@ -36,14 +40,22 @@ async function searchFilter(q) {
     .limit(MAX_SEARCH_ACCOUNTS)
     .lean();
   const ids = accounts.map((account) => account._id);
-  return { $or: [{ actorId: { $in: ids } }, { targetId: { $in: ids } }] };
+  const families = await Family.distinct("_id", { parentId: { $in: ids } });
+  const children = await Child.distinct("_id", { familyId: { $in: families } });
+  return {
+    $or: [{ actorId: { $in: ids } }, { targetId: { $in: [...ids, ...families, ...children] } }],
+  };
 }
 
 // Builds the database filter from the validated query
-async function buildFilter({ eventId, q, action, result, actorId, role, targetId, from, to }) {
+async function buildFilter(query) {
+  const { eventId, q, action, category, risk, result, actorId, role, targetId, from, to } = query;
   const filter = q ? await searchFilter(q) : {};
   if (eventId) filter._id = eventId;
-  if (action) filter.action = { $eq: String(action) };
+  if (category || risk) {
+    const actions = actionsOf({ category, risk });
+    filter.action = { $in: action ? actions.filter((name) => name === action) : actions };
+  } else if (action) filter.action = { $eq: String(action) };
   if (result) filter.result = { $eq: String(result) };
   if (actorId) filter.actorId = { $eq: new mongoose.Types.ObjectId(String(actorId)) };
   if (role) filter.actorRole = { $eq: String(role) };
@@ -80,6 +92,80 @@ async function withActorNames(items) {
     actorName:
       item.actorId && item.actorRole !== "child" ? (names.get(String(item.actorId)) ?? null) : null,
   }));
+}
+
+// Reasons our own code writes, and nothing a person typed
+const CODES = [
+  "wrong_password",
+  "unknown_email",
+  "wrong_code",
+  "suspended",
+  "deactivated",
+  "withdrawn",
+  "approval_undone",
+  "activated",
+  "shared_login",
+];
+const WORDS = {
+  "email not verified": "email_not_verified",
+  "Self-approval": "self_approval",
+  "session recording": "session_recording",
+  "support flag": "support_flag",
+};
+// Where `field` holds the names of what changed, never what was written there
+const CHANGED = [
+  "account.updated",
+  "child.updated",
+  "teacher.profile_updated",
+  "content.updated",
+  "competency.updated",
+];
+const PLAIN = [
+  "account.registered",
+  "account.signed_in",
+  "account.notifications_updated",
+  "billing.payment_received",
+  "billing.payment_failed",
+  "billing.method_removed",
+  "billing.plan_changed",
+  "billing.plan_ended",
+  "billing.cancelled",
+  "billing.paused",
+  "billing.resumed",
+  "billing.coupon_added",
+  "billing.coupon_removed",
+  "coupon.used",
+  "recordings.expired",
+];
+const ROUTE = /^(wrong password: )?((?:GET|POST|PUT|PATCH|DELETE) \/[\w/-]*)( \(locked\))?$/;
+
+/** What more can be said about an event, from its meta. Everything is checked, old entries too. */
+function detailsOf(action, meta) {
+  const more = {};
+  const reason = typeof meta.reason === "string" ? meta.reason : "";
+  if (CODES.includes(reason)) more.reason = reason;
+  if (Object.hasOwn(WORDS, reason)) more.reason = WORDS[reason];
+  if (action === "access.denied") {
+    const [, password, route] = ROUTE.exec(reason) ?? [];
+    if (route) {
+      more.route = route;
+      more.reason = password ? "wrong_password" : "not_permitted";
+    }
+  }
+  if (action === "booking.cancelled") {
+    const [, date] = /^one lesson, (\d{4}-\d{2}-\d{2})$/.exec(reason) ?? [];
+    if (date) more.date = date;
+  }
+  if (["teacher.assigned", "teacher.unassigned", "teacher.review_chosen"].includes(action)) {
+    const [, teacherId] = /\bteacher ([0-9a-f]{24})\b/.exec(reason) ?? [];
+    if (teacherId) more.teacherId = teacherId;
+  }
+  if (CHANGED.includes(action) && /^[A-Za-z][\w.]*(,[A-Za-z][\w.]*)*$/.test(meta.field ?? ""))
+    more.field = meta.field;
+  if (PLAIN.includes(action))
+    for (const key of ["field", "oldValue", "newValue", "method"])
+      if (typeof meta[key] === "string") more[key] = meta[key];
+  return more;
 }
 
 // Never return raw Mixed metadata, including legacy entries that predate write validation.
@@ -125,6 +211,7 @@ export function safeEvent(row) {
     safe.field = "progress";
     if (ACCESS_REASONS.includes(meta.reason)) safe.reason = meta.reason;
   }
+  Object.assign(safe, detailsOf(event.action, meta ?? {}));
   if (["name", "meeting", "recording"].includes(meta?.field)) safe.field = meta.field;
   if (
     typeof meta?.requestId === "string" &&
@@ -133,7 +220,7 @@ export function safeEvent(row) {
     )
   )
     safe.requestId = meta.requestId;
-  return { ...event, meta: safe };
+  return { ...event, ...aboutAction(event.action), meta: safe };
 }
 // A payment snapshot, separate from immutable audit events. No family or gateway fields.
 export async function listPaymentActivity(req, res) {
@@ -161,7 +248,8 @@ export async function listPaymentActivity(req, res) {
   });
 }
 // FR-ADM-002: a platform admin inspects audit events. Read-only, newest first, paginated.
-// Audit events carry no child data, secrets or free text. The only thing added is the actor's name.
+// Audit events carry no child data, secrets or free text. The names of the actor and the target are
+// added here, as they are now (src/utils/auditTargets.js).
 export async function listAuditEvents(req, res) {
   const { page, limit, ...rest } = auditEventsQuery.parse(req.query);
   const filter = await buildFilter(rest);
@@ -182,7 +270,7 @@ export async function listAuditEvents(req, res) {
     total,
     page,
     pages: Math.ceil(total / limit),
-    items: await withActorNames(items.map(safeEvent)),
+    items: await withTargets(await withActorNames(items.map(safeEvent))),
   });
 }
 
@@ -199,6 +287,8 @@ const EXPORT_COLUMNS = [
   "targetType",
   "targetId",
   "meta",
+  "category",
+  "risk",
 ];
 
 function asJson(rows, truncated) {

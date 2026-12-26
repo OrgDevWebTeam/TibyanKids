@@ -68,7 +68,12 @@ import {
 } from "@/features/quran/pet-voice";
 import { useRecorder } from "@/features/quran/use-recorder";
 import "@/features/story/child-world.css";
-import { type Closed, isTimeUp } from "@/features/story/planet-time-api";
+import {
+  type Closed,
+  type PlanetTime as TimeToday,
+  closedBy,
+  getPlanetTime,
+} from "@/features/story/planet-time-api";
 import { RotatePrompt } from "@/features/story/rotate-prompt";
 import { SpaceBackground } from "@/features/story/space-background";
 import { HouseGlyph } from "@/features/story/story-icons";
@@ -79,7 +84,7 @@ import { getSession } from "@/lib/session/session-store";
 // The cockpit's styles (mp-*) come with the Manners planet.
 import { Celebration, LeaveDialog } from "./lesson/manners-planet";
 import { LessonEnd } from "./lesson/planet-task";
-import { PlanetTime, TimeUp, useStepDone } from "./lesson/planet-time";
+import { PlanetTime, TimeUp, useStepDone, useTimeLeft } from "./lesson/planet-time";
 import { AiNotice } from "./ai-notice";
 import { ChildLessonBubble, ChildLessonStatus } from "./child-lesson-bubble";
 import { useChildLesson } from "./use-child-lesson";
@@ -88,8 +93,8 @@ import "./quran-planet.css";
 // C-area Quran session (FE-01, FE-15, BE-02): Figma "Child World · 6–8", section 12, "Quran
 // planet", in the same cockpit as the Manners planet (section 13). The window shows the ayah, the
 // console holds Home and the two Ayah controls (Listen, Record), and the pet in its ship says what
-// is going on in its bubble. The child recites a surah of the prototype ayah by ayah, for 10
-// minutes at most; each recording is checked by an AI model that may make mistakes, and the AI
+// is going on in its bubble. The child recites a surah of the prototype ayah by ayah, for as
+// long as the family's plan gives on this planet today; each recording is checked by an AI model that may make mistakes, and the AI
 // notice comes before the first one. The screens and their order are in session-state.ts.
 // "Listen to the Ayah" plays the reference recitation (Sheikh Al-Husary, credited under the ayah)
 // when the API serves it; without it Listen is off and the ayah opens on "Your turn". Each ayah's
@@ -117,24 +122,24 @@ type QuranData =
       audio: Record<number, Recitation | null>;
       /** The pet's welcome with the child's name, in the page's language; null without one. */
       nameClip: Blob | null;
+      /** Today's time on this planet, by the plan. */
+      time: TimeToday | undefined;
     }
   | { error: ApiError }
   /** Today's minutes on this planet are used up. */
   | { timeUp: Closed; childId: string; pet: Pet }
-  /** The API's reason there is no lesson now: today's is done, or the whole plan. */
-  | { noLesson: NoLesson; childId: string; pet: Pet };
+  /** Every lesson of the plan is done. */
+  | { planDone: true; childId: string; pet: Pet };
 
-const NO_LESSON = ["lesson_done", "plan_done"] as const;
-type NoLesson = (typeof NO_LESSON)[number];
-const isNoLesson = (code: string | undefined): code is NoLesson =>
-  NO_LESSON.includes(code as NoLesson);
+const PLAN_DONE = "plan_done";
 
 export async function loader({ params }: LoaderFunctionArgs): Promise<QuranData | Response> {
   const session = getSession();
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
   const child = session.activeChild;
   if (!child) return redirect(`/${params.locale}/dashboard`);
-  const closed = await isTimeUp(session.token, child.id, "quran");
+  const time = await getPlanetTime(session.token, child.id, "quran");
+  const closed = time && closedBy(time);
   if (closed) {
     return { timeUp: closed, childId: child.id, pet: chosenPet(child.id) ?? "cat" };
   }
@@ -146,16 +151,16 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<QuranData 
   // the running one goes on.
   if (
     !started ||
-    (!started.ok && started.error.kind === "conflict" && !isNoLesson(started.error.code))
+    (!started.ok && started.error.kind === "conflict" && started.error.code !== PLAN_DONE)
   ) {
     const current = await getCurrentQuranSession(session.token, child.id);
     if (!current.ok) return { error: current.error };
     if (!current.data) return redirect(today);
     started = { ok: true, data: current.data };
   }
-  // Today's lesson is done, or the whole plan: no other lesson until tomorrow, or the teacher
-  if (!started.ok && isNoLesson(started.error.code)) {
-    return { noLesson: started.error.code, childId: child.id, pet: chosenPet(child.id) ?? "cat" };
+  // Every lesson of the plan is done: the teacher decides what comes next
+  if (!started.ok && started.error.code === PLAN_DONE) {
+    return { planDone: true, childId: child.id, pet: chosenPet(child.id) ?? "cat" };
   }
   if (!started.ok) return { error: started.error };
 
@@ -191,6 +196,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<QuranData 
     ayat,
     audio: Object.fromEntries(audio),
     nameClip,
+    time,
   };
 }
 
@@ -203,15 +209,13 @@ export function Component() {
       <PageTitle title={dict.quran.planet} />
       {"timeUp" in data ? (
         <TimeUp childId={data.childId} pet={data.pet} planet="quran" closed={data.timeUp} />
-      ) : "noLesson" in data ? (
+      ) : "planDone" in data ? (
         <Celebration
           childId={data.childId}
           pet={data.pet}
           planet="quran"
-          title={data.noLesson === "plan_done" ? dict.quran.planDone : dict.quran.lessonDone}
-          summary={
-            data.noLesson === "plan_done" ? dict.quran.planDoneBody : dict.quran.lessonDoneBody
-          }
+          title={dict.quran.planDone}
+          summary={dict.quran.planDoneBody}
         />
       ) : "error" in data ? (
         <>
@@ -221,7 +225,7 @@ export function Component() {
           </main>
         </>
       ) : (
-        <PlanetTime childId={data.childId} pet={data.pet} planet="quran">
+        <PlanetTime childId={data.childId} pet={data.pet} planet="quran" first={data.time}>
           <Session key={data.session.id} {...data} />
         </PlanetTime>
       )}
@@ -277,7 +281,8 @@ function Session({
   /** What follows one word's playing: the pet's next line. */
   const afterWord = useRef<(() => void) | null>(null);
   const leave = useRef<HTMLDialogElement>(null);
-  const secondsLeft = useCountdown(state.session, state.screen === "ended");
+  const secondsLeft = useTimeLeft(state.screen === "ended");
+  const lastMinute = typeof secondsLeft === "number" && secondsLeft > 0 && secondsLeft <= 60;
   const sending = useRef(false);
   const version = voiceVersion(locale, gender);
   const [muted, setMuted] = useState(mutedChoice);
@@ -345,7 +350,7 @@ function Session({
             ...counted.data,
           });
         } else if (counted.error.kind === "conflict") {
-          // The 10 minutes are over, or the session ended in another tab.
+          // The time is over, or the session ended in another tab.
           const current = await getCurrentQuranSession(token.token, childId);
           dispatch({
             type: "ended",
@@ -571,14 +576,13 @@ function Session({
   // The time is over: the recording in progress is dropped, and the celebration shows.
   const { cancel } = recorder;
   useEffect(() => {
-    if (secondsLeft > 0 || state.screen === "ended" || state.screen === "checking") return;
+    if (secondsLeft !== 0 || state.screen === "ended" || state.screen === "checking") return;
     cancel();
     dispatch({ type: "ended" });
   }, [secondsLeft, state.screen, cancel]);
 
   // "1 minute left", said once when it shows, after the welcome of a session reopened that late.
-  const reminding =
-    !welcoming && secondsLeft > 0 && secondsLeft <= 60 && REMINDED.includes(state.screen);
+  const reminding = !welcoming && lastMinute && REMINDED.includes(state.screen);
   // It cuts "First, listen to the ayah", so the recitation plays after it.
   useEffect(() => {
     if (reminding) say(["one-minute"], listenByItself);
@@ -608,7 +612,6 @@ function Session({
     );
   }
 
-  const warn = secondsLeft > 0 && secondsLeft <= 60;
   const recording = state.screen === "recording";
   const listening = playback === "playing" || playback === "loading";
   // A lesson about to start takes the pet's bubble as "1 minute left" does, so never over what the
@@ -627,11 +630,14 @@ function Session({
           <SpaceBackground />
 
           <div className="qp-top" inert={showNotice || undefined}>
-            <p className={warn ? "qp-timer is-warn" : "qp-timer"}>
-              <ClockIcon className="qp-timer-glyph" />
-              <span className="sr-only">{t.timeLeft} </span>
-              {clock(secondsLeft)}
-            </p>
+            {/* A plan without a limit has no clock */}
+            {typeof secondsLeft === "number" && (
+              <p className={lastMinute ? "qp-timer is-warn" : "qp-timer"}>
+                <ClockIcon className="qp-timer-glyph" />
+                <span className="sr-only">{t.timeLeft} </span>
+                {clock(secondsLeft)}
+              </p>
+            )}
             {/* The AI notice stays reachable after the first recording (gate 14). */}
             <button
               type="button"
@@ -795,26 +801,6 @@ function Session({
       <RotatePrompt />
     </>
   );
-}
-
-/** Seconds left in the session, counted down here from what the API said last. */
-function useCountdown(session: QuranSession, stopped: boolean) {
-  const [deadline, setDeadline] = useState(() => Date.now() + session.secondsLeft * 1000);
-  const [left, setLeft] = useState(session.secondsLeft);
-
-  useEffect(() => {
-    setDeadline(Date.now() + session.secondsLeft * 1000);
-  }, [session]);
-
-  useEffect(() => {
-    if (stopped) return;
-    const tick = () => setLeft(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
-    tick();
-    const timer = window.setInterval(tick, 1000);
-    return () => window.clearInterval(timer);
-  }, [deadline, stopped]);
-
-  return left;
 }
 
 /**

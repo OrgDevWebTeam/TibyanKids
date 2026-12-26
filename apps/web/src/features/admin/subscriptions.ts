@@ -17,6 +17,10 @@ export type AccountRow = {
   type: AccountType;
   /** null: no plan. */
   state: "active" | "trialing" | "past_due" | "cancelled" | "paused" | "granted" | null;
+  /** The first payment of the plan that is open, and the coupon on it. One of 100% took no money. */
+  activated?: { at: string; coupon: UsedCoupon | null } | null;
+  /** What is taken next, after its coupon. null: nothing is. */
+  nextPayment?: { at: string; amount: number; currency: string } | null;
   /** When the money of this plan began to come in. null: none has, such as in a free trial. */
   paymentStartedAt: string | null;
   /** What one payment takes, in the currency's smallest unit. null: not known. */

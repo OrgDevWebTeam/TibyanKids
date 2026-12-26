@@ -161,10 +161,13 @@ describe("the PayPal settings", () => {
   const wrong = (NODE_ENV, PAYPAL_MODE, values = {}) =>
     paypalSettingProblems({ NODE_ENV, PAYPAL_MODE, ...values }).map(({ setting }) => setting);
 
-  it("keeps pretend money out of production, and real money out of everywhere else", () => {
+  it("keeps pretend money out of production, and real money off a laptop", () => {
     assert.deepEqual(wrong("production", "mock"), ["PAYPAL_MODE"]);
     assert.deepEqual(wrong("production", "sandbox", keys), ["PAYPAL_MODE"]);
-    assert.deepEqual(wrong("staging", "live", keys), ["PAYPAL_MODE"]);
+    assert.deepEqual(wrong("development", "live", keys), ["PAYPAL_MODE"]);
+    assert.deepEqual(wrong("staging", "mock"), ["PAYPAL_MODE"]);
+    assert.deepEqual(wrong("staging", "live", keys), []);
+    assert.equal(wrong("staging", "live").length, 3);
     assert.deepEqual(wrong("production", "live", keys), []);
     assert.deepEqual(wrong("production", "off"), []);
     assert.deepEqual(wrong("development", "mock"), []);

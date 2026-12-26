@@ -172,6 +172,8 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
     propose(undefined);
     select([]);
     notify(outcome);
+    // The page of an account that is gone has nothing to show
+    if (outcome.deleted && detail) void navigate(pathname, { replace: true });
     refresh((v) => v + 1);
   }
   const [inviting, invite] = useState(false);
@@ -584,7 +586,11 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
                               {changesOf[row.status].map((kind) => (
                                 <button
                                   key={kind}
-                                  className={tool}
+                                  className={
+                                    kind === "delete"
+                                      ? tool.replace("text-primary", "text-danger")
+                                      : tool
+                                  }
                                   onKeyDown={(e) => {
                                     if (e.key === "Escape") open("");
                                   }}

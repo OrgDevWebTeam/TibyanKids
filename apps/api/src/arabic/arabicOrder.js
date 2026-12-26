@@ -1,5 +1,5 @@
 // What each level of the Arabic planet teaches, in order (beginner: letters, intermediate: words,
-// advanced: sentences): every item of the level's stage, a few a day (PER_DAY). The content admin
+// advanced: sentences): every item of the level's stage, in sets of a few (PER_DAY). The content admin
 // changes the order on Planets Content; the days are not planned (Mohammad, 2026-12-25). An item that
 // is not in the saved order, such as a new letter, comes after the others.
 import ArabicPlan from "../Models/ArabicPlan.js";
@@ -39,7 +39,7 @@ export async function stageCodes(stage, dbSession = null) {
   return inOrder(stage, saved);
 }
 
-/** The days a stage teaches: its codes, PER_DAY a day. */
+/** The sets a stage teaches: its codes, PER_DAY in each. */
 export const stageDays = async (stage, dbSession = null) =>
   cutIntoDays(await stageCodes(stage, dbSession), PER_DAY[stage]);
 

@@ -448,6 +448,8 @@ type SidebarProps = {
   onSelect: (childId: string) => void;
   /** Child menu → QR code: the page shows the child's sign-in QR. */
   onShowQr?: (child: SidebarChild) => void;
+  /** The way to the plans, when the plan has no place for another child: its label. */
+  subscribe?: string | undefined;
 };
 
 /** The family's own pages under the children, with their design icons (secondary, 24px). */
@@ -510,7 +512,7 @@ function ParentPages() {
  * A child's photo and name open that child's dashboard (Osama, 14/12); the arrow opens and folds
  * the menu, and on another child chooses them on the same page.
  */
-export function ParentSidebar({ kids, selectedId, onSelect, onShowQr }: SidebarProps) {
+export function ParentSidebar({ kids, selectedId, onSelect, onShowQr, subscribe }: SidebarProps) {
   const { dict, locale } = useI18n();
   const t = dict.dashboard;
   // The chosen child's menu: open on arrival (the design's Child menu open); then only the arrow
@@ -639,11 +641,11 @@ export function ParentSidebar({ kids, selectedId, onSelect, onShowQr }: SidebarP
         </ul>
 
         <Link
-          to={`/${locale}/dashboard/add-child`}
+          to={`/${locale}/dashboard/${subscribe ? "subscription/plans" : "add-child"}`}
           className={`flex h-12 items-center gap-2 rounded-2xl border-[1.5px] border-dashed border-[var(--tibyan-border)] px-3 leading-6 font-bold text-link ${ROW_STATES} ${FOCUS_RING}`}
         >
-          <PlusIcon />
-          {t.addChild}
+          {!subscribe && <PlusIcon />}
+          {subscribe ?? t.addChild}
         </Link>
       </nav>
       {/* Gap (12px), Divider (1px, border/subtle) and Gap, with the sidebar's 4px between rows. */}

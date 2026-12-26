@@ -2,7 +2,14 @@ import { ReauthDialog } from "./reauth-dialog";
 import { FlagLinks } from "./support-flags";
 import { useEffect, useState, type FormEvent } from "react";
 
-import { Button, Dialog, AlertBanner, Skeleton } from "@tibyan/ui";
+import {
+  AlertBanner,
+  Button,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  Dialog,
+  Skeleton,
+} from "@tibyan/ui";
 import type { Locale } from "@/i18n/config";
 import { useI18n } from "@/i18n/locale-data";
 import { apiRequest } from "@/lib/api/client";
@@ -34,6 +41,9 @@ type Detail = Customer & {
   /** A parent's only. */
   plan?: Pick<AccountRow, "type" | "state"> & { name?: { en: string; ar: string } };
   joinedAt: string;
+  /** What a parent accepted at sign-up. null: there is no record of it. */
+  terms?: { version: string | null; at: string } | null;
+  childConsentAt?: string | null;
   invitedBy: string | null;
   children: number;
   upcomingGroups: number;
@@ -197,7 +207,14 @@ export function StaffDetail({
         ]
       : []),
     [s.joined, new Date(u.joinedAt).toLocaleDateString(locale)],
-  ];
+    // Only parents are asked: an admin makes the other accounts
+    ...(u.role === "parent"
+      ? [
+          [s.terms, <Agreed key="terms" at={u.terms?.at} version={u.terms?.version} />],
+          [s.childConsent, <Agreed key="consent" at={u.childConsentAt} />],
+        ]
+      : []),
+  ] as [string, ReactNode][];
   return (
     <>
       <div>
@@ -235,7 +252,9 @@ export function StaffDetail({
           changesOf[u.status].map((kind) => (
             <Button
               key={kind}
-              variant={kind === "deactivate" ? "secondary" : undefined}
+              variant={
+                kind === "deactivate" ? "secondary" : kind === "delete" ? "danger" : undefined
+              }
               onClick={() => act({ kind, rows: [u] })}
             >
               {t[kind]}
@@ -302,6 +321,32 @@ export function StaffDetail({
         </>
       )}
     </>
+  );
+}
+
+/** A check mark with the day a parent agreed to something, or that nothing is recorded. */
+function Agreed({ at, version }: { at?: string | null; version?: string | null }) {
+  const { s, locale } = useLabels();
+  if (!at)
+    return (
+      <span className="inline-flex items-center gap-2 text-warning">
+        <CircleAlertIcon className="size-5 shrink-0" />
+        {s.notAgreed}
+      </span>
+    );
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-2">
+      <CircleCheckIcon className="size-5 shrink-0 text-success" />
+      <span className="text-success">{s.agreed}</span>
+      <time dateTime={at} className="font-normal text-ink-muted">
+        {new Date(at).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })}
+      </time>
+      {version && (
+        <span className="font-normal text-ink-muted">
+          {s.termsVersion} <bdi>{version}</bdi>
+        </span>
+      )}
+    </span>
   );
 }
 

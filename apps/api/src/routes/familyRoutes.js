@@ -18,6 +18,7 @@ import {
 import subscriptionRoutes from "./subscriptionRoutes.js";
 import { getFamilyTeacherProfile, listFamilyTeachers } from "../controllers/bookingController.js";
 import { listFamilyGroupSessions } from "../controllers/groupSessionController.js";
+import { getFamilyPlan } from "../controllers/familyPlanController.js";
 import { exportFamilyData, deleteFamily } from "../controllers/familyDataController.js";
 import {
   confirmEmailChange,
@@ -30,6 +31,7 @@ import {
   saveMyAccount,
   saveMyNotifications,
 } from "../controllers/familySettingsController.js";
+import audited, { ownAccount, ownSwitches } from "../middlewares/audited.js";
 
 const router = Router();
 router.use(apiLimiter);
@@ -40,8 +42,18 @@ router.use(authenticate, authorize("parent"), loadFamily);
 
 // The parent's settings (FE-08): their account, and which notices they get
 router.get("/me", getMyAccount);
-router.patch("/me", validate(familyAccountSchema), saveMyAccount);
-router.patch("/me/notifications", validate(familyNotificationsSchema), saveMyNotifications);
+router.patch(
+  "/me",
+  validate(familyAccountSchema),
+  audited("account.updated", ownAccount),
+  saveMyAccount,
+);
+router.patch(
+  "/me/notifications",
+  validate(familyNotificationsSchema),
+  audited("account.notifications_updated", ownSwitches),
+  saveMyNotifications,
+);
 
 // A new email for the account. It changes only once the code sent to the new address is typed.
 // loginLimiter counts wrong passwords and codes; emailChangeLimiter counts the emails, so it comes
@@ -58,7 +70,8 @@ router.post(
 router.post("/me/email/resend", emailChangeLimiter, resendEmailChange);
 router.post("/me/email/confirm", loginLimiter, validate(emailChangeCodeSchema), confirmEmailChange);
 
-// The family's plan, its payments and its PayPal accounts
+// What the plan allows now, and then the plan, its payments and its PayPal accounts
+router.get("/me/plan", getFamilyPlan);
 router.use("/me/subscription", subscriptionRoutes);
 
 // What a parent can look at before they have a child: the teachers with their free times, and the

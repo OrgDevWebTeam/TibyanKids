@@ -76,6 +76,8 @@ export const routes: RouteObject[] = [
                 lazy: () => import("@/pages/terms-page"),
               },
               { path: "maintenance", lazy: () => import("@/pages/maintenance-page") },
+              // From a product news email: the token after `#` turns the news off, signed in or not.
+              { path: "stop-news", lazy: () => import("@/pages/stop-news-page") },
               // The child's side of the sign-in QR: the code after `#` signs the child in on their
               // own device, then opens their day. Public, and bare like the Child World.
               {
@@ -439,6 +441,7 @@ export const routes: RouteObject[] = [
                     path: "subscriptions/coupons",
                     lazy: () => import("@/pages/admin/coupons-page"),
                   },
+                  { path: "emails", lazy: () => import("@/pages/admin/emails-page") },
                   { path: "settings", lazy: () => import("@/pages/admin/settings-page") },
                   { path: "support-flags", lazy: () => import("@/pages/admin/support-flags-page") },
                   { path: "audit", lazy: () => import("@/pages/admin/audit-page") },

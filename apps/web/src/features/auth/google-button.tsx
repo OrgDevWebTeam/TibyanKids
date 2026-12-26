@@ -1,5 +1,4 @@
 import { useI18n } from "@/i18n/locale-data";
-import { GOOGLE_CLIENT_ID } from "./google-identity";
 import { AlertIcon } from "./icons";
 import { useGoogleButton } from "./use-google-button";
 
@@ -17,9 +16,9 @@ type GoogleButtonProps = {
  */
 export function GoogleButton({ busy, problem, onCredential }: GoogleButtonProps) {
   const t = useI18n().dict.auth;
-  const { holder, isReady } = useGoogleButton(onCredential);
+  const { holder, isReady, isOn } = useGoogleButton(onCredential);
 
-  if (!GOOGLE_CLIENT_ID) return null;
+  if (!isOn) return null;
   return (
     <div className="auth-google" data-ready={isReady ? "true" : undefined} aria-busy={busy}>
       <div ref={holder} className="auth-google-button" inert={busy} />

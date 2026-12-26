@@ -3,7 +3,7 @@ import { type FormEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate, useRevalidator } from "react-router";
 import { PageTitle } from "@/components/page-title";
-import { PlanLimit, isPlanLimit } from "@/components/plan-limit";
+import { PlanButton, PlanLimit, isPlanLimit } from "@/components/plan-limit";
 import { dateOfBirthRange } from "@/features/children/child-form";
 import {
   type ChildFormErrors,
@@ -18,6 +18,7 @@ import { childPage } from "@/features/dashboard/child-address";
 import { ChildPhotoField } from "@/features/dashboard/child-photo-field";
 import { ArrowBackIcon } from "@/features/dashboard/dashboard-icons";
 import { GenderField } from "@/features/children/gender-field";
+import { isFree } from "@/features/subscription/family-plan";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 import { useDashboard } from "./dashboard-context";
@@ -36,7 +37,7 @@ const FOCUS_RING =
 export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.addChild;
-  const { kids, consent, photos } = useDashboard();
+  const { kids, consent, photos, plan } = useDashboard();
   // A photo or an avatar: choosing one drops the other.
   const [photo, setPhoto] = useState<File>();
   const [avatar, setAvatar] = useState<AvatarId | null>(null);
@@ -50,6 +51,9 @@ export function Component() {
   const form = useRef<HTMLFormElement>(null);
   const range = dateOfBirthRange(new Date());
   const offered = avatarsFor(values.gender || undefined);
+
+  // Not while this form is being saved: the new child can be the plan's last
+  const noPlace = plan?.canAddChild === false && state === "idle";
 
   const errorText = (field: keyof ChildFormValues) => {
     const error = errors[field];
@@ -104,100 +108,107 @@ export function Component() {
       )}
       <header className="flex flex-col gap-1">
         <h1 className="text-3xl leading-10 font-bold text-ink">{dict.screens.addChild}</h1>
-        <p className="text-ink-muted">{t.intro}</p>
+        {!noPlace && <p className="text-ink-muted">{t.intro}</p>}
       </header>
 
-      <form
-        ref={form}
-        noValidate
-        aria-labelledby="child-details"
-        onSubmit={(event) => void submit(event)}
-        className="flex flex-col gap-6 rounded-button border border-line bg-surface p-6"
-      >
-        <h2 id="child-details" className="text-xl leading-7 font-bold text-ink">
-          {t.details}
-        </h2>
-        {state === "failed" && <AlertBanner tone="danger">{t.saveFailed}</AlertBanner>}
-        {state === "limit" && (
-          <AlertBanner tone="danger">
-            <PlanLimit of="children" />
-          </AlertBanner>
-        )}
+      {noPlace ? (
+        <section className="flex flex-col items-start gap-4 rounded-button border border-line bg-surface p-6">
+          <p className="leading-6 font-medium text-ink">{dict.planLimit.children}</p>
+          <PlanButton free={isFree(plan)} />
+        </section>
+      ) : (
+        <form
+          ref={form}
+          noValidate
+          aria-labelledby="child-details"
+          onSubmit={(event) => void submit(event)}
+          className="flex flex-col gap-6 rounded-button border border-line bg-surface p-6"
+        >
+          <h2 id="child-details" className="text-xl leading-7 font-bold text-ink">
+            {t.details}
+          </h2>
+          {state === "failed" && <AlertBanner tone="danger">{t.saveFailed}</AlertBanner>}
+          {state === "limit" && (
+            <AlertBanner tone="danger">
+              <PlanLimit of="children" />
+            </AlertBanner>
+          )}
 
-        {consentKnown && (
-          <>
-            <ChildPhotoField
-              text={t.photo}
-              mode="add"
-              canUpload={canAddPhoto}
-              onChoose={(file) => {
-                setPhoto(file);
-                setAvatar(null);
-              }}
-              avatars={avatarChoices(offered, t.photo)}
-              avatar={avatar}
-              onAvatar={(choice) => {
-                setAvatar(choice);
-                setPhoto(undefined);
+          {consentKnown && (
+            <>
+              <ChildPhotoField
+                text={t.photo}
+                mode="add"
+                canUpload={canAddPhoto}
+                onChoose={(file) => {
+                  setPhoto(file);
+                  setAvatar(null);
+                }}
+                avatars={avatarChoices(offered, t.photo)}
+                avatar={avatar}
+                onAvatar={(choice) => {
+                  setAvatar(choice);
+                  setPhoto(undefined);
+                }}
+              />
+              <hr className="border-line" />
+            </>
+          )}
+
+          {/* One field a row, as in the design; it marks no field required (no asterisk), so the
+            required ones only say so to assistive tech. */}
+          <div className="flex flex-col gap-4">
+            <TextField
+              id="child-name"
+              label={t.nameLabel}
+              error={errorText("name")}
+              aria-required="true"
+              autoComplete="off"
+              value={values.name}
+              onChange={(event) => change("name", event.target.value)}
+            />
+            <TextField
+              id="child-nickname"
+              label={t.nicknameLabel}
+              note={t.photo.optional}
+              hint={t.nicknameHint}
+              error={errorText("nickname")}
+              autoComplete="off"
+              value={values.nickname}
+              onChange={(event) => change("nickname", event.target.value)}
+            />
+            <TextField
+              id="child-birth"
+              type="date"
+              dir="ltr"
+              label={t.dateOfBirthLabel}
+              error={errorText("dateOfBirth")}
+              aria-required="true"
+              min={range.min}
+              max={range.max}
+              value={values.dateOfBirth}
+              onChange={(event) => change("dateOfBirth", event.target.value)}
+            />
+            <GenderField
+              label={t.genderLabel}
+              names={t.genders}
+              value={values.gender}
+              onChange={(gender) => {
+                change("gender", gender);
+                // An avatar of the other gender is no longer offered, so it is no longer chosen.
+                if (avatar && !avatarsFor(gender).includes(avatar)) setAvatar(null);
               }}
             />
-            <hr className="border-line" />
-          </>
-        )}
+          </div>
 
-        {/* One field a row, as in the design; it marks no field required (no asterisk), so the
-            required ones only say so to assistive tech. */}
-        <div className="flex flex-col gap-4">
-          <TextField
-            id="child-name"
-            label={t.nameLabel}
-            error={errorText("name")}
-            aria-required="true"
-            autoComplete="off"
-            value={values.name}
-            onChange={(event) => change("name", event.target.value)}
-          />
-          <TextField
-            id="child-nickname"
-            label={t.nicknameLabel}
-            note={t.photo.optional}
-            hint={t.nicknameHint}
-            error={errorText("nickname")}
-            autoComplete="off"
-            value={values.nickname}
-            onChange={(event) => change("nickname", event.target.value)}
-          />
-          <TextField
-            id="child-birth"
-            type="date"
-            dir="ltr"
-            label={t.dateOfBirthLabel}
-            error={errorText("dateOfBirth")}
-            aria-required="true"
-            min={range.min}
-            max={range.max}
-            value={values.dateOfBirth}
-            onChange={(event) => change("dateOfBirth", event.target.value)}
-          />
-          <GenderField
-            label={t.genderLabel}
-            names={t.genders}
-            value={values.gender}
-            onChange={(gender) => {
-              change("gender", gender);
-              // An avatar of the other gender is no longer offered, so it is no longer chosen.
-              if (avatar && !avatarsFor(gender).includes(avatar)) setAvatar(null);
-            }}
-          />
-        </div>
-
-        {/* The width of the card on phones; at the end of the row on wider screens. */}
-        <div className="flex flex-col lg:items-end">
-          <Button type="submit" loading={state === "saving"}>
-            {t.submit}
-          </Button>
-        </div>
-      </form>
+          {/* The width of the card on phones; at the end of the row on wider screens. */}
+          <div className="flex flex-col lg:items-end">
+            <Button type="submit" loading={state === "saving"}>
+              {t.submit}
+            </Button>
+          </div>
+        </form>
+      )}
     </>
   );
 }

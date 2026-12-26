@@ -19,8 +19,10 @@ const { default: PlanSettings } = await import("../../src/Models/PlanSettings.js
 const { default: PlanetTime } = await import("../../src/Models/PlanetTime.js");
 const { default: QuranSession } = await import("../../src/Models/QuranSession.js");
 const { default: TeacherNote } = await import("../../src/Models/TeacherNote.js");
-const { DEFAULT_PLAN_VALUES, completeValues, planFrom } =
+const { DEFAULT_PLAN_VALUES, completeValues, onEachPlanet, planFrom } =
   await import("../../src/billing/plans.js");
+// Before startTestApp takes the free plan's limits away for the other tests
+const FREE_AT_FIRST = completeValues().free.limits;
 const { limitsOfFamily } = await import("../../src/billing/planLimits.js");
 const { makeSessionNotes } = await import("../../src/notes/sessionNotes.js");
 const { onPlanet, planetTime } = await import("../../src/planets/planetTime.js");
@@ -113,8 +115,19 @@ describe("the limits of a plan", () => {
       body: { teacherId: teacher.id, childId: child.id },
     });
 
+  it("free gives only a look until an admin says something else", () => {
+    assert.deepEqual(FREE_AT_FIRST, {
+      children: 1,
+      oneToOne: 0,
+      groupSessions: 0,
+      minutes: onEachPlanet(30),
+      levelUp: false,
+      teacherReview: false,
+      placementTest: false,
+    });
+  });
+
   it("follow the plan the family has now, and the admin's last numbers", async () => {
-    assert.equal((await limitsOfFamily(familyId)).children, null, "free has none at first");
     await subscribe(familyId, planFrom({ key: "starter", cycle: "monthly" }));
     const starter = await limitsOfFamily(familyId);
     assert.deepEqual([starter.children, starter.oneToOne, starter.shared], [1, 2, false]);
@@ -134,6 +147,7 @@ describe("the limits of a plan", () => {
       oneToOne: 6,
       groupSessions: 1,
       minutes: { quran: 30, arabic: 0, faith: 5, character: 0, story: 0 },
+      placementTest: true,
       teacherReview: true,
       levelUp: false,
       shared: false,
@@ -143,7 +157,10 @@ describe("the limits of a plan", () => {
     delete old.picked;
     await subscribe(familyId, old);
     const own = await limitsOfFamily(familyId);
-    assert.deepEqual([own.children, own.oneToOne, own.minutes, own.shared], [2, 4, null, true]);
+    assert.deepEqual(
+      [own.children, own.oneToOne, own.minutes.quran, own.shared],
+      [2, 4, null, true],
+    );
   });
 
   it("a custom plan opens the planets it has, each for its own time", async () => {
@@ -166,9 +183,10 @@ describe("the limits of a plan", () => {
   it("read what a plan saved before there were limits says", () => {
     const old = structuredClone(DEFAULT_PLAN_VALUES);
     old.plans[1].items[0].count = 4;
+    delete old.free.limits;
     const { plans, free } = completeValues(old);
     assert.deepEqual([plans[1].limits.children, plans[1].limits.oneToOne], [4, 4]);
-    assert.equal(free.limits.children, null);
+    assert.deepEqual(free.limits, DEFAULT_PLAN_VALUES.free.limits);
   });
 
   it("children: no more than the plan, also at the same moment, and nobody is taken away", async () => {
@@ -184,6 +202,39 @@ describe("the limits of a plan", () => {
     await mine("/archive", "PATCH");
     await add();
     assert.equal(await Child.countDocuments({ familyId, status: { $ne: "archived" } }), 3);
+  });
+
+  it("tells the parent's pages what is left, from the admin's last save", async () => {
+    const plan = async () => {
+      const { status, json } = await api("/families/me/plan", { token: parent.token });
+      assert.equal(status, 200);
+      return json;
+    };
+    await limit("free", { ...FREE_AT_FIRST });
+    const free = await plan();
+    assert.equal(free.plan.key, "free");
+    assert.deepEqual([free.canAddChild, free.canBookFor], [false, []]);
+    assert.deepEqual(free.limits, {
+      children: 1,
+      oneToOne: 0,
+      groupSessions: 0,
+      levelUp: false,
+      teacherReview: false,
+      placementTest: false,
+    });
+    // The admin changes the plan: the next look says so
+    await limit("free", { children: 2, oneToOne: 4, teacherReview: true });
+    const more = await plan();
+    assert.deepEqual([more.canAddChild, more.canBookFor], [true, [child.id]]);
+    assert.equal(more.limits.teacherReview, true);
+    // A paid plan has its own, until it ends
+    await limit("free", { ...FREE_AT_FIRST });
+    await subscribe(familyId, planFrom({ key: "family", cycle: "monthly" }));
+    const paid = await plan();
+    assert.deepEqual([paid.plan.key, paid.canAddChild], ["family", true]);
+    await BillingAccount.updateOne({ familyId }, { $set: { "subscription.status": "ended" } });
+    assert.equal((await plan()).plan.key, "free");
+    assert.equal((await api("/families/me/plan", { token: teacher.token })).status, 403);
   });
 
   it("group sessions: so many a month for each child", async () => {
@@ -207,6 +258,11 @@ describe("the limits of a plan", () => {
     const enroll = (session) => mine(`/group-sessions/${session._id}/enroll`, "POST");
     assert.equal((await enroll(first)).status, 201);
     refused(await enroll(second));
+    const { sessions } = (await mine("/group-sessions")).json;
+    assert.deepEqual(
+      sessions.map((session) => session.inPlan),
+      [false, false, true],
+    );
     assert.equal((await enroll(later)).status, 201);
     // The seat given back can be used for the other one
     assert.equal((await mine(`/group-sessions/${first._id}/leave`, "PATCH")).status, 200);
@@ -239,8 +295,7 @@ describe("the limits of a plan", () => {
       assert.equal(made.status, 201, JSON.stringify(made.json));
       refused(await book(2));
       await syncPlanLessons(familyId);
-      const { booking, months } = await perMonth();
-      assert.equal(booking.planSessions, 2);
+      const { months } = await perMonth();
       // The next whole months: 4 or 5 of the weekday, less 2
       for (const dates of [...months.values()].slice(-2)) {
         assert.ok(dates.length === 2 || dates.length === 3, String(dates.length));
@@ -258,7 +313,14 @@ describe("the limits of a plan", () => {
       assert.equal(left.length, 0);
     });
 
-    it("keeps what was booked when the plan gets smaller", async () => {
+    it("gives the last session once, also at the same moment", async () => {
+      await limit("free", { oneToOne: 4 });
+      const answers = await Promise.all([book(1), book(2), book(3)]);
+      assert.deepEqual(answers.map(({ status }) => status).sort(), [201, 409, 409]);
+      assert.equal(await Booking.countDocuments({ childId: child.id, status: "active" }), 1);
+    });
+
+    it("a smaller plan takes the sessions above it out, and keeps the weekly times", async () => {
       await limit("free", { oneToOne: 8 });
       assert.equal((await book()).status, 201);
       assert.equal((await book(2)).status, 201);
@@ -267,19 +329,39 @@ describe("the limits of a plan", () => {
       await syncPlanLessons(familyId);
       const lessons = await Booking.find({ childId: child.id, status: "active" }).lean();
       assert.equal(lessons.length, 2);
-      // Eight a month still, so only a month with 9 or 10 loses the ones above it
-      const most = Map.groupBy(
+      // Each weekday is 4 or 5 times in a whole month, and one of them all is left
+      const left = Map.groupBy(
         lessons.flatMap((lesson) => lesson.skipped),
         (skip) => skip.date.slice(0, 7),
       );
-      for (const dates of most.values()) assert.ok(dates.length <= 2);
+      const lastMonth = [...left.keys()].sort().at(-1);
+      assert.ok(left.get(lastMonth).length >= 7);
     });
 
-    it("refuses any with none in the plan, and leaves lessons from before alone", async () => {
+    it("stops the lessons when a paid plan ends, and gives them back with a new one", async () => {
+      await limit("free", { oneToOne: 0 });
+      await subscribe(familyId, planFrom({ key: "family", cycle: "monthly" }));
+      assert.equal((await book()).status, 201);
+      const soon = Date.now() + 2 * DAY;
+      const taken = async () =>
+        (await perMonth()).booking.skipped.filter(
+          (skip) => new Date(`${skip.date}T00:00:00Z`).getTime() > soon,
+        ).length;
+      await syncPlanLessons(familyId);
+      const before = await taken();
+      await BillingAccount.updateOne({ familyId }, { $set: { "subscription.status": "ended" } });
+      await syncPlanLessons(familyId);
+      assert.ok((await taken()) >= before + 8, "two months of lessons");
+      await BillingAccount.updateOne({ familyId }, { $set: { "subscription.status": "active" } });
+      await syncPlanLessons(familyId);
+      assert.equal(await taken(), before);
+    });
+
+    it("refuses any with none in the plan, also the ones booked before it had a limit", async () => {
       assert.equal((await book()).status, 201);
       await limit("free", { oneToOne: 0 });
       await syncPlanLessons(familyId);
-      assert.equal((await perMonth()).booking.skipped.length, 0);
+      assert.ok((await perMonth()).booking.skipped.length >= 8);
       refused(await book(2));
     });
 
@@ -291,7 +373,6 @@ describe("the limits of a plan", () => {
         minutes: 45,
         timeZone: "UTC",
         createdAt: new Date("2027-02-01T00:00:00Z"),
-        planSessions: 2,
         skipped: [],
       };
       const march = (lesson) =>
@@ -321,21 +402,50 @@ describe("the limits of a plan", () => {
     });
   });
 
+  it("planet time: stands still while the child is away, however short", async () => {
+    await limit("free", { minutes: onEachPlanet(30) });
+    const now = new Date("2027-03-01T10:00:00Z");
+    const at = (seconds) => new Date(now.getTime() + seconds * 1000);
+    const saved = await Child.findById(child.id);
+    const says = async (seconds, arrived) =>
+      (await onPlanet(saved, "faith", { arrived, now: at(seconds) })).usedSeconds;
+    assert.equal(await says(0, true), 0);
+    // Leaves after 5 seconds, and comes back 10 seconds later
+    assert.equal(await says(5), 5);
+    assert.equal(await says(15, true), 5);
+    assert.equal(await says(35), 25);
+    // The next day starts full
+    assert.equal((await planetTime(saved, "faith", at(24 * 60 * 60))).usedSeconds, 0);
+    // The route reads it from the body
+    const beat = (body) => mine("/planet-time/quran", "POST", body);
+    await beat({ arrived: true });
+    await PlanetTime.collection.updateOne(
+      { planet: "quran", childId: saved._id },
+      { $set: { seenAt: new Date(Date.now() - 20_000) } },
+    );
+    assert.equal((await beat({ arrived: true })).json.usedSeconds, 0);
+    await PlanetTime.collection.updateOne(
+      { planet: "quran", childId: saved._id },
+      { $set: { seenAt: new Date(Date.now() - 20_000) } },
+    );
+    assert.ok((await beat({})).json.usedSeconds >= 20);
+  });
+
   it("planet time: adds up while the child is there, then the planet stays closed that day", async () => {
-    await limit("free", { minutes: 1 });
+    await limit("free", { minutes: onEachPlanet(1) });
     const now = new Date("2027-03-01T10:00:00Z");
     const after = (seconds) => new Date(now.getTime() + seconds * 1000);
     const saved = await Child.findById(child.id);
-    assert.deepEqual(await onPlanet(saved, "faith", now), {
+    assert.deepEqual(await onPlanet(saved, "faith", { now }), {
       limitMinutes: 1,
       usedSeconds: 0,
       over: false,
     });
-    assert.equal((await onPlanet(saved, "faith", after(20))).usedSeconds, 20);
+    assert.equal((await onPlanet(saved, "faith", { now: after(20) })).usedSeconds, 20);
     // Away for ten minutes
-    assert.equal((await onPlanet(saved, "faith", after(620))).usedSeconds, 20);
-    await onPlanet(saved, "faith", after(640));
-    assert.equal((await onPlanet(saved, "faith", after(660))).over, true);
+    assert.equal((await onPlanet(saved, "faith", { now: after(620) })).usedSeconds, 20);
+    await onPlanet(saved, "faith", { now: after(640) });
+    assert.equal((await onPlanet(saved, "faith", { now: after(660) })).over, true);
     assert.equal((await planetTime(saved, "faith", after(700))).over, true);
     assert.equal((await planetTime(saved, "faith", after(86400))).over, false);
     // Each planet has its own time, of the same length
@@ -356,7 +466,7 @@ describe("the limits of a plan", () => {
     // Child growth shows it
     assert.equal(await PlanetTime.countDocuments({ childId: child.id }), 1);
     assert.equal((await mine("/planet-time/moon")).status, 404);
-    await limit("free", { minutes: 1 });
+    await limit("free", { minutes: onEachPlanet(1) });
     for (const planet of ["faith", "character", "arabic", "quran"]) {
       assert.equal((await mine(`/planet-time/${planet}`, "POST")).json.over, false);
     }
@@ -369,6 +479,63 @@ describe("the limits of a plan", () => {
     const other = await registerParent();
     const path = `/children/${child.id}/planet-time/faith`;
     assert.equal((await api(path, { token: other.token })).status, 404);
+  });
+
+  it("planet time: each planet has the minutes the admin set for it, from the next answer on", async () => {
+    await limit("free", {
+      minutes: { quran: 30, arabic: 10, faith: 5, character: null, story: 15 },
+    });
+    const minutesOn = async (planet) =>
+      (await mine(`/planet-time/${planet}`, "POST")).json.limitMinutes;
+    const all = async () =>
+      Object.fromEntries(
+        await Promise.all(
+          ["quran", "arabic", "faith", "character", "story"].map(async (planet) => [
+            planet,
+            await minutesOn(planet),
+          ]),
+        ),
+      );
+    assert.deepEqual(await all(), { quran: 30, arabic: 10, faith: 5, character: null, story: 15 });
+    // The child is on the planet while the admin changes it
+    await limit("free", { minutes: { ...onEachPlanet(20), quran: 45 } });
+    assert.deepEqual(await all(), { ...onEachPlanet(20), quran: 45 });
+  });
+
+  it("planet time: a Quran session lasts as long as the plan's time, not 10 minutes", async () => {
+    const MINUTE = 60_000;
+    await limit("free", { minutes: { ...onEachPlanet(5), quran: 30 } });
+    const { _id } = await QuranSession.create({
+      familyId,
+      childId: child.id,
+      surah: 112,
+      currentAyah: 1,
+      startedAt: new Date(Date.now() - 25 * MINUTE),
+      deadlineAt: new Date(Date.now() + MINUTE),
+    });
+    const beat = async () => (await mine("/planet-time/quran", "POST")).json;
+    const running = async () => (await mine("/quran-sessions/current")).json.session;
+    // 25 minutes in: the child is there, so it goes on
+    assert.equal((await beat()).over, false);
+    const { deadlineAt } = await QuranSession.findById(_id).lean();
+    assert.ok(deadlineAt - Date.now() > 9 * MINUTE);
+    assert.equal((await running()).id, String(_id));
+    // Another planet does not keep it
+    await QuranSession.updateOne({ _id }, { $set: { deadlineAt: new Date(Date.now() + MINUTE) } });
+    await mine("/planet-time/faith", "POST");
+    assert.ok((await QuranSession.findById(_id)).deadlineAt - Date.now() <= MINUTE);
+    // The 30 minutes are used up
+    await PlanetTime.updateOne(
+      { childId: child.id, planet: "quran" },
+      { $set: { seconds: 30 * 60 } },
+    );
+    assert.equal((await beat()).over, true);
+    assert.equal(await running(), null);
+    assert.equal((await QuranSession.findById(_id)).status, "incomplete");
+    // One that has ended does not start again
+    await limit("free", { minutes: onEachPlanet(60) });
+    assert.equal((await beat()).over, false);
+    assert.equal(await running(), null);
   });
 
   it("level increase: a teacher cannot move the child up, only set a first or a lower level", async () => {
@@ -398,6 +565,60 @@ describe("the limits of a plan", () => {
     );
     await limit("free", { levelUp: true });
     assert.equal(await status("intermediate"), 200);
+  });
+
+  it("placement test: in every paid plan, also one saved before it was a limit, not in the free one", () => {
+    const old = structuredClone(completeValues());
+    old.free.limits = { ...FREE_AT_FIRST };
+    for (const plan of [old.free, ...old.plans]) delete plan.limits.placementTest;
+    const { free, plans } = completeValues(old);
+    assert.equal(free.limits.placementTest, false);
+    assert.ok(plans.length > 0);
+    assert.ok(plans.every((plan) => plan.limits.placementTest === true));
+    // What an admin saved stays
+    old.plans[0].limits.placementTest = false;
+    old.free.limits.placementTest = true;
+    const saved = completeValues(old);
+    assert.deepEqual(
+      [saved.free.limits.placementTest, saved.plans[0].limits.placementTest],
+      [true, false],
+    );
+  });
+
+  it("placement test: without it the child starts as a beginner, and takes it once the plan has it", async () => {
+    await limit("free", { ...FREE_AT_FIRST });
+    refused(await mine("/placement", "POST", { track: "arabic" }));
+    assert.deepEqual((await mine("/placement")).json.tracks, []);
+    // Every planet has its beginner content, and nothing is saved as a test's level
+    const arabic = (await mine("/arabic/today")).json;
+    assert.deepEqual([arabic.level, arabic.items.length], ["letters", 3]);
+    const { progress, level } = (await mine("/planet-progress")).json;
+    assert.equal(level.name, "beginner");
+    assert.ok(progress.arabic.total > 0 && progress.quran.total > 0 && level.xpNeeded > 0);
+    const day = (await mine("/today")).json.plan.items.map(({ kind }) => kind);
+    assert.deepEqual(day, ["ayah", "arabic"]);
+    const shown = async () => (await mine("")).json.child.level;
+    assert.equal(await shown(), "beginner");
+    const stored = await Child.findById(child.id).lean();
+    assert.deepEqual([stored.arabicLevel, stored.quranLevel], [undefined, undefined]);
+
+    await subscribe(familyId, planFrom({ key: "starter", cycle: "monthly" }));
+    assert.equal(await shown(), null);
+    const { tracks } = (await mine("/placement")).json;
+    assert.deepEqual(
+      tracks.map(({ track, status }) => [track, status]),
+      [
+        ["arabic", "not_started"],
+        ["quran", "not_started"],
+      ],
+    );
+    assert.equal((await mine("/arabic/today")).json.level, null);
+    const started = await mine("/placement", "POST", { track: "arabic" });
+    assert.equal(started.status, 201);
+    // The plan ends during the test: it waits
+    await BillingAccount.updateOne({ familyId }, { $set: { "subscription.status": "ended" } });
+    const { id, item } = started.json.placement;
+    refused(await mine(`/placement/${id}/answers`, "POST", { code: item.code, choice: "a" }));
   });
 
   it("teacher review: without it a finished session makes no note", async () => {

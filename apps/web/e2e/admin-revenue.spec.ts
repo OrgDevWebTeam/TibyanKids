@@ -114,7 +114,7 @@ test("shows all time, then a named period with its comparison", async ({ page })
   await expect(main.getByTestId("open-period")).toHaveAttribute("stroke-dasharray", /\d/);
   await expect(main.getByRole("button", { name: "Show all time" })).toHaveCount(0);
   await expect(main.getByText(/ on last week/)).toHaveCount(0);
-  await expect(page.locator("aside:visible nav li")).toHaveCount(9);
+  await expect(page.locator("aside:visible nav li")).toHaveCount(10);
 
   await main.getByRole("button", { name: "This week" }).click();
   await expect(page).toHaveURL(/\?period=week$/);

@@ -166,20 +166,27 @@ describe("Quran plans", () => {
       assert.equal(counted.json.session.status, ayah === 3 ? "completed" : "active");
     }
 
-    // Today's lesson is done; the next day, the plan is finished: the teacher decides what is next
+    // The plan is finished: the teacher decides what is next
     const goOn = () =>
       api(`/children/${child._id}/quran-sessions/continue`, {
         method: "POST",
         token: parent.token,
       });
-    const today = await goOn();
-    assert.deepEqual([today.status, today.json.error], [409, "lesson_done"]);
-    await QuranLesson.updateMany({}, { $set: { day: "2000-01-01" } });
-    const tomorrow = await goOn();
-    assert.deepEqual([tomorrow.status, tomorrow.json.error], [409, "plan_done"]);
+    const over = await goOn();
+    assert.deepEqual([over.status, over.json.error], [409, "plan_done"]);
+
+    // A day the content admin puts before it opens too, and only that one
+    await save("beginner", {
+      days: [
+        { surah: 112, fromAyah: 1, toAyah: 2 },
+        { surah: 1, fromAyah: 2, toAyah: 3 },
+      ],
+    });
+    const added = (await goOn()).json.session;
+    assert.deepEqual([added.surah, added.firstAyah, added.lastAyah], [112, 1, 2]);
   });
 
-  it("gives the plan's days in order, one a day, across surahs", async () => {
+  it("gives the plan's days in order, one after the other, across surahs", async () => {
     const days = [
       { surah: 112, fromAyah: 1, toAyah: 2 },
       { surah: 1, fromAyah: 1, toAyah: 4 },
@@ -197,7 +204,6 @@ describe("Quran plans", () => {
           body: { attemptId: await accepted(session.surah, ayah) },
         });
       }
-      await QuranLesson.updateMany({}, { $set: { day: "2000-01-01" } });
     }
     assert.deepEqual(lessons, days);
   });

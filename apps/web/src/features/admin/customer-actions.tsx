@@ -27,16 +27,22 @@ export type Customer = {
   /** null: not used since this was first kept. */
   lastActiveAt?: string | null;
 };
-type Change = "suspend" | "deactivate" | "reactivate";
+type Change = "suspend" | "deactivate" | "reactivate" | "delete";
 export type Action = { kind: "create" | "export" | Change; rows: Customer[] };
 /** What an admin can do to an account in each state. */
 export const changesOf: Record<Customer["status"], Change[]> = {
-  active: ["suspend", "deactivate"],
-  pending: ["suspend", "deactivate"],
-  suspended: ["reactivate", "deactivate"],
-  deactivated: ["reactivate"],
+  active: ["suspend", "deactivate", "delete"],
+  pending: ["suspend", "deactivate", "delete"],
+  suspended: ["reactivate", "deactivate", "delete"],
+  deactivated: ["reactivate", "delete"],
 };
-export type Outcome = { ok: boolean; text: string; auditId?: string; hasDependencies?: boolean };
+export type Outcome = {
+  ok: boolean;
+  text: string;
+  auditId?: string;
+  hasDependencies?: boolean;
+  deleted?: boolean;
+};
 
 export function CustomerActions({
   action,
@@ -56,9 +62,21 @@ export function CustomerActions({
   const { customers: t, audit } = dict.admin;
   const { kind, rows } = action;
   // Both shut people out, so both show who is affected and need a reason
-  const closes = kind === "suspend" || kind === "deactivate";
+  const closes = kind === "suspend" || kind === "deactivate" || kind === "delete";
+  const deleting = kind === "delete" ? rows[0] : undefined;
+  const parent = deleting?.role === "parent";
   const warning =
-    kind === "suspend" ? t.warning : kind === "deactivate" ? t.deactivateWarning : t.restore;
+    kind === "suspend"
+      ? t.warning
+      : kind === "deactivate"
+        ? t.deactivateWarning
+        : kind === "delete"
+          ? parent
+            ? t.deleteParentWarning
+            : t.deleteStaffWarning
+          : t.restore;
+  const [used, setUsed] = useState("");
+  const [checking, check] = useState(false);
   const [values, confirm] = useState<Record<string, string>>();
   const [groups, setGroups] = useState<number[]>([]);
   const [linked, setLinked] = useState<number[] | null>();
@@ -102,11 +120,42 @@ export function CustomerActions({
     if (e.kind === "conflict") return t.conflict;
     return t.failed;
   }
-  const enabled = !closes || !!linked;
-  function submit(e: FormEvent<HTMLFormElement>) {
+  // A teacher's families must not lose a lesson unseen: the API refuses it too
+  const busy = deleting?.role === "teacher" && !!(linked?.[0] || groups[0]);
+  const enabled = (!closes || !!linked) && !busy && !checking;
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (enabled)
-      confirm(Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>);
+    if (!enabled) return;
+    const next = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+    next.email = next.email?.trim() ?? "";
+    if (!next.email) delete next.email;
+    if (deleting && next.email?.toLowerCase() !== deleting.email.toLowerCase()) {
+      setUsed(t.emailMismatch);
+      return;
+    }
+    if (kind === "create") {
+      // Before the password: one email is one account on the whole platform
+      check(true);
+      const result = await apiRequest<{
+        available: boolean;
+        account: Pick<Customer, "role" | "status"> | null;
+      }>(usersPath + "/check-email", { token, method: "POST", body: { email: next.email } });
+      check(false);
+      if (!result.ok) {
+        setUsed(result.error.kind === "invalid" ? t.invalid : t.emailUnchecked);
+        return;
+      }
+      const { available, account } = result.data;
+      if (!available) {
+        setUsed(
+          [t.emailInUse, account && [audit.roles[account.role], t[account.status]].join(" · ")]
+            .filter(Boolean)
+            .join(" "),
+        );
+        return;
+      }
+    }
+    confirm(next);
   }
   if (values)
     return (
@@ -119,6 +168,12 @@ export function CustomerActions({
             : rows.map((row) => ({ path: "/users/" + row.id + "/" + kind, values }))
         }
         title={t[kind]}
+        problems={{
+          email_in_use: t.emailInUse,
+          email_mismatch: t.emailMismatch,
+          payments_open: t.paymentsOpen,
+          files_left: t.filesLeft,
+        }}
         summary={
           kind === "create"
             ? [
@@ -157,6 +212,15 @@ export function CustomerActions({
             finish({ ok: !!codeSent, text: codeSent ? t.sent : t.unsent });
             return;
           }
+          if (deleting) {
+            finish({
+              ok: true,
+              auditId,
+              deleted: true,
+              text: [deleting.name || deleting.email, t.deleted].join(" · "),
+            });
+            return;
+          }
           if ((staff || (rows.length === 1 && rows[0]?.role === "teacher")) && rows[0]) {
             const teacher = closes && rows[0].role === "teacher";
             const s = dict.admin.staffModule;
@@ -187,8 +251,22 @@ export function CustomerActions({
             </label>
             <label>
               {t.email}
-              <input className={field} required name="email" type="email" dir="ltr" />
+              <input
+                className={field}
+                required
+                name="email"
+                type="email"
+                dir="ltr"
+                maxLength={254}
+                autoComplete="off"
+                aria-invalid={!!used}
+                aria-describedby="account-email-problem"
+                onChange={() => setUsed("")}
+              />
             </label>
+            <p id="account-email-problem" role="alert" className="-mt-2 text-danger empty:hidden">
+              {used}
+            </p>
             <label>
               {t.role}
               <select required name="role" className={field} defaultValue="">
@@ -215,7 +293,7 @@ export function CustomerActions({
                   <bdi>{row.name}</bdi> <bdi>{row.email}</bdi>
                   {linked && row.role === "parent" && (
                     <p className="text-warning">
-                      {t.parentImpact} {linked[i]}
+                      {deleting ? t.deleteChildren : t.parentImpact} {linked[i]}
                     </p>
                   )}
                   {linked && row.role === "teacher" && (
@@ -265,6 +343,33 @@ export function CustomerActions({
                     ))}
                   </select>
                 </label>
+                {busy && <AlertBanner tone="warning">{t.deleteBusy}</AlertBanner>}
+                {deleting && (
+                  <>
+                    <label>
+                      {t.typeEmail}
+                      <input
+                        className={field}
+                        required
+                        name="email"
+                        type="email"
+                        dir="ltr"
+                        autoComplete="off"
+                        placeholder={deleting.email}
+                        aria-invalid={!!used}
+                        aria-describedby="account-email-problem"
+                        onChange={() => setUsed("")}
+                      />
+                    </label>
+                    <p
+                      id="account-email-problem"
+                      role="alert"
+                      className="-mt-2 text-danger empty:hidden"
+                    >
+                      {used}
+                    </p>
+                  </>
+                )}
               </>
             )}
           </>
@@ -273,7 +378,7 @@ export function CustomerActions({
           <button type="button" onClick={close}>
             {t.cancel}
           </button>
-          <Button type="submit" disabled={!enabled}>
+          <Button type="submit" loading={checking} disabled={!enabled}>
             {dict.admin.reauth.next}
           </Button>
         </div>

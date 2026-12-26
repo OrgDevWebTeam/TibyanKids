@@ -36,10 +36,26 @@ export const registerSchema = z.object({
   childConsent: z.literal(true).optional(),
 });
 
+// The first admin of a new server (scripts/create-first-admin.js)
+export const firstAdminSchema = z.strictObject({
+  name: userName,
+  email,
+  password: newPassword("Password").min(12, "Password must be at least 12 characters"),
+});
+
 export const loginSchema = z.object({
   email: text("Email").trim().toLowerCase().email("Email is not valid"),
   password: text("Password").min(1, "Password is required").max(72),
 });
+
+// An admin's second step (docs/contracts/admin-two-step.md)
+const challenge = z.string().regex(/^[a-f\d]{64}$/, "Log in again");
+const adminCode = z
+  .string({ error: "Code is required" })
+  .regex(/^\d{6}$/, "The code must be 6 digits");
+export const loginCodeSchema = z.strictObject({ challenge, code: adminCode });
+export const loginResendSchema = z.strictObject({ challenge });
+export const confirmTwoStepSchema = z.strictObject({ code: adminCode });
 
 export const verifyEmailCodeSchema = z
   .object({

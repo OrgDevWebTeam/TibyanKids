@@ -328,7 +328,8 @@ describe("lesson rooms (BE-09)", () => {
 
     describe("by email, to the parent", () => {
       // Only these emails: the one after the booking goes out on its own time
-      const emails = () => outbox.filter(({ email }) => /starts soon/.test(email?.subject));
+      const emails = () =>
+        outbox.filter(({ email }) => /^Your child's session starts soon/.test(email?.subject));
       beforeEach(() => {
         outbox.length = 0;
       });
@@ -341,7 +342,7 @@ describe("lesson rooms (BE-09)", () => {
         assert.equal(emails().length, 1);
         const [{ to, email }] = emails();
         assert.equal(to, (await User.findById(parent.userId)).email);
-        assert.equal(email.html.split(`href="${LINK}"`).length - 1, 2, "once in each language");
+        assert.equal(email.html.split(`href="${LINK}"`).length - 1, 1, "once");
         for (const text of [LINK, "Wednesday, December 2, 2026", "10:00 AM", "Surah Al-Fil"]) {
           assert.ok(email.text.includes(text), text);
         }
@@ -367,7 +368,7 @@ describe("lesson rooms (BE-09)", () => {
         assert.equal(emails().length, 1);
         const { email } = emails()[0];
         assert.ok(!email.html.includes("meet.google"));
-        assert.match(email.text, /The teacher has not added the link yet/);
+        assert.match(email.text, /The teacher has not added the meeting link yet/);
         assert.match(email.text, /\/en\/dashboard\/sessions/);
 
         await saveLink(booking.id, LINK);

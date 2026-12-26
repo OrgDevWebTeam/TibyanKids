@@ -21,9 +21,11 @@ import { finishedItems } from "../arabic/arabicLevelUp.js";
 import { LEVELS, levelIndex } from "../content/contentLevels.js";
 import { PLANETS, catalog, codeFor, mine, root } from "../planets/planetCatalog.js";
 import { finishedAyat } from "../quran/levelUp.js";
+import { planOf } from "../quran/childPlan.js";
 import { planAyat } from "../quran/quranPlan.js";
 import { REWARD_RULES } from "../rewards/rewardRules.js";
 import { ARABIC_STAGE, assignedLevel, levelOf, startingLevel, trackLevel } from "./levelName.js";
+import { tracksOf } from "./tracks.js";
 
 export { assignedLevel, levelOf, startingLevel };
 
@@ -85,7 +87,8 @@ export function levelView(name, parts, { passed = true } = {}) {
 async function trackParts(child, name) {
   const { POINTS } = REWARD_RULES;
   const parts = [];
-  const quran = trackLevel(child.quranLevel);
+  const { quranLevel, arabicLevel } = await tracksOf(child);
+  const quran = trackLevel(quranLevel);
   if (quran) {
     const ayat = planAyat(await QuranPlan.findOne({ level: name }).lean());
     parts.push(
@@ -98,7 +101,7 @@ async function trackParts(child, name) {
   }
   // The Arabic planet follows the child's level (arabicStage.js), so its items are counted even for
   // a child whose Arabic test alone gave a higher one
-  if (trackLevel(child.arabicLevel)) {
+  if (trackLevel(arabicLevel)) {
     const stage = ARABIC_STAGE[name];
     parts.push(
       trackPart(name, name, {
@@ -133,14 +136,37 @@ async function lessonParts(child, name) {
 }
 
 /** Whether the teacher moved every placed track past the level. */
-const tracksPast = (child, name) =>
-  [child.quranLevel, child.arabicLevel]
+const tracksPast = async (child, name) =>
+  Object.values(await tracksOf(child))
     .map(trackLevel)
     .every((track) => track === null || levelIndex(track) > levelIndex(name));
 
+/**
+ * How much the child finished of what the Quran and Arabic planets teach them, for the planets'
+ * rings: the content admin's plan of the child's Quran level, and the Arabic items of their level.
+ * What finishes an item here is what moves the child on, so all of it done is 100%.
+ */
+export async function trackCounts(child, name) {
+  const ayat = planAyat(await planOf(child));
+  const stage = ARABIC_STAGE[name];
+  const [quran, arabic, codes] = await Promise.all([
+    finishedAyat(child, ayat),
+    finishedItems(child, stage),
+    stageCodes(stage),
+  ]);
+  return {
+    quran: { completed: quran, total: ayat.length },
+    arabic: { completed: arabic, total: codes.length },
+  };
+}
+
 async function readLevel(child, name) {
-  const [tracks, lessons] = await Promise.all([trackParts(child, name), lessonParts(child, name)]);
-  return levelView(name, [...tracks, ...lessons], { passed: tracksPast(child, name) });
+  const [tracks, lessons, passed] = await Promise.all([
+    trackParts(child, name),
+    lessonParts(child, name),
+    tracksPast(child, name),
+  ]);
+  return levelView(name, [...tracks, ...lessons], { passed });
 }
 
 /**

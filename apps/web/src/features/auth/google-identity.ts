@@ -1,9 +1,31 @@
+import { apiUrl } from "@/lib/api/client";
+
 // Google's own sign-in script (Google Identity Services). Google allows it only from its address,
 // so it is loaded when the sign-in page needs it and is not part of our bundle.
 const SCRIPT_URL = "https://accounts.google.com/gsi/client";
 
-/** Our client id at Google: public, and the same as the API's. Empty turns the button off. */
-export const GOOGLE_CLIENT_ID = String(import.meta.env.VITE_GOOGLE_CLIENT_ID ?? "");
+/** The client id this app was built with. Used only while the API does not say which one it has. */
+export const BUILT_IN_CLIENT_ID = String(import.meta.env.VITE_GOOGLE_CLIENT_ID ?? "");
+
+let asked: Promise<string> | undefined;
+
+/**
+ * Our client id at Google: public, and the one the API checks with, which a platform admin can change
+ * in Settings. Empty: Google sign-in is off. Asked for once a visit.
+ */
+export function googleClientId(): Promise<string> {
+  asked ??= fetch(apiUrl("/api/v1/platform"), { signal: AbortSignal.timeout(2000) })
+    .then((response) => (response.ok ? response.json() : {}))
+    .then((answer: { googleClientId?: string | null }) =>
+      answer.googleClientId === undefined ? BUILT_IN_CLIENT_ID : (answer.googleClientId ?? ""),
+    )
+    .catch(() => {
+      // Offline or too slow: the next page asks again
+      asked = undefined;
+      return BUILT_IN_CLIENT_ID;
+    });
+  return asked;
+}
 
 type GoogleIdentity = {
   initialize: (settings: {
@@ -40,9 +62,9 @@ export function setCredentialHandler(handler: typeof onCredential) {
  * another language needs it again. It fails without a connection or behind a blocker; then it can
  * be retried.
  */
-export function loadGoogleIdentity(locale: string): Promise<GoogleIdentity> {
+export function loadGoogleIdentity(locale: string, clientId: string): Promise<GoogleIdentity> {
   if (loading?.locale === locale) return loading.identity;
-  const identity = addScript(locale);
+  const identity = addScript(locale, clientId);
   const current = { locale, identity };
   loading = current;
   identity.catch(() => {
@@ -51,7 +73,7 @@ export function loadGoogleIdentity(locale: string): Promise<GoogleIdentity> {
   return identity;
 }
 
-function addScript(locale: string): Promise<GoogleIdentity> {
+function addScript(locale: string, clientId: string): Promise<GoogleIdentity> {
   return new Promise<GoogleIdentity>((resolve, reject) => {
     // Google's script does not start twice in one page while its first object is there.
     delete (window as { google?: unknown }).google;
@@ -62,7 +84,7 @@ function addScript(locale: string): Promise<GoogleIdentity> {
       const identity = loadedIdentity();
       if (!identity) return reject(new Error("Google's script did not start"));
       identity.initialize({
-        client_id: GOOGLE_CLIENT_ID,
+        client_id: clientId,
         callback: ({ credential }) => onCredential?.(credential),
       });
       resolve(identity);

@@ -1,10 +1,11 @@
-// The Quran lesson of the day (one a day, at every level): the next day of the content admin's plan,
-// or a few ayat of every ayah of the prototype when the level has no plan. Pure rules here; the lessons are
+// The child's Quran lesson: the next day of the content admin's plan, or a few ayat of every ayah of the prototype when the level has no plan. Pure rules here; the lessons are
 // stored in Models/QuranLesson.js and read in src/quran/childLesson.js.
 //
 // A lesson never crosses into another surah, so one session recites it. The child can finish an
-// unfinished lesson later, but a finished one is never done again. After the plan's last
-// ayah there is no next lesson: the teacher confirms the level-up.
+// unfinished lesson later. There is no daily limit: the next lesson opens as soon as one is finished
+// (Mohammad, 2026-12-26). After the plan's last ayah, only the ayat not finished come again: those
+// the teacher marked wrong, and those the content admin added since. Then there is no lesson: the
+// teacher confirms the level-up.
 
 /** Ayat in a lesson when the level has no plan (the user's choice, 2026-12-20). */
 export const DEFAULT_AYAT_PER_LESSON = 5;
@@ -12,11 +13,8 @@ export const DEFAULT_AYAT_PER_LESSON = 5;
 /** The most ayat a day of a plan can have. */
 export const MAX_AYAT_PER_LESSON = 20;
 
-/** Why the child has no lesson now. */
-export const NO_LESSON = Object.freeze({
-  done: "lesson_done",
-  planDone: "plan_done",
-});
+/** Why the child has no lesson now: every ayah of the plan is finished. */
+export const PLAN_DONE = "plan_done";
 
 const sameAyah = (a, b) => a.surah === b.surah && a.ayah === b.ayah;
 

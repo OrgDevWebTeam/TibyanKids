@@ -7,17 +7,17 @@ import AppError from "../utils/AppError.js";
 import { withAccount } from "./billingLock.js";
 import { addDaysTo } from "./periods.js";
 import { applyPayment, confirmPayment, findPending } from "./payments.js";
-import { tellInApp, tellPlan } from "./billingNotices.js";
+import { tellPlan } from "./billingNotices.js";
 import { refreshPayments } from "./paymentAccount.js";
 import { refreshPlans } from "./planSettings.js";
-import { PRICE_NOTICE_DAYS, dueDateOf, offOf, pricesOf } from "./quote.js";
+import { PRICE_NOTICE_DAYS, dueDateOf, offOf, pricesOf, renewalOf } from "./quote.js";
 import { moveOn } from "./renewals.js";
 
 const EVERY_MS = 5 * 60 * 1000;
 const BATCH = 200;
 // A request that is still waiting for PayPal is left alone
 const SETTLE_AFTER_MS = 2 * 60 * 1000;
-// A plan paid every month is expected. A longer one, or the end of a trial, is easy to forget.
+// Every payment is told before it is taken, also the one of a plan paid every month
 const NOTICE_DAYS = 7;
 // A higher price is told from two weeks before it is paid. In the last week it is too late, and the
 // old price stays for one more payment (quote.js).
@@ -86,22 +86,29 @@ export async function tellBeforeRenewal(now = new Date()) {
     "subscription.cancelledAt": null,
     "subscription.resumesAt": null,
     "subscription.granted": { $ne: true },
-    $or: [
-      { "subscription.status": "trialing" },
-      { "subscription.status": "active", "subscription.plan.cycle": { $ne: "monthly" } },
-    ],
+    "subscription.status": { $in: ["trialing", "active"] },
     $expr: { $ne: ["$subscription.toldAbout", "$subscription.periodEnd"] },
   })
-    .select("familyId subscription.periodEnd")
+    .select("familyId subscription")
     .limit(BATCH)
     .lean();
   for (const account of soon) {
-    const { periodEnd } = account.subscription;
-    await tellInApp(account, "renewal_soon", periodEnd.toISOString());
-    await BillingAccount.updateOne(
-      { _id: account._id, "subscription.periodEnd": periodEnd },
-      { $set: { "subscription.toldAbout": periodEnd } },
-    );
+    try {
+      const { periodEnd } = account.subscription;
+      const next = renewalOf(account.subscription, periodEnd);
+      await tellPlan(account, "renewal_soon", {
+        key: periodEnd.toISOString(),
+        plan: next.change.plan,
+        date: periodEnd,
+        amountCents: next.todayCents,
+      });
+      await BillingAccount.updateOne(
+        { _id: account._id, "subscription.periodEnd": periodEnd },
+        { $set: { "subscription.toldAbout": periodEnd } },
+      );
+    } catch (error) {
+      console.error("Could not tell a family about a renewal:", error.message);
+    }
   }
 }
 

@@ -83,10 +83,6 @@ const bookingSchema = new mongoose.Schema(
       ),
     ],
 
-    // The one-to-one sessions a month the family's plan gave when this was booked: a smaller plan
-    // later does not take them away. null: no limit, also for lessons from before plans had one
-    planSessions: { type: Number, min: 0, default: null, immutable: true },
-
     // What the lesson teaches. null: the teacher has both subjects and none was chosen
     subject: { type: String, enum: [...SUBJECTS, null], default: null, immutable: true },
 

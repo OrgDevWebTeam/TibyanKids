@@ -7,6 +7,7 @@ import { clientOf, lockSecret, readAccount, usePayments } from "../billing/payme
 import { PayPalRefused, PayPalUnclear } from "../billing/paypalClient.js";
 import { COMPANY_FIELDS } from "../validations/adminPaymentsValidation.js";
 import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import { modesFor } from "../config/paypalRules.js";
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
@@ -81,7 +82,7 @@ async function askPayPal(work, refused = "paypal_refused") {
  * it. It starts a setup nobody finishes, which costs nothing. Only PayPal's clear "not allowed" counts.
  */
 async function checkSaving(client, cards) {
-  const urls = { returnUrl: config.clientOrigin, cancelUrl: config.clientOrigin };
+  const urls = { returnUrl: settings.siteAddress, cancelUrl: settings.siteAddress };
   const setups = [["vault_off", () => client.startSetup({ ...urls, language: "en" })]];
   if (cards) setups.push(["cards_refused", () => client.startCardSetup(urls)]);
   for (const [code, start] of setups)

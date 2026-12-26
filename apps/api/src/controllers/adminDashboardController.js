@@ -4,8 +4,8 @@
 import { settings } from "../config/platformSettings.js";
 import { openCount } from "../services/supportFlags.js";
 import { OPERATIONAL, REPORT_STATES } from "../services/operationalReports.js";
-import { AUDIT_ACTIONS } from "../utils/audit.js";
-import { attentionCounts } from "./adminUserController.js";
+import { AUDIT_ACTIONS, ROUTINE_ACTIONS, actionsOf } from "../utils/auditCatalog.js";
+import { STATE_FILTERS, attentionCounts } from "./adminUserController.js";
 import { z } from "zod";
 import mongoose from "mongoose";
 import ArabicAttempt from "../Models/ArabicAttempt.js";
@@ -21,40 +21,20 @@ import { invalidInput } from "../middlewares/validate.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RECENT = 5;
-const countOpenReports = () => ContentReport.countDocuments(REPORT_STATES.active);
+const countOpenReports = (filter = {}) =>
+  ContentReport.countDocuments({ ...REPORT_STATES.active, ...filter });
 
 // The roles in the order of the design's chart. Children are counted apart: they have no account.
 const ACCOUNT_ROLES = ["parent", "teacher", "content_admin", "reviewer", "platform_admin"];
 
-// What changes who can do what, or takes the audit log out of the platform. Opening a child's data
-// is not here: it is written for every recording that is played, so it would hide the rest.
-const HIGH_RISK = [
-  "role.changed",
-  "user.created",
-  "user.suspended",
-  "user.deactivated",
-  "user.reactivated",
-  "user.data_exported",
-  "audit.exported",
-  "recovery.completed",
-  "settings.updated",
-  "subscription.plan_changed",
-  "subscription.cancelled",
-  "plans.updated",
-  "coupon.created",
-  "coupon.turned_off",
-  "coupon.turned_on",
-  "coupon.deleted",
-  "payments.updated",
-  "payment.refunded",
-];
+const HIGH_RISK = actionsOf({ risk: "high" });
 
 // The page's "Period"
 const dashboardQuery = z
   .object({
     view: z.literal("overview").optional(),
     days: z
-      .enum(["7", "30", "90"], { error: "Days must be 7, 30 or 90" })
+      .enum(["1", "7", "30", "90"], { error: "Days must be 1, 7, 30 or 90" })
       .default("7")
       .transform(Number),
   })
@@ -69,6 +49,30 @@ async function newAndBefore(Model, filter, now, length) {
     Model.countDocuments({ ...filter, createdAt: { $gte: before, $lt: since } }),
   ]);
   return { recent, earlier };
+}
+
+/**
+ * The accounts that need attention: those that joined in the period and never verified the email, and
+ * those suspended in it that still are. `now` counts them from any date.
+ */
+async function attentionIn(createdAt) {
+  const [pending, suspendedIds, all] = await Promise.all([
+    User.countDocuments({ role: { $in: ACCOUNT_ROLES }, ...STATE_FILTERS.pending, createdAt }),
+    // The account does not keep when it was suspended. The audit log does.
+    AuditEvent.distinct("targetId", {
+      action: "user.suspended",
+      result: "success",
+      targetType: "User",
+      createdAt,
+    }),
+    attentionCounts(),
+  ]);
+  const suspended = await User.countDocuments({
+    _id: { $in: suspendedIds },
+    role: { $in: ACCOUNT_ROLES },
+    ...STATE_FILTERS.suspended,
+  });
+  return { pending, suspended, total: pending + suspended, now: all.total };
 }
 
 /** Accounts that can sign in, by role, and how many of them are new since `since`. */
@@ -137,9 +141,9 @@ async function activeByRole(since) {
   return { total: roles.reduce((sum, row) => sum + row.total, 0), roles };
 }
 
-/** The latest high-risk actions, with the names of who did it and whose account it was. */
-async function recentHighRisk(overview, now) {
-  const events = await AuditEvent.find({ action: { $in: HIGH_RISK }, createdAt: { $lt: now } })
+/** The latest high-risk actions of the period, with the names of who did it and whose account it was. */
+async function recentHighRisk(overview, createdAt) {
+  const events = await AuditEvent.find({ action: { $in: HIGH_RISK }, createdAt })
     .select(overview ? "action result actorId actorRole createdAt" : "")
     .sort({ createdAt: -1, _id: -1 })
     .limit(RECENT)
@@ -183,8 +187,8 @@ function auditSummary({ action, result, createdAt }) {
   return { action: AUDIT_ACTIONS.includes(action) ? action : null, result, at: createdAt };
 }
 
-async function recentAudit(now) {
-  const events = await AuditEvent.find({ createdAt: { $lt: now } })
+async function recentAudit(createdAt) {
+  const events = await AuditEvent.find({ createdAt, action: { $nin: ROUTINE_ACTIONS } })
     .select("action result createdAt -_id")
     .sort({ createdAt: -1, _id: -1 })
     .limit(4)
@@ -206,7 +210,7 @@ export async function getShellCounts(req, res) {
     .json({ status: "success", unread, openReports, newReports, openFlags });
 }
 
-/** GET /admin/dashboard?days=7 */
+/** GET /admin/dashboard?days=7. Every number is about the period, except those named `now`. */
 export async function getDashboard(req, res) {
   const query = dashboardQuery.safeParse(req.query);
   if (!query.success) return invalidInput(res, query.error.issues);
@@ -216,26 +220,44 @@ export async function getDashboard(req, res) {
   const period = days * DAY_MS;
 
   const since = new Date(now.getTime() - period);
+  const inPeriod = { $gte: since, $lt: now };
 
-  const [rows, needAttention, openReports, reports, highRisk, recent, supportFlags, activeUsers] =
-    await Promise.all([
-      overview ? recentAudit(now) : peopleByRole(since),
-      attentionCounts(),
-      countOpenReports(),
-      newAndBefore(ContentReport, {}, now, period),
-      newAndBefore(AuditEvent, { action: { $in: HIGH_RISK } }, now, DAY_MS),
-      recentHighRisk(overview, now),
-      overview ? openCount() : null,
-      overview ? activeByRole(since) : null,
-    ]);
+  const [
+    rows,
+    needAttention,
+    openReports,
+    openReportsNow,
+    reports,
+    highRisk,
+    recent,
+    supportFlags,
+    supportFlagsNow,
+    activeUsers,
+  ] = await Promise.all([
+    overview ? recentAudit(inPeriod) : peopleByRole(since),
+    attentionIn(inPeriod),
+    countOpenReports({ createdAt: inPeriod }),
+    countOpenReports(),
+    newAndBefore(ContentReport, {}, now, period),
+    newAndBefore(AuditEvent, { action: { $in: HIGH_RISK } }, now, period),
+    recentHighRisk(overview, inPeriod),
+    overview ? openCount(inPeriod) : null,
+    overview ? openCount() : null,
+    overview ? activeByRole(since) : null,
+  ]);
 
   res.set("Cache-Control", "no-store");
   res.status(200).json({
     status: "success",
     days,
     needAttention,
-    reports: { open: openReports, new: reports.recent, newBefore: reports.earlier },
-    highRisk: { last24Hours: highRisk.recent, dayBefore: highRisk.earlier, recent },
+    reports: {
+      open: openReports,
+      now: openReportsNow,
+      new: reports.recent,
+      newBefore: reports.earlier,
+    },
+    highRisk: { new: highRisk.recent, newBefore: highRisk.earlier, recent },
     ...(overview
       ? {
           asOf: now,
@@ -243,6 +265,7 @@ export async function getDashboard(req, res) {
           recentAudit: rows,
           activeUsers,
           supportFlags,
+          supportFlagsNow,
         }
       : { people: rows }),
   });

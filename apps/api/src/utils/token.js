@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 
 // The token carries the user's tokenVersion, so authenticate can refuse it after a password change
 export function signToken(user) {
@@ -25,7 +26,7 @@ export function signChildToken(parent, child) {
       childVersion: child.loginVersion ?? 0,
     },
     config.jwtSecret,
-    { algorithm: "HS256", expiresIn: config.childSessionMinutes * 60 },
+    { algorithm: "HS256", expiresIn: settings.childSessionMinutes * 60 },
   );
   return { token, expiresAt: new Date(jwt.decode(token).exp * 1000) };
 }

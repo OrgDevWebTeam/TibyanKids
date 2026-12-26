@@ -385,7 +385,10 @@ describe("group sessions (FE-08)", () => {
     // No link yet, so the emails wait until 5 minutes before; then one to each parent
     // Not the emails of the tests before this one
     const emails = () =>
-      outbox.filter(({ email }) => /starts soon/.test(email?.subject) && !before.includes(email));
+      outbox.filter(
+        ({ email }) =>
+          /^Your child's session starts soon/.test(email?.subject) && !before.includes(email),
+      );
     assert.equal(emails().length, 0);
     const late = new Date(now.getTime() + 5 * MINUTE);
     await sendLessonReminders(late);

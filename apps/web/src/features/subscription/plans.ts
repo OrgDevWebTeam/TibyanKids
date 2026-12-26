@@ -103,7 +103,30 @@ export const isStopping = (subscription: Subscription | null) =>
   subscription?.status === "cancelled" || Boolean(subscription?.pausesAt);
 
 /** Lines whose numbers are only in the lines. */
-const ONLY_LINES = /^((unlimited_)?(group_sessions|minutes)|minutes_\w+|level_up)$/;
+const ONLY_LINES = /^((unlimited_)?group_sessions|level_up|placement)$/;
+
+/** The line of a plan about the time on a planet: its own, or the one for all of them. */
+const timeOn = (items: PlanItem[], planet: string) =>
+  items.find(({ kind }) =>
+    [`minutes_${planet}`, `unlimited_minutes_${planet}`, "minutes", "unlimited_minutes"].includes(
+      kind ?? "",
+    ),
+  );
+const isTime = ({ kind }: PlanItem) => /^(unlimited_)?minutes/.test(kind ?? "");
+
+/** The planets with less time in the smaller plan: the line now, and the one there if it has one. */
+function lostTime(from: PlanItem[], to: PlanItem[]) {
+  const lost: { had: PlanItem; left?: PlanItem }[] = [];
+  for (const planet of PLANETS) {
+    const [had, left] = [timeOn(from, planet), timeOn(to, planet)];
+    if (!had || left?.count === null) continue;
+    if (left && had.count !== null && had.count <= left.count) continue;
+    // One line can be about all the planets: it is said once
+    if (!lost.some((item) => item.had === had && item.left === left))
+      lost.push(left ? { had, left } : { had });
+  }
+  return lost;
+}
 
 /** What a family with `kids` children loses when it moves from one plan to a smaller one. */
 export function losses(locale: Locale, t: Words, from: Plan, to: Plan, kids: number): string[] {
@@ -142,25 +165,19 @@ export function losses(locale: Locale, t: Words, from: Plan, to: Plan, kids: num
     );
   }
   if (from.teacherReview && !to.teacherReview) list.push(c.loseReview);
+  const say = (item: PlanItem) => itemText(locale, t, item);
+  const lessThan = (a: string, b: string) => [a, b].join(locale === "ar" ? " ← " : " → ");
+  for (const { had, left } of lostTime(from.items ?? [], to.items ?? []))
+    list.push(left ? lessThan(say(had), say(left)) : say(had));
   // The lines a platform admin wrote, of which the smaller plan has less or nothing
   for (const item of from.items ?? []) {
-    if (item.kind && !ONLY_LINES.test(item.kind)) continue;
-    const about = item.kind?.replace("unlimited_", "").replace(/^minutes_.*/, "minutes");
+    if (isTime(item) || (item.kind && !ONLY_LINES.test(item.kind))) continue;
     // The same limit without an end is more, not a loss
-    if (about && to.items?.some(({ kind }) => kind === `unlimited_${about}`)) continue;
-    const left = to.items?.find(
-      ({ kind, label }) =>
-        label.en === item.label.en ||
-        // The time on one planet, and a plan with the same time on all of them
-        (kind === "minutes" && item.kind?.startsWith("minutes_")),
-    );
-    if (!left) list.push(itemText(locale, t, item));
+    if (item.kind && to.items?.some(({ kind }) => kind === `unlimited_${item.kind}`)) continue;
+    const left = to.items?.find(({ label }) => label.en === item.label.en);
+    if (!left) list.push(say(item));
     else if (item.count !== null && left.count !== null && left.count < item.count)
-      list.push(
-        [itemText(locale, t, item), itemText(locale, t, left)].join(
-          locale === "ar" ? " ← " : " → ",
-        ),
-      );
+      list.push(lessThan(say(item), say(left)));
   }
   return list;
 }

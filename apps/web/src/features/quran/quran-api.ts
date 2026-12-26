@@ -2,7 +2,7 @@ import type { AiDecision, AiFinding } from "@tibyan/contracts/ai";
 import { type ApiResult, apiDownload, apiRequest, apiUrl } from "@/lib/api/client";
 
 // The Quran session (BE-01, BE-02, FE-01): the child recites a surah of the app ayah by
-// ayah, for 10 minutes at most. Each recording is uploaded and checked (an AI model that may make
+// ayah, for as long as the plan gives. Each recording is uploaded and checked (an AI model that may make
 // mistakes, FE-15), then counted in the session: "accepted" or "uncertain" moves on ("uncertain"
 // goes to the teacher), "error" stays on the same ayah. 403 until the parent's consent is recorded.
 // The reference recitation (Sheikh Al-Husary, licence confirmed, docs/ai/model-register.md) plays
@@ -29,7 +29,6 @@ export type QuranSession = {
   status: SessionStatus;
   currentAyah: number;
   /** 0 once the session is over. */
-  secondsLeft: number;
   /** Ayat the teacher will check: the tries ran out, or the AI gave no answer. */
   forTeacher: number[];
   /**
@@ -69,7 +68,7 @@ export function recitationLevel(quranLevel: number | undefined): RecitationLevel
 const childPath = (childId: string) => `/api/v1/children/${encodeURIComponent(childId)}`;
 
 export function toSession(session: QuranSession): QuranSession {
-  const { id, surah, ayatInSurah, status, currentAyah, secondsLeft, forTeacher } = session;
+  const { id, surah, ayatInSurah, status, currentAyah, forTeacher } = session;
   const firstAyah = session.firstAyah ?? 1;
   const lastAyah = session.lastAyah ?? ayatInSurah;
   const tries = (session.tries ?? []).map(({ ayah, decision, aiFailed }) => ({
@@ -86,7 +85,6 @@ export function toSession(session: QuranSession): QuranSession {
     lastAyah,
     status,
     currentAyah,
-    secondsLeft,
     forTeacher,
     tries,
     unclearTries,

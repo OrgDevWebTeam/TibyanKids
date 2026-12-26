@@ -69,8 +69,9 @@ const quranSessionSchema = new mongoose.Schema(
 
     startedAt: { type: Date, required: true, immutable: true },
 
-    // startedAt + 10 minutes (FR-QUR-007)
-    deadlineAt: { type: Date, required: true, immutable: true },
+    // When it ends unless the child is heard from again (FR-QUR-007): it moves on while the Quran
+    // planet is open, and stops when the plan's time is used up (quranSessions.js, keepSession)
+    deadlineAt: { type: Date, required: true },
 
     endedAt: { type: Date, default: null },
 

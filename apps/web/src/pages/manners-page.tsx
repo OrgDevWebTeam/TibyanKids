@@ -19,7 +19,12 @@ import {
 } from "@/features/faith/faith-lesson";
 import { PET_SHIP_ART, type Pet, chosenPet } from "@/features/pet/pet-choice";
 import "@/features/story/child-world.css";
-import { type Closed, isTimeUp } from "@/features/story/planet-time-api";
+import {
+  type Closed,
+  type PlanetTime as TimeToday,
+  closedBy,
+  getPlanetTime,
+} from "@/features/story/planet-time-api";
 import { RotatePrompt } from "@/features/story/rotate-prompt";
 import { SpaceBackground } from "@/features/story/space-background";
 import { HouseGlyph } from "@/features/story/story-icons";
@@ -45,6 +50,7 @@ type MannersData =
       girl: boolean;
       pet: Pet;
       lesson: FaithLesson | null;
+      time: TimeToday | undefined;
     }
   | { error: ApiError }
   /** Today's minutes on this planet are used up. */
@@ -55,7 +61,8 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<MannersDat
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
   const child = session.activeChild;
   if (!child) return redirect(`/${params.locale}/dashboard`);
-  const closed = await isTimeUp(session.token, child.id, "character");
+  const time = await getPlanetTime(session.token, child.id, "character");
+  const closed = time && closedBy(time);
   if (closed) {
     return { timeUp: closed, childId: child.id, pet: chosenPet(child.id) ?? "cat" };
   }
@@ -71,6 +78,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<MannersDat
     girl: details.ok && details.data.gender === "female",
     pet: chosenPet(child.id) ?? "cat",
     lesson: lesson.data,
+    time,
   };
 }
 
@@ -103,7 +111,7 @@ export function Component() {
     <div className="child-world" data-theme="dark">
       <PageTitle title={m.planet} />
       {hasSomething(data.lesson) ? (
-        <PlanetTime childId={data.childId} pet={data.pet} planet="character">
+        <PlanetTime childId={data.childId} pet={data.pet} planet="character" first={data.time}>
           <MannersLesson {...data} lesson={data.lesson} />
         </PlanetTime>
       ) : (

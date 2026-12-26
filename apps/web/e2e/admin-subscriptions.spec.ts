@@ -69,6 +69,8 @@ test("says who really paid, how much, and with which coupon", async ({ page }) =
           name: "Rana",
           payer: null,
           paymentStartedAt: null,
+          activated: { at: none.paidAt, coupon: none.coupon },
+          nextPayment: { at: "2027-01-01T09:00:00.000Z", amount: 1900, currency: "USD" },
           receipt: none,
         }),
       ],
@@ -81,8 +83,12 @@ test("says who really paid, how much, and with which coupon", async ({ page }) =
   await expect(huda).toContainText("Charged: $9.50HALF · 50% off");
   await expect(huda).toContainText("Next payment: NEXT · 25% off");
   const rana = main.getByRole("row", { name: /Rana/ });
-  await expect(rana).toContainText("Free with a coupon");
-  await expect(rana).toContainText("Charged: $0ALL · 100% off");
+  await expect(rana).toContainText("1 Dec 2026Activated by coupon: ALL · 100% off");
+  await expect(rana).toContainText("$19 / monthNext payment: 1 Jan 2027");
+  // Each fact once: the receipt is of the payment that activated the plan
+  await expect(rana.getByText("1 Dec 2026")).toHaveCount(1);
+  await expect(rana.getByText("ALL · 100% off")).toHaveCount(1);
+  await expect(rana).toContainText("Charged: $0");
 });
 
 test("shows the totals, plans, amounts and payers", async ({ page }) => {
@@ -146,7 +152,7 @@ test("shows the totals, plans, amounts and payers", async ({ page }) => {
   await expect(dana).toContainText("PayPalda•••@example.com");
   const lina = main.getByRole("row", { name: /Lina/ });
   await expect(lina).toContainText("$0");
-  await expect(lina).toContainText("No paymentFree account");
+  await expect(lina).toContainText("No payment");
   const rana = main.getByRole("row", { name: /Rana/ });
   await expect(rana).toContainText("Payment overdue");
   await expect(rana).toContainText("No payment yet");
@@ -155,7 +161,7 @@ test("shows the totals, plans, amounts and payers", async ({ page }) => {
   await expect(rana).not.toContainText("$0");
   await expect(main.getByText("Showing 1–8 of 8,718")).toBeVisible();
   await expect(main.getByRole("button", { name: "Previous" })).toBeDisabled();
-  await expect(page.locator("aside:visible nav li")).toHaveCount(9);
+  await expect(page.locator("aside:visible nav li")).toHaveCount(10);
   await expect(main.getByText(/child/i)).toHaveCount(0);
 });
 

@@ -52,7 +52,6 @@ describe("toRecitationCheck", () => {
       ayatInSurah: 4,
       status: "active" as const,
       currentAyah: 2,
-      secondsLeft: 500,
       forTeacher: [1],
       tries: [],
       unclearTries: [{ ayah: 1, reason: "too_quiet", at: "2026-12-15T10:00:00Z" }],

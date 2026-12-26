@@ -20,6 +20,7 @@ import { lessonChildren, seatedChildFor, teacherView } from "../teaching/assigne
 import { childIsBusy, teacherIsBusy } from "../teaching/busyTimes.js";
 import { sessionWindow } from "../teaching/lessonRoom.js";
 import { wasSeated } from "../teaching/groupSeats.js";
+import { mailGroupCancelled, mailJoined, mailLeft } from "../teaching/lessonMails.js";
 import { linkIsTaken, saveMeetingUrl } from "../teaching/meetingLink.js";
 import { myActiveChild } from "./bookingController.js";
 import { groupRecordings } from "./groupRecordingController.js";
@@ -272,10 +273,11 @@ export async function cancelGroupSession(req, res) {
       target: { type: "GroupSession", id: session._id },
       session: dbSession,
     });
-    return session;
+    return { session, seats };
   });
   if (!cancelled) throw notFound();
-  res.status(200).json({ status: "success", session: view(cancelled, 0) });
+  res.status(200).json({ status: "success", session: view(cancelled.session, 0) });
+  await mailGroupCancelled(cancelled.session, cancelled.seats);
 }
 
 /** POST /teacher/group-sessions/:sessionId/room */
@@ -337,22 +339,31 @@ const seatsOfChild = (childId) =>
 export async function listChildGroupSessions(req, res) {
   const child = await myActiveChild(req);
   const mine = await seatsOfChild(child._id);
-  const sessions = await shownToFamily({
-    $or: [{ ageBand: { $in: [null, child.ageBand] } }, { _id: { $in: mine } }],
-  });
+  const zone = familyZone(req.family);
+  const [sessions, { groupSessions: most }, taken] = await Promise.all([
+    shownToFamily({
+      $or: [{ ageBand: { $in: [null, child.ageBand] } }, { _id: { $in: mine } }],
+    }),
+    limitsOfFamily(child.familyId),
+    seatMonths(child._id, zone),
+  ]);
+  const seatsIn = (month) => taken.filter((other) => other === month).length;
 
   res.status(200).json({
     status: "success",
     sessions: sessions.map((session) => ({
       ...session,
       enrolled: mine.some((id) => id.equals(session.id)),
+      // Whether the plan has a seat left for this child in that month
+      inPlan: most === null || seatsIn(monthOf(session.startsAt, zone)) < most,
     })),
   });
 }
 
-/** The seats this child has in the month of `startsAt`, where the family lives. */
-async function seatsThatMonth(childId, startsAt, timeZone, dbSession) {
-  const month = (instant) => dayOf(instant, timeZone).slice(0, 7);
+const monthOf = (instant, timeZone) => dayOf(instant, timeZone).slice(0, 7);
+
+/** The month of each seat this child has, where the family lives. */
+async function seatMonths(childId, timeZone, dbSession = null) {
   const ids = await GroupEnrollment.distinct("sessionId", { childId, status: "active" }).session(
     dbSession,
   );
@@ -360,7 +371,7 @@ async function seatsThatMonth(childId, startsAt, timeZone, dbSession) {
     .select("startsAt")
     .session(dbSession)
     .lean();
-  return sessions.filter((session) => month(session.startsAt) === month(startsAt)).length;
+  return sessions.map((session) => monthOf(session.startsAt, timeZone));
 }
 
 /** POST /children/:id/group-sessions/:sessionId/enroll: the parent takes a seat for this child. */
@@ -390,7 +401,9 @@ export async function enrollChild(req, res) {
       if (most !== null) {
         await holdFamily(child.familyId, dbSession);
         const zone = familyZone(req.family);
-        if ((await seatsThatMonth(child._id, found.startsAt, zone, dbSession)) >= most)
+        const month = monthOf(found.startsAt, zone);
+        const taken = await seatMonths(child._id, zone, dbSession);
+        if (taken.filter((other) => other === month).length >= most)
           throw overLimit("The plan has no group session left that month");
       }
       // Touching the session makes two enrolments at the same moment wait for each other, so the
@@ -417,7 +430,7 @@ export async function enrollChild(req, res) {
       }).session(dbSession);
       if (count >= session.seats) throw new AppError(409, "This session is full");
 
-      await GroupEnrollment.create(
+      const [given] = await GroupEnrollment.create(
         [
           {
             ...seat,
@@ -428,13 +441,16 @@ export async function enrollChild(req, res) {
         ],
         { session: dbSession },
       );
-      return count + 1;
+      return { count: count + 1, seat: given };
     });
   } catch (error) {
     if (error.code === 11000) throw new AppError(409, "This child already has a seat");
     throw error;
   }
-  res.status(201).json({ status: "success", session: { ...view(found, taken), enrolled: true } });
+  res
+    .status(201)
+    .json({ status: "success", session: { ...view(found, taken.count), enrolled: true } });
+  await mailJoined(found, taken.seat);
 }
 
 /**
@@ -480,6 +496,7 @@ export async function leaveGroupSession(req, res) {
   });
   if (!left) throw notFound();
   res.status(200).json({ status: "success" });
+  await mailLeft(session, seat);
 }
 
 /** POST /children/:id/group-sessions/:sessionId/room: only for a child with a seat. */

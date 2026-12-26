@@ -13,16 +13,25 @@ export type Closed = "today" | "plan";
 export const closedBy = ({ limitMinutes, over }: PlanetTime): Closed | undefined =>
   over === true ? (limitMinutes === 0 ? "plan" : "today") : undefined;
 
-/** Why the planet is closed, if it is. An answer that failed closes nothing. */
-export async function isTimeUp(token: string, childId: string, planet: TimedPlanet) {
+/** Seconds left today. null: the plan has no limit. undefined: not known yet. */
+export const secondsLeftOf = (time: PlanetTime | undefined): number | null | undefined =>
+  time &&
+  (time.limitMinutes === null ? null : Math.max(0, time.limitMinutes * 60 - time.usedSeconds));
+
+/** Today's time on the planet; undefined when the answer failed, which closes nothing. */
+export async function getPlanetTime(token: string, childId: string, planet: TimedPlanet) {
   const result = await apiRequest<PlanetTime>(timePath(childId, planet), { token });
-  return result.ok ? closedBy(result.data) : undefined;
+  return result.ok ? result.data : undefined;
 }
 
-/** The child is on the planet now: the API adds the time since the last call. */
+/**
+ * The child is on the planet now: the API adds the time since the last call. `arrived`: they came to
+ * it just now, so the time they were away is not added.
+ */
 export const onPlanet = (
   token: string,
   childId: string,
   planet: TimedPlanet,
+  arrived = false,
 ): Promise<ApiResult<PlanetTime>> =>
-  apiRequest<PlanetTime>(timePath(childId, planet), { method: "POST", token });
+  apiRequest<PlanetTime>(timePath(childId, planet), { method: "POST", token, body: { arrived } });

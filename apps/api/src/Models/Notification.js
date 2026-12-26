@@ -8,6 +8,8 @@ export const NOTIFICATION_TYPES = [
   "report_resolved",
   "lesson_cancelled",
   "lesson_starting",
+  // For the teacher, when the lesson starts (src/teaching/lessonReminders.js)
+  "lesson_started",
   // For the parent: the teacher accepted a lesson request (bookingRequestController.js)
   "lesson_accepted",
   // For the parent, about the family's plan (src/billing)
@@ -93,11 +95,11 @@ const notificationSchema = new mongoose.Schema(
     subject: { type: String, enum: SUBJECTS, immutable: true },
 
     // What this notice is about, so each person is told once: the lesson and its day for
-    // lesson_starting and lesson_tomorrow, the Quran session for recitation_to_review, the note for
+    // lesson_starting, lesson_started and lesson_tomorrow, the Quran session for recitation_to_review, the note for
     // session_note, the child and the day for task_reminder
     reminderKey: { type: String, maxlength: 80, immutable: true },
 
-    // For lesson_starting, to a parent: when the same reminder was sent by email. null: not yet
+    // For lesson_starting and lesson_started: when the same was sent by email. null: not yet
     emailedAt: { type: Date, default: null },
 
     readAt: { type: Date, default: null },

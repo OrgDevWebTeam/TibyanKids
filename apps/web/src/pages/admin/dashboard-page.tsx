@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { AlertBanner, Skeleton, StatusBadge } from "@tibyan/ui";
 import { PageTitle } from "@/components/page-title";
-import { auditKind, type AuditResult } from "@/features/admin/admin-api";
+import type { AuditResult } from "@/features/admin/admin-api";
+import { aboutAction } from "@/features/admin/audit-catalog";
 import {
   UsersIcon,
   CircleHelpIcon,
@@ -22,14 +23,17 @@ type ActiveRole = "child" | "parent" | "teacher" | "content_admin" | "reviewer" 
 type Overview = {
   activeUsers: { total: number; roles: { role: ActiveRole; total: number }[] };
   supportFlags: number;
+  supportFlagsNow: number;
   asOf: string;
   timeZone: string;
-  needAttention: { total: number; pending: number; suspended: number };
-  reports: { open: number; new: number; newBefore: number };
-  highRisk: { last24Hours: number; dayBefore: number; recent: EventRow[] };
+  // `now` counts those from any date, the rest only the chosen period
+  needAttention: { total: number; pending: number; suspended: number; now: number };
+  reports: { open: number; now: number; new: number; newBefore: number };
+  highRisk: { new: number; newBefore: number; recent: EventRow[] };
   recentAudit: EventRow[];
 };
-const periods = ["7", "30", "90"] as const;
+const periods = ["1", "7", "30", "90"] as const;
+type Period = (typeof periods)[number];
 const panel = "min-w-0 rounded-card border border-line bg-surface p-5";
 const heading = "text-lg font-bold";
 const link = "text-sm font-bold text-primary underline " + FOCUS_RING;
@@ -88,7 +92,15 @@ function Shortcuts() {
   );
 }
 
-function Events({ data, risk = false }: { data: Overview | null | undefined; risk?: boolean }) {
+function Events({
+  data,
+  days,
+  risk = false,
+}: {
+  data: Overview | null | undefined;
+  days: Period;
+  risk?: boolean;
+}) {
   const { dict, locale } = useI18n();
   const { overview: t, audit } = dict.admin;
   const events = risk ? data?.highRisk.recent.slice(0, 3) : data?.recentAudit;
@@ -97,7 +109,7 @@ function Events({ data, risk = false }: { data: Overview | null | undefined; ris
     <section className={panel}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h2 className={heading}>{risk ? t.recent : t.events}</h2>
-        <Link className={link} to="audit">
+        <Link className={link} to={"audit?range=" + days + (risk ? "&risk=high" : "")}>
           {risk ? audit.title : t.all}
         </Link>
       </div>
@@ -108,7 +120,7 @@ function Events({ data, risk = false }: { data: Overview | null | undefined; ris
       ) : (
         <ul className={risk ? "space-y-3" : "divide-y divide-line"}>
           {events.map(({ action, result, at, by }, index) => {
-            const kind = action?.startsWith("billing.") ? "billing" : auditKind(action ?? "");
+            const category = aboutAction(action ?? "")?.category ?? "platform";
             const summary =
               action && Object.hasOwn(audit.actions, action)
                 ? audit.actions[action as keyof typeof audit.actions]
@@ -122,7 +134,7 @@ function Events({ data, risk = false }: { data: Overview | null | undefined; ris
                 }
               >
                 <span className="rounded-control bg-secondary px-2 py-1 text-xs font-bold text-on-secondary">
-                  {t[kind]}
+                  {audit.categories[category]}
                 </span>
                 <div className="min-w-28 flex-1 [overflow-wrap:anywhere]">
                   <strong>{summary}</strong>
@@ -161,7 +173,7 @@ export function Component() {
     !session.childLogin
       ? session.token
       : "";
-  const [days, choose] = useState<(typeof periods)[number]>("7");
+  const [days, choose] = useState<Period>("7");
   const [revision, retry] = useState(0);
   const [online, setOnline] = useState(false);
   const [response, setResponse] = useState<{
@@ -218,18 +230,29 @@ export function Component() {
       UserIcon,
       attention?.total,
       attention
-        ? [t.pending + " " + n(attention.pending), t.suspended + " " + n(attention.suspended)].join(
-            dot,
-          )
+        ? [
+            t.pending + " " + n(attention.pending),
+            t.suspended + " " + n(attention.suspended),
+            t.now + " " + n(attention.now),
+          ].join(dot)
         : null,
     ],
-    [t.flags, CircleHelpIcon, data?.supportFlags, dict.admin.flags.counts],
+    [
+      t.flags,
+      CircleHelpIcon,
+      data?.supportFlags,
+      data ? [t.now + " " + n(data.supportFlagsNow), dict.admin.flags.counts].join(dot) : null,
+    ],
     [
       t.reports,
       TriangleAlertIcon,
       reports?.open,
       reports
-        ? [t.newReports + " " + n(reports.new), change(reports.new, reports.newBefore, t.previous)]
+        ? [
+            t.newReports + " " + n(reports.new),
+            change(reports.new, reports.newBefore, t.previous),
+            t.now + " " + n(reports.now),
+          ]
             .filter(Boolean)
             .join(dot)
         : null,
@@ -237,8 +260,8 @@ export function Component() {
     [
       t.risk,
       ShieldCheckIcon,
-      risk?.last24Hours,
-      risk ? change(risk.last24Hours, risk.dayBefore, t.previousDay) : null,
+      risk?.new,
+      risk ? change(risk.new, risk.newBefore, t.previous) : null,
     ],
   ] as const;
   return (
@@ -264,7 +287,7 @@ export function Component() {
           <select
             className="rounded-control border border-ink-muted bg-surface p-3 font-medium text-ink"
             value={days}
-            onChange={(e) => choose(e.target.value as typeof days)}
+            onChange={(e) => choose(e.target.value as Period)}
           >
             {periods.map((p) => (
               <option value={p} key={p}>
@@ -336,10 +359,10 @@ export function Component() {
             </>
           )}
         </section>
-        <Events risk data={data} />
+        <Events risk data={data} days={days} />
       </div>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-        <Events data={data} />
+        <Events data={data} days={days} />
         <Shortcuts />
       </div>
     </>

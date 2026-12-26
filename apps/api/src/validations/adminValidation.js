@@ -1,7 +1,7 @@
 import { z } from "zod";
 import Payment from "../Models/Payment.js";
 import { ROLES } from "../constants/index.js";
-import { AUDIT_ACTIONS } from "../utils/audit.js";
+import { AUDIT_ACTIONS, AUDIT_CATEGORIES, AUDIT_RISKS } from "../utils/auditCatalog.js";
 import { objectId, oneOf, text } from "./helpers.js";
 
 // Why the log is exported. A fixed list and no free text: the reason is itself written to the audit
@@ -31,6 +31,9 @@ const filterFields = {
     .max(100, "Search must be at most 100 characters")
     .optional(),
   action: oneOf("Action", AUDIT_ACTIONS).optional(),
+  // The area of the platform and the risk of the action (src/utils/auditCatalog.js)
+  category: oneOf("Category", AUDIT_CATEGORIES).optional(),
+  risk: oneOf("Risk", AUDIT_RISKS).optional(),
   result: oneOf("Result", ["success", "failure", "denied"]).optional(),
   actorId: objectId("Actor id").optional(),
   // The role the actor had when the event was written

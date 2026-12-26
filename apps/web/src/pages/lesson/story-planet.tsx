@@ -14,6 +14,7 @@ import { ChildLessonBubble, ChildLessonStatus } from "@/pages/child-lesson-bubbl
 import { useChildLesson } from "@/pages/use-child-lesson";
 import { type Playback, PlaybackGlyph, useContentVideo } from "./lesson-video";
 import { Celebration, LeaveDialog } from "./manners-planet";
+import { PlanetClock } from "./planet-time";
 import { ReportContent } from "./report-content";
 import "@/pages/arabic-planet.css";
 import "./story-planet.css";
@@ -179,6 +180,7 @@ export function StoryPlanet({ childId, childName, girl, pet, story }: StoryPlane
 
       <div className="mp-window">
         <SpaceBackground />
+        <PlanetClock />
         {!greeting && <h1 className="sr-only">{story.title}</h1>}
         {/* There under the hello too, so Play works from the start. */}
         <div className={greeting ? "sp-player is-waiting" : "sp-player"}>

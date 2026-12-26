@@ -46,6 +46,8 @@ type Props = {
   onBack: () => void;
   onBook: () => void;
   onPick: () => void;
+  /** In place of Book and Pick another time when the plan has no session left. */
+  bookInstead?: ReactNode;
 };
 
 /**
@@ -57,7 +59,7 @@ type Props = {
  *
  * The headings say "she" or "he" once the teacher chose Ustadha or Ustadh, else neither.
  */
-export function TeacherProfile({ teacher, childId, onBack, onBook, onPick }: Props) {
+export function TeacherProfile({ teacher, childId, onBack, onBook, onPick, bookInstead }: Props) {
   const { dict, locale } = useI18n();
   const t = dict.sessions;
   const p = t.profile;
@@ -134,12 +136,16 @@ export function TeacherProfile({ teacher, childId, onBack, onBook, onPick }: Pro
             </div>
           </div>
           <div className="flex shrink-0 flex-col gap-2 sm:w-55">
-            <Button disabled={!soonest} onClick={onBook}>
-              {t.book.book}
-            </Button>
-            <Button variant="secondary" onClick={onPick}>
-              {t.profile.pickAnother}
-            </Button>
+            {bookInstead ?? (
+              <>
+                <Button disabled={!soonest} onClick={onBook}>
+                  {t.book.book}
+                </Button>
+                <Button variant="secondary" onClick={onPick}>
+                  {t.profile.pickAnother}
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </header>

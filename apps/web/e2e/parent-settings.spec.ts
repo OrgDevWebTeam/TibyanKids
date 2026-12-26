@@ -236,7 +236,7 @@ test("edits the details, changes the password and saves each notification", asyn
 
   // Notifications save as they change, with the new token.
   const notifications = main.getByRole("region", { name: "Notifications" });
-  const news = notifications.getByRole("checkbox", { name: "Product news" });
+  const news = notifications.getByRole("checkbox", { name: "Product news by email" });
   await expect(news).not.toBeChecked();
   await news.check();
   await expect(news).toBeChecked();

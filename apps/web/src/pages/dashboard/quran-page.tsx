@@ -1,6 +1,7 @@
 import { Button, Skeleton } from "@tibyan/ui";
 import { type ComponentType, type ReactNode, useCallback, useEffect, useId, useState } from "react";
 import blueUrl from "@/assets/dashboard/planet-blue.webp";
+import { PlanButton } from "@/components/plan-limit";
 import { PageTitle } from "@/components/page-title";
 import { fill } from "@/features/auth/auth-rules";
 import {
@@ -27,11 +28,12 @@ import {
 } from "@/features/quran/quran-progress";
 import { isolate } from "@/features/sessions/session-format";
 import { formatAgo, formatDate, formatNumber, plural } from "@/i18n/format";
+import { isFree } from "@/features/subscription/family-plan";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 import { ArabicReviewsCard } from "./arabic-reviews-card";
-import { useSelectedChild } from "./dashboard-context";
+import { useDashboard, useSelectedChild } from "./dashboard-context";
 import { CHIP } from "./domain-bars";
 import { RecordingClip, TeacherVoice } from "./review-clips";
 
@@ -61,8 +63,12 @@ export function Component() {
   return <QuranProgressTab key={child.id} childId={child.id} />;
 }
 
+/** Whether the plan sends no recording to a teacher. What was sent before still shows. */
+const useNoReview = () => useDashboard().plan?.limits.teacherReview === false;
+
 function QuranProgressTab({ childId }: { childId: string }) {
   const { dict } = useI18n();
+  const noReview = useNoReview();
   const t = dict.quranProgress;
   const [progress, setProgress] = useState<ApiResult<QuranProgress>>();
 
@@ -80,7 +86,9 @@ function QuranProgressTab({ childId }: { childId: string }) {
       <PageTitle title={t.title} />
       <div className="flex flex-col gap-1">
         <h2 className="text-[32px] leading-10 font-bold text-ink">{t.title}</h2>
-        <p className="leading-6 font-medium text-ink-muted">{t.subtitle}</p>
+        <p className="leading-6 font-medium text-ink-muted">
+          {noReview ? dict.planLimit.quranSubtitle : t.subtitle}
+        </p>
       </div>
 
       {!progress ? (
@@ -128,6 +136,8 @@ function Progress({ progress }: { progress: QuranProgress }) {
   const { dict, locale } = useI18n();
   const t = dict.quranProgress;
   const child = useSelectedChild();
+  const noReview = useNoReview();
+  const { plan } = useDashboard();
   const gender = child.gender ?? "male";
   const named = (text: string) => text.replace("{name}", child.name);
   const { current, memorized, reviews, overall, reviewer } = progress;
@@ -165,17 +175,25 @@ function Progress({ progress }: { progress: QuranProgress }) {
         >
           <span className="flex items-center gap-2 leading-6 font-bold text-ink">
             <GraduationCapIcon className="size-5 shrink-0 text-primary" />
-            {reviewer?.name ? (
+            {noReview ? (
+              dict.planLimit.noReviewShort
+            ) : reviewer?.name ? (
               <bdi>{fill(t.teacherReviewsNamed, { name: reviewer.name })}</bdi>
             ) : (
               t.teacherReviews
             )}
           </span>
-          <ChevronForwardIcon className="hidden size-5 text-primary lg:block" />
-          <span className="flex items-center gap-2 leading-6 font-bold text-success">
-            <CircleCheckIcon className="size-5 shrink-0" />
-            {t.progressUpdates}
-          </span>
+          {noReview ? (
+            <PlanButton free={isFree(plan)} className="lg:ms-auto" />
+          ) : (
+            <>
+              <ChevronForwardIcon className="hidden size-5 text-primary lg:block" />
+              <span className="flex items-center gap-2 leading-6 font-bold text-success">
+                <CircleCheckIcon className="size-5 shrink-0" />
+                {t.progressUpdates}
+              </span>
+            </>
+          )}
         </div>
       </Card>
 
@@ -183,33 +201,35 @@ function Progress({ progress }: { progress: QuranProgress }) {
           Phones: one after the other, in that order. */}
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="flex flex-col gap-6">
-          <Card
-            icon={ClockIcon}
-            title={t.pending}
-            hint={t.pendingHint}
-            badge={
-              <span className={`${CHIP} bg-warning-tint text-warning`}>
-                {formatNumber(locale, progress.waitingForTeacher)}
-              </span>
-            }
-          >
-            {progress.waiting.length + practice.length > 0 ? (
-              <ul className="flex flex-col gap-3">
-                {progress.waiting.map((item) => (
-                  <WaitingRow key={item.attemptId} item={item} teacher={reviewer?.name} />
-                ))}
-                {practice.map((item) => (
-                  <PracticeRow key={item.attemptId} item={item} name={current?.name} />
-                ))}
-              </ul>
-            ) : (
-              <p
-                className={`${DASHED} px-6 py-6 text-center text-sm leading-5 font-medium text-ink-muted`}
-              >
-                {t.nothingPending}
-              </p>
-            )}
-          </Card>
+          {(!noReview || progress.waiting.length + practice.length > 0) && (
+            <Card
+              icon={ClockIcon}
+              title={t.pending}
+              hint={t.pendingHint}
+              badge={
+                <span className={`${CHIP} bg-warning-tint text-warning`}>
+                  {formatNumber(locale, progress.waitingForTeacher)}
+                </span>
+              }
+            >
+              {progress.waiting.length + practice.length > 0 ? (
+                <ul className="flex flex-col gap-3">
+                  {progress.waiting.map((item) => (
+                    <WaitingRow key={item.attemptId} item={item} teacher={reviewer?.name} />
+                  ))}
+                  {practice.map((item) => (
+                    <PracticeRow key={item.attemptId} item={item} name={current?.name} />
+                  ))}
+                </ul>
+              ) : (
+                <p
+                  className={`${DASHED} px-6 py-6 text-center text-sm leading-5 font-medium text-ink-muted`}
+                >
+                  {t.nothingPending}
+                </p>
+              )}
+            </Card>
+          )}
           <Card
             icon={MapIcon}
             title={t.memorized}
@@ -244,7 +264,7 @@ function Progress({ progress }: { progress: QuranProgress }) {
             )}
           </Card>
         </div>
-        <TeacherReviews reviews={reviews} />
+        {(!noReview || reviews.length > 0) && <TeacherReviews reviews={reviews} />}
       </div>
     </>
   );

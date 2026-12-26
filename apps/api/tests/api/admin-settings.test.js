@@ -86,7 +86,10 @@ it("is read and changed by platform admins only", async () => {
   assert.equal((await get(parent)).status, 403);
   assert.equal((await api(path)).status, 401);
   assert.equal(await saved(), 0);
-  assert.deepEqual(Object.keys((await api("/platform")).json), ["defaultLanguage"]);
+  assert.deepEqual(Object.keys((await api("/platform")).json), [
+    "defaultLanguage",
+    "googleClientId",
+  ]);
 });
 
 it("starts with what the platform does today, and marks the risk and state itself", async () => {
@@ -98,6 +101,12 @@ it("starts with what the platform does today, and marks the risk and state itsel
     timeZone: "UTC",
     supportEmail: null,
     defaultLanguage: "ar",
+    siteAddress: "http://localhost:5173",
+    googleClientId: null,
+    childSessionMinutes: 60,
+    trialDays: 0,
+    lessonMinutes: 30,
+    reviewSamplePercent: 10,
     parentConsent: true,
     childDataReason: false,
     auditRetentionDays: null,
@@ -105,14 +114,24 @@ it("starts with what the platform does today, and marks the risk and state itsel
     adminTwoStep: false,
     adminIdleMinutes: null,
     reauthMinutes: 5,
+    apiRateLimit: 5000,
+    authRateLimit: 1000,
+    uploadRateLimit: 60,
   });
   assert.deepEqual(
     Object.keys(of("risk")).filter((key) => !of("risk")[key]),
-    ["timeZone", "supportEmail", "defaultLanguage"],
+    [
+      "timeZone",
+      "supportEmail",
+      "defaultLanguage",
+      "childSessionMinutes",
+      "lessonMinutes",
+      "reviewSamplePercent",
+    ],
   );
   assert.equal(json.settings.parentConsent.state, "locked");
-  assert.equal(json.settings.adminTwoStep.state, "unavailable");
-  for (const key of ["supportEmail", "auditRetentionDays", "inactiveChildMonths"])
+  assert.equal(json.settings.adminTwoStep.state, "active");
+  for (const key of ["auditRetentionDays", "inactiveChildMonths"])
     assert.equal(json.settings[key].state, "saved_only");
 });
 
@@ -151,6 +170,13 @@ it("refuses a wrong value, and then saves nothing of the request", async () => {
     adminIdleMinutes: [0, 1000, null],
     reauthMinutes: [0, 1440],
     childDataReason: ["yes"],
+    adminTwoStep: ["on", null],
+    siteAddress: ["tibyan", "ftp://a.io", "https://a.io/page", "https://x:y@a.io", null],
+    googleClientId: ["", "nope", "a.apps.googleusercontent.com.evil.io"],
+    trialDays: [-1, 91, "7", null],
+    lessonMinutes: [10, 31],
+    apiRateLimit: [0, 299, 1e6],
+    authRateLimit: [9, 201],
     nonsense: [1],
     constructor: [1],
   };
@@ -169,16 +195,15 @@ it("refuses a wrong value, and then saves nothing of the request", async () => {
   assert.equal((await high({ auditRetentionDays: 30 })).status, 200);
 });
 
-it("never turns parental consent off or two-step verification on", async () => {
-  for (const change of [{ parentConsent: false }, { adminTwoStep: true }]) {
+it("never turns parental consent off", async () => {
+  for (const change of [{ parentConsent: false }]) {
     assert.equal((await high(change)).status, 400);
     const only = await changesOf(change);
     assert.equal((await send(only)).status, 400);
   }
   assert.equal(await saved(), 0);
   assert.equal(await value("parentConsent"), true);
-  assert.equal(await value("adminTwoStep"), false);
-  assert.equal(await AuditEvent.countDocuments({ action: "access.denied" }), 4);
+  assert.equal(await AuditEvent.countDocuments({ action: "access.denied" }), 2);
 });
 
 it("needs the password for a high-risk change, also in a mixed request", async () => {

@@ -348,5 +348,5 @@ it("calculates the numbers of the period and of a week before", async () => {
   assert.deepEqual([week.current.new, week.current.resolved], [1, 3]);
   assert.equal(Math.round(week.current.medianMs / HOUR), 36);
   const dashboard = await api("/admin/dashboard?view=overview", { token: admin.token });
-  assert.equal(dashboard.json.reports.open, current.new + current.inProgress);
+  assert.equal(dashboard.json.reports.now, current.new + current.inProgress);
 });

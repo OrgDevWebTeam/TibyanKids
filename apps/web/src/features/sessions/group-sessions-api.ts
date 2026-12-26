@@ -19,11 +19,14 @@ export type GroupSession = {
   teacherName?: string;
   /** Whether this child has a seat. */
   enrolled: boolean;
+  /** Whether the plan has a seat left for this child in that month. */
+  inPlan: boolean;
 };
 
-type ApiGroupSession = Omit<GroupSession, "teacherId" | "teacherName" | "enrolled"> & {
+type ApiGroupSession = Omit<GroupSession, "teacherId" | "teacherName" | "enrolled" | "inPlan"> & {
   /** Missing when it is not one child's list. */
   enrolled?: boolean;
+  inPlan?: boolean;
   teacher: { id: string; name: string | null };
 };
 
@@ -55,6 +58,7 @@ async function readGroupSessions(token: string, path: string): Promise<ApiResult
       seatsLeft: session.seatsLeft,
       hasMeetingLink: session.hasMeetingLink,
       enrolled: session.enrolled === true,
+      inPlan: session.inPlan !== false,
       teacherId: session.teacher.id,
       ...(session.teacher.name ? { teacherName: session.teacher.name } : {}),
     })),

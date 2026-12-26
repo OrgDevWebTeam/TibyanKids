@@ -4,9 +4,9 @@ const empty = {
   status: "success",
   timeZone: "UTC",
   asOf: "2026-12-17T09:00:00Z",
-  needAttention: { total: 0, pending: 0, suspended: 0 },
+  needAttention: { total: 0, pending: 0, suspended: 0, now: 0 },
   reports: { open: 0, new: 0, newBefore: 0 },
-  highRisk: { last24Hours: 0, dayBefore: 0, recent: [] },
+  highRisk: { new: 0, newBefore: 0, recent: [] },
   recentAudit: [],
 };
 test.beforeEach(async ({ page }) => {

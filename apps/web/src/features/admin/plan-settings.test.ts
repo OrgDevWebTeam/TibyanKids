@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   NO_EDITS,
+  PLANETS,
   cardLines,
   changesOf,
   emptyItem,
@@ -15,13 +16,19 @@ import {
 } from "./plan-settings";
 
 const both = (en: string) => ({ en, ar: en + "-ar" });
+const eachPlanet = <T>(value: T) =>
+  Object.fromEntries(PLANETS.map((planet) => [planet, value])) as Record<
+    (typeof PLANETS)[number],
+    T
+  >;
 const noLimits = {
   children: null,
   oneToOne: null,
   groupSessions: null,
-  minutes: null,
+  minutes: eachPlanet(null),
   levelUp: false,
   teacherReview: false,
+  placementTest: false,
 };
 const offer = (key: string) => ({
   key,
@@ -83,9 +90,16 @@ const saved: PlanSettings = {
     children: both("Children"),
     review: both("Teacher review"),
     level_up: both("Moving up in levels"),
+    placement: both("Placement test"),
     one_to_one: both("One-to-one sessions"),
     group_sessions: both("Group sessions"),
     minutes: both("Minutes"),
+    ...Object.fromEntries(
+      PLANETS.flatMap((planet) => [
+        [`minutes_${planet}`, both(`Minutes on ${planet}`)],
+        [`unlimited_minutes_${planet}`, both(`Unlimited on ${planet}`)],
+      ]),
+    ),
     unlimited_one_to_one: both("Unlimited one-to-one"),
     unlimited_group_sessions: both("Unlimited group sessions"),
     unlimited_minutes: both("Unlimited time"),
@@ -144,21 +158,28 @@ describe("plan settings", () => {
 
   it("limits what a plan allows, and the lines that follow a limit say it", () => {
     const draft = start();
-    Object.assign(draft.plans[0]!.limits, { children: "3", minutes: "20", levelUp: true });
+    Object.assign(draft.plans[0]!.limits, { children: "3", levelUp: true });
+    Object.assign(draft.plans[0]!.limits.minutes, { quran: "20", story: "45" });
     const { values, wrong } = read(draft);
     expect(wrong).toEqual({});
     const [starter] = values.plans;
-    expect([starter!.limits.children, starter!.limits.minutes]).toEqual([3, 20]);
+    expect(starter!.limits.children).toBe(3);
+    expect(starter!.limits.minutes).toEqual({ ...eachPlanet(null), quran: 20, story: 45 });
     expect(starter!.items[0]!.count).toBe(3);
     const changes = changesOf(saved.values, values);
-    expect(changes.edited[0]!.limits).toEqual(["children", "minutes", "levelUp"]);
+    expect(changes.edited[0]!.limits).toEqual([
+      "children",
+      "minutes.quran",
+      "minutes.story",
+      "levelUp",
+    ]);
     expect(isChanged(changes)).toBe(true);
     // null: no limit. Empty is a number that is still to be typed
     draft.plans[0]!.limits.children = null;
     expect(read(draft).values.plans[0]!.items[0]!.count).toBeNull();
     for (const minutes of ["0", ""]) {
-      draft.plans[0]!.limits.minutes = minutes;
-      expect(read(draft).wrong).toEqual({ "starter.limits.minutes": "number" });
+      draft.plans[0]!.limits.minutes.faith = minutes;
+      expect(read(draft).wrong).toEqual({ "starter.limits.minutes.faith": "number" });
     }
   });
 
@@ -169,14 +190,17 @@ describe("plan settings", () => {
         ({ label, count, kind }) => [label.en, count, kind],
       );
     const books = [{ label: both("Books"), count: 3, rule: null }];
-    const all = { children: 2, oneToOne: 2, groupSessions: 4, minutes: 90 };
-    expect(lines({ ...all, levelUp: true, teacherReview: true }, books)).toEqual([
+    const all = { children: 2, oneToOne: 2, groupSessions: 4, minutes: eachPlanet(90) };
+    expect(
+      lines({ ...all, levelUp: true, teacherReview: true, placementTest: true }, books),
+    ).toEqual([
       ["Children", 2, "children"],
       ["One-to-one sessions", 2, "one_to_one"],
       ["Group sessions", 4, "group_sessions"],
       ["Minutes", 90, "minutes"],
       ["Moving up in levels", null, "level_up"],
       ["Teacher review", null, "review"],
+      ["Placement test", null, "placement"],
       ["Books", 3, null],
     ]);
     // No limit is said, none at all is not
@@ -187,6 +211,15 @@ describe("plan settings", () => {
       ["Unlimited time", null, "unlimited_minutes"],
     ]);
     expect(lines({}, students)[0]).toEqual(["Students: unlimited", null, null]);
+    // A planet with its own time: a line for each
+    const own = { ...eachPlanet(20), quran: 45, story: null };
+    expect(lines({ children: 0, oneToOne: 0, groupSessions: 0, minutes: own }, [])).toEqual([
+      ["Minutes on quran", 45, "minutes_quran"],
+      ["Minutes on arabic", 20, "minutes_arabic"],
+      ["Minutes on faith", 20, "minutes_faith"],
+      ["Minutes on character", 20, "minutes_character"],
+      ["Unlimited on story", null, "unlimited_minutes_story"],
+    ]);
     // The free card only says it about the time
     expect(lines({}, [], true)).toEqual([["Unlimited time", null, "unlimited_minutes"]]);
   });

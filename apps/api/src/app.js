@@ -1,4 +1,4 @@
-import { withSettings } from "./config/platformSettings.js";
+import { settings, withSettings } from "./config/platformSettings.js";
 import { getPublicSettings } from "./controllers/platformSettingsController.js";
 import { apiLimiter } from "./middlewares/rateLimiter.js";
 import express from "express";
@@ -23,13 +23,14 @@ import notificationRoutes from "./routes/notificationRoutes.js";
 import teacherRoutes from "./routes/teacherRoutes.js";
 import familyRoutes from "./routes/familyRoutes.js";
 import contentAdminRoutes from "./routes/contentAdminRoutes.js";
+import productNewsRoutes from "./routes/productNewsRoutes.js";
 import placementItemRoutes from "./routes/placementItemRoutes.js";
 import paypalWebhookRoutes from "./routes/paypalWebhookRoutes.js";
 import { FROM_SERVER, usePayments } from "./billing/paymentAccount.js";
 import { createAiClient } from "./ai/aiClient.js";
 import { createVoiceClient } from "./voice/voiceClient.js";
 import { createTranslateClient } from "./translate/translateClient.js";
-import { createGoogleVerifier } from "./utils/googleToken.js";
+import { createGoogleVerifier, GoogleOffError } from "./utils/googleToken.js";
 import noStore from "./middlewares/noStore.js";
 
 const app = express();
@@ -66,26 +67,38 @@ app.locals.translateClient = config.translateServiceUrl
     })
   : null;
 
-// Checks Google's sign-in tokens. Off without our client id. Tests replace it.
-app.locals.verifyGoogleToken = config.googleClientId
-  ? createGoogleVerifier({ clientId: config.googleClientId })
-  : null;
+// Checks Google's sign-in tokens, for the client id in Settings. Tests replace it.
+let google = {};
+app.locals.verifyGoogleToken = async (token) => {
+  const clientId = settings.googleClientId;
+  if (!clientId) throw new GoogleOffError();
+  // Kept while the client id is the same: it remembers Google's keys
+  if (google.clientId !== clientId)
+    google = { clientId, verify: createGoogleVerifier({ clientId }) };
+  return google.verify(token);
+};
 
 // Payments: paypalClient is null when they are off. Tests replace it with a fake.
 usePayments(app.locals, FROM_SERVER);
 
 // security
 app.use(helmet());
-app.use(cors({ origin: config.clientOrigin }));
+// The address in Settings, and the server's own: with a wrong one saved, Settings still opens there
+app.use(
+  cors({
+    origin: (origin, done) =>
+      done(null, origin === settings.siteAddress ? origin : config.clientOrigin),
+  }),
+);
 app.use("/api", noStore);
 // PayPal's own messages, read as they arrive: their signature covers the exact text
 app.use("/api/v1/webhooks/paypal", paypalWebhookRoutes);
 // The teacher's whole profile can pass 10 KB in Arabic (2 bytes a letter: about 31 KB when
 // every field is full, more with emoji); only this route gets more
 app.use("/api/v1/teacher/profile", express.json({ limit: "48kb" }));
-// Every plan with all its lines in both languages, and the confirmation that covers them
+// Every plan with all its lines in both languages, product news, and the confirmation of both
 app.use(
-  ["/api/v1/admin/plans", "/api/v1/admin/reauthentication"],
+  ["/api/v1/admin/plans", "/api/v1/admin/emails", "/api/v1/admin/reauthentication"],
   express.json({ limit: "100kb" }),
 );
 app.use(express.json({ limit: "10kb" }));
@@ -114,6 +127,7 @@ app.use("/api/v1/teacher", teacherRoutes);
 app.use("/api/v1/families", familyRoutes);
 app.use("/api/v1/content-admin", contentAdminRoutes);
 app.use("/api/v1/placement-items", placementItemRoutes);
+app.use("/api/v1/product-news", productNewsRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ message: "Route not found" });

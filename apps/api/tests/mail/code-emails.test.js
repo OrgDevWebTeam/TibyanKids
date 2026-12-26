@@ -1,4 +1,5 @@
 // The emails with a code (FR-AUTH-001/002), without sending them.
+import "../helpers/env.js";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -12,23 +13,29 @@ import {
 import { escapeHtml, paragraph } from "../../src/mail/layout.js";
 
 const CASES = [
-  ["verify", verificationEmail({ code: "0042", minutes: 10 }), "0042", "10 دقائق", "10 minutes"],
-  ["reset", passwordResetEmail({ code: "073910", minutes: 15 }), "073910", "15 دقيقة", "15 min"],
-  ["change", emailChangeEmail({ code: "073910", minutes: 15 }), "073910", "15 دقيقة", "15 min"],
+  ["verify", verificationEmail({ code: "0042", minutes: 10 }), "0042", "10 minutes"],
+  ["change", emailChangeEmail({ code: "073910", minutes: 15 }), "073910", "15 minutes"],
+  ["reset", passwordResetEmail({ code: "073910", minutes: 15 }), "073910", "15 minutes"],
 ];
 
-describe("emails with a code", () => {
-  for (const [name, email, code, arabic, english] of CASES) {
-    it(`${name}: both languages have the code and how long it works, in HTML and in text`, () => {
-      for (const body of [email.html, email.text]) {
-        assert.equal(body.split(code).length - 1, 2, "the code once in each language");
-        assert.ok(body.includes(arabic));
-        assert.ok(body.includes(english));
-      }
-      assert.match(email.html, /lang="ar" dir="rtl"/);
-      assert.match(email.html, /lang="en" dir="ltr"/);
-    });
+const inEnglishOnly = ({ subject, html, text }) => {
+  assert.doesNotMatch(`${subject}${html}${text}`, /\p{Script=Arabic}/u);
+  assert.doesNotMatch(html, /lang="ar"|dir="rtl"/);
+  assert.match(html, />Tibyan Kids<\/td>/);
+};
 
+describe("emails with a code", () => {
+  for (const [name, email, code, lasts] of CASES) {
+    it(`${name}: has the code once and how long it works, in English only`, () => {
+      for (const body of [email.html, email.text]) {
+        assert.equal(body.split(code).length - 1, 1);
+        assert.ok(body.includes(lasts));
+      }
+      inEnglishOnly(email);
+    });
+  }
+
+  for (const [name, email, code] of CASES) {
     it(`${name}: a locked phone does not show the code`, () => {
       assert.ok(!email.subject.includes(code));
       // What comes before the visible email: the title and the preview line
@@ -41,7 +48,7 @@ describe("emails with a code", () => {
     });
   }
 
-  it("the invitation has the code, the role and its own language's page", () => {
+  it("the invitation has the code, the role and the English page", () => {
     const email = staffInviteEmail({
       code: "073910",
       hours: 24,
@@ -49,39 +56,37 @@ describe("emails with a code", () => {
       url: (language) => `https://app.test/${language}/set-password#email=a%40b.test`,
     });
     for (const body of [email.html, email.text]) {
-      assert.equal(body.split("073910").length - 1, 2);
-      for (const words of ["24 ساعة", "24 hours", "مسؤول محتوى", "Content Admin"])
-        assert.ok(body.includes(words), words);
-      for (const language of ["ar", "en"])
-        assert.equal(body.split(`/${language}/set-password#email=a%40b.test`).length - 1, 1);
+      assert.equal(body.split("073910").length - 1, 1);
+      for (const words of ["24 hours", "Content Admin"]) assert.ok(body.includes(words), words);
+      assert.equal(body.split("/en/set-password#email=a%40b.test").length - 1, 1);
     }
+    inEnglishOnly(email);
     assert.ok(!email.subject.includes("073910"));
     assert.ok(!email.html.slice(0, email.html.indexOf("<table")).includes("073910"));
     assert.doesNotMatch(email.html, /<(?:img|script|link|iframe)\b|url\(/i);
   });
 
-  it("the email after a recovery has the code and its own language's page", () => {
+  it("the email after a recovery has the code and the English page", () => {
     const email = accountRecoveredEmail({
       code: "073910",
       minutes: 15,
       url: (language) => `https://app.test/${language}/recover-account#email=a%40b.test`,
     });
     for (const body of [email.html, email.text]) {
-      assert.equal(body.split("073910").length - 1, 2);
-      for (const words of ["Do not share this code with anyone", "15 minutes"])
+      assert.equal(body.split("073910").length - 1, 1);
+      for (const words of ["do not share this code with anyone", "15 minutes"])
         assert.ok(body.includes(words), words);
-      for (const language of ["ar", "en"])
-        assert.equal(body.split(`/${language}/recover-account#email=a%40b.test`).length - 1, 1);
+      assert.equal(body.split("/en/recover-account#email=a%40b.test").length - 1, 1);
     }
+    inEnglishOnly(email);
     assert.ok(!email.html.slice(0, email.html.indexOf("<table")).includes("073910"));
   });
 
-  it("the notice to the old address is in both languages, with no links", () => {
+  it("the notice to the old address has no links", () => {
     const email = emailChangedEmail();
-    for (const body of [email.html, email.text]) {
-      assert.ok(body.includes("تم تغيير بريد حسابك"));
-      assert.ok(body.includes("Your account email was changed"));
-    }
+    for (const body of [email.html, email.text])
+      assert.ok(body.includes("Your email address has been changed"));
+    inEnglishOnly(email);
     assert.doesNotMatch(email.html, /<(?:img|script|link|iframe|a)\b|https?:|url\(/i);
   });
 

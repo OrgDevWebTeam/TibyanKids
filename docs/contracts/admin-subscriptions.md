@@ -22,9 +22,11 @@ Who is on which plan, and changing or cancelling one parent's plan. It uses the 
 - **Paying** (`paying`): on a plan, and money came in for the time that is open now. A free trial, a plan an admin
   gave, a plan a coupon of 100% made free, an overdue plan and a payment that was given back are not paying. Test
   payments never count beside real ones (`apps/api/src/billing/payers.js`).
-- **Payment activated:** the day the payments of the plan began (`paymentStartedAt`): the last payment
+- **Payment activated** (`activated`: `at`, `coupon`): the day the plan was activated: the last payment
   that started a plan, or, after a free trial, the first payment. A renewal or a change of plan does
-  not move it. A payment of 0, which a coupon covered, does not count. It is null for a free or paused account and during a free trial. The day is in the
+  not move it. A payment of 0, which a coupon of 100% covered, counts here too, and the page says which
+  coupon did it. `paymentStartedAt` is the first payment of that plan that took money, so it is null
+  until the next month is paid. Both are null for a free or paused account and during a free trial. The day is in the
   platform's time zone.
 
 | Subscription                    | Type     | `state`     |
@@ -58,6 +60,8 @@ payments themselves.
   account has no known method: `null`.
 - `payer` is the name in the billing details, else the parent's. The page shows it only when it is not
   the parent's own name.
+- `nextPayment` (`at`, `amount`, `currency`) is what is taken next, after its coupon: null when nothing is.
+  A plan a coupon made free still needs a payment method, and its next payment is the whole price.
 - **Receipt** is the latest one: `number`, `paidAt`, `refunded`, `amount` (what was really charged, 0 with a coupon of 100%), `currency` and
   `coupon`. `nextCoupon` is one that comes off the next payment. A free account keeps the receipt of a
   plan it had.
@@ -91,7 +95,9 @@ at most 50. Anything else is a 400.
       "name": "Huda Khalil",
       "type": "family",
       "state": "active",
+      "activated": { "at": "2026-02-14T09:00:00.000Z", "coupon": null },
       "paymentStartedAt": "2026-02-14T09:00:00.000Z",
+      "nextPayment": { "at": "2026-12-14T09:00:00.000Z", "amount": 1900, "currency": "USD" },
       "pays": { "amount": 1900, "currency": "USD", "cycle": "monthly" },
       "method": { "provider": "card", "brand": "VISA", "label": "Visa •••• 1234" },
       "payer": { "type": "parent", "name": "Huda Khalil" },
@@ -110,7 +116,7 @@ at most 50. Anything else is a 400.
 ```
 
 `totals` are the whole platform's, whatever the filters. Everything in one answer is read at one
-moment, so the numbers agree. The last to start paying come first; everyone without a payment comes last, the
+moment, so the numbers agree. The last activated come first; everyone without a payment comes last, the
 newest account first.
 
 The answer has no email of the account, phone, address or PayPal id, and nothing about children. Viewing it is not audited, as for Customers: the audited lists are those with children.

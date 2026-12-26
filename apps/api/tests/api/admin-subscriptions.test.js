@@ -299,6 +299,17 @@ it("counts as paying only parents whose money came in for the time that is open"
   );
   assert.deepEqual([rows.free.receipt.amount, rows.free.paymentStartedAt], [0, null]);
   assert.equal(rows.again.paymentStartedAt, null);
+  // The plan is activated all the same, and the row says by which coupon and what is paid next
+  const by = { code: "WELCOME", percent: 100 };
+  for (const name of ["free", "again"]) {
+    assert.deepEqual(rows[name].activated.coupon, by, name);
+    assert.equal(rows[name].activated.at, rows[name].receipt.paidAt, name);
+    assert.equal(rows[name].nextPayment.amount, 1900, name);
+    assert.ok(new Date(rows[name].nextPayment.at) > new Date(), name);
+  }
+  assert.equal(rows.whole.activated.coupon, null);
+  assert.deepEqual([rows.never.activated, rows.given.nextPayment], [null, null]);
+  assert.equal(rows.cancelled.nextPayment, null);
   assert.ok(rows.whole.paymentStartedAt);
 
   const next = { code: "NEXT", percent: 25 };
@@ -398,10 +409,12 @@ it("answers with what the table shows and nothing else, and changes nothing", as
   const before = JSON.stringify(await BillingAccount.find().lean());
   const { json } = await search({ search: "huda" });
   assert.deepEqual(Object.keys(json.items[0]).sort(), [
+    "activated",
     "id",
     "method",
     "name",
     "nextCoupon",
+    "nextPayment",
     "payer",
     "paying",
     "paymentStartedAt",

@@ -32,7 +32,7 @@ A wrong, expired, used and unknown code all get the same 400, on purpose.
 
 ## The email
 
-Sent with Resend, in Arabic and English (BE-20). In development without `RESEND_API_KEY`, the code is
+Sent with Resend, in English only (BE-20). In development without `RESEND_API_KEY`, the code is
 printed in the API's console instead.
 
 ## Decisions

@@ -22,6 +22,12 @@ export const dayText = (language, date, timeZone) =>
     year: "numeric",
   }).format(date);
 
+/** "Every Wednesday", for a weekly session as a whole. */
+export function weeklyText(language, date, timeZone) {
+  const weekday = format(language, timeZone, { weekday: "long" }).format(date);
+  return language === "ar" ? `أسبوعيًا، ${weekday}` : `Every ${weekday}`;
+}
+
 /** "4:00 PM (Jordan Time)": the zone is named, because a family can live in another one. */
 export function timeText(language, date, timeZone) {
   const time = format(language, timeZone, { hour: "numeric", minute: "2-digit", hour12: true });

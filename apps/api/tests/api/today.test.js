@@ -163,7 +163,7 @@ describe("the child's day (BE-04)", () => {
     assert.equal((await planet()).json.level, "sentences");
   });
 
-  it("goes on to the child's own Arabic level the day after every letter is finished", async () => {
+  it("goes on to the child's own Arabic level once every letter is finished, and the day's task stays done", async () => {
     await Child.updateOne({ _id: child._id }, { quranLevel: 0, arabicLevel: 2, level: "beginner" });
     const planet = async () =>
       (await api(`/children/${child._id}/arabic/today`, { token: parent.token })).json.level;
@@ -179,10 +179,13 @@ describe("the child's day (BE-04)", () => {
           createdAt,
         })),
       );
+    const arabic = async () =>
+      (await today(parent)).json.plan.items.find((item) => item.kind === "arabic");
+    assert.deepEqual([await planet(), (await arabic()).done], ["letters", false]);
     await trace(new Date());
-    assert.equal(await planet(), "letters");
-    await trace(new Date(Date.now() - 2 * 24 * 60 * 60 * 1000));
     assert.equal(await planet(), "words");
+    const { level, done } = await arabic();
+    assert.deepEqual([level, done], ["letters", true]);
   });
 
   it("continues after the last accepted ayah", async () => {

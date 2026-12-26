@@ -15,15 +15,24 @@ const start = () => ({
   version: 3,
   settings: {
     timeZone: setting("UTC", { options: ["Asia/Amman", "UTC"] }),
-    supportEmail: setting("help@school.org", { state: "saved_only" }),
+    supportEmail: setting("help@school.org"),
     defaultLanguage: setting("ar", { options: ["ar", "en"] }),
     parentConsent: setting(true, { ...risk, state: "locked" }),
     childDataReason: setting(false, risk),
     auditRetentionDays: setting(365, { ...risk, state: "saved_only", min: 30, max: 3650 }),
     inactiveChildMonths: setting(null, { ...risk, state: "saved_only", options: [12, 24] }),
-    adminTwoStep: setting(false, { ...risk, state: "unavailable" }),
+    adminTwoStep: setting(false, risk),
     adminIdleMinutes: setting(30, { ...risk, options: [15, 30, 60] }),
     reauthMinutes: setting(5, { ...risk, options: [5, 10] }),
+    siteAddress: setting("https://staging.tibyan.io", risk),
+    googleClientId: setting(null, risk),
+    childSessionMinutes: setting(60, { min: 5, max: 1440 }),
+    trialDays: setting(0, { ...risk, min: 0, max: 90 }),
+    lessonMinutes: setting(45, { min: 15, max: 60 }),
+    reviewSamplePercent: setting(10, { min: 0, max: 100 }),
+    apiRateLimit: setting(2000, { ...risk, min: 300, max: 20000 }),
+    authRateLimit: setting(20, { ...risk, min: 10, max: 200 }),
+    uploadRateLimit: setting(60, { ...risk, min: 10, max: 500 }),
   } as Record<string, ReturnType<typeof setting>>,
 });
 type Body = { version: number; changes: Record<string, { from: Value; to: Value }> };
@@ -70,8 +79,7 @@ test("counts changes, discards them and saves low-risk ones without a password",
   await expect(main.getByRole("switch", { name: /Parent consent/ })).toBeChecked();
   await expect(main.getByRole("switch", { name: /2-step/ })).toBeDisabled();
   await expect(main.getByRole("switch", { name: /2-step/ })).not.toBeChecked();
-  await expect(main.getByText("Unavailable")).toBeVisible();
-  await expect(main.getByText(/Saved only/)).toHaveCount(3);
+  await expect(main.getByText(/Saved only/)).toHaveCount(2);
 
   await main.getByLabel("Time zone").selectOption("Asia/Amman");
   await main.getByLabel("Sign admins out after inactivity").selectOption("60");
@@ -170,6 +178,132 @@ test("keeps the entered values when another admin saved first, and warns before 
   await main.getByRole("button", { name: "Save changes" }).click();
   await expect(main.getByText("Settings saved")).toBeVisible();
   expect(sent.map((body) => body.version)).toEqual([3, 4]);
+});
+
+const reauth = (page: Page) =>
+  page.route("**/admin/reauthentication", (r) =>
+    r.fulfill({ json: { confirmationId: "context", remainingMs: 300000 } }),
+  );
+async function confirmIt(page: Page) {
+  const dialog = page.getByRole("dialog");
+  await dialog.locator("input[type=password]").fill("right");
+  await dialog.getByRole("button", { name: "Confirm and apply" }).click();
+  return dialog;
+}
+
+test("turns 2-step verification on only after a code arrived", async ({ page }) => {
+  const { sent } = await openSettings(page);
+  await reauth(page);
+  let confirmed = false;
+  await page.route("**/api/v1/admin/two-step", (r) =>
+    r.fulfill({ json: { email: "admin@tibyan.io", confirmed, unreachable: 1 } }),
+  );
+  await page.route("**/api/v1/admin/two-step/code", (r) => r.fulfill({ json: { sent: true } }));
+  await page.route("**/api/v1/admin/two-step/confirm", (r) => {
+    confirmed = (r.request().postDataJSON() as { code: string }).code === "123456";
+    return confirmed
+      ? r.fulfill({ json: { confirmed } })
+      : r.fulfill({ status: 400, json: { error: "wrong_code", attemptsLeft: 4 } });
+  });
+  await page.reload();
+  const main = page.locator("main");
+  const toggle = main.getByRole("switch", { name: /2-step/ });
+  await expect(main.getByText("confirm that codes reach you")).toBeVisible();
+  await expect(main.getByText(/1 other admin has a test address/)).toBeVisible();
+  await expect(toggle).toBeDisabled();
+  await main.getByRole("button", { name: "Email me a code" }).click();
+  await main.getByLabel("Six-digit code").fill("000000");
+  await main.getByRole("button", { name: "Confirm code" }).click();
+  await expect(main.getByText("That code is incorrect")).toBeVisible();
+  await main.getByLabel("Six-digit code").fill("123456");
+  await main.getByRole("button", { name: "Confirm code" }).click();
+  await expect(main.getByText(/Sign-in codes reach you at/)).toBeVisible();
+  await toggle.click();
+  await main.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("dialog")).toContainText("every admin needs the code");
+  const dialog = await confirmIt(page);
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(toggle).toBeChecked();
+  expect(sent.at(-1)!.changes).toEqual({ adminTwoStep: { from: false, to: true } });
+});
+
+test("saves the values that used to be on the server, and lists what is missing", async ({
+  page,
+}) => {
+  const { sent } = await openSettings(page);
+  await reauth(page);
+  await page.route("**/admin/settings/readiness", (r) =>
+    r.fulfill({
+      json: {
+        environment: "staging",
+        checks: [
+          { key: "payments", ok: false, where: "settings" },
+          { key: "recordings", ok: true, where: "server", variable: "AUDIO_ENCRYPTION_KEY" },
+        ],
+      },
+    }),
+  );
+  await page.reload();
+  const main = page.locator("main");
+  await expect(main.getByText("This server runs as: Staging")).toBeVisible();
+  await expect(main.getByText("AUDIO_ENCRYPTION_KEY")).toBeVisible();
+  await main.getByLabel("Free trial (days)").fill("91");
+  await main.getByLabel("Site address").fill("https://tibyan.io/en");
+  await expect(main.getByText("Enter a whole number from 0 to 90")).toBeVisible();
+  await expect(main.getByText(/Enter only the site’s address/)).toBeVisible();
+  await expect(main.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  await main.getByLabel("Free trial (days)").fill("7");
+  await main.getByLabel("Site address").fill("https://tibyan.io/");
+  await main.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Free trial (days): 0 days → 7 days");
+  await confirmIt(page);
+  await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
+  expect(sent.at(-1)!.changes).toEqual({
+    trialDays: { from: 0, to: 7 },
+    siteAddress: { from: "https://staging.tibyan.io", to: "https://tibyan.io" },
+  });
+});
+
+test("saves the email account with the password, and forgets the key", async ({ page }) => {
+  await openSettings(page);
+  await reauth(page);
+  let mail: object = { from: null, source: "none", hasKey: false };
+  const bodies: object[] = [];
+  let refuse = true;
+  await page.route("**/admin/settings/email", (r) => {
+    if (r.request().method() === "GET") return r.fulfill({ json: mail });
+    bodies.push(r.request().postDataJSON() as object);
+    if (refuse) return r.fulfill({ status: 400, json: { error: "email_refused" } });
+    mail = { from: "noreply@tibyan.io", source: "saved", hasKey: true };
+    return r.fulfill({ json: mail });
+  });
+  await page.reload();
+  const main = page.locator("main");
+  await expect(main.getByText("No email leaves the server yet")).toBeVisible();
+  await main.getByLabel("Address emails are sent from").fill("noreply@tibyan.io");
+  await main.getByLabel("Resend API key").fill("wrong");
+  await main.getByRole("button", { name: "Save email account" }).click();
+  await expect(main.getByText("A Resend key starts with re_")).toBeVisible();
+  await main.getByLabel("Resend API key").fill("re_synthetic_key");
+  await main.getByRole("button", { name: "Save email account" }).click();
+  const dialog = await confirmIt(page);
+  await expect(dialog).toContainText("Resend didn’t accept this");
+  await expect(dialog).not.toContainText("re_synthetic_key");
+  await dialog.getByRole("button", { name: "Done" }).click();
+
+  refuse = false;
+  await main.getByRole("button", { name: "Save email account" }).click();
+  await confirmIt(page);
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(main.getByText("Real emails are on, with the account below.")).toBeVisible();
+  await expect(main.getByLabel("Resend API key")).toHaveValue("");
+  expect(bodies.at(-1)).toEqual({
+    version: 3,
+    from: "noreply@tibyan.io",
+    apiKey: "re_synthetic_key",
+    confirmationId: "context",
+    password: "right",
+  });
 });
 
 test("moves between the sections with the keyboard", async ({ page }) => {

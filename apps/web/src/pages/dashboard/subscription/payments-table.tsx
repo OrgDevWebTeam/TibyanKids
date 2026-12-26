@@ -13,6 +13,7 @@ import { TEXT_LINK, couponText, paidWithText } from "./parts";
 // The payments, newest first (Figma "Parent Dashboard", section 12A, Billing history and Receipts).
 // A table from 640px; on phones each payment is a small card with the same five facts.
 
+const NOTHING = "—";
 const TONES: Record<Payment["status"], StatusTone> = {
   paid: "success",
   refunded: "neutral",
@@ -110,8 +111,9 @@ export function PaymentsTable({ payments, reload, empty, limit }: Props) {
                   <bdi className="min-w-0 break-words text-ink-muted max-sm:text-end">
                     {payment.paidWith
                       ? paidWithText(t, payment.paidWith)
-                      : payment.coupon
-                        ? fill(t.review.couponRow, { code: payment.coupon.code })
+                      : // The coupon is beside the amount
+                        payment.coupon
+                        ? NOTHING
                         : t.noMethod}
                   </bdi>,
                   true,

@@ -9,6 +9,7 @@
 // there is none after advanced.
 import QuranSession from "../Models/QuranSession.js";
 import QuranAttempt from "../Models/QuranAttempt.js";
+import { tracksOf } from "../learner/tracks.js";
 import { planOf } from "./childPlan.js";
 import { planAyat, recitationLevelFor } from "./quranPlan.js";
 import { teacherAyat } from "./sessionRules.js";
@@ -23,12 +24,11 @@ export function nextQuranLevel(level) {
 const ayahKey = ({ surah, ayah }) => `${surah}:${ayah}`;
 
 /**
- * How many of the plan's ayat the child finished at their checker level since the last confirmed
- * level-up: accepted (the teacher's decision overrides the AI's), or passed to the teacher after
- * the tries and not marked wrong or unclear. The child's level bar counts these too
- * (src/learner/childLevel.js).
+ * The plan's ayat the child has not finished yet at their checker level since the last confirmed
+ * level-up. Finished: accepted (the teacher's decision overrides the AI's), or passed to the teacher after
+ * the tries and not marked wrong or unclear.
  */
-export async function finishedAyat(child, ayat, dbSession = null) {
+export async function ayatLeft(child, ayat, dbSession = null) {
   const currentLevel = child.quranLevel ?? null;
   const since = child.quranLevelConfirmedAt ? { $gt: child.quranLevelConfirmedAt } : null;
   const attempts = await QuranAttempt.find({
@@ -67,11 +67,15 @@ export async function finishedAyat(child, ayat, dbSession = null) {
     }
   }
 
-  return ayat.filter((ayah) => finished.has(ayahKey(ayah))).length;
+  return ayat.filter((ayah) => !finished.has(ayahKey(ayah)));
 }
 
+/** How many of the plan's ayat the child finished. The child's level bar counts these too. */
+export const finishedAyat = async (child, ayat, dbSession = null) =>
+  ayat.length - (await ayatLeft(child, ayat, dbSession)).length;
+
 export async function getLevelUpEligibility(child, dbSession = null) {
-  const currentLevel = child.quranLevel ?? null;
+  const { quranLevel: currentLevel } = await tracksOf(child);
 
   const ayat = planAyat(await planOf(child, dbSession));
   const result = {

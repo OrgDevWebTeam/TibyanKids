@@ -4,6 +4,7 @@
 // move to the next stage: letters (0-1) to words (2), words (2-3) to sentences (4).
 import ArabicAttempt from "../Models/ArabicAttempt.js";
 import { ARABIC_STAGE, levelOf } from "../learner/levelName.js";
+import { tracksOf } from "../learner/tracks.js";
 import { ARABIC_STAGES_IN_ORDER, COUNTED, TRIES, arabicLevelFor, isFinished } from "./arabicDay.js";
 import { stageCodes } from "./arabicOrder.js";
 
@@ -45,7 +46,7 @@ export async function finishedItems(child, stage, dbSession = null, before = nul
 }
 
 export async function getArabicLevelUpEligibility(child, dbSession = null) {
-  const currentLevel = child.arabicLevel ?? null;
+  const { arabicLevel: currentLevel } = await tracksOf(child);
   const own = arabicLevelFor(currentLevel);
   // A teacher can set the child's level above their Arabic one: the child then learns, and
   // finishes, the stage of that level

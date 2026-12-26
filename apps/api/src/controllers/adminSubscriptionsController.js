@@ -9,12 +9,12 @@ import Payment from "../Models/Payment.js";
 import User from "../Models/User.js";
 import { changedByAdmin, hasOpenTime, outcomeOf } from "../billing/adminChange.js";
 import { withAccount } from "../billing/billingLock.js";
-import { tellInApp, tellPlan } from "../billing/billingNotices.js";
+import { tellPlan } from "../billing/billingNotices.js";
 import { giveBackKept } from "../billing/coupons.js";
 import { assertNothingPending, methodOf, shownMethod } from "../billing/payments.js";
 import { payersOf } from "../billing/payers.js";
-import { CURRENCY, nameOf, plainName, planFrom } from "../billing/plans.js";
-import { isLive } from "../billing/quote.js";
+import { CURRENCY, nameOf, planFrom } from "../billing/plans.js";
+import { isLive, nextPaymentOf } from "../billing/quote.js";
 import { endedAt } from "../billing/renewals.js";
 import { showPlan } from "../billing/showBilling.js";
 import {
@@ -23,6 +23,8 @@ import {
   accountType,
   atOneMoment,
   readAccounts,
+  auditDay,
+  planText,
 } from "../billing/accountTypes.js";
 import { settings } from "../config/platformSettings.js";
 import AppError from "../utils/AppError.js";
@@ -79,15 +81,19 @@ async function searched(search, session) {
   return { _id: family?.parentId ?? null };
 }
 
-function row({ _id, name }, account, { startedAt, paying, receipt }) {
+function row({ _id, name }, account, { activated, startedAt, paying, receipt }) {
   const { type, state, plan, billedTo, method, coupon } = account ?? { type: FREE, state: null };
   // A plan an admin gave costs nothing and is paid with nothing
   const free = type === FREE || state === "granted";
+  const next = free ? null : nextPaymentOf(account.subscription);
   return {
     id: _id,
     name: name ?? null,
     type,
     state,
+    // The first payment of the plan that is open. A coupon can have covered it
+    activated: activated ?? null,
+    // The first one that took money
     paymentStartedAt: startedAt ?? null,
     // Whether money came in for the time that is open now
     paying,
@@ -97,6 +103,8 @@ function row({ _id, name }, account, { startedAt, paying, receipt }) {
       : Number.isInteger(plan.priceCents)
         ? { amount: plan.priceCents, currency: CURRENCY, cycle: plan.cycle }
         : null,
+    // What is taken next, after its coupon. null: nothing is
+    nextPayment: next && { at: next.at, amount: next.cents, currency: CURRENCY },
     // Taken off the next payment. A cancelled plan has none
     nextCoupon:
       free || !coupon || state === "cancelled"
@@ -128,26 +136,26 @@ export async function searchSubscriptions(req, res) {
       filter.$and.push({ _id: type === FREE ? { $nin: ids } : { $in: ids } });
     }
     const total = await User.countDocuments(filter).session(session);
-    // The last to start paying first, then everyone without a payment, the newest account first
-    const { starts, paying: payers } = await payersOf(plans, session);
-    const paying = (
-      await User.find({ $and: [filter, { _id: { $in: [...starts.keys()] } }] })
+    // The last activated first, then everyone without a payment, the newest account first
+    const { activated, starts, paying: payers } = await payersOf(plans, session);
+    const withPlan = (
+      await User.find({ $and: [filter, { _id: { $in: [...activated.keys()] } }] })
         .select("name")
         .session(session)
         .lean()
     ).sort(
       (a, b) =>
-        starts.get(String(b._id)) - starts.get(String(a._id)) ||
+        activated.get(String(b._id)).at - activated.get(String(a._id)).at ||
         (String(a._id) < String(b._id) ? 1 : -1),
     );
     const from = (page - 1) * limit;
-    const users = paying.slice(from, from + limit);
+    const users = withPlan.slice(from, from + limit);
     if (users.length < limit)
       users.push(
-        ...(await User.find({ $and: [filter, { _id: { $nin: [...starts.keys()] } }] })
+        ...(await User.find({ $and: [filter, { _id: { $nin: [...activated.keys()] } }] })
           .select("name")
           .sort({ _id: -1 })
-          .skip(Math.max(0, from - paying.length))
+          .skip(Math.max(0, from - withPlan.length))
           .limit(limit - users.length)
           .session(session)
           .lean()),
@@ -169,6 +177,7 @@ export async function searchSubscriptions(req, res) {
       items: users.map((user) => {
         const id = String(user._id);
         return row(user, plans.get(id), {
+          activated: activated.get(id),
           startedAt: starts.get(id),
           paying: payers.has(id),
           receipt: receipts.get(id),
@@ -296,11 +305,6 @@ async function changeParentPlan(req, action, work) {
   });
 }
 
-const planText = (subscription, now) => {
-  const { type, state } = accountType(subscription, now);
-  return type === FREE ? FREE : [plainName(type), subscription.plan.cycle, state].join(", ");
-};
-
 /** POST /admin/subscriptions/:id/plan: any plan, for any parent. Nothing is charged. */
 export async function setParentPlan(req, res) {
   const { plan: choice, months } = req.body;
@@ -348,11 +352,15 @@ export async function cancelParentPlan(req, res) {
       next,
       meta: {
         oldValue: planText(before, now),
-        newValue: atOnce ? FREE : `ends ${before.periodEnd.toISOString().slice(0, 10)}`,
+        newValue: atOnce ? FREE : `ends ${auditDay(before.periodEnd)}`,
       },
       tell: (account) =>
         atOnce
-          ? tellInApp(account, "subscription_ended", now.toISOString())
+          ? tellPlan(account, "subscription_ended", {
+              key: now.toISOString(),
+              plan: before.plan,
+              date: now,
+            })
           : tellPlan(account, "plan_cancelled", {
               key: now.toISOString(),
               plan: before.plan,

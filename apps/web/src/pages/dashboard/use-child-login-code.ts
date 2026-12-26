@@ -9,8 +9,11 @@ import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 
 // The child's sign-in code, for the two places that draw it as a QR: the pop-up (Child menu → QR
-// code) and the card on Child Profile. A code works once, for an hour, and a new one ends the one
-// before it (docs/contracts/child-login.md), so both places always show the newest code.
+// code) and the card on Child Profile. A code works once, for an hour (docs/contracts/child-login.md).
+// The API gives the same code until then, so the page asks again while it is on the screen: once the
+// child has scanned the code, or its hour is over, the new one takes its place by itself.
+
+const CHECK_MS = 10_000;
 
 type CodeState =
   { status: "loading" } | { status: "ready"; code: ChildLoginCode } | { status: "failed" };
@@ -30,7 +33,7 @@ function askForCode(token: string, childId: string) {
   return request;
 }
 
-/** Asks for a code while `active`, and for the next one when its hour is over. */
+/** Keeps a code that works while `active`. */
 export function useChildLoginCode(childId: string, active: boolean) {
   const { locale } = useI18n();
   const [state, setState] = useState<CodeState>({ status: "loading" });
@@ -38,16 +41,21 @@ export function useChildLoginCode(childId: string, active: boolean) {
 
   // Only the answer to the latest request may show.
   const latest = useRef(0);
-  const load = useCallback(async () => {
-    const session = getSession();
-    if (session.status !== "signed-in") return;
-    const request = ++latest.current;
-    setState({ status: "loading" });
-    const result = await askForCode(session.token, childId);
-    if (request !== latest.current) return;
-    if (!result.ok) return setState({ status: "failed" });
-    for (const listener of listeners) listener(childId, result.data);
-  }, [childId]);
+  /** `quietly`: what is on the screen stays there until the answer, and when there is none. */
+  const load = useCallback(
+    async (quietly = false) => {
+      const session = getSession();
+      if (session.status !== "signed-in") return;
+      const request = ++latest.current;
+      if (!quietly) setState({ status: "loading" });
+      const result = await askForCode(session.token, childId);
+      if (request !== latest.current) return;
+      if (!result.ok)
+        return setState((now) => (now.status === "loading" ? { status: "failed" } : now));
+      for (const listener of listeners) listener(childId, result.data);
+    },
+    [childId],
+  );
 
   // A code made here or in the other place: this one shows it too.
   useEffect(() => {
@@ -56,7 +64,10 @@ export function useChildLoginCode(childId: string, active: boolean) {
       if (id !== childId) return;
       latest.current += 1;
       setNow(Date.now());
-      setState({ status: "ready", code });
+      setState((now) =>
+        // The same code keeps its clock
+        now.status === "ready" && now.code.code === code.code ? now : { status: "ready", code },
+      );
     };
     listeners.add(listener);
     void load();
@@ -65,6 +76,20 @@ export function useChildLoginCode(childId: string, active: boolean) {
       latest.current += 1;
     };
   }, [active, childId, load]);
+
+  // Used, ended on another screen, or not made the last time: asks again
+  useEffect(() => {
+    if (!active) return;
+    const check = () => {
+      if (document.visibilityState === "visible") void load(true);
+    };
+    const timer = window.setInterval(check, CHECK_MS);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [active, load]);
 
   // The clock, once a second while a code shows.
   useEffect(() => {

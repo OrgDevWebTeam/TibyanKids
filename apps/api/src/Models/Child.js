@@ -123,9 +123,13 @@ const childSchema = new mongoose.Schema(
       select: false,
     },
 
-    // The child's PIN for opening their profile on a shared device (FR-AUTH-002). Only a bcrypt
-    // hash is kept, and it never leaves the API. pinSetAt is not secret: it gives hasPin.
+    // The child's PIN for opening their profile on a shared device (FR-AUTH-002). A bcrypt
+    // hash checks it, and it never leaves the API. pinSetAt is not secret: it gives hasPin.
     pinHash: { type: String, select: false },
+
+    // The same PIN encrypted, so the family's parent can read it (GET /children/:id/pin). None for a
+    // PIN from before 2026-12-26 until it is typed or changed.
+    pinSealed: { type: String, select: false },
 
     pinSetAt: { type: Date, default: null },
 
@@ -137,6 +141,8 @@ const childSchema = new mongoose.Schema(
     // The QR that signs the child in on their own device (src/utils/childLogin.js): the hash of its
     // code, and until when it works
     loginCodeHash: { type: String, select: false },
+    // The code encrypted, so the parent's screens show the same QR until it is used or its hour ends
+    loginCodeSealed: { type: String, select: false },
     loginCodeExpiresAt: { type: Date, select: false },
 
     // Goes up when the parent signs the child out, so the child's older logins are refused
@@ -159,10 +165,12 @@ const childSchema = new mongoose.Schema(
         delete ret.memorizedSurahs;
         delete ret.nameClips;
         delete ret.pinHash;
+        delete ret.pinSealed;
         delete ret.pinSetAt;
         delete ret.pinFailedAttempts;
         delete ret.pinLockedUntil;
         delete ret.loginCodeHash;
+        delete ret.loginCodeSealed;
         delete ret.loginCodeExpiresAt;
         delete ret.loginVersion;
         return ret;

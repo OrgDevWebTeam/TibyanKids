@@ -5,14 +5,11 @@ export const MAIL_SETTINGS = ["RESEND_API_KEY", "MAIL_FROM"];
 
 export function mailSettingProblems(env) {
   const missing = MAIL_SETTINGS.filter((setting) => !env[setting]);
-  // On a laptop no email has to be sent: without both settings the codes are printed instead
-  if (env.NODE_ENV === "development" && missing.length === MAIL_SETTINGS.length) return [];
+  // Without both, a platform admin enters them in Settings. Until then no email leaves the server
+  if (missing.length === MAIL_SETTINGS.length) return [];
 
   return missing.map((setting) => ({
     setting,
-    message:
-      env.NODE_ENV === "development"
-        ? `is required when ${MAIL_SETTINGS.find((other) => other !== setting)} is set`
-        : "is required in staging and production",
+    message: `is required when ${MAIL_SETTINGS.find((other) => other !== setting)} is set`,
   }));
 }

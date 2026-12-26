@@ -33,6 +33,8 @@ import {
   resendInvite,
   getUser,
   listUsers,
+  checkEmail,
+  deleteUser,
   reactivateUser,
   suspendUser,
 } from "../controllers/adminUserController.js";
@@ -41,6 +43,8 @@ import {
   changeRoleSchema,
   createUserSchema,
   exportUsersSchema,
+  checkEmailSchema,
+  deleteUserSchema,
   reactivateSchema,
   suspendSchema,
 } from "../validations/adminUserValidation.js";
@@ -75,6 +79,27 @@ import {
   refundRevenuePayment,
 } from "../controllers/adminRevenueController.js";
 import { refundSchema } from "../validations/adminRevenueValidation.js";
+import * as emails from "../controllers/adminEmailsController.js";
+import { testEmailLimiter } from "../middlewares/rateLimiter.js";
+import {
+  countNewsSchema,
+  sendNewsSchema,
+  testNewsSchema,
+} from "../validations/adminEmailsValidation.js";
+import {
+  getMailSettings,
+  getReadiness,
+  saveMailSettings,
+} from "../controllers/mailSettingsController.js";
+import {
+  confirmTwoStep,
+  getTwoStep,
+  sendTwoStepCode,
+} from "../controllers/adminTwoStepController.js";
+import { confirmTwoStepSchema } from "../validations/authValidation.js";
+import { mailSettingsSchema } from "../validations/mailSettingsValidation.js";
+import audited from "../middlewares/audited.js";
+
 const router = Router();
 router.use(apiLimiter);
 
@@ -208,6 +233,26 @@ for (const [action, work] of [
     work,
   );
 
+// Product news, messages to chosen people, and the email about a closed account once more
+router.get("/emails", emails.getEmails);
+router.get("/emails/people", emails.findPeople);
+router.post("/emails/news/count", validate(countNewsSchema), emails.countNews);
+router.post(
+  "/emails/news/test",
+  testEmailLimiter,
+  validate(testNewsSchema),
+  audited("news.tested"),
+  emails.testNews,
+);
+router.post(
+  "/emails/news",
+  reauthLimiter,
+  validate(sendNewsSchema),
+  confirmAdminPassword,
+  emails.sendProductNews,
+);
+router.post("/users/:id/status-email", emails.resendStatusEmail);
+
 // Whether the money is real decides what is counted
 router.get("/revenue", withPayments, getRevenue);
 router.get("/revenue/payments", withPayments, getRevenuePayments);
@@ -233,6 +278,19 @@ router.post(
 
 // The platform's settings. Only a high-risk change asks for the admin's password.
 router.get("/settings", platform.getSettings);
+router.get("/settings/readiness", getReadiness);
+router.get("/settings/email", getMailSettings);
+router.post(
+  "/settings/email",
+  reauthLimiter,
+  validate(mailSettingsSchema),
+  confirmAdminPassword,
+  saveMailSettings,
+);
+// Before 2-step verification is turned on: does a code reach this admin?
+router.get("/two-step", getTwoStep);
+router.post("/two-step/code", sendTwoStepCode);
+router.post("/two-step/confirm", validate(confirmTwoStepSchema), confirmTwoStep);
 router.post(
   "/settings",
   platform.whenHighRisk(reauthLimiter),
@@ -260,6 +318,7 @@ router.post(
   confirmAdminPassword,
   exportUsers,
 );
+router.post("/users/check-email", validate(checkEmailSchema), checkEmail);
 router.get("/users/:id", getUser);
 router.post("/users/:id/invite", resendInvite);
 router.patch(
@@ -289,6 +348,13 @@ router.post(
   validate(reactivateSchema),
   confirmAdminPassword,
   reactivateUser,
+);
+router.post(
+  "/users/:id/delete",
+  reauthLimiter,
+  validate(deleteUserSchema),
+  confirmAdminPassword,
+  deleteUser,
 );
 
 // Read-only: there is no route that creates, changes or deletes an audit event.

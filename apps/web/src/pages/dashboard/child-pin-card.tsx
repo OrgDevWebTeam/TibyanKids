@@ -1,18 +1,17 @@
 import { AlertBanner, Button, TextField } from "@tibyan/ui";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { CHILD_PIN_LENGTH, checkNewPin } from "@/features/children/child-form";
-import { setChildPin } from "@/features/children/children-api";
+import { getChildPin, setChildPin } from "@/features/children/children-api";
 import { LockIcon } from "@/features/dashboard/dashboard-icons";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 
 // "Child PIN" on Child Profile (Figma "Parent Dashboard", section 7, PD/Child PIN card): View,
-// Edit, Error (a PIN too easy to guess: Save is off) and Saved. The design shows the PIN itself,
-// made by the system when the child was added; the API makes none and never sends one back
-// (only `hasPin`), so View shows four dots, or that there is no PIN yet with a button to set it.
-// PIN digits always run left to right.
+// Edit and Saved. View shows the PIN itself, as the design does, or that there is no PIN yet with a
+// button to set it. The API gives it to the child's own parent only. Any four digits can be saved
+// (the design refused easy ones). PIN digits always run left to right.
 
-/** A set PIN shows as four dots: the API never sends it back. */
+/** While it loads, and for a PIN from before the API could show one. */
 const MASK = "••••";
 
 const CARD =
@@ -35,10 +34,28 @@ export function ChildPinCard({ childId, hasPin, startEditing, onSaved }: ChildPi
   const titleId = useId();
   const [state, setState] = useState<CardState>(startEditing && !hasPin ? "edit" : "view");
   const card = useRef<HTMLElement>(null);
+  /** undefined: not read yet. */
+  const [pin, setPin] = useState<string | null>();
 
-  function finish(saved: boolean) {
+  useEffect(() => {
+    const session = getSession();
+    if (!hasPin || session.status !== "signed-in") return;
+    let live = true;
+    void getChildPin(session.token, childId).then((result) => {
+      // One saved meanwhile stays
+      if (live && result.ok) setPin((now) => now ?? result.data);
+    });
+    return () => {
+      live = false;
+    };
+  }, [childId, hasPin]);
+
+  function finish(saved?: string) {
     setState(saved ? "saved" : "view");
-    if (saved) onSaved();
+    if (saved) {
+      setPin(saved);
+      onSaved();
+    }
     // Back on the Change PIN button, which is the card's only button in View.
     requestAnimationFrame(() => card.current?.querySelector<HTMLElement>("button")?.focus());
   }
@@ -71,13 +88,16 @@ export function ChildPinCard({ childId, hasPin, startEditing, onSaved }: ChildPi
           {hasPin ? (
             <p
               dir="ltr"
-              aria-label={t.isSet}
+              aria-label={pin ? undefined : t.isSet}
               className="self-start text-[32px] leading-8 font-bold tracking-[0.25em] text-ink"
             >
-              {MASK}
+              {pin ?? MASK}
             </p>
           ) : (
             <p className="leading-6 font-medium text-ink">{t.notSet}</p>
+          )}
+          {hasPin && pin === null && (
+            <p className="text-sm leading-[22px] font-medium text-ink-muted">{t.olderPin}</p>
           )}
           <Button variant="secondary" className="self-start" onClick={() => setState("edit")}>
             {hasPin ? t.change : t.set}
@@ -88,9 +108,12 @@ export function ChildPinCard({ childId, hasPin, startEditing, onSaved }: ChildPi
   );
 }
 
-type PinFormProps = { childId: string; onDone: (saved: boolean) => void };
+type PinFormProps = {
+  childId: string;
+  /** `saved`: the new PIN; none when it was cancelled. */ onDone: (saved?: string) => void;
+};
 
-/** Edit and Error: one field for the new PIN, then Save PIN or Cancel. */
+/** Edit: one field for the new PIN, then Save PIN or Cancel. */
 function PinForm({ childId, onDone }: PinFormProps) {
   const { dict } = useI18n();
   const t = dict.dashboard.childPin;
@@ -98,7 +121,6 @@ function PinForm({ childId, onDone }: PinFormProps) {
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const check = checkNewPin(typed);
-  const tooEasy = check.problem === "tooEasy";
   const fieldId = `child-pin-${childId}`;
 
   // The field takes focus when the card opens for editing, as the design's Edit state shows.
@@ -106,7 +128,7 @@ function PinForm({ childId, onDone }: PinFormProps) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (check.problem) return;
+    if (!check.complete) return;
     const session = getSession();
     if (session.status !== "signed-in") return;
     setSaving(true);
@@ -114,7 +136,7 @@ function PinForm({ childId, onDone }: PinFormProps) {
     const result = await setChildPin(session.token, childId, check.pin);
     setSaving(false);
     if (!result.ok) return setFailed(true);
-    onDone(true);
+    onDone(check.pin);
   }
 
   return (
@@ -123,8 +145,7 @@ function PinForm({ childId, onDone }: PinFormProps) {
       <TextField
         id={fieldId}
         label={t.newPin}
-        hint={tooEasy ? undefined : t.hint}
-        error={tooEasy ? t.tooEasy : undefined}
+        hint={t.hint}
         // Digits only, shown left to right; a phone opens its number pad.
         dir="ltr"
         inputMode="numeric"
@@ -135,10 +156,10 @@ function PinForm({ childId, onDone }: PinFormProps) {
         className="h-16 text-[24px] font-bold tracking-[0.25em]"
       />
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" loading={saving} disabled={Boolean(check.problem)}>
+        <Button type="submit" loading={saving} disabled={!check.complete}>
           {t.save}
         </Button>
-        <Button variant="ghost" disabled={saving} onClick={() => onDone(false)}>
+        <Button variant="ghost" disabled={saving} onClick={() => onDone()}>
           {t.cancel}
         </Button>
       </div>

@@ -1,10 +1,12 @@
 // What happens to a plan when its time comes: it renews, ends, pauses, or starts again after a pause.
 // The billing job calls this, and a parent who changes the payment method of an unpaid plan.
+import { FREE, planLine } from "./accountTypes.js";
 import { giveBackKept } from "./coupons.js";
 import { addDaysTo } from "./periods.js";
 import { methodOf, pay } from "./payments.js";
 import { renewalOf } from "./quote.js";
-import { tellFailed, tellInApp } from "./billingNotices.js";
+import { noteAudit } from "../utils/audit.js";
+import { tellFailed, tellPlan } from "./billingNotices.js";
 
 // A payment that failed is tried again twice, three days apart. The plan stays open until then.
 export const RETRY_DAYS = 3;
@@ -22,10 +24,20 @@ export const endedAt = (now) => ({
 });
 
 export async function endPlan(account, now, { tell = true } = {}) {
+  const { plan } = account.subscription;
+  // Its time is over, so what it was is said without its state
+  const oldValue = planLine(plan);
   await giveBackKept(account.subscription, account.familyId);
   account.subscription.set(endedAt(now));
   await account.save();
-  if (tell) await tellInApp(account, "subscription_ended", now.toISOString());
+  await noteAudit({
+    action: "billing.plan_ended",
+    target: { type: "Family", id: account.familyId },
+    meta: { oldValue, newValue: FREE },
+  });
+  if (tell) {
+    await tellPlan(account, "subscription_ended", { key: now.toISOString(), plan, date: now });
+  }
 }
 
 /** A payment did not go through, or there is nothing to pay with. */

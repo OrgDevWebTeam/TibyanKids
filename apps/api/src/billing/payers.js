@@ -12,8 +12,10 @@ export const countedMode = () => (isTest() ? { $in: TEST } : { $nin: TEST });
 const isMoney = ({ amountCents }) => amountCents !== 0;
 
 /**
- * For the parents on a plan (readAccounts): when their payments began, and who pays.
- * @returns {{ starts: Map<string, Date>, paying: Set<string> }} by the parent's id
+ * For the parents on a plan (readAccounts): how the plan was activated, when its money began to come
+ * in, and who pays. A coupon can cover the first payment: then the plan is activated without money.
+ * @returns {{ activated: Map<string, { at: Date, coupon: object|null }>, starts: Map<string, Date>,
+ *   paying: Set<string> }} by the parent's id
  */
 export async function payersOf(plans, session) {
   const parents = new Map(
@@ -26,18 +28,25 @@ export async function payersOf(plans, session) {
     receiptNumber: { $exists: true },
     mode: countedMode(),
   })
-    .select("familyId kind amountCents status paidAt")
+    .select("familyId kind amountCents status paidAt coupon.code coupon.percent")
     .sort({ paidAt: 1, _id: 1 })
     .session(session)
     .lean();
   const byParent = Map.groupBy(payments, ({ familyId }) => parents.get(String(familyId)));
 
+  const activated = new Map();
   const starts = new Map();
   const paying = new Set();
   for (const [parentId, all] of byParent) {
     // Only this plan's: a free start after an older plan that was paid has no payment yet
     const from = all.findLastIndex(({ kind }) => kind === "start");
-    const first = all.slice(Math.max(0, from)).find(isMoney);
+    const own = all.slice(Math.max(0, from));
+    const { paidAt, coupon } = own[0];
+    activated.set(parentId, {
+      at: paidAt,
+      coupon: coupon?.code ? { code: coupon.code, percent: coupon.percent } : null,
+    });
+    const first = own.find(isMoney);
     if (first) starts.set(parentId, first.paidAt);
 
     const { state, trial, paidCents } = plans.get(parentId);
@@ -46,5 +55,5 @@ export async function payersOf(plans, session) {
     if (open && paidCents !== 0 && first && all.findLast(isMoney).status !== "refunded")
       paying.add(parentId);
   }
-  return { starts, paying };
+  return { activated, starts, paying };
 }

@@ -39,6 +39,13 @@ When a host is chosen:
    These variables are optional: a platform admin can enter the account in Settings instead
    (`docs/contracts/admin-payments.md`), and what is saved there replaces them.
 
+## Staging from a USB drive
+
+Staging can run on our own Ubuntu 24.04 server without the pipeline. `node infra/staging/pack.mjs` packs the API
+and Caddy images, the website, the sounds and the services' source into `staging-bundle/`, with checksums and no
+secret. On the server `setup.sh` makes the keys and starts it, `create-first-admin.js` makes the first platform
+admin, and `setup-ai.sh` builds the real models there. The steps: `infra/staging/README.md`.
+
 ## Environments
 
 | Environment | Database                                                               | Deploys                      |

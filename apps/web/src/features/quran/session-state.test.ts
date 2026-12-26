@@ -21,7 +21,6 @@ const SESSION: QuranSession = {
   ayatInSurah: 4,
   status: "active",
   currentAyah: 1,
-  secondsLeft: 600,
   forTeacher: [],
   tries: [],
   unclearTries: [],

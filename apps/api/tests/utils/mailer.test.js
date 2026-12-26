@@ -70,6 +70,37 @@ describe("sending with Resend (BE-20)", () => {
     assert.equal(await failure(), "Resend refused the email: 502, no reason given");
   });
 
+  it("says whether it can work later: not when the email itself is refused", async () => {
+    const later = () => sendWithResend(email, settings).catch((error) => error.tryLater);
+    for (const [status, expected] of [
+      [400, false],
+      [422, false],
+      [401, true],
+      [429, true],
+      [503, true],
+    ]) {
+      answer = async () => new Response("", { status });
+      assert.equal(await later(), expected, String(status));
+    }
+    answer = async () => {
+      throw new TypeError("fetch failed");
+    };
+    assert.equal(await later(), true);
+  });
+
+  it("sends product news once for each reader, with no header that points to localhost", async () => {
+    await mailer.sendNewsEmail({
+      to: PARENT,
+      key: "1/2",
+      token: "the-token",
+      news: { subject: "New", body: "Hello", link: null },
+    });
+    const { headers, body } = request();
+    assert.equal(headers["idempotency-key"], "news/1/2");
+    assert.equal(body.headers, undefined);
+    assert.match(body.text, /\/en\/stop-news#the-token/);
+  });
+
   it("gives up when Resend cannot be reached or is too slow", async () => {
     answer = async () => {
       throw new TypeError(`fetch failed for ${PARENT}`);
@@ -136,9 +167,7 @@ describe("the mailer with a key", () => {
     });
     const { headers, body } = request();
     assert.equal(headers["idempotency-key"], "lesson-booked/booking-1");
-    for (const language of ["ar", "en"]) {
-      assert.ok(body.html.includes(`href="http://localhost:5173/${language}/dashboard/sessions"`));
-    }
+    assert.ok(body.html.includes('href="http://localhost:5173/en/dashboard/sessions"'));
   });
 
   it("tells the caller when the email was not sent", async () => {

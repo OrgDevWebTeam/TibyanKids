@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   assignProblem,
-  auditKind,
   createAssignment,
   endAssignment,
   exportAuditEvents,
@@ -50,20 +49,6 @@ describe("exportAuditEvents", () => {
     const [url] = fetchMock.mock.calls[0] as [string];
     expect(url).toBe("/api/v1/admin/audit-events/export");
     expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: "POST" });
-  });
-});
-
-describe("auditKind", () => {
-  it.each([
-    ["role.changed", "role"],
-    ["user.suspended", "account"],
-    ["child.data_accessed", "childData"],
-    ["consent.withdrawn", "consent"],
-    ["content.published", "content"],
-    ["access.denied", "access"],
-    ["teacher.assigned", "staff"],
-  ])("puts %s under %s", (action, kind) => {
-    expect(auditKind(action)).toBe(kind);
   });
 });
 

@@ -77,17 +77,14 @@ describe("Quran lessons", () => {
     }
   }
 
-  it("gives the next ayat the next day, and a teacher cannot give a finished lesson again", async () => {
+  it("gives the next ayat at once, and a teacher cannot give a finished lesson again", async () => {
     await finish((await goOn()).json.session);
-    assert.equal((await goOn()).json.error, "lesson_done");
     const repeat = await api(`/teacher/children/${child._id}/quran-lessons/repeat`, {
       method: "POST",
       token: teacher.token,
     });
     assert.equal(repeat.status, 404);
-    assert.equal((await goOn()).json.error, "lesson_done");
 
-    await QuranLesson.updateMany({}, { $set: { day: "2000-01-01" } });
     const next = (await goOn()).json.session;
     assert.deepEqual([next.firstAyah, next.lastAyah], [6, 7]);
     const listed = await api(`/teacher/children/${child._id}/quran-lessons`, {
@@ -118,6 +115,36 @@ describe("Quran lessons", () => {
     });
     const again = (await goOn()).json.session;
     assert.deepEqual([again.surah, again.currentAyah, again.lastAyah], [1, 1, 5]);
+  });
+
+  it("finishes the whole level in one day, then brings back what the teacher marked wrong", async () => {
+    const quran = async () =>
+      (await api(`/children/${child._id}/planet-progress`, { token: parent.token })).json.progress
+        .quran;
+    const lessons = [];
+    for (let res = await goOn(); res.json.session; res = await goOn()) {
+      const { session } = res.json;
+      lessons.push(`${session.surah}:${session.firstAyah}-${session.lastAyah}`);
+      await finish(session);
+      assert.ok(lessons.length < 20);
+    }
+    assert.equal(new Set(lessons).size, lessons.length);
+    const all = await quran();
+    assert.ok(all.total > 0);
+    assert.equal(all.completed, all.total);
+    assert.equal((await goOn()).json.error, "plan_done");
+
+    // Not finished after all: 100% needs it again, and the plan does not start over after it
+    await QuranAttempt.collection.updateMany(
+      { childId: child._id, surah: 1, ayah: { $in: [2, 4] } },
+      { $set: { teacherDecision: "error" } },
+    );
+    assert.equal((await quran()).completed, all.total - 2);
+    const { session } = (await goOn()).json;
+    assert.deepEqual([session.surah, session.firstAyah, session.lastAyah], [1, 2, 4]);
+    await finish(session);
+    assert.equal((await quran()).completed, all.total);
+    assert.equal((await goOn()).json.error, "plan_done");
   });
 
   it("shows them only to the child's own teacher", async () => {

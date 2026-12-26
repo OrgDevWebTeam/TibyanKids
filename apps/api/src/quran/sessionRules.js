@@ -1,9 +1,9 @@
 // The rules of a Quran session (BE-02): one sitting where a child recites a surah ayah by ayah,
-// for at most 10 minutes. Pure functions: no database, so every rule is easy to test and read.
+// for as long as the family's plan gives on the Quran planet today (src/planets/planetTime.js). Pure functions: no database, so every rule is easy to test and read.
 //
 //   active ──(the last ayah moved on from)──▶ completed
 //     │
-//     └──(10 minutes are over)──▶ incomplete ──(next start of the same surah)──▶ resumes there
+//     └──(the time is over, or the child went away)──▶ incomplete ──(next start of the same surah)──▶ resumes there
 //
 // accepted              → the next ayah. With a finding the AI marked for the teacher
 //                          (FEEDBACK_TEACHER_REVIEW), it also goes to the teacher (teacherCheck)
@@ -23,16 +23,16 @@ import { appSurahs, ayatInSurah } from "./referenceAyat.js";
 
 export { ayatInSurah };
 
-export const SESSION_MINUTES = 10;
+/** How long a session waits for a child who went away. The open planet speaks up every 20 seconds. */
+export const AWAY_MINUTES = 10;
 export const SESSION_STATES = ["active", "completed", "incomplete"];
 /** Wrong, unsure and unclear tries of one ayah in a session before the child moves on. */
 export const RETRY_LIMIT = 3;
 /** The decision of a try whose audio could not be checked. Not one of the AI's decisions. */
 export const UNCLEAR = "unclear";
 
-/** When a session started at this time must end (FR-QUR-007). */
-export const deadlineFrom = (startedAt) =>
-  new Date(startedAt.getTime() + SESSION_MINUTES * 60 * 1000);
+/** When a session ends if the child is not heard from after this time (FR-QUR-007). */
+export const deadlineFrom = (lastSeen) => new Date(lastSeen.getTime() + AWAY_MINUTES * 60 * 1000);
 
 /** True when the session's time is over. */
 export const isTimeUp = (session, now) => now.getTime() >= session.deadlineAt.getTime();

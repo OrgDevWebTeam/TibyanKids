@@ -1,7 +1,7 @@
 // The platform admin's Users page (FR-ADM-001): find an account, suspend or deactivate it and open it
-// again, make an account for a teacher or a staff member, and change their role. Every change is written to the
-// audit log in the same transaction: no change without its audit event. An account is never deleted
-// here, and no child is listed: a child has no account of their own.
+// again, delete it for good, make an account for a teacher or a staff member, and change their role. Every change is written to the
+// audit log in the same transaction: no change without its audit event. No child is
+// listed: a child has no account of their own.
 import { settings } from "../config/platformSettings.js";
 import { summaries, flagSubjects } from "../services/supportFlags.js";
 import { randomBytes } from "node:crypto";
@@ -17,13 +17,22 @@ import GroupSession from "../Models/GroupSession.js";
 import TeacherAssignment from "../Models/TeacherAssignment.js";
 import User from "../Models/User.js";
 import { invalidInput } from "../middlewares/validate.js";
-import { recordAudit, AUDIT_ACTIONS } from "../utils/audit.js";
+import { mailAccountStatus } from "../utils/accountMails.js";
+import { recordAudit } from "../utils/audit.js";
+import { AUDIT_ACTIONS, ROUTINE_ACTIONS } from "../utils/auditCatalog.js";
 import { inTransaction } from "../utils/inTransaction.js";
+import {
+  closeFamily,
+  deleteFamilyRecords,
+  deleteUserRecords,
+  removeTeacherPhoto,
+} from "../privacy/deleteAccount.js";
 import { sendResetCode } from "./passwordResetController.js";
 import { PARENT_ACCOUNTS, planOfParent } from "../billing/accountTypes.js";
 import { nameOf } from "../billing/plans.js";
 import { STAFF_ROLES, ACCOUNT_ROLES, listUsersQuery } from "../validations/adminUserValidation.js";
 
+const TERMS = " termsAcceptedVersion termsAcceptedAt childConsentAt";
 const FIELDS = "name email role status emailVerifiedAt createdAt lastActiveAt";
 
 /** suspended, deactivated, pending (the email is not verified, so no sign-in yet) or active. */
@@ -32,7 +41,7 @@ export function stateOf(user) {
   return user.emailVerifiedAt ? "active" : "pending";
 }
 
-const STATE_FILTERS = {
+export const STATE_FILTERS = {
   suspended: { status: "suspended" },
   deactivated: { status: "deactivated" },
   pending: { status: "active", emailVerifiedAt: null },
@@ -168,7 +177,7 @@ async function staffDetails(user) {
   const [events, creation, profile, groups] = await Promise.all([
     AuditEvent.find({
       $or: [target, { actorId: user._id, actorRole: { $in: STAFF_ROLES } }],
-      action: { $in: AUDIT_ACTIONS },
+      action: { $in: AUDIT_ACTIONS, $nin: ROUTINE_ACTIONS },
     })
       .sort({ createdAt: -1, _id: -1 })
       .select("action result createdAt -_id")
@@ -210,7 +219,7 @@ async function staffDetails(user) {
 /** GET /admin/users/:id */
 export async function getUser(req, res) {
   const user = await User.findOne({ _id: { $eq: userId(req) } })
-    .select(FIELDS)
+    .select(FIELDS + TERMS)
     .lean();
   const staff = req.query.scope === "staff";
   const customer = req.query.scope === "customers";
@@ -233,6 +242,13 @@ export async function getUser(req, res) {
           ? { flags: (await summaries([user._id])).get(String(user._id)) ?? [] }
           : {}),
         children: await childrenOf(user),
+        // What the parent agreed to at sign-up. null: no record of it. Nobody else is asked
+        ...(user.role === "parent" && {
+          terms: user.termsAcceptedAt
+            ? { version: user.termsAcceptedVersion ?? null, at: user.termsAcceptedAt }
+            : null,
+          childConsentAt: user.childConsentAt ?? null,
+        }),
       },
     });
 }
@@ -320,6 +336,7 @@ const closing = (change) =>
     res
       .status(200)
       .json({ status: "success", user: view(user), auditId, auditedAt, sessionsRevoked: true });
+    await mailAccountStatus(user, { kind: change.to, reason: meta.reason, key: String(auditId) });
   };
 
 /** POST /admin/users/:id/suspend, with a reason. Nothing is deleted, and lessons stay booked. */
@@ -346,6 +363,89 @@ export async function reactivateUser(req, res) {
   res
     .status(200)
     .json({ status: "success", user: view(user), auditId, auditedAt, sessionsRevoked: false });
+  await mailAccountStatus(user, { kind: "reactivated", key: String(auditId) });
+}
+
+/**
+ * POST /admin/users/:id/delete, with a reason and the account's email typed again: the account and all
+ * its personal data, for good, of any role and in any state. A parent's goes with the family and every
+ * child, as when the parent does it. What a staff member made for the platform stays, without a name.
+ */
+export async function deleteUser(req, res) {
+  const id = otherUserId(req);
+  const reason = String(req.body.reason);
+  const find = async (session = null) => {
+    const user = await User.findOne({ _id: { $eq: id } })
+      .select(FIELDS)
+      .session(session)
+      .lean();
+    if (!user) throw new AppError(404, "Account not found");
+    // The admin looked at this account, and it did not change since
+    if (user.email !== req.body.email) {
+      throw new AppError(409, "This is not the email of the account", "email_mismatch");
+    }
+    if (user.role === "teacher") await refuseBusyTeacher(user._id, session);
+    return user;
+  };
+
+  // Everything that can refuse comes before the files, which cannot come back
+  const { role } = await find();
+  const family =
+    role === "parent"
+      ? await Family.findOne({ parentId: { $eq: id } })
+          .select("_id")
+          .lean()
+      : null;
+  const childIds = family ? await closeFamily(req.app.locals.paypalClient, family._id) : [];
+  if (role === "teacher") await removeTeacherPhoto(id);
+
+  const { user, event } = await asActiveAdmin(req, async (session) => {
+    const found = await find(session);
+    if (found.role !== role) throw new AppError(409, "This account just changed");
+    if (family) await deleteFamilyRecords({ familyId: family._id, childIds }, session);
+    await deleteUserRecords(found._id, session);
+    const written = await recordAudit({
+      actor: req.user,
+      action: "user.deleted",
+      target: { type: "User", id: found._id },
+      meta: { reason, fromRole: role },
+      session,
+    });
+    return { user: found, event: written };
+  });
+
+  res.status(200).json({
+    status: "success",
+    auditId: event._id,
+    auditedAt: event.createdAt,
+    sessionsRevoked: true,
+  });
+  // The address is only in memory now, and is forgotten after this
+  await mailAccountStatus(user, { kind: "removed", reason, key: String(event._id) });
+}
+
+/** The account that has this email, in any state: one email is one account on the whole platform. */
+const accountWith = (email) =>
+  User.findOne({ email: { $eq: String(email) } })
+    .select("role status emailVerifiedAt")
+    .lean();
+const emailInUse = () =>
+  new AppError(409, "This email is already used by another account", "email_in_use");
+
+/**
+ * POST /admin/users/check-email: whether a new account can have this email, before the admin types
+ * their password. In the body and not the address, so no email is in a server's log.
+ */
+export async function checkEmail(req, res) {
+  const user = await accountWith(req.body.email);
+  res
+    .set("Cache-Control", "no-store")
+    .status(200)
+    .json({
+      status: "success",
+      available: !user,
+      account: user ? { id: user._id, role: user.role, status: stateOf(user) } : null,
+    });
 }
 
 // No platform owner principal exists. Never grant this role through an invitation or promotion.
@@ -368,6 +468,7 @@ async function denyGrant(req, res, id) {
 export async function createUser(req, res) {
   if (req.body.role === "platform_admin") return denyGrant(req, res);
   const { name, email, role } = req.body;
+  if (await accountWith(email)) throw emailInUse();
   // It is replaced by the first real password
   const passwordHash = await bcrypt.hash(randomBytes(32).toString("base64url"), 10);
 
@@ -397,9 +498,8 @@ export async function createUser(req, res) {
       return made;
     });
   } catch (error) {
-    if (error.code === 11000) {
-      throw new AppError(409, "This email is already used by another account");
-    }
+    // Someone took it a moment ago: the database allows an email once
+    if (error.code === 11000) throw emailInUse();
     throw error;
   }
 

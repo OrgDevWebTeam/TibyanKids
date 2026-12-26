@@ -5,105 +5,11 @@ import {
   apiDownload,
   apiRequest,
 } from "@/lib/api/client";
+import type { AuditAction, AuditCategory, AuditRisk } from "./audit-catalog";
 
 // The platform admin's audit log (FE-14, FR-ADM-002): GET /api/v1/admin/audit-events and its CSV
 // export. Platform admins only; the API refuses everyone else (403). Events are append-only.
 
-/**
- * Every action the API records (apps/api/src/utils/audit.js), in the filter's order.
- * `account.password_changed` comes with the parent settings (Mousa's `feature/backend`).
- */
-export const AUDIT_ACTIONS = [
-  "role.changed",
-  "user.suspended",
-  "account.email_changed",
-  "account.password_changed",
-  "child.data_accessed",
-  "child.pin_locked",
-  "child.quran_level_confirmed",
-  "child.arabic_level_confirmed",
-  "child.level_assigned",
-  "child.surah_memorized",
-  "quran_plan.saved",
-  "quran_plan.cleared",
-  "arabic_plan.saved",
-  "arabic_plan.cleared",
-  "planet_order.saved",
-  "reference_recitation.uploaded",
-  "arabic_item.saved",
-  "arabic_item.deleted",
-  "arabic_voice.approved",
-  "quran_lesson.repeat_requested",
-  "child.deleted",
-  "family.data_exported",
-  "family.deleted",
-  "consent.granted",
-  "consent.withdrawn",
-  "content.created",
-  "content.updated",
-  "content.version_created",
-  "content.published",
-  "content.archived",
-  "content.deleted",
-  "teacher.assigned",
-  "teacher.review_chosen",
-  "teacher.unassigned",
-  "note.decided",
-  "lesson.joined",
-  "session.link_accessed",
-  "support_flag.created",
-  "support_flag.updated",
-  "support_flag.noted",
-  "support_flag.resolved",
-  "recovery.started",
-  "recovery.identity_checked",
-  "recovery.completed",
-  "recovery.stopped",
-  "booking.cancelled",
-  "audit.exported",
-  "settings.updated",
-  "subscription.plan_changed",
-  "subscription.cancelled",
-  "plans.updated",
-  "coupon.created",
-  "coupon.turned_off",
-  "coupon.turned_on",
-  "coupon.deleted",
-  "payments.updated",
-  "payment.refunded",
-  "access.denied",
-  "account.password_reset",
-  "account.google_linked",
-  "weekly_value.updated",
-  "content.submitted",
-  "content.approved",
-  "content.rejected",
-  "content.reviewer_changed",
-  "content.reported",
-  "content.report_decided",
-  "report.submitted",
-  "report.decided",
-  "report.assigned",
-  "child.login_created",
-  "child.signed_in",
-  "child.signed_out",
-  "billing.plan_changed",
-  "billing.cancelled",
-  "billing.paused",
-  "billing.resumed",
-  "billing.coupon_added",
-  "billing.coupon_removed",
-  "billing.method_added",
-  "billing.method_removed",
-  "group_session.cancelled",
-  "user.created",
-  "user.deactivated",
-  "user.reactivated",
-  "user.data_exported",
-  "user.invite_resent",
-] as const;
-
-export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 export type AuditResult = "success" | "failure" | "denied";
 
 /** An audit event with the authorized actor display name. */
@@ -116,10 +22,24 @@ export type AuditEvent = {
   actorName?: string | null;
   targetType?: string;
   targetId?: string;
-  /** Short text only: fromRole, toRole, reason, requestId, field. */
+  /** What the target is called now. For a child or a family, the parent's name. */
+  targetName?: string | null;
+  /** Only for an account. */
+  targetRole?: string | null;
+  /** Short text only. */
   meta?: Partial<
     Record<
-      "fromRole" | "toRole" | "reason" | "requestId" | "field" | "oldValue" | "newValue" | "method",
+      | "fromRole"
+      | "toRole"
+      | "reason"
+      | "requestId"
+      | "field"
+      | "oldValue"
+      | "newValue"
+      | "method"
+      | "route"
+      | "date"
+      | "teacherId",
       string
     >
   >;
@@ -134,6 +54,8 @@ export type AuditFilters = {
   role?: string;
   eventId?: string;
   action?: AuditAction;
+  category?: AuditCategory;
+  risk?: AuditRisk;
   result?: AuditResult;
   /** ISO times; `from` only for "the last N days". */
   from?: string;
@@ -250,21 +172,6 @@ export function listCharges(
     { token },
   );
 }
-/** The design's event types: each action's chip. */
-export type AuditKind =
-  "role" | "account" | "childData" | "consent" | "content" | "staff" | "access";
-
-export function auditKind(action: string): AuditKind {
-  if (action === "role.changed") return "role";
-  if (action.startsWith("user.") || action.startsWith("account.") || action.startsWith("recovery."))
-    return "account";
-  if (action.startsWith("child.")) return "childData";
-  if (action.startsWith("consent.")) return "consent";
-  if (action.startsWith("content.")) return "content";
-  if (action === "access.denied") return "access";
-  return "staff";
-}
-
 /** The date range filter: the last N days up to now, or everything. */
 export const AUDIT_RANGES = ["1", "7", "30", "90", "all"] as const;
 export type AuditRange = (typeof AUDIT_RANGES)[number];

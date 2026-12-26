@@ -6,7 +6,7 @@ import {
   getFamilyAccount,
   type GoogleCheck,
 } from "@/features/account/family-account";
-import { GOOGLE_CLIENT_ID } from "@/features/auth/google-identity";
+import { googleClientId } from "@/features/auth/google-identity";
 import { EyeIcon, EyeOffIcon } from "@/features/auth/icons";
 import { useGoogleButton } from "@/features/auth/use-google-button";
 import { type AgeBand } from "@/features/children/children-api";
@@ -116,11 +116,13 @@ export function ParentGateDialog({ childId, ageBand, onClose }: ParentGateDialog
 
   useEffect(() => {
     const session = getSession();
-    if (!GOOGLE_CLIENT_ID || session.status !== "signed-in") return;
+    if (session.status !== "signed-in") return;
     let isCurrent = true;
-    void getFamilyAccount(session.token).then((result) => {
-      if (isCurrent && result.ok && result.data.passwordUnset) setByGoogle(true);
-    });
+    void Promise.all([googleClientId(), getFamilyAccount(session.token)]).then(
+      ([clientId, result]) => {
+        if (isCurrent && clientId && result.ok && result.data.passwordUnset) setByGoogle(true);
+      },
+    );
     return () => {
       isCurrent = false;
     };

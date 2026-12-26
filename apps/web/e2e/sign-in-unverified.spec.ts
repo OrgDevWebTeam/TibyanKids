@@ -12,7 +12,8 @@ async function mockApi(page: Page) {
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace("/api/v1", "");
-    calls.push(path);
+    // Whether Google sign-in is on: every sign-in page asks
+    if (path !== "/platform") calls.push(path);
     if (path === "/auth/login") {
       return route.fulfill({
         status: 403,

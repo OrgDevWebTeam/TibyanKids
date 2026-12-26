@@ -60,6 +60,22 @@ export function nextPlanOf(subscription, dueAt) {
 }
 
 /**
+ * The next payment of a plan that is open: when, and how much after the coupon that is kept for it.
+ * null when none is taken: a cancelled plan, or one an admin gave.
+ */
+export function nextPaymentOf(subscription) {
+  const { status, cancelledAt, granted, resumesAt, periodEnd, nextAttemptAt, coupon } =
+    subscription;
+  if (cancelledAt || granted) return null;
+  const { priceCents } = nextPlanOf(subscription, dueDateOf(subscription));
+  return {
+    // past_due is paid when it is tried again; a pause when it ends
+    at: status === "past_due" ? nextAttemptAt : (resumesAt ?? periodEnd),
+    cents: priceCents - offOf(priceCents, coupon),
+  };
+}
+
+/**
  * @param {object|null} current  the family's subscription
  * @param {object} plan          from planFrom()
  * @param {{ now: Date, trialDays: number }} options  trialDays is 0 for a family that had its trial

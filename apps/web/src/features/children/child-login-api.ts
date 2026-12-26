@@ -3,7 +3,7 @@ import { type Locale } from "@/i18n/config";
 
 // Child login by QR (docs/contracts/child-login.md). The parent's dashboard shows a QR; the child
 // scans it on their own device and is signed in there, for this child only. The code works once,
-// for one hour, and a new one ends the one before it.
+// for one hour. Until then the API gives the same one, so every screen shows a code that works.
 
 /** A sign-in code for the QR, and when it stops working. */
 export type ChildLoginCode = { code: string; expiresAt: string };
@@ -14,18 +14,19 @@ export type SignedInChild = { id: string; name: string };
 /** The child's own login: its token, when it ends, and the child. */
 export type ChildSignIn = { token: string; expiresAt: string; child: SignedInChild };
 
-/** A new QR code for a child (POST /api/v1/children/:id/child-login). */
+/** The child's QR code: the one that works now, or a new one (POST /api/v1/children/:id/child-login). */
 export async function createChildLogin(
   token: string,
   childId: string,
 ): Promise<ApiResult<ChildLoginCode>> {
-  const result = await apiRequest<ChildLoginCode>(
+  const result = await apiRequest<{ code: string; secondsLeft: number }>(
     `/api/v1/children/${encodeURIComponent(childId)}/child-login`,
     { method: "POST", token },
   );
-  return result.ok
-    ? { ok: true, data: { code: result.data.code, expiresAt: result.data.expiresAt } }
-    : result;
+  if (!result.ok) return result;
+  const { code, secondsLeft: left } = result.data;
+  // By this device's own clock, which may be wrong
+  return { ok: true, data: { code, expiresAt: new Date(Date.now() + left * 1000).toISOString() } };
 }
 
 /**

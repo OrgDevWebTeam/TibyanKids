@@ -35,12 +35,12 @@ const linesOf = (items) =>
 /** The plans with words and lines: the free one, which always costs nothing, and the sold ones. */
 const written = ({ free, plans }) => [{ key: FREE_KEY, monthlyCents: 0, ...free }, ...plans];
 
-/** A limit in the audit log: [["limits.children", "5"], ["limits.minutes", "no limit"]]. */
-const limitsIn = (limits) =>
-  Object.entries(limits).map(([field, value]) => [
-    `limits.${field}`,
-    value === null ? "no limit" : String(value),
-  ]);
+/** A limit in the audit log: [["limits.children", "5"], ["limits.minutes.quran", "no limit"]]. */
+const limitsIn = ({ minutes, ...limits }) =>
+  [
+    ...Object.entries(limits),
+    ...Object.entries(minutes).map(([planet, value]) => [`minutes.${planet}`, value]),
+  ].map(([field, value]) => [`limits.${field}`, value === null ? "no limit" : String(value)]);
 
 /** What an admin can read in the audit log: "Family: price", "1900". */
 const describe = (values) => {

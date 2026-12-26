@@ -1,4 +1,4 @@
-import { type ApiResult, apiRequest } from "@/lib/api/client";
+import { type ApiError, type ApiResult, apiRequest } from "@/lib/api/client";
 import { type Account } from "./session-store";
 
 /** The user as the API's register and login return it. */
@@ -19,13 +19,67 @@ export function toSignedIn({ token, user, family }: AuthResponse): SignedInAccou
   };
 }
 
-/** Signs a parent in with email and password (POST /api/v1/auth/login). */
-export async function logIn(email: string, password: string): Promise<ApiResult<SignedInAccount>> {
-  const result = await apiRequest<AuthResponse>("/api/v1/auth/login", {
+/** The password of an admin was right, and a code went to their email (docs/contracts/admin-two-step.md). */
+export type TwoStep = {
+  /** Proves the right password with the code. Never shown, and never kept on the device. */
+  challenge: string;
+  /** Most of it is hidden. */
+  email: string;
+  minutes: number;
+  /** false: a test address on a developer's computer, whose code is only printed by the server. */
+  sent: boolean;
+};
+
+/** Signs a person in with email and password (POST /api/v1/auth/login), or asks an admin for a code. */
+export async function logIn(
+  email: string,
+  password: string,
+): Promise<ApiResult<SignedInAccount | { twoStep: TwoStep }>> {
+  const result = await apiRequest<AuthResponse | { twoStep: TwoStep }>("/api/v1/auth/login", {
     method: "POST",
     body: { email, password },
   });
-  return result.ok ? { ok: true, data: toSignedIn(result.data) } : result;
+  if (!result.ok) return result;
+  const { data } = result;
+  return { ok: true, data: "twoStep" in data ? { twoStep: data.twoStep } : toSignedIn(data) };
+}
+
+/** The number of digits in an admin's sign-in code. */
+export const ADMIN_CODE_LENGTH = 6;
+
+/**
+ * Why a code did not sign the admin in: wrong with tries left, used up or too old, the sign-in itself is
+ * over, too many requests, the email could not be sent, or a failure worth trying again.
+ */
+export type AdminCodeProblem = "wrong" | "expired" | "again" | "rate-limited" | "unsent" | "failed";
+
+export function toAdminCodeProblem({ kind, code }: ApiError): AdminCodeProblem {
+  if (code === "wrong_code") return "wrong";
+  if (code === "code_expired") return "expired";
+  if (code === "sign_in_again") return "again";
+  if (code === "code_not_sent") return "unsent";
+  return kind === "rate-limited" ? "rate-limited" : "failed";
+}
+
+/** The second step of an admin's sign-in (POST /auth/login/verify). */
+export async function checkAdminCode(
+  challenge: string,
+  code: string,
+): Promise<SignedInAccount | AdminCodeProblem> {
+  const result = await apiRequest<AuthResponse>("/api/v1/auth/login/verify", {
+    method: "POST",
+    body: { challenge, code },
+  });
+  return result.ok ? toSignedIn(result.data) : toAdminCodeProblem(result.error);
+}
+
+/** Emails the admin another code (POST /auth/login/resend). undefined: it is on its way. */
+export async function resendAdminCode(challenge: string): Promise<AdminCodeProblem | undefined> {
+  const result = await apiRequest<unknown>("/api/v1/auth/login/resend", {
+    method: "POST",
+    body: { challenge },
+  });
+  return result.ok ? undefined : toAdminCodeProblem(result.error);
 }
 
 /**

@@ -10,8 +10,8 @@ import { useChildLoginCode } from "./use-child-login-code";
 // "QR code pop-up" ("tibyan v2", Child menu → QR code): the child scans it with their own device
 // and is signed in there (docs/contracts/child-login.md). The header (the child's avatar, "Sign-in
 // QR code" and the child's age line, ✕), the QR on a white card in both themes, and the info panel
-// ("New code in 01:00:00", "This code changes regularly for security."). A code works once, for an
-// hour: when the clock reaches zero the pop-up asks for a new one. Closing it does not end the code.
+// ("New code in 01:00:00", and when it changes). A code works once, for an hour: when it was used or
+// the clock reaches zero a new one takes its place. Closing the pop-up does not end the code.
 
 export function ChildQrDialog({
   child,
@@ -25,7 +25,7 @@ export function ChildQrDialog({
   const { dict } = useI18n();
   const t = dict.childLogin;
   const titleId = useId();
-  // A fresh code each time the pop-up opens, for this child.
+  // The same code as the card on Child Profile.
   const { status, left, link, load } = useChildLoginCode(child.id, open);
 
   return (

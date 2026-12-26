@@ -10,7 +10,7 @@ import {
   needsTeacherCheck,
   RETRY_LIMIT,
   startingAyah,
-  SESSION_MINUTES,
+  AWAY_MINUTES,
   teacherAyat,
   UNCLEAR,
   unclearTryCounts,
@@ -38,8 +38,8 @@ const attempt = (fields = {}) => ({
 });
 
 describe("the Quran session rules (BE-02)", () => {
-  it("lasts 10 minutes", () => {
-    assert.equal(SESSION_MINUTES, 10);
+  it("waits 10 minutes for a child who went away", () => {
+    assert.equal(AWAY_MINUTES, 10);
     assert.ok(!isTimeUp(session(), minutes(9.9)));
     assert.ok(isTimeUp(session(), minutes(10)));
   });

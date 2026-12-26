@@ -114,7 +114,6 @@ describe("Quran sessions (BE-02)", () => {
     assert.equal(session.status, "active");
     assert.equal(session.currentAyah, 1);
     assert.equal(session.ayatInSurah, 4);
-    assert.ok(session.secondsLeft > 590 && session.secondsLeft <= 600);
 
     let last;
     for (const [ayah, decision] of [
@@ -136,7 +135,7 @@ describe("Quran sessions (BE-02)", () => {
     assert.equal((await current()).json.session, null);
   });
 
-  it("gives one lesson a day: the next ayat the next day, and an unfinished one goes on", async () => {
+  it("gives the next ayat as soon as a lesson is done, and an unfinished one goes on", async () => {
     const goOn = () => api(`${base()}/continue`, { method: "POST", token: parent.token });
     // No plan: five ayat a lesson, from the first surah
     const first = await goOn();
@@ -146,15 +145,8 @@ describe("Quran sessions (BE-02)", () => {
     // Asked again while it runs: the same session
     assert.equal((await goOn()).json.session.id, session.id);
 
-    // Today's lesson done: no other lesson today, whatever surah is asked for
+    // The lesson done, the next ayat open the same day, never past the end of the surah
     for (const ayah of [1, 2, 3, 4, 5]) await count(session.id, await saved(1, ayah, "accepted"));
-    const again = await goOn();
-    assert.deepEqual([again.status, again.json.error], [409, "lesson_done"]);
-    const other = await api(base(), { method: "POST", token: parent.token, body: { surah: 112 } });
-    assert.deepEqual([other.status, other.json.error], [409, "lesson_done"]);
-
-    // The next day: the next ayat, never past the end of the surah
-    await dayLater();
     const next = (await goOn()).json.session;
     assert.deepEqual([next.surah, next.firstAyah, next.lastAyah, next.currentAyah], [1, 6, 7, 6]);
 
@@ -166,7 +158,6 @@ describe("Quran sessions (BE-02)", () => {
     await count(resumed.id, await saved(1, 7, "accepted"));
 
     // The next lesson is the next surah's
-    await dayLater();
     const kawthar = (await goOn()).json.session;
     assert.deepEqual([kawthar.surah, kawthar.firstAyah, kawthar.lastAyah], [108, 1, 3]);
   });
@@ -253,7 +244,7 @@ describe("Quran sessions (BE-02)", () => {
     assert.equal((await QuranSession.findById(session.id)).tries.length, 1);
   });
 
-  it("is incomplete after 10 minutes, tells the parent once, and resumes there", async () => {
+  it("is incomplete 10 minutes after the child left, tells the parent once, and resumes there", async () => {
     const { session } = (await start()).json;
     await count(session.id, await saved(112, 1, "accepted"));
     await startedAgo(session.id, 11);

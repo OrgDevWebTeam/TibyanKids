@@ -18,10 +18,13 @@ const EVENTS = [
     _id: "aud00000000000000000a001",
     actorId: "e2e-admin-0001",
     actorRole: "platform_admin",
+    actorName: "Huda Saleh",
     action: "role.changed",
     result: "success",
     targetType: "User",
     targetId: "user0000000000000000b001",
+    targetName: "Omar Nasser",
+    targetRole: "teacher",
     meta: { fromRole: "parent", toRole: "teacher", requestId: "req-e2e-1" },
     createdAt: "2026-12-06T08:42:08.000Z",
   },
@@ -33,6 +36,8 @@ const EVENTS = [
     result: "denied",
     targetType: "Child",
     targetId: "child000000000000000c001",
+    targetName: "Sara Ahmed",
+    meta: { reason: "not_permitted", route: "POST /api/v1/admin" },
     createdAt: "2026-12-06T07:10:00.000Z",
   },
 ];
@@ -88,6 +93,7 @@ test("platform shell shows scoped counters and collapses the navigation on table
     "Subscriptions",
     "Revenue",
     "Reports3",
+    "Emails",
     "Settings",
   ]);
   await expect(nav.locator("a[aria-current=page]")).toHaveText("Audit Log");
@@ -184,13 +190,103 @@ test("lists the events and filters them by result", async ({ page }) => {
   expect(asked.at(-1)?.searchParams.get("from")).toBeTruthy();
 });
 
+test("names the actor and the target with their ids, and filters by risk and area", async ({
+  page,
+}) => {
+  const asked = await mockAudit(page, (url) =>
+    url.searchParams.get("risk") === "high" ? list(1, [EVENTS[0]!]) : list(2),
+  );
+  await signInAsAdmin(page);
+
+  const rows = page.getByRole("row");
+  for (const text of [
+    "Huda Saleh",
+    "Platform Admin",
+    "e2e-admin-0001",
+    "Omar Nasser",
+    "Teacher",
+    "user0000000000000000b001",
+    "High risk",
+  ])
+    await expect(rows.nth(1).getByText(text, { exact: true })).toBeVisible();
+  await expect(rows.nth(2)).toContainText("Deleted account");
+  await expect(rows.nth(2)).toContainText("Child of Sara Ahmed");
+  await expect(rows.nth(2)).toContainText("child000000000000000c001");
+
+  await page.getByRole("combobox", { name: "Risk level" }).selectOption("high");
+  await expect(page).toHaveURL(/risk=high/);
+  await expect(rows).toHaveCount(2);
+  expect(asked.at(-1)?.searchParams.get("risk")).toBe("high");
+  // Only the event types that are left
+  const type = page.getByRole("combobox", { name: "Event type" });
+  await expect(type.locator("option", { hasText: "Role change" })).toHaveCount(1);
+  await expect(type.locator("option", { hasText: "Signed in" })).toHaveCount(0);
+  await type.selectOption("role.changed");
+  await page.getByRole("combobox", { name: "Area" }).selectOption("payments");
+  await expect(page).toHaveURL(/category=payments/);
+  await expect(page).not.toHaveURL(/type=/);
+
+  await page.getByRole("button", { name: "View details" }).first().click();
+  await page.getByRole("button", { name: "Everything about this target" }).click();
+  await expect.poll(() => asked.at(-1)?.searchParams.get("q")).toBe("user0000000000000000b001");
+  expect(asked.at(-1)?.searchParams.get("risk")).toBeNull();
+});
+
+test("says which coupon was used, and an admin's change or cancellation of a plan", async ({
+  page,
+}) => {
+  const plan = { ...EVENTS[0]!, targetName: "Sara Ahmed", targetRole: "parent" };
+  await mockAudit(page, () =>
+    list(3, [
+      {
+        ...plan,
+        _id: "aud00000000000000000b001",
+        action: "subscription.plan_changed",
+        meta: {
+          oldValue: "starter, monthly, active",
+          newValue: "family, monthly, granted, +2 months",
+        },
+      },
+      {
+        ...plan,
+        _id: "aud00000000000000000b002",
+        action: "subscription.cancelled",
+        meta: { oldValue: "family, monthly, active", newValue: "ends 2027-01-31" },
+      },
+      {
+        ...plan,
+        _id: "aud00000000000000000b003",
+        actorRole: "parent",
+        action: "coupon.used",
+        targetType: "Coupon",
+        targetName: "EID20",
+        meta: { field: "EID20", newValue: "20% off, -3.80 USD, family, monthly" },
+      },
+    ] as unknown as typeof EVENTS),
+  );
+  await signInAsAdmin(page);
+  const rows = page.getByRole("row");
+  await expect(rows.nth(1)).toContainText("Plan changed by an admin");
+  await expect(rows.nth(1)).toContainText(
+    "Starter · Monthly · Active → Family · Monthly · Given by an admin · 2 more months free",
+  );
+  await expect(rows.nth(2)).toContainText("Plan cancelled by an admin");
+  await expect(rows.nth(2)).toContainText("Family · Monthly · Active → Ends 2027-01-31");
+  await expect(rows.nth(3)).toContainText("Coupon used");
+  await expect(rows.nth(3)).toContainText("20% off · -3.80 USD · Family · Monthly");
+  await page.getByRole("button", { name: "View details" }).nth(1).click();
+  await expect(page.getByRole("dialog")).toContainText("Ends 2027-01-31");
+});
+
 test("opens an event in a read-only sheet", async ({ page }) => {
   await mockAudit(page, () => list(2));
   await signInAsAdmin(page);
 
   await page.getByRole("button", { name: "View details" }).first().click();
-  const sheet = page.getByRole("dialog", { name: "aud00000000000000000a001" });
+  const sheet = page.getByRole("dialog", { name: "Role change" });
   await expect(sheet).toBeVisible();
+  await expect(sheet.getByText("aud00000000000000000a001")).toBeVisible();
+  await expect(sheet.getByText("High risk")).toBeVisible();
   await expect(sheet.getByText("Parent → Teacher")).toBeVisible();
   await expect(sheet.getByText("req-e2e-1")).toBeVisible();
   await page.keyboard.press("Escape");

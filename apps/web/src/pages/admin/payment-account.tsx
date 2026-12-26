@@ -87,6 +87,9 @@ export function PaymentAccount({ token }: { token: string }) {
     COMPANY_FIELDS.some((field) => now.company[field].trim() !== companyOf(saved)[field]);
   const moves = movesAccount(saved, now) && saved.savedMethods > 0;
   const real = saved.modes.includes("live");
+  // Staging has both kinds of money, the live site only the real one
+  const staging = real && saved.modes.includes("sandbox");
+  const liveSteps = real && (!staging || now.mode === "live");
   const set = (change: Partial<PaymentDraft>) => {
     draft({ ...typed, ...change });
     finish(false);
@@ -170,7 +173,7 @@ export function PaymentAccount({ token }: { token: string }) {
           <details className="rounded-control bg-background p-4 text-sm">
             <summary className={"cursor-pointer font-bold " + FOCUS_RING}>{t.stepsTitle}</summary>
             <ol className="mt-2 list-decimal space-y-1 ps-5">
-              {t.steps[real ? "live" : "sandbox"].map((step) => (
+              {t.steps[liveSteps ? "live" : "sandbox"].map((step) => (
                 <li key={step}>{step}</li>
               ))}
             </ol>
@@ -223,6 +226,11 @@ export function PaymentAccount({ token }: { token: string }) {
             }))}
             onChange={(e) => set({ mode: e.target.value as PaymentMode })}
           />
+          {staging && (
+            <AlertBanner tone={now.mode === "live" ? "warning" : "info"}>
+              {now.mode === "live" ? t.stagingLive : t.staging}
+            </AlertBanner>
+          )}
           {now.mode === "live" && !now.bankAdded && (
             <AlertBanner tone="warning">{t.setup.noBank}</AlertBanner>
           )}

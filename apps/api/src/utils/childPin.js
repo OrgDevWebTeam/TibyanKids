@@ -1,6 +1,7 @@
 // A child's PIN for opening their profile on a shared device (FR-AUTH-002, decision O-03)
 import bcrypt from "bcrypt";
 import Child from "../Models/Child.js";
+import { secretBox } from "./secretBox.js";
 
 export const MAX_PIN_ATTEMPTS = 5;
 export const PIN_LOCK_MINUTES = 15;
@@ -9,7 +10,17 @@ export const PIN_LOCK_MINUTES = 15;
 // though only 10,000 PINs exist, and it must not depend on a key that may be rotated.
 export const hashPin = (pin) => bcrypt.hash(pin, 10);
 
-const PIN_FIELDS = "+pinHash +pinFailedAttempts +pinLockedUntil";
+const box = secretBox("child PIN");
+/** What is kept of a PIN: the hash that checks it, and the encrypted PIN that its parent can read. */
+export const storedPin = async (pin) => ({ pinHash: await hashPin(pin), pinSealed: box.lock(pin) });
+
+/** The PIN for the family's parent. null: none, or set before it could be shown. */
+export async function readChildPin(childId) {
+  const child = await Child.findById(childId).select("+pinHash +pinSealed").lean();
+  return child?.pinHash ? box.unlock(child.pinSealed) : null;
+}
+
+const PIN_FIELDS = "+pinHash +pinSealed +pinFailedAttempts +pinLockedUntil";
 
 /**
  * Checks a PIN and counts the wrong ones. Gives back one of:
@@ -51,7 +62,10 @@ export async function checkChildPin(childId, pin, now = new Date()) {
     // A right PIN wipes the count. The condition leaves a PIN changed meanwhile alone.
     await Child.updateOne(
       { _id: childId, pinHash: counted.pinHash },
-      { $set: { pinFailedAttempts: 0 } },
+      // One set before PINs could be shown can be shown from now on
+      {
+        $set: { pinFailedAttempts: 0, ...(counted.pinSealed ? {} : { pinSealed: box.lock(pin) }) },
+      },
     );
     return { result: "accepted" };
   }

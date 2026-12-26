@@ -5,9 +5,9 @@ import { randomBytes } from "node:crypto";
 import bcrypt from "bcrypt";
 import Family from "../Models/Family.js";
 import User from "../Models/User.js";
-import { recordAudit } from "../utils/audit.js";
+import { noteAudit, recordAudit } from "../utils/audit.js";
 import { refuseClosed } from "../utils/closedAccount.js";
-import { GoogleUnavailableError } from "../utils/googleToken.js";
+import { GoogleOffError, GoogleUnavailableError } from "../utils/googleToken.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import { signToken } from "../utils/token.js";
 
@@ -36,8 +36,9 @@ const unknownPasswordHash = () => bcrypt.hash(randomBytes(32).toString("base64ur
 
 /** Reads the Google account from the token, for the two routes. */
 export async function readGoogleAccount(req, res, next) {
+  const off = () => refuse(res, 503, "google_off", "Google sign-in is not set up");
   const verify = req.app.locals.verifyGoogleToken;
-  if (!verify) return refuse(res, 503, "google_off", "Google sign-in is not set up");
+  if (!verify) return off();
   try {
     const account = await verify(req.body.credential);
     if (!account) {
@@ -45,6 +46,7 @@ export async function readGoogleAccount(req, res, next) {
     }
     req.googleAccount = account;
   } catch (error) {
+    if (error instanceof GoogleOffError) return off();
     if (!(error instanceof GoogleUnavailableError)) throw error;
     console.error(error.message);
     return refuse(res, 503, "google_unavailable", "Google cannot be reached, try again later");
@@ -129,6 +131,12 @@ export async function googleLogin(req, res) {
     // It changed at the same moment: the next try reads it again
     if (!user) return refuse(res, 409, "try_again", "The account just changed, try again");
   }
+  await noteAudit({
+    actor: user,
+    action: "account.signed_in",
+    target: { type: "User", id: user._id },
+    meta: { method: "google" },
+  });
   res.status(200).json(loginAnswer(user));
 }
 
@@ -167,6 +175,13 @@ export async function googleRegister(req, res) {
           session,
         },
       );
+      await recordAudit({
+        actor: user,
+        action: "account.registered",
+        target: { type: "User", id: user._id },
+        meta: { method: "google" },
+        session,
+      });
       return { user, family };
     });
   } catch (error) {

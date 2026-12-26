@@ -83,7 +83,7 @@ test.describe("Teacher's notifications", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Notifications" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Earlier" })).toBeVisible();
-    await expect(page.getByText("Your session with Layla starts now")).toBeVisible();
+    await expect(page.getByText("Your session with Layla starts soon")).toBeVisible();
     await expect(page.getByRole("link", { name: "Join session" })).toBeVisible();
     await expect(page.getByText("New recording to review")).toBeVisible();
     await expect(page.getByText("Layla has a new recitation to review.")).toBeVisible();

@@ -1,17 +1,23 @@
-// Where each child paused each story's video, so leaving the planet and coming back goes on from
-// there. In memory only, like the lesson journey: it goes with the tab.
-const places = new Map<string, number>();
+import { keepPlace, keptPlace } from "@/lib/kept-lessons";
+
+// Where each child paused each video, kept on this device, so leaving the planet and coming back,
+// also another day, goes on from there. Only the planet's minutes start anew each day.
+const STORAGE_NAME = "tibyan.video.v1";
 
 const key = (childId: string, storyId: string) => `${childId}:${storyId}`;
 
 /** The second to go on from: 0 for a story not started, or finished. */
 export function storyPlace(childId: string, storyId: string): number {
-  return places.get(key(childId, storyId)) ?? 0;
+  const seconds = keptPlace(STORAGE_NAME, key(childId, storyId))?.seconds;
+  return typeof seconds === "number" && seconds > 0 ? seconds : 0;
 }
 
 export function keepStoryPlace(childId: string, storyId: string, seconds: number) {
-  if (seconds > 0) places.set(key(childId, storyId), seconds);
-  else places.delete(key(childId, storyId));
+  keepPlace(
+    STORAGE_NAME,
+    key(childId, storyId),
+    seconds > 0 ? { step: 0, xp: 0, seconds } : undefined,
+  );
 }
 
 /** A time of the video as the design writes it: "1:24". */

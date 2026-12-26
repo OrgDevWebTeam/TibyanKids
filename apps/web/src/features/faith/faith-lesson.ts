@@ -17,7 +17,10 @@ export function askedInOrder(lesson: FaithLesson): FaithQuestion[] {
   return [...lesson.questions].sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity) || 0);
 }
 
-/** The place to open a lesson on: the kept one, or its first step when it is another lesson. */
+/**
+ * The place to open a lesson on: the kept one, or the first question not answered yet when the child
+ * went further on another device.
+ */
 export function faithPlace(
   childId: string,
   lesson: FaithLesson,
@@ -25,9 +28,12 @@ export function faithPlace(
 ): { step: number; xp: number } {
   const kept = keptPlace(storage, childId);
   // The content may have changed since: a step that is gone starts the lesson again.
-  return kept?.lesson === lesson.id && kept.step < lesson.questions.length
-    ? { step: kept.step, xp: kept.xp }
-    : { step: 0, xp: 0 };
+  const place =
+    kept?.lesson === lesson.id && kept.step < lesson.questions.length
+      ? { step: kept.step, xp: kept.xp }
+      : { step: 0, xp: 0 };
+  const next = askedInOrder(lesson).findIndex((question) => !question.answered);
+  return next > place.step ? { step: next, xp: place.xp } : place;
 }
 
 /** Keeps the lesson under way, or forgets it once it is finished. */

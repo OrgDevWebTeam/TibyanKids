@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   REPORT_MAX,
   getLatestVideoStory,
@@ -83,6 +83,16 @@ describe("the Story planet's stories", () => {
 });
 
 describe("the place in the video", () => {
+  // Tests run in Node, which has no localStorage
+  beforeEach(() => {
+    const values = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (name: string) => values.get(name) ?? null,
+      setItem: (name: string, value: string) => void values.set(name, value),
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
   it("is kept for each child and story, and forgotten at 0", () => {
     keepStoryPlace("child-1", "a", 84.6);
     expect(storyPlace("child-1", "a")).toBe(84.6);

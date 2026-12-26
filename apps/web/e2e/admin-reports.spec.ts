@@ -59,7 +59,7 @@ test("lists, filters, empties and retries", async ({ page }) => {
   await expect(page.locator("aside:visible").getByRole("link", { name: /Reports/ })).toContainText(
     "4",
   );
-  await expect(page.locator("aside:visible nav li")).toHaveCount(9);
+  await expect(page.locator("aside:visible nav li")).toHaveCount(10);
   await expect(main.getByText("1.5 days")).toBeVisible();
   await expect(main.getByText("Up 100% this week")).toBeVisible();
   await expect(main.getByText("No change this week")).toHaveCount(4);

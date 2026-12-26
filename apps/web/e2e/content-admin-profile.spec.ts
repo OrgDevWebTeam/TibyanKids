@@ -73,7 +73,7 @@ test("shows the details, security, the switches and log out", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Security" })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Review decisions" })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: "Reports on my content" })).toBeChecked();
-  await expect(page.getByRole("checkbox", { name: "Product news" })).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Product news by email" })).not.toBeChecked();
   await expect(page.getByText("Your drafts stay saved.")).toBeVisible();
 });
 
@@ -100,7 +100,7 @@ test("saves a new name, and asks for the password before a new email", async ({ 
   expect(calls).toContainEqual({ path: "/api/v1/content-admin/me", body: { name: "Huda Kamal" } });
 
   await page.getByRole("button", { name: "Edit profile information" }).click();
-  await page.getByLabel("Email").fill("huda.k@example.com");
+  await page.getByRole("textbox", { name: "Email" }).fill("huda.k@example.com");
   await page.getByRole("button", { name: "Save changes" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();

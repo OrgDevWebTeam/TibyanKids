@@ -2,16 +2,22 @@
 **/node_modules
 **/dist
 **/.turbo
-.env
-.env.*
-!.env.example
+# Real keys, wherever they are, backups of them too
+**/.env
+**/.env.*
+!**/.env.example
 **/*.log
 .vs
 .vscode
 # Never send recordings, model files or the Python environment to a Docker build
 datasets
-services/ai/models
+services/*/models
 **/.venv
 
+# What the API saved on this machine
 apps/api/uploads
-apps/api/private-audio
+apps/api/private-*
+apps/api/exports
+apps/api/tests
+apps/api/test-audio
+staging-bundle

@@ -3,6 +3,7 @@
 import BillingAccount from "../Models/BillingAccount.js";
 import Payment from "../Models/Payment.js";
 import AppError from "../utils/AppError.js";
+import { noteAudit } from "../utils/audit.js";
 import { withAccount } from "./billingLock.js";
 import { settle } from "./payments.js";
 import { toCents } from "./paypalClient.js";
@@ -57,24 +58,37 @@ async function refunded(resource, { whole = false } = {}) {
   const cents = whole ? payment.amountCents : toCents(total);
   if (!Number.isFinite(cents)) return;
   const at = new Date(resource.create_time);
-  await recordRefund(payment, cents, {
+  const counted = await recordRefund(payment, cents, {
     at: Number.isNaN(at.getTime()) ? new Date() : at,
     // A payment the bank took back is not a refund we made
     tell: !whole,
   });
+  // One an admin made here is counted, and written down, before this message comes
+  if (counted) {
+    await noteAudit({
+      action: "payment.refunded",
+      target: { type: "Payment", id: payment._id },
+      meta: { method: "paypal" },
+    });
+  }
 }
 
 async function methodGone(vaultId) {
   if (typeof vaultId !== "string") return;
   const owner = await BillingAccount.findOne({ "methods.vaultId": vaultId }).select("familyId");
   if (!owner) return;
-  await withAccount(owner.familyId, (account) => {
+  await withAccount(owner.familyId, async (account) => {
     const method = account.methods.find((item) => item.vaultId === vaultId);
     if (!method) return;
     account.methods.pull(method._id);
     if (method._id.equals(account.defaultMethodId)) {
       account.defaultMethodId = account.methods[0]?._id ?? null;
     }
+    await noteAudit({
+      action: "billing.method_removed",
+      target: { type: "Family", id: account.familyId },
+      meta: { method: "paypal" },
+    });
   });
 }
 

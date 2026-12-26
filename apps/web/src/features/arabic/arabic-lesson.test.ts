@@ -7,7 +7,7 @@ import {
 } from "./arabic-api";
 import {
   buildLesson,
-  finishedToday,
+  isLevelDone,
   lessonItems,
   serverLines,
   shuffled,
@@ -66,10 +66,21 @@ describe("buildLesson", () => {
 
   test("resumes the kept lesson while it is the same", () => {
     const saved = { items: "A,B,C", meaning: "M1", step: 4, xp: 15 };
-    expect(buildLesson({ letters: TODAY, words: [] }, MEANINGS, done(1), saved)).toMatchObject({
-      step: 4,
-      xp: 15,
-    });
+    // A was traced on the way there: it stays behind the child, so the step is the very same one
+    const letters = [letter("A", 1, true), letter("B"), letter("C")];
+    const lesson = buildLesson({ letters, words: [] }, MEANINGS, done(1), saved);
+    expect(lesson).toMatchObject({ step: 4, xp: 15 });
+    expect(lesson.steps[4]).toMatchObject({ kind: "question", question: { code: "Q-B-0" } });
+    // Kept again, it is still under all its letters
+    expect(lessonItems(lesson)).toBe("A,B,C");
+  });
+
+  test("starts with what is left when it was finished further on another device", () => {
+    const saved = { items: "A,B,C", meaning: "M1", step: 1, xp: 0 };
+    const letters = [letter("A", 1, true), letter("B", 1, true), letter("C")];
+    const lesson = buildLesson({ letters, words: [] }, MEANINGS, done(1), saved);
+    expect(lesson.step).toBe(0);
+    expect(lessonItems(lesson)).toBe("C");
   });
 
   test("starts again when the day's letters or the word changed, or it is shorter", () => {
@@ -117,6 +128,12 @@ describe("buildLesson at the words level", () => {
     const saved = { items: "W2,W3", step: 2, xp: 5 };
     expect(buildLesson(today, MEANINGS, done(0), saved)).toMatchObject({ step: 2, xp: 5 });
   });
+
+  test("goes on with the meaning of a word already read", () => {
+    const today = { letters: [], words: [word("W1", true), word("W2")] };
+    const lesson = buildLesson(today, MEANINGS, done(0), { items: "W1,W2", step: 1, xp: 5 });
+    expect(lesson.steps[lesson.step]).toMatchObject({ kind: "meaning", item: { code: "M-W1" } });
+  });
 });
 
 describe("buildLesson at the sentences level", () => {
@@ -140,24 +157,21 @@ describe("buildLesson at the sentences level", () => {
   });
 });
 
-describe("finishedToday", () => {
-  test("lists the day's items once every one is finished, nothing before or for an empty day", () => {
-    expect(finishedToday({ letters: [letter("A", 1, true), letter("B")], words: [] })).toBe(
-      undefined,
-    );
-    expect(finishedToday({ letters: [letter("A", 1, true)], words: [] })).toEqual(["A"]);
-    expect(finishedToday({ letters: [], words: [] })).toBe(undefined);
-    const read = {
-      code: "S1",
-      words: ["a", null],
-      gap: 1,
-      question: { code: "Q", prompt: words("?"), choices: [] },
-      tries: 3,
-      finished: true,
-      sentence: "a b",
-      en: "a b",
-    };
-    expect(finishedToday({ letters: [], words: [], sentences: [read] })).toEqual(["a b"]);
+describe("isLevelDone", () => {
+  const count = (items: number) => ({ items, done: items, tries: items });
+  const progress = {
+    letters: count(28),
+    words: count(0),
+    meanings: count(2),
+    sentences: count(5),
+  };
+  const none = { letters: [], words: [], sentences: [] };
+
+  test("is when the level has items and the API has no next ones", () => {
+    expect(isLevelDone({ level: "letters", ...none }, progress)).toBe(true);
+    expect(isLevelDone({ level: "letters", ...none, letters: TODAY }, progress)).toBe(false);
+    expect(isLevelDone({ level: "words", ...none }, progress)).toBe(false);
+    expect(isLevelDone({ level: null, ...none }, progress)).toBe(false);
   });
 });
 

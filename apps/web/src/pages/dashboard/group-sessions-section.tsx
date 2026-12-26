@@ -1,8 +1,13 @@
 import { AlertBanner, Button, Skeleton } from "@tibyan/ui";
 import { useEffect, useRef, useState } from "react";
+import { PlanButton } from "@/components/plan-limit";
 import { UsersIcon } from "@/features/dashboard/dashboard-icons";
 import { GroupSessionCard } from "@/features/sessions/group-session-card";
-import { type FamilyGroupSession, groupSessionsNow } from "@/features/sessions/group-sessions";
+import {
+  type FamilyGroupSession,
+  groupSessionsNow,
+  withPlace,
+} from "@/features/sessions/group-sessions";
 import { openMeet } from "@/features/sessions/open-meet";
 import {
   fill,
@@ -14,6 +19,7 @@ import {
 import { SubjectTag } from "@/features/sessions/subject-tag";
 import { type useGroupSessions } from "@/features/sessions/use-group-sessions";
 import { toClock, zonedNow } from "@/features/sessions/weekly-time";
+import { type FamilyPlan, isFree } from "@/features/subscription/family-plan";
 import { useI18n } from "@/i18n/locale-data";
 import { CancelSession } from "./cancel-session";
 import { NeedChildDialog } from "./need-child-dialog";
@@ -22,6 +28,7 @@ import { SESSIONS_CARD } from "./sessions-header";
 type Props = {
   groups: ReturnType<typeof useGroupSessions>;
   kids: { id: string; name: string }[];
+  plan: FamilyPlan | undefined;
   /** The family's time zone; missing until the page has it. */
   timeZone?: string;
   /** The page could not load the family's sessions, so there is no time zone to come. */
@@ -36,6 +43,7 @@ type Props = {
 export function GroupSessionsSection({
   groups,
   kids,
+  plan,
   timeZone,
   failed,
   onRetry,
@@ -62,6 +70,11 @@ export function GroupSessionsSection({
   const broken = failed || state.status === "failed";
   const sessions = state.status === "ready" ? groupSessionsNow(state.sessions, now) : [];
   const ready = !broken && state.status === "ready" && (sessions.length === 0 || timeZone);
+
+  const noGroups = plan?.limits.groupSessions === 0;
+  /** With no child yet, the plan alone says whether there is a seat to take. */
+  const hasPlace = (session: FamilyGroupSession) =>
+    session.childIds.length > 0 ? withPlace(session).length > 0 : !noGroups;
 
   async function open(session: FamilyGroupSession) {
     setJoiningId(session.id);
@@ -101,7 +114,7 @@ export function GroupSessionsSection({
             {t.group.title}
           </h2>
           <p className="text-sm leading-[22px] font-medium text-ink-muted rtl:leading-6">
-            {t.group.subtitle}
+            {noGroups ? dict.planLimit.noGroups : t.group.subtitle}
           </p>
         </div>
       </div>
@@ -147,6 +160,11 @@ export function GroupSessionsSection({
               onCancel={() => setCancelling(session)}
               joining={joiningId === session.id}
               onJoin={() => void open(session)}
+              bookInstead={
+                hasPlace(session) ? undefined : (
+                  <PlanButton free={isFree(plan)} className="w-full" />
+                )
+              }
             />
           ))}
         </ul>

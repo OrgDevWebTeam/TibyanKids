@@ -2,6 +2,7 @@ import { AlertBanner, Button, Skeleton } from "@tibyan/ui";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { PageTitle } from "@/components/page-title";
+import { PlanButton } from "@/components/plan-limit";
 import { type BookableChild, PickTimeDialog } from "@/features/sessions/booking-dialogs";
 import { type FamilyTeacher, forChild, soonestFirst } from "@/features/sessions/family-sessions";
 import { ArrowBackIcon } from "@/features/sessions/session-icons";
@@ -17,6 +18,7 @@ import { TeacherFilterCard } from "@/features/sessions/teacher-filter-card";
 import { TeacherProfile } from "@/features/sessions/teacher-profile";
 import { useFamilySessions } from "@/features/sessions/use-family-sessions";
 import { type FreeTime, zonedNow } from "@/features/sessions/weekly-time";
+import { canBook, isFree } from "@/features/subscription/family-plan";
 import { plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { useDashboard } from "./dashboard-context";
@@ -35,7 +37,7 @@ type AboutState = { teacher?: string } | null;
 export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.sessions;
-  const { kids, child: chosenChild } = useDashboard();
+  const { kids, child: chosenChild, plan } = useDashboard();
   const { state, reload, book } = useFamilySessions(kids);
   const navigate = useNavigate();
   const location = useLocation();
@@ -59,8 +61,22 @@ export function Component() {
     kids
       .filter((kid) => teacher.childIds.includes(kid.id))
       .map((kid) => ({ id: kid.id, name: kid.name }));
-  const firstChild = (teacher: FamilyTeacher) =>
-    childrenOf(teacher).find((kid) => kid.id === chosenChild?.id) ?? childrenOf(teacher)[0];
+  /** The one chosen in the sidebar, of those the plan has a session left for if there are any. */
+  function firstChild(teacher: FamilyTeacher) {
+    const all = childrenOf(teacher);
+    const left = all.filter((kid) => canBook(plan, [kid.id]));
+    const open = left.length > 0 ? left : all;
+    return open.find((kid) => kid.id === chosenChild?.id) ?? open[0];
+  }
+  const noneLeft = !canBook(
+    plan,
+    kids.map((kid) => kid.id),
+  );
+  /** The way to the plans, for a teacher nobody has a session left with. */
+  const bookInstead = (teacher: FamilyTeacher, className: string) =>
+    canBook(plan, teacher.childIds) ? undefined : (
+      <PlanButton free={isFree(plan)} className={className} />
+    );
 
   // Every time on the page is one the child Book is for can have.
   const teachers = (family?.teachers ?? []).map((teacher) =>
@@ -94,7 +110,7 @@ export function Component() {
 
   return (
     <>
-      <PageTitle title={about?.name ?? t.book.title} />
+      <PageTitle title={about?.name ?? (noneLeft ? dict.planLimit.teachersTitle : t.book.title)} />
       {about ? (
         <TeacherProfile
           teacher={about}
@@ -102,6 +118,7 @@ export function Component() {
           onBack={() => void navigate(-1)}
           onBook={() => openBook(about)}
           onPick={() => openPick(about)}
+          bookInstead={bookInstead(about, "")}
         />
       ) : (
         <>
@@ -115,10 +132,22 @@ export function Component() {
               {t.book.back}
             </Link>
             <div className="flex flex-col gap-1">
-              <h1 className="text-[2rem] leading-10 font-bold text-ink">{t.book.title}</h1>
-              <p className="leading-6 font-medium text-ink-muted">{t.book.subtitle}</p>
+              <h1 className="text-[2rem] leading-10 font-bold text-ink">
+                {noneLeft ? dict.planLimit.teachersTitle : t.book.title}
+              </h1>
+              <p className="leading-6 font-medium text-ink-muted">
+                {noneLeft ? dict.planLimit.teachersIntro : t.book.subtitle}
+              </p>
             </div>
           </header>
+
+          {noneLeft && (
+            <AlertBanner>
+              {plan?.limits.oneToOne === 0
+                ? dict.planLimit.noSessions
+                : dict.planLimit.sessionsUsed}
+            </AlertBanner>
+          )}
 
           {teachers.length > 0 && (
             <TeacherFilterCard
@@ -183,6 +212,7 @@ export function Component() {
                         void navigate(location.pathname, { state: { teacher: teacher.id } })
                       }
                       onBook={() => openBook(teacher)}
+                      bookInstead={bookInstead(teacher, "min-w-0 flex-1")}
                     />
                   ))}
                 </ul>
@@ -199,7 +229,7 @@ export function Component() {
         mode={pickMode}
         initial={initial}
         kids={picking ? childrenOf(picking) : []}
-        firstChildId={chosenChild?.id}
+        firstChildId={picking && firstChild(picking)?.id}
         subject={picking ? subjectToBook(picking, filter.subject) : null}
         minutes={minutes}
         onBook={book}

@@ -18,7 +18,12 @@ import {
 } from "@/features/faith/faith-lesson";
 import { type Pet, chosenPet } from "@/features/pet/pet-choice";
 import "@/features/story/child-world.css";
-import { type Closed, isTimeUp } from "@/features/story/planet-time-api";
+import {
+  type Closed,
+  type PlanetTime as TimeToday,
+  closedBy,
+  getPlanetTime,
+} from "@/features/story/planet-time-api";
 import { RotatePrompt } from "@/features/story/rotate-prompt";
 import { SpaceBackground } from "@/features/story/space-background";
 import { useI18n } from "@/i18n/locale-data";
@@ -38,6 +43,7 @@ type FaithData =
       girl: boolean;
       pet: Pet;
       lesson: FaithLesson | null;
+      time: TimeToday | undefined;
     }
   | { error: ApiError }
   /** Today's minutes on this planet are used up. */
@@ -48,7 +54,8 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<FaithData 
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
   const child = session.activeChild;
   if (!child) return redirect(`/${params.locale}/dashboard`);
-  const closed = await isTimeUp(session.token, child.id, "faith");
+  const time = await getPlanetTime(session.token, child.id, "faith");
+  const closed = time && closedBy(time);
   if (closed) {
     return { timeUp: closed, childId: child.id, pet: chosenPet(child.id) ?? "cat" };
   }
@@ -67,6 +74,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<FaithData 
     girl: details.ok && details.data.gender === "female",
     pet: chosenPet(child.id) ?? "cat",
     lesson: lesson.ok ? lesson.data : null,
+    time,
   };
 }
 
@@ -87,7 +95,7 @@ export function Component() {
     return (
       <div className="child-world" data-theme="dark">
         <PageTitle title={t.title} />
-        <PlanetTime childId={data.childId} pet={data.pet} planet="faith">
+        <PlanetTime childId={data.childId} pet={data.pet} planet="faith" first={data.time}>
           <FaithPlanet {...data} lesson={data.lesson} />
         </PlanetTime>
         <RotatePrompt />

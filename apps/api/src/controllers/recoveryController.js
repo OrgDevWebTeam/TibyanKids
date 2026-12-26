@@ -320,6 +320,13 @@ export async function setEmail(req, res) {
     if (await User.exists({ email: { $eq: email } }).session(session))
       throw refuse("email_in_use", "This email is used by another account");
     found.newEmail = email;
+    // Never the address: it is personal data
+    await recordAudit({
+      actor: req.user,
+      action: "recovery.email_proposed",
+      target: { type: "User", id: found.userId },
+      session,
+    });
   });
   await answer(res, done);
 }

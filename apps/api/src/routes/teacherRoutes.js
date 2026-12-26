@@ -99,6 +99,8 @@ import { getTeacherDashboard } from "../controllers/teacherDashboardController.j
 
 import { openProgress } from "../teaching/progressAccess.js";
 import { progressAccessSchema } from "../validations/progressAccessValidation.js";
+import audited, { ownAccount, param } from "../middlewares/audited.js";
+
 const router = Router();
 router.use(apiLimiter);
 
@@ -111,7 +113,14 @@ router.get("/dashboard", getTeacherDashboard);
 
 // The teacher's weekly hours (BE-08)
 router.get("/availability", getAvailability);
-router.put("/availability", validate(availabilitySchema), setAvailability);
+router.put(
+  "/availability",
+  validate(availabilitySchema),
+  audited("teacher.availability_updated", (req) => ({
+    target: { type: "User", id: req.user._id },
+  })),
+  setAvailability,
+);
 // The children assigned to this teacher, with only the fields a teacher needs
 router.get("/children", listMyChildren);
 router.get("/children/:childId", getMyChild);
@@ -136,11 +145,25 @@ router.post(
 );
 // The teacher's weekly lessons, and the parents' requests waiting for an answer
 router.get("/bookings", listMyBookings);
-router.patch("/bookings/:bookingId/accept", validate(acceptBookingSchema), acceptBooking);
-router.patch("/bookings/:bookingId/decline", declineBooking);
+router.patch(
+  "/bookings/:bookingId/accept",
+  validate(acceptBookingSchema),
+  audited("booking.accepted", param("Booking", "bookingId")),
+  acceptBooking,
+);
+router.patch(
+  "/bookings/:bookingId/decline",
+  audited("booking.declined", param("Booking", "bookingId")),
+  declineBooking,
+);
 // The Google Meet link of a lesson: the teacher saves it, and the room route gives it around the
 // lesson's time only (BE-09, FE-08)
-router.put("/bookings/:bookingId/meeting-link", validate(meetingLinkSchema), saveMeetingLink);
+router.put(
+  "/bookings/:bookingId/meeting-link",
+  validate(meetingLinkSchema),
+  audited("session.link_saved", param("Booking", "bookingId")),
+  saveMeetingLink,
+);
 router.post("/bookings/:bookingId/room", teacherRoom);
 // What the lesson of one date is about, shown to the family
 router.put(
@@ -158,11 +181,20 @@ router.put(
   uploadLimiter,
   checkLessonForUpload,
   videoUpload,
+  audited("session.recording_uploaded", param("Booking", "bookingId")),
   uploadLessonRecording,
 );
-router.delete("/bookings/:bookingId/lessons/:date/recording", deleteLessonRecording);
+router.delete(
+  "/bookings/:bookingId/lessons/:date/recording",
+  audited("session.recording_deleted", param("Booking", "bookingId")),
+  deleteLessonRecording,
+);
 // The note and the video go to the parent, and cannot be changed after that
-router.post("/bookings/:bookingId/lessons/:date/submit", submitLesson);
+router.post(
+  "/bookings/:bookingId/lessons/:date/submit",
+  audited("session.submitted", param("Booking", "bookingId")),
+  submitLesson,
+);
 // The teacher opened the parent's reply to a note, so it is no longer new on any device
 router.patch("/session-notes/:noteId/read", readNoteReply);
 // The teacher cancels a weekly lesson for good, or only the lesson of one date; the parent is told
@@ -177,6 +209,7 @@ router.post(
   messageLimiter,
   audioUpload,
   validate(messageSchema),
+  audited("message.sent", param("Child", "childId")),
   sendTeacherMessage,
 );
 router.patch("/children/:childId/messages/read", validate(readMessagesSchema), readTeacherMessages);
@@ -184,10 +217,18 @@ router.get("/children/:childId/messages/:messageId/voice", playTeacherVoice);
 // Group sessions: planned by the teacher, for children assigned to them (FE-08)
 router.get("/group-sessions", listMyGroupSessions);
 router.get("/group-sessions/past", listMyPastGroupSessions);
-router.post("/group-sessions", validate(groupSessionSchema), createGroupSession);
+router.post(
+  "/group-sessions",
+  validate(groupSessionSchema),
+  audited("group_session.created", (_req, body) => ({
+    target: { type: "GroupSession", id: body.session.id },
+  })),
+  createGroupSession,
+);
 router.put(
   "/group-sessions/:sessionId/meeting-link",
   validate(groupMeetingLinkSchema),
+  audited("session.link_saved", param("GroupSession", "sessionId")),
   saveGroupMeetingLink,
 );
 router.patch("/group-sessions/:sessionId/cancel", cancelGroupSession);
@@ -203,22 +244,57 @@ router.put(
   uploadLimiter,
   checkGroupForUpload,
   videoUpload,
+  audited("session.recording_uploaded", param("GroupSession", "sessionId")),
   uploadGroupRecording,
 );
-router.delete("/group-sessions/:sessionId/recording", deleteGroupRecording);
-router.post("/group-sessions/:sessionId/submit", submitGroup);
+router.delete(
+  "/group-sessions/:sessionId/recording",
+  audited("session.recording_deleted", param("GroupSession", "sessionId")),
+  deleteGroupRecording,
+);
+router.post(
+  "/group-sessions/:sessionId/submit",
+  audited("session.submitted", param("GroupSession", "sessionId")),
+  submitGroup,
+);
 // The teacher's past lessons, worked out from their weekly bookings (FE-08)
 router.get("/lessons/past", listPastLessons);
 // The teacher's own profile, as parents see it before booking (FE-08)
 router.get("/profile", getMyProfile);
-router.put("/profile", validate(teacherProfileSchema), saveMyProfile);
+router.put(
+  "/profile",
+  validate(teacherProfileSchema),
+  audited("teacher.profile_updated", ownAccount),
+  saveMyProfile,
+);
 // Their picture (multipart, the file in "photo")
 router.get("/profile/photo", getMyPhoto);
-router.put("/profile/photo", uploadLimiter, photoUpload, saveMyPhoto);
-router.delete("/profile/photo", deleteMyPhoto);
+router.put(
+  "/profile/photo",
+  uploadLimiter,
+  photoUpload,
+  audited("teacher.profile_updated", (req) => ({
+    target: { type: "User", id: req.user._id },
+    meta: { field: "photo" },
+  })),
+  saveMyPhoto,
+);
+router.delete(
+  "/profile/photo",
+  audited("teacher.profile_updated", (req) => ({
+    target: { type: "User", id: req.user._id },
+    meta: { field: "photo" },
+  })),
+  deleteMyPhoto,
+);
 // The teacher's settings: their language; the time zone is shown only (FE-08)
 router.get("/settings", getMySettings);
-router.patch("/settings", validate(teacherSettingsSchema), saveMySettings);
+router.patch(
+  "/settings",
+  validate(teacherSettingsSchema),
+  audited("account.updated", ownAccount),
+  saveMySettings,
+);
 // Notes of the children's Quran sessions: read, decide, close (BE-10)
 router.get("/notes", listMyNotes);
 router.get("/notes/:noteId", getMyNote);

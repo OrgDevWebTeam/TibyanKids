@@ -1,4 +1,6 @@
 import {
+  limitOf,
+  planetOf,
   rateOf,
   type LimitField,
   type Limits,
@@ -8,6 +10,7 @@ import {
   type changesOf,
 } from "@/features/admin/plan-settings";
 import { type PlanText } from "@/features/admin/subscriptions";
+import { fill } from "@/features/auth/auth-rules";
 import { formatNumber } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 
@@ -61,19 +64,25 @@ export function PlanChanges({
     </li>
   );
   const custom = after.custom.name[locale];
-  const limit = (value: Limits[LimitField]) =>
+  const limit = (value: ReturnType<typeof limitOf>) =>
     typeof value === "boolean"
       ? yes(value)
       : typeof value === "number"
         ? formatNumber(locale, value)
         : t.limits.none;
+  const limitName = (field: LimitField) => {
+    const planet = planetOf(field);
+    return planet
+      ? fill(t.limits.planetMinutes, { planet: dict.subscription.custom.planets[planet] })
+      : t.limits.fields[field as keyof typeof t.limits.fields];
+  };
   const limitRow = (id: string, name: string, field: LimitField, from: Limits, to: Limits) =>
     row(
       `${id}.limits.${field}`,
       name,
-      t.limits.fields[field],
-      limit(from[field]),
-      limit(to[field]),
+      limitName(field),
+      limit(limitOf(from, field)),
+      limit(limitOf(to, field)),
     );
   return (
     <ul className="space-y-1 [overflow-wrap:anywhere]">

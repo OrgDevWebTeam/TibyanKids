@@ -4,8 +4,10 @@ import { noticeTarget, teacherNotice, toTeacherNotification } from "./teacher-no
 // The teacher's notifications (Figma "Teacher dashboard", 9 · Notifications).
 
 const t = {
-  starting: "Your session starts now",
-  startingNamed: "Your session with {child} starts now",
+  starting: "Your session starts soon",
+  startingNamed: "Your session with {child} starts soon",
+  started: "Your session has started",
+  startedNamed: "Your session with {child} has started",
   recording: "New recording to review",
   reply: "New reply from a parent",
   replyNamed: "New reply from {child}’s parent",
@@ -19,6 +21,14 @@ const notice = (type: string, en: string, more: object = {}) =>
   ({ type, title: { en, ar: en }, childId: "c1", ...more }) as Parameters<typeof teacherNotice>[0];
 
 describe("teacherNotice", () => {
+  it("says when the session has started, and offers Join", () => {
+    expect(teacherNotice(notice("lesson_started", "x"), "en", t, names)).toEqual({
+      kind: "started",
+      heading: "Your session with Layla has started",
+      join: true,
+    });
+  });
+
   it("takes the heading from the kind and keeps the API's sentence as the detail", () => {
     expect(
       teacherNotice(notice("lesson_booked", "Omar: new weekly lesson."), "en", t, names),
@@ -36,7 +46,7 @@ describe("teacherNotice", () => {
   it("names the child in a starting lesson and a parent's reply", () => {
     expect(teacherNotice(notice("lesson_starting", "x"), "en", t, names)).toEqual({
       kind: "starting",
-      heading: "Your session with Layla starts now",
+      heading: "Your session with Layla starts soon",
       join: true,
     });
     expect(teacherNotice(notice("parent_message", "x"), "en", t, names)).toMatchObject({
@@ -48,7 +58,7 @@ describe("teacherNotice", () => {
   it("does not name a child who is no longer assigned", () => {
     const gone = { childId: "c9" };
     expect(teacherNotice(notice("lesson_starting", "x", gone), "en", t, names).heading).toBe(
-      "Your session starts now",
+      "Your session starts soon",
     );
     expect(teacherNotice(notice("parent_message", "Hi", gone), "en", t, names)).toMatchObject({
       heading: "New reply from a parent",
@@ -94,7 +104,7 @@ describe("the line under the title", () => {
       ),
     ).toEqual({
       kind: "starting",
-      heading: "Your session with Layla starts now",
+      heading: "Your session with Layla starts soon",
       details: "Revise Al-Fil",
       join: true,
     });

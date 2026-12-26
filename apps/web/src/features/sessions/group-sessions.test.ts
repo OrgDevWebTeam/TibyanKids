@@ -23,6 +23,7 @@ const group = (id: string, over: Partial<GroupSession> = {}): GroupSession => ({
   hasMeetingLink: false,
   teacherId: "t1",
   enrolled: false,
+  inPlan: true,
   ...over,
 });
 const ok = (...data: GroupSession[]) => ({ ok: true as const, data });
@@ -36,6 +37,17 @@ const family = (over: Partial<FamilyGroupSession> = {}): FamilyGroupSession => {
 };
 
 describe("mergeGroupSessions", () => {
+  it("offers a seat only to the children whose plan has one left that month", () => {
+    const [session] = mergeGroupSessions([
+      { childId: "c1", sessions: ok(group("g1", { inPlan: false })) },
+      { childId: "c2", sessions: ok(group("g1")) },
+      // Seated already: that seat is what the plan was used for
+      { childId: "c3", sessions: ok(group("g1", { inPlan: false, enrolled: true })) },
+    ]) as [FamilyGroupSession];
+    expect(session.overPlanIds).toEqual(["c1"]);
+    expect(firstChosen(session)).toEqual(["c2", "c3"]);
+  });
+
   it("lists a session once, with its children and who has a seat, soonest first", () => {
     const later = group("g2", { startsAt: "2026-12-18T14:00:00.000Z" });
     const merged = mergeGroupSessions([

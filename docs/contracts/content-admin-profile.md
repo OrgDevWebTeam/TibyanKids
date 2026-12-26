@@ -50,7 +50,7 @@ Only the fields sent change; an empty body, or any other field, is a 400.
 | ----------------- | --------------------- | ----------------------------------------------------------------- |
 | `reviewDecisions` | Review decisions      | `content_rejected`, `content_approved`, `content_approval_undone` |
 | `contentReports`  | Reports on my content | `content_reported`                                                |
-| `productNews`     | Product news          | nothing yet: only codes, sessions and payments are emailed        |
+| `productNews`     | Product news          | [product news](admin-emails.md) by email, only while it is on     |
 
 `content_published` is always sent. A report the platform admin forwards for review still reaches a
 content admin, as it asks for something to be done. Turning `productNews` on keeps the date, as

@@ -15,6 +15,7 @@ import {
   updateCompetencyStatus,
 } from "../controllers/curriculumController.js";
 import { apiLimiter } from "../middlewares/rateLimiter.js";
+import audited from "../middlewares/audited.js";
 
 const router = Router();
 router.use(apiLimiter);
@@ -27,12 +28,33 @@ const editors = authorize("content_admin", "platform_admin", "reviewer");
 router.get("/competencies", listCompetencies);
 router.get("/competencies/:id", getCompetency);
 
-router.post("/competencies", staff, validate(createCompetencySchema), createCompetency);
-router.patch("/competencies/:id", editors, validate(updateCompetencySchema), updateCompetency);
+router.post(
+  "/competencies",
+  staff,
+  validate(createCompetencySchema),
+  audited("competency.created", (_req, body) => ({
+    target: { type: "Competency", id: body.competency._id },
+  })),
+  createCompetency,
+);
+router.patch(
+  "/competencies/:id",
+  editors,
+  validate(updateCompetencySchema),
+  audited("competency.updated", (_req, body, fields) => ({
+    target: { type: "Competency", id: body.competency._id },
+    meta: { field: fields.join(",").slice(0, 200) },
+  })),
+  updateCompetency,
+);
 router.patch(
   "/competencies/:id/status",
   editors,
   validate(competencyStatusSchema),
+  audited("competency.updated", (_req, body, fields) => ({
+    target: { type: "Competency", id: body.competency._id },
+    meta: { field: fields.join(",").slice(0, 200) },
+  })),
   updateCompetencyStatus,
 );
 

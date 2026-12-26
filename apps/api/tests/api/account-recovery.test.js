@@ -332,12 +332,12 @@ it("changes the sign-in, ends old sessions and keeps the family", async () => {
 
   // The owner of the old address hears about it, without the new one
   const notice = outbox.findLast((each) => each.to === parent.email);
-  assert.match(notice.email.subject, /Your account email was changed/);
+  assert.match(notice.email.subject, /Your email address has been changed/);
   assert.ok(!notice.email.text.includes(email));
 
   // The parent finishes with the code in the new mailbox, once
   const mail = outbox.findLast((each) => each.to === email);
-  assert.match(mail.email.subject, /Your account was recovered/);
+  assert.match(mail.email.subject, /Your account has been recovered/);
   assert.ok(mail.email.text.includes(`/en/recover-account#email=${encodeURIComponent(email)}`));
   const reset = { email, code: mail.code, newPassword: "Another456?" };
   assert.equal((await api("/auth/reset-password", { method: "POST", body: reset })).status, 200);

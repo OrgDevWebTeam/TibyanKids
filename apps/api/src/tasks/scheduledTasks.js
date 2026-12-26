@@ -11,9 +11,9 @@ import Family from "../Models/Family.js";
 import Progress from "../Models/Progress.js";
 import QuranLesson from "../Models/QuranLesson.js";
 import TaskAssignment from "../Models/TaskAssignment.js";
-import { arabicLevelFor } from "../arabic/arabicDay.js";
+import { tracksOf } from "../learner/tracks.js";
 import { arabicStage } from "../learner/arabicStage.js";
-import { arabicItemsToday } from "../controllers/arabicController.js";
+import { arabicItemsToday, todayStarts } from "../controllers/arabicController.js";
 import { finishedRoots, rootOf } from "../content/finishedContent.js";
 import { LEVEL_DOMAINS, levelOf } from "../learner/childLevel.js";
 import { dayOf, dayRange, startOfDay } from "../summaries/days.js";
@@ -55,8 +55,8 @@ async function linkedItem(link, child) {
  * The Quran and Arabic lessons of the day are for every child who is placed.
  */
 export async function canGive(link, child) {
-  if (link.kind === "quran") return child.quranLevel !== null && child.quranLevel !== undefined;
-  if (link.kind === "arabic") return Boolean(arabicLevelFor(child.arabicLevel));
+  if (link.kind === "quran") return (await tracksOf(child)).quranLevel !== null;
+  if (link.kind === "arabic") return (await tracksOf(child)).arabicLevel !== null;
   const item = await linkedItem(link, child);
   if (!item || !playable(item)) return false;
   const finished = await finishedRoots({ childId: child._id, familyId: child.familyId });
@@ -148,7 +148,10 @@ async function finishedAt(assignment, child, { zone, now }) {
   if (link.kind === "arabic") {
     // Something of the planet since the task was given, and nothing of today's portion left
     if (!(await ArabicAttempt.exists({ ...scope, createdAt: { $gte: from } }))) return null;
-    const items = await arabicItemsToday(child, await arabicStage(child));
+    const items = await arabicItemsToday(
+      child,
+      await arabicStage(child, { before: todayStarts() }),
+    );
     return items.length > 0 && items.every((item) => item.finished) ? now : null;
   }
   const versions = await Content.distinct("_id", {

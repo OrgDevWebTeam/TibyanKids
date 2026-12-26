@@ -1,7 +1,7 @@
 # infra
 
-Infrastructure as code. Empty for now: the hosting provider is not chosen yet
-(`docs/DEPLOYMENT.md`, "Current state").
+`staging/` packs and runs the staging server, our own Ubuntu machine, from a USB drive
+(`staging/README.md`). Production has no host yet (`docs/DEPLOYMENT.md`, "Current state").
 
 What is decided:
 
