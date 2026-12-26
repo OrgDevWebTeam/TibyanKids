@@ -11,7 +11,6 @@ import { findMyChild } from "../utils/findMyChild.js";
 import { ayahRewardKey, rewardJustNow } from "../rewards/rewardService.js";
 import { endTimedOutSession } from "../quran/quranSessions.js";
 import { currentLesson, finishLesson } from "../quran/childLesson.js";
-import { NO_LESSON } from "../quran/quranLessons.js";
 import {
   afterAttempt,
   attemptProblem,
@@ -28,14 +27,15 @@ import {
 
 const PROBLEMS = {
   session_ended: [409, "This session has ended"],
-  time_up: [409, "The 10 minutes of this session are over"],
+  time_up: [409, "The time of this session is over"],
   not_found: [404, "Attempt not found"],
   already_counted: [409, "This attempt is already counted in the session"],
   wrong_ayah: [409, "This attempt is not for the ayah the session is on"],
   before_session: [409, "This attempt was made before the session started"],
 };
 
-export function showSession(session, now = new Date()) {
+/** The time left is not here: it is the planet's (GET /children/:id/planet-time/quran). */
+export function showSession(session) {
   return {
     id: session._id,
     surah: session.surah,
@@ -45,11 +45,6 @@ export function showSession(session, now = new Date()) {
     status: session.status,
     currentAyah: session.currentAyah,
     startedAt: session.startedAt,
-    deadlineAt: session.deadlineAt,
-    secondsLeft:
-      session.status === "active"
-        ? Math.max(0, Math.ceil((session.deadlineAt.getTime() - now.getTime()) / 1000))
-        : 0,
     endedAt: session.endedAt,
     resumedFrom: session.resumedFrom,
     tries: session.tries.map(({ attemptId, ayah, decision, aiFailed, at }) => ({
@@ -104,19 +99,16 @@ export async function continueSession(req, res) {
   return openSession(child, res);
 }
 
-const NO_LESSON_MESSAGE = {
-  [NO_LESSON.done]: "Today's Quran lesson is done",
-  [NO_LESSON.planDone]: "Every lesson of the plan is done: the teacher decides what comes next",
-};
+const PLAN_DONE_MESSAGE = "Every lesson of the plan is done: the teacher decides what comes next";
 
 /**
  * Starts a session of the child's lesson (src/quran/childLesson.js), or gives the running one of
- * it, whatever surah was asked for: the lesson decides. 409 with `error` lesson_done or plan_done
- * when there is no lesson now, and 409 when a session of another surah is still running.
+ * it, whatever surah was asked for: the lesson decides. 409 with `error` plan_done when every
+ * lesson of the plan is done, and 409 when a session of another surah is still running.
  */
 async function openSession(child, res) {
   const found = await currentLesson(child);
-  if (found.none) throw new AppError(409, NO_LESSON_MESSAGE[found.none], found.none);
+  if (found.none) throw new AppError(409, PLAN_DONE_MESSAGE, found.none);
   const { lesson } = found;
   const surah = lesson.surah;
   const running = await activeSession(child._id);
@@ -290,5 +282,5 @@ export async function countUnclearTry(childId, sessionId, recording, reason) {
   if (updated?.status === "completed" && updated.lessonId) {
     await finishLesson(updated.lessonId, now);
   }
-  return updated ? showSession(updated, now) : null;
+  return updated ? showSession(updated) : null;
 }

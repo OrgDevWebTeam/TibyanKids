@@ -24,10 +24,11 @@ import { useFamilySessions } from "@/features/sessions/use-family-sessions";
 import { useGroupSessions } from "@/features/sessions/use-group-sessions";
 import { useNewNotes } from "@/features/sessions/use-new-notes";
 import { toMinute } from "@/features/sessions/weekly-time";
+import { canBook } from "@/features/subscription/family-plan";
 import { useI18n } from "@/i18n/locale-data";
 import { CancelSession } from "./cancel-session";
 import { GroupSessionsSection } from "./group-sessions-section";
-import { SESSIONS_CARD, SessionsHeader } from "./sessions-header";
+import { SESSIONS_CARD, SessionsHeader, useBookLabel } from "./sessions-header";
 import { useDashboard } from "./dashboard-context";
 import { ReviewTeacherCard } from "./review-teacher-card";
 import { TeacherNotesCard } from "./teacher-notes-card";
@@ -46,7 +47,12 @@ const CLOCK_MS = 30_000;
 export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.sessions;
-  const { kids, lessonNotices } = useDashboard();
+  const { kids, lessonNotices, plan } = useDashboard();
+  const bookLabel = useBookLabel();
+  const canBookMore = canBook(
+    plan,
+    kids.map((kid) => kid.id),
+  );
   const { state, reload, cancel, join } = useFamilySessions(kids);
   const groups = useGroupSessions(kids);
   const reloadGroups = groups.reload;
@@ -63,6 +69,13 @@ export function Component() {
       void reloadGroups(true);
     }
   }, [unread, reload, reloadGroups]);
+  // Another plan, or the admin changed this one: which seats it has is read again.
+  const knownPlan = useRef(plan);
+  useEffect(() => {
+    if (knownPlan.current === plan) return;
+    knownPlan.current = plan;
+    void reloadGroups(true);
+  }, [plan, reloadGroups]);
   useEffect(() => {
     const tick = () => setNow(new Date());
     const timer = window.setInterval(tick, CLOCK_MS);
@@ -191,6 +204,7 @@ export function Component() {
           <GroupSessionsSection
             groups={groups}
             kids={kids}
+            plan={plan}
             timeZone={state.status === "ready" ? state.family.familyTimeZone : undefined}
             failed={state.status === "failed"}
             onRetry={() => {
@@ -232,7 +246,9 @@ export function Component() {
             )}
 
             {state.status === "ready" && lessons.length === 0 && (
-              <p className="text-sm leading-[22px] font-medium text-ink-muted">{t.noSessions}</p>
+              <p className="text-sm leading-[22px] font-medium text-ink-muted">
+                {canBookMore ? t.noSessions : dict.planLimit.noneBooked}
+              </p>
             )}
 
             {state.status === "ready" && lessons.length > 0 && (
@@ -276,19 +292,23 @@ export function Component() {
               {t.oneToOne.title}
             </h2>
             <p className="text-sm leading-[22px] font-medium text-ink-muted rtl:leading-6">
-              {t.oneToOne.body}
+              {canBookMore
+                ? t.oneToOne.body
+                : plan?.limits.oneToOne === 0
+                  ? dict.planLimit.noSessions
+                  : dict.planLimit.sessionsUsed}
             </p>
             <Link
               to={`/${locale}/dashboard/sessions/book`}
               className={buttonClasses("secondary", "md", true)}
             >
-              {t.bookOneToOne}
+              {bookLabel}
             </Link>
           </section>
 
           <TeacherNotesCard notes={notes} nameOf={childName} />
 
-          <ReviewTeacherCard kids={kids} />
+          <ReviewTeacherCard kids={kids} plan={plan} />
 
           {/* On phones How joining works comes first, after the notes, as in the Mobile frames. */}
           <section

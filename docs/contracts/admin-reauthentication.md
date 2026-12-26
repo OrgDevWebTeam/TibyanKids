@@ -18,4 +18,4 @@ The existing 10 wrong passwords per administrator in 15 minutes are counted in M
 
 The existing immutable operation event records passwordConfirmedAt when verified. Wrong credentials and lock exhaustion use access.denied. Verification alone is not a separate success event. Existing transactional account changes include the audit event and recheck the administrator. Role and status changes return auditId, auditedAt and sessionsRevoked. No credential, session token or confirmation ID is written to audit metadata. The public audit projection is unchanged.
 
-No approved administrator code service exists. The code control is disabled. Registration and reset codes cannot confirm actions.
+A high-risk action is confirmed with the password only. The emailed codes are for signing in ([admin-two-step.md](admin-two-step.md)): neither they nor registration and reset codes can confirm an action.

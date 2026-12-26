@@ -10,8 +10,9 @@ import {
   createVerificationCode,
 } from "../utils/verificationCode.js";
 import { mailer } from "../utils/mailer.js";
-import { recordAudit } from "../utils/audit.js";
+import { noteAudit, recordAudit } from "../utils/audit.js";
 import { inTransaction } from "../utils/inTransaction.js";
+import { askForCode, needsTwoSteps } from "./adminTwoStepController.js";
 import { refuseClosed } from "../utils/closedAccount.js";
 
 const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 10);
@@ -54,6 +55,13 @@ export async function registerParent(req, res) {
           session,
         },
       );
+      await recordAudit({
+        actor: user,
+        action: "account.registered",
+        target: { type: "User", id: user._id },
+        meta: { method: "password" },
+        session,
+      });
     });
   } finally {
     await session.endSession();
@@ -82,6 +90,13 @@ export async function login(req, res) {
   const passwordMatches = await bcrypt.compare(password, user ? user.passwordHash : DUMMY_HASH);
 
   if (!user || !passwordMatches) {
+    // Written for an unknown email too, without the email: the answer must take the same time
+    await noteAudit({
+      action: "account.sign_in_failed",
+      result: "denied",
+      ...(user && { target: { type: "User", id: user._id } }),
+      meta: { reason: user ? "wrong_password" : "unknown_email" },
+    });
     return res.status(401).json({ status: "fail", message: "Invalid email or password" });
   }
   // Only after the right password, so a stranger never learns what happened to an account
@@ -102,6 +117,13 @@ export async function login(req, res) {
       ...account,
     });
   }
+  if (needsTwoSteps(user)) return askForCode(res, user);
+  await noteAudit({
+    actor: user,
+    action: "account.signed_in",
+    target: { type: "User", id: user._id },
+    meta: { method: "password" },
+  });
   res.status(200).json({ status: "success", ...account });
 }
 
@@ -278,6 +300,13 @@ export async function changePassword(req, res) {
   const user = await User.findById(req.user._id).select("+passwordHash");
   // 403 and not 401: the web app treats a 401 as "signed out"
   if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+    await noteAudit({
+      actor: req.user,
+      action: "account.password_changed",
+      result: "denied",
+      target: { type: "User", id: user._id },
+      meta: { reason: "wrong_password" },
+    });
     return res.status(403).json({ status: "fail", message: "The current password is incorrect" });
   }
 

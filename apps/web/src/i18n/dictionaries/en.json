@@ -712,7 +712,7 @@
     "qrTitle": "Sign-in QR code",
     "qrLabel": "QR code that signs {name} in on their own device",
     "newCodeIn": "New code in {time}",
-    "changes": "This code changes regularly for security.",
+    "changes": "A new code appears every hour and after each use.",
     "making": "Making the code…",
     "failed": "We couldn’t make a code. Please try again.",
     "needsConsent": "The code appears once the privacy policy is accepted.",
@@ -787,9 +787,9 @@
     "hearAgain": "Hear it again",
     "recordWord": "Read it aloud",
     "readSentence": "Read the sentence",
-    "doneTitle": "You finished today's Arabic, {name}!",
-    "doneBody": "Well done! Come back tomorrow for new ones.",
-    "doneList": "What you learnt today",
+    "doneTitle": "You finished all the Arabic of your level, {name}!",
+    "doneBody": "Well done! New lessons come with your next level.",
+    "nextLesson": "Next lesson",
     "sentencePanel": "Complete and read a sentence",
     "plateSentence": "Arabic planet · Sentences",
     "gap": "the missing word",
@@ -828,9 +828,8 @@
       "readWord": "Read the word",
       "recordWord": "Read it aloud",
       "readSentence": "Read the sentence",
-      "doneTitle": "You finished today's Arabic, {name}!",
-      "doneBody": "Well done! Come back tomorrow for new ones.",
-      "doneList": "What you learnt today"
+      "doneTitle": "You finished all the Arabic of your level, {name}!",
+      "doneBody": "Well done! New lessons come with your next level."
     }
   },
   "faithPlanet": {
@@ -1331,8 +1330,8 @@
       "change": "Change PIN",
       "set": "Set PIN",
       "newPin": "New 4-digit PIN",
-      "hint": "Pick digits your child can remember",
-      "tooEasy": "Too easy to guess. Avoid repeats like 1111 or runs like 1234.",
+      "hint": "Any 4 digits your child can remember",
+      "olderPin": "This PIN was set before we could show it. It appears here after your child types it next, or change it now.",
       "save": "Save PIN",
       "cancel": "Cancel",
       "saved": "PIN updated. Let your child know the new PIN.",
@@ -1820,6 +1819,24 @@
       "announceCode": "Check your email. Enter the six-digit code.",
       "announceNew": "Create a new password.",
       "announceDone": "Password changed. You can now log in."
+    },
+    "adminCode": {
+      "title": "Enter your sign-in code",
+      "sub": "Your password is right. We sent a six-digit code to:",
+      "note": "The code works once, for {minutes} minutes. Check your spam folder too.",
+      "testAddress": "This is a test address that gets no email. The code is printed in the server’s console.",
+      "aria": "Six-digit sign-in code",
+      "digit": "Sign-in code, digit {n} of 6",
+      "back": "Back to log in",
+      "announce": "Enter the six-digit code we emailed you.",
+      "problems": {
+        "wrong": "That code is incorrect. Please try again.",
+        "expired": "This code no longer works. Ask for a new one.",
+        "again": "This sign-in took too long. Go back and log in again.",
+        "rate-limited": "Too many codes or tries. Wait 15 minutes, then try again.",
+        "unsent": "The code couldn’t be sent. Try again in a moment.",
+        "failed": "Something went wrong. Please try again."
+      }
     }
   },
   "placement": {
@@ -2209,7 +2226,7 @@
     "emptyBody": "Teacher notes, weekly reports and new tasks will show up here.",
     "dailySummary": "What your child did that day.",
     "weeklyInsight": "Open it to read the week’s report.",
-    "quranIncomplete": "The 10 minutes ended before the surah was finished. Next time it starts where it stopped.",
+    "quranIncomplete": "The session ended before the surah was finished. Next time it starts where it stopped.",
     "actions": {
       "daily_summary": "{name}’s day summary is ready",
       "weekly_insight": "{name}’s weekly report is ready",
@@ -2297,10 +2314,8 @@
     "ayahXp": "+{xp} XP",
     "summary": "Correct ayat: {right} of {total}",
     "leaveTitle": "Do you want to leave the Quran planet?",
-    "lessonDone": "Today's lesson is done",
-    "lessonDoneBody": "Well done! Come back tomorrow for your next lesson.",
     "planDone": "You finished every lesson!",
-    "planDoneBody": "Your teacher will listen to your recitation and choose what comes next."
+    "planDoneBody": "You read every lesson of your level. Well done!"
   },
   "teacher": {
     "pagesLabel": "Teacher pages",
@@ -2346,8 +2361,10 @@
       "emptyTitle": "No notifications yet",
       "emptyBody": "New bookings, parent replies and recordings to review will show here.",
       "headings": {
-        "starting": "Your session starts now",
-        "startingNamed": "Your session with {child} starts now",
+        "starting": "Your session starts soon",
+        "startingNamed": "Your session with {child} starts soon",
+        "started": "Your session has started",
+        "startedNamed": "Your session with {child} has started",
         "recording": "New recording to review",
         "reply": "New reply from a parent",
         "replyNamed": "New reply from {child}’s parent",
@@ -3292,7 +3309,7 @@
       "dailyReminder": "Daily family-task reminder",
       "weeklyReport": "Weekly report is ready",
       "teacherNotes": "Teacher feedback",
-      "productNews": "Product news"
+      "productNews": "Product news by email"
     },
     "notificationsSaved": "Notification settings saved.",
     "notificationsFailed": "We could not save this setting. Please try again.",
@@ -3384,8 +3401,12 @@
           "The account belongs to a parent or guardian, never to a child.",
           "Our AI gives first feedback and can be wrong. Teachers review some recordings.",
           "We store the voice recordings a teacher reviews, and live session recordings, for 14 days. Other voice recordings are deleted after they are checked, within about a day.",
-          "Paid plans renew until you cancel. You can cancel at any time.",
-          "You can cancel a live session anytime until 15 minutes before it starts."
+          "Paid plans renew until you cancel. We email you 7 days before each renewal, and you can cancel at any time.",
+          "You can cancel a live session anytime until 15 minutes before it starts.",
+          "Without a paid plan, your family has the features of the free plan.",
+          "We may suspend or close an account that breaks these terms. We email you the reason, and no payment is taken while it is suspended or closed.",
+          "We email you about your account, sessions and payments. We may also email you offers, which you can stop at any time. Product news is sent only if you turn it on.",
+          "We keep a security record of what is done on the platform, such as sign-ins and changes to an account. It never holds passwords, messages or recordings."
         ],
         "end": "This summary is here to help. The sections below are the agreement."
       },
@@ -3406,7 +3427,8 @@
           "2.4 You are responsible for what happens in your account, except where it happens because we did not do what we had to do.",
           "2.5 If you sign in with Google, Google's own terms also apply to your Google account. You manage that connection in your Google settings.",
           "2.6 You need a suitable device and an internet connection. Recitation and reading activities also need a microphone. Your internet provider may charge you for data.",
-          "2.7 Only you, as the account holder, can buy or change a plan. Children cannot buy anything from their own pages."
+          "2.7 Only you, as the account holder, can buy or change a plan. Children cannot buy anything from their own pages.",
+          "2.8 **Security record.** To protect your family, we record important actions in your account, with the date and time and who did them. These include sign-ins and failed sign-ins, and changes to your account, your children's profiles, your sessions and your plan. We also record what our team does with your account. No one can edit this record, and only our platform administrators can read it. Section 11 explains what it contains."
         ]
       },
       "consent": {
@@ -3433,12 +3455,14 @@
       "sessions": {
         "heading": "5. Live sessions",
         "clauses": [
-          "5.1 You can book one-to-one and group sessions with Tibyan Kids teachers. Sessions run on an external video platform, which has its own terms and privacy policy.",
-          "5.2 **Cancelling.** You can cancel a session, or give up a seat in a group session, anytime until 15 minutes before it starts. After that it can no longer be cancelled online.",
+          "5.1 You can request weekly one-to-one sessions and book seats in group sessions with Tibyan Kids teachers. A one-to-one session is confirmed only when the teacher accepts your request. The teacher may decline it, and you may withdraw it before it is answered. Sessions run on an external video platform, which has its own terms and privacy policy.",
+          "5.2 **Cancelling.** You can cancel one date, end a weekly session, or give up a seat in a group session, until 15 minutes before it starts. After that it can no longer be cancelled online. A session you cancel in time does not count towards your plan's monthly sessions.",
           "5.3 A teacher may have to cancel, for example because of illness. We will let you know. **[WHAT THE FAMILY GETS: a replacement session, a credit or a refund.]**",
           "5.4 **Recording.** Group sessions are recorded by the teacher. A teacher may also record a one-to-one session. You can watch the recording from your dashboard, and we delete it after 14 days. The parents of every child in a group session can watch its recording.",
           "5.5 Do not share session links, let anyone else join, or make, copy or publish your own recording of a session.",
-          "5.6 A teacher may end a session, or ask a participant to leave, if someone's safety or wellbeing is at risk."
+          "5.6 A teacher may end a session, or ask a participant to leave, if someone's safety or wellbeing is at risk.",
+          "5.7 **Sessions in your plan.** Your plan sets how many sessions each child can have in a month. Weekly sessions beyond that number do not take place. If you move to a smaller plan, or your plan pauses or ends, the new limit applies to sessions that are more than 24 hours away.",
+          "5.8 **Reminders.** We send you and the teacher a reminder 15 minutes before a session. Reminders are a courtesy and may be delayed, so please check the time of each session in your dashboard."
         ]
       },
       "contact": {
@@ -3453,15 +3477,20 @@
       "payments": {
         "heading": "7. Plans and payments",
         "clauses": [
-          "7.1 Some features may need a paid plan. Before you pay, we show you what the plan includes, its price, what you pay today and when it renews.",
-          "7.2 **Renewal.** Paid plans renew automatically for the same period, at the end of each period, until you cancel. For plans that are not monthly, we remind you 7 days before the payment.",
-          "7.3 **Cancelling.** You can cancel at any time from Subscription in your dashboard. You pay nothing more, and the plan stays open until the end of the period you have paid for.",
-          "7.4 **Pausing.** You can pause your plan for one to three months, starting at the end of the period you have paid for.",
+          "7.1 **The free plan and paid plans.** Without a paid plan, your family has the features of the free plan. Each plan can limit the number of children, the sessions a month, the minutes a day on each planet, moving up in levels, teacher review and the placement test. Without the placement test, a child starts at the beginner level. The Subscription page shows what each plan includes. Before you pay, we show you the price, what you pay today and when the plan renews.",
+          "7.2 **Renewal.** Paid plans, monthly ones included, renew automatically for the same period, at the end of each period, until you cancel. We remind you by email and in your dashboard 7 days before each renewal.",
+          "7.3 **Cancelling.** You can cancel at any time from Subscription in your dashboard. You pay nothing more, and the plan stays open until the end of the period you have paid for. Until then you can take the cancellation back.",
+          "7.4 **Pausing.** You can pause your plan for one to three months, starting at the end of the period you have paid for. During the pause you pay nothing and have the features of the free plan. The plan and its payments start again automatically on the date we show you.",
           "7.5 **Changing plan.** When you move to a bigger plan, you pay the difference for the remaining days. A smaller plan starts at your next renewal.",
-          "7.6 **Failed payments.** If a renewal fails, we tell you and try again up to two more times, three days apart. If payment still fails, the plan ends.",
+          "7.6 **Failed payments.** If a renewal fails, we email you and try again up to two more times, three days apart. Your plan stays open during that time. If payment still fails, the plan ends.",
           "7.7 **Payment provider.** Payments are processed by PayPal under its own terms. We do not receive or store your full card number or your PayPal password.",
           "7.8 **Price changes.** If we change the price of your plan, we will tell you before the new price applies to you, so you can cancel first.",
-          "7.9 **Refunds.** [REFUND POLICY, including any legal cooling-off period.] Nothing in these terms removes a refund right that the law gives you."
+          "7.9 **Refunds.** [REFUND POLICY, including any legal cooling-off period.] Nothing in these terms removes a refund right that the law gives you.",
+          "7.10 **When a plan ends.** Your family moves to the free plan. Your children's profiles and progress, and group seats already booked, are kept, but you cannot add more than the free plan allows. Weekly sessions beyond the free plan do not take place.",
+          "7.11 **Free trials.** If we offer a free trial, we show you its length before it starts. Unless you cancel before it ends, the first payment is taken when it ends. We remind you by email up to 7 days before.",
+          "7.12 **Coupons.** A coupon lowers one payment and can be used once for each family. It may be limited to certain plans, families or dates. Later payments are at the full price. Coupons cannot be exchanged for money.",
+          "7.13 **Plans we give you.** If we give your family a plan for free, it ends on the date shown and no payment is taken unless you agree to continue. If our team changes or cancels your plan, we tell you by email.",
+          "7.14 **Receipts.** We email you a receipt for each payment, and a notice when we refund one. Refunds go back to the payment method you used."
         ]
       },
       "fair": {
@@ -3501,7 +3530,9 @@
           "Our Privacy Policy explains what we collect, why, who can see or hear it, how long we keep it and what your rights are.",
           "You can correct your details, and delete a child's profile or your whole account, from your dashboard. We may keep limited records that the law requires or allows, such as payment records without your name and proof of your consent.",
           "We store and process your family's information in **[COUNTRY OR COUNTRIES]**, which may be different from where you live. Where the law asks for special protection for this, we provide it.",
-          "If a security problem affects your family's information, we will tell you and the authorities as the law requires."
+          "If a security problem affects your family's information, we will tell you and the authorities as the law requires.",
+          "**News and offers:** we may use your email address to send you offers for our own plans, such as coupons, until you stop them with the link in any offer. We send product news only if you turn it on. We never use your child's information for this.",
+          "**Security record:** our record of actions uses ID numbers instead of names. It never contains your child's name, passwords, the text of messages, voice recordings or your child's answers. We use it only to keep accounts safe, look into problems, answer your requests and meet our legal duties. We never use it for advertising. When you delete your account or a child's profile, the ID numbers stay in this record as proof of what was done, without names or contact details. **[HOW LONG WE KEEP THIS RECORD: to decide.]**"
         ]
       },
       "changes": {
@@ -3515,10 +3546,14 @@
       "closing": {
         "heading": "13. Suspending or closing an account",
         "clauses": [
-          "13.1 You can delete your account at any time from your parent profile. Deleting it removes your family's data as described in section 11 and ends your plan. If you want to use the time you have already paid for, cancel your plan and wait for it to end before you delete the account.",
-          "13.2 We may suspend or close an account that seriously or repeatedly breaks these terms, that is used for fraud, or that puts a child or another person at risk.",
-          "13.3 Where it is safe and lawful, we will tell you why and give you a chance to respond. You can ask us to look at the decision again at [EMAIL].",
-          "13.4 If we have closed your account for a serious breach, please do not open another one without asking us first."
+          "13.1 You can delete your account at any time from your parent profile. Deleting it is permanent: it removes your family's data as described in section 11 and ends your plan, and it cannot be undone. We confirm it by email. If you want to use the time you have already paid for, cancel your plan and wait for it to end before you delete the account.",
+          "13.2 We may suspend an account (hold it back for a time) or close it if it seriously or repeatedly breaks these terms, is used for fraud, appears to be shared with people outside your family, needs protecting for security reasons, or puts a child or another person at risk. We may also do so if you ask us to.",
+          "13.3 **What happens.** While an account is suspended or closed, you and your children cannot log in, and every device is signed out. We do not delete your data because of it, and we take no subscription payments. Sessions already booked are not cancelled automatically.",
+          "13.4 **Your paid time.** The period you have already paid for is not extended by a suspension. If a payment became due in the meantime, it is taken once the account is reactivated, unless you had cancelled your plan. **[WHAT THE FAMILY GETS if the suspension was our mistake: extra time, a credit or a refund.]**",
+          "13.5 **How we tell you.** We email the verified address on the account with the main reason where we can. Where it is safe and lawful, we give you a chance to respond. You can ask us to look at the decision again at [EMAIL].",
+          "13.6 **Reactivation.** If we reactivate the account, we email you, and you can log in again with your data as it was.",
+          "13.7 If we have closed your account for a serious breach, please do not open another one without asking us first.",
+          "13.8 **Deletion by us.** We may also delete an account permanently if you ask us to, or in place of closing it for one of the reasons in 13.2. This removes the same data as when you delete it yourself, ends your plan and cannot be undone. We email you to confirm it, with the reason where we can give one. Your legal rights, including any refund you are owed, are not affected."
         ]
       },
       "responsibility": {
@@ -3554,12 +3589,32 @@
           "17.3 We may transfer this agreement to another company that takes over Tibyan Kids, if your rights are not reduced. We will tell you first.",
           "17.4 These terms are available in Arabic and English. **[WHICH VERSION COUNTS IF THEY DIFFER, where the law allows us to choose.]**",
           "17.5 These terms, the Privacy Policy and any extra rules we show you for a particular offer or feature are the whole agreement between us. If extra rules apply, you will see them before you join.",
-          "17.6 We will send important notices to the email address on your account or show them in your dashboard, so please keep your address up to date.",
+          "17.6 We will send important notices to the email address on your account or show them in your dashboard, as section 18 explains.",
           "17.7 When the agreement ends, the parts that need to continue still apply, such as those on our content, our responsibility to you, and disagreements."
         ]
       },
+      "emails": {
+        "heading": "18. Emails and notifications",
+        "clauses": [
+          "18.1 **Emails that are part of the service.** We send these because you need them to use Tibyan Kids safely, so they cannot be turned off:"
+        ],
+        "items": [
+          "Account and security: verification codes, password resets, a change of your email address, and account recovery.",
+          "Account status: when your account is suspended, closed, reactivated or deleted.",
+          "Sessions: when a session is confirmed, declined, withdrawn or cancelled, when a group seat is booked or given up, and a reminder 15 minutes before a session.",
+          "Subscription and payments: when a plan starts, changes, pauses, resumes, is cancelled or ends, renewal reminders, price changes, receipts, failed payments and refunds.",
+          "Messages from our team about your account or a request you made. These never carry offers."
+        ],
+        "after": [
+          "18.2 **Offers.** We may email you offers for Tibyan Kids plans, such as a coupon, whether or not product news is on. We may send an offer only to some families, for example those on a certain plan. Every offer has a link that stops all offers, and we do not send you more after you use it.",
+          "18.3 **Product news** is optional and off until you turn it on in your settings. You can stop it at any time in your settings or with the link in every such email.",
+          "18.4 Our emails are currently sent in English only. They are automatic, and replies are not read.",
+          "18.5 Please verify your email address, keep it up to date and check your spam folder. We are not able to reach you at an address that is wrong or no longer yours.",
+          "18.6 We will never ask you for your password or a verification code. If an email that seems to be from us asks for one, do not answer it, and tell us at [EMAIL]."
+        ]
+      },
       "reach": {
-        "heading": "18. Contact us",
+        "heading": "19. Contact us",
         "clauses": ["[LEGAL ENTITY NAME]", "[POSTAL ADDRESS]", "Email: [EMAIL]"]
       },
       "privacy_collect": {
@@ -3572,7 +3627,9 @@
           "Live session recordings: the video and sound of group sessions, and of one-to-one sessions the teacher records.",
           "Messages: the notes teachers write about your child, your replies, and reports you send us.",
           "Payment details: your plan, your payments, and the name, email and address you give for receipts. PayPal handles your card or PayPal account.",
-          "Your child’s name in sound: we may make a short computer-voiced welcome that says it. It is deleted with your child’s picture."
+          "Your child’s name in sound: we may make a short computer-voiced welcome that says it. It is deleted with your child’s picture.",
+          "Your email choices: which notifications you turn on or off, when you agreed to product news, and whether you stopped offers.",
+          "A security record: which important actions were taken in your account, when and by whom, such as sign-ins, changes and payments."
         ]
       },
       "privacy_voice": {
@@ -3593,9 +3650,11 @@
           "To run learning activities, and show your child’s photo or avatar.",
           "To give feedback on Quran recitation and Arabic reading: an AI system checks it first, then a teacher may review it.",
           "To run the live sessions you book, and let you watch their recordings.",
-          "To track your child’s progress and show it in your dashboard."
+          "To track your child’s progress and show it in your dashboard.",
+          "To email you about your account, sessions and payments, to send you offers for our own plans until you stop them, and to send you product news only if you turn it on.",
+          "To keep accounts safe: to notice misuse, look into problems and show who did what."
         ],
-        "end": "We never sell this information and never use it for advertising."
+        "end": "We never sell this information. We never use your child's information for advertising. We use your email address for our own offers until you stop them, and for product news only if you turn it on."
       },
       "privacy_who": {
         "heading": "Who can see or hear it",
@@ -3608,7 +3667,7 @@
           "For a group session, the other children in it, and their parents, who can watch its recording.",
           "The external video platform, which carries the live session video and audio."
         ],
-        "end": "No one else. We never sell it or use it for ads. Our support team can see limited details when they need them to run the service, such as your child’s name and age group and your family task updates. They can’t open your child’s photo or voice recordings from their admin pages. Our platform admins can open a live session or watch its recording to check safety and quality, and we log each time."
+        "end": "No one else. We never sell it or use it for ads. Our support team can see limited details when they need them to run the service, such as your child’s name and age group and your family task updates. They can’t open your child’s photo or voice recordings from their admin pages. Our platform admins can open a live session or watch its recording to check safety and quality, and we log each time. An external email service delivers our emails. It receives your email address and what the email says. We do not put your child’s name in our automatic emails."
       },
       "privacy_rights": {
         "heading": "Your consent and your rights",
@@ -4134,8 +4193,9 @@
         "otherPlan": "This coupon gives a discount on a different plan."
       },
       "startFree": "Start my plan for free",
-      "freeTitle": "Your plan has started",
-      "coveredBody": "Your plan has started, and your coupon covered the whole payment."
+      "freeTitle": "Your plan is activated",
+      "coveredBody": "Your coupon covered this payment in full, so nothing was charged.",
+      "coveredNote": "Your coupon covers today's payment. The next one is taken from the payment method you choose here, unless you cancel before then."
     },
     "change": {
       "upgradeTitle": "Upgrade to {plan}?",
@@ -4307,7 +4367,8 @@
       "staff": "Staff",
       "sessions": "Sessions",
       "subscriptions": "Subscriptions",
-      "revenue": "Revenue"
+      "revenue": "Revenue",
+      "emails": "Emails"
     },
     "audit": {
       "title": "Audit log",
@@ -4323,7 +4384,7 @@
       "export": "Export",
       "appendOnly": "Audit records are append-only. No one can edit or delete them, including Platform Admins.",
       "search": "Search",
-      "searchHint": "Event ID, actor or target",
+      "searchHint": "Name, email or ID of an account, or an event ID",
       "dateRange": "Date range",
       "eventType": "Event type",
       "actor": "Actor",
@@ -4367,8 +4428,8 @@
         "child.login_created": "Child login created",
         "child.signed_in": "Child signed in",
         "child.signed_out": "Child signed out",
-        "billing.plan_changed": "Plan changed",
-        "billing.cancelled": "Subscription cancelled",
+        "billing.plan_changed": "Plan changed by the parent",
+        "billing.cancelled": "Plan cancelled by the parent",
         "billing.paused": "Subscription paused",
         "billing.resumed": "Subscription resumed",
         "billing.method_added": "Payment method added",
@@ -4428,8 +4489,8 @@
         "content.deleted": "Content deleted",
         "settings.updated": "Platform setting changed",
         "teacher.review_chosen": "Review teacher chosen",
-        "subscription.plan_changed": "Parent’s plan changed by an admin",
-        "subscription.cancelled": "Parent’s plan cancelled by an admin",
+        "subscription.plan_changed": "Plan changed by an admin",
+        "subscription.cancelled": "Plan cancelled by an admin",
         "plans.updated": "Plans or prices changed",
         "payments.updated": "Payment account changed",
         "coupon.created": "Coupon created",
@@ -4439,7 +4500,48 @@
         "billing.coupon_added": "Coupon added to the next payment",
         "billing.coupon_removed": "Coupon removed from the next payment",
         "payment.refunded": "Payment refunded",
-        "child.surah_memorized": "Memorized surah marked by the teacher"
+        "child.surah_memorized": "Memorized surah marked by the teacher",
+        "user.status_emailed": "Account email sent again",
+        "news.sent": "Admin email sent",
+        "account.registered": "Account registered",
+        "account.signed_in": "Signed in",
+        "account.sign_in_failed": "Failed sign-in",
+        "account.email_verified": "Email verified",
+        "account.password_reset_requested": "Password reset requested",
+        "account.updated": "Account details updated",
+        "account.notifications_updated": "Email choices changed",
+        "recovery.email_proposed": "Recovery email entered",
+        "teacher.profile_updated": "Teacher profile updated",
+        "teacher.availability_updated": "Teacher hours changed",
+        "child.created": "Child added",
+        "child.updated": "Child profile updated",
+        "child.archived": "Child archived",
+        "child.photo_changed": "Child photo changed",
+        "child.photo_removed": "Child photo removed",
+        "child.pin_changed": "Child PIN changed",
+        "child.pin_removed": "Child PIN removed",
+        "recordings.expired": "Expired recordings deleted",
+        "session.recording_uploaded": "Session recording uploaded",
+        "session.recording_deleted": "Session recording deleted",
+        "session.link_saved": "Session link saved",
+        "session.submitted": "Session report sent to parent",
+        "booking.requested": "Lesson requested",
+        "booking.accepted": "Lesson accepted",
+        "booking.declined": "Lesson declined",
+        "group_session.created": "Group session created",
+        "group_session.joined": "Joined a group session",
+        "group_session.left": "Left a group session",
+        "message.sent": "Message sent",
+        "competency.created": "Competency created",
+        "competency.updated": "Competency updated",
+        "billing.payment_received": "Payment received",
+        "billing.payment_failed": "Payment failed",
+        "billing.plan_ended": "Plan ended",
+        "billing.default_method_changed": "Default payment method changed",
+        "billing.details_updated": "Receipt details updated",
+        "news.tested": "Test email sent",
+        "user.deleted": "Account deleted",
+        "coupon.used": "Coupon used"
       },
       "roles": {
         "parent": "Parent",
@@ -4451,11 +4553,29 @@
       },
       "targets": {
         "Child": "Child",
-        "User": "User",
+        "User": "Account",
         "Content": "Content",
-        "Booking": "Booking",
+        "Booking": "Weekly lesson",
         "Family": "Family",
-        "PlatformSettings": "Platform settings"
+        "PlatformSettings": "Platform settings",
+        "StoryTask": "Story task",
+        "GroupSession": "Group session",
+        "Payment": "Payment",
+        "Coupon": "Coupon",
+        "SupportFlag": "Support flag",
+        "ContentReport": "Report",
+        "QuranReport": "Quran content report",
+        "ProductNews": "Admin email",
+        "PlanSettings": "Plans and prices",
+        "PaymentSettings": "Payment account",
+        "ArabicItem": "Arabic item",
+        "ArabicPlan": "Arabic level order",
+        "QuranPlan": "Quran plan",
+        "PlanetOrder": "Planet order",
+        "PlacementItem": "Placement item",
+        "ReferenceRecitation": "Reciter file",
+        "WeeklyValue": "Weekly value",
+        "Competency": "Competency"
       },
       "system": "System",
       "columns": {
@@ -4501,8 +4621,20 @@
         "confirmed": "Confirmed with",
         "methods": {
           "password": "Password",
-          "none": "Not needed"
-        }
+          "none": "Not needed",
+          "google": "Google account",
+          "paypal": "PayPal",
+          "password_and_code": "Password and emailed code"
+        },
+        "category": "Area",
+        "risk": "Risk level",
+        "route": "Request",
+        "date": "Lesson date",
+        "teacher": "Teacher ID",
+        "value": "Recorded value",
+        "eventId": "Event ID",
+        "byActor": "All activity by this actor",
+        "onTarget": "Everything about this target"
       },
       "exportDialog": {
         "title": "Export {count} events?",
@@ -4537,7 +4669,7 @@
       "reason": "Reason for export (required)",
       "warning": "This download contains sensitive identifiers. Keep the file private. The export is logged.",
       "single": "Export this record",
-      "noEvidence": "Only recorded, permitted fields are shown. Device, location, authentication time and integrity verification are unavailable.",
+      "noEvidence": "Names are shown as they are today. The log itself keeps IDs only, so a deleted account shows its ID alone. Children are never named here.",
       "failed": "Check your password and access, then try again.",
       "kinds": {
         "start": "New subscription",
@@ -4560,6 +4692,81 @@
         "family_request": "Family request",
         "regular_check": "Regular check",
         "other": "Other"
+      },
+      "targetNames": {
+        "Child": "Child of {name}",
+        "Family": "Family of {name}",
+        "Booking": "With {name}"
+      },
+      "categories": {
+        "security": "Security and sign-in",
+        "accounts": "Accounts and roles",
+        "children": "Children’s data",
+        "consent": "Consent",
+        "sessions": "Sessions and messages",
+        "content": "Content",
+        "payments": "Plans and payments",
+        "support": "Reports and support",
+        "platform": "Platform settings and emails"
+      },
+      "risks": {
+        "high": "High risk",
+        "medium": "Medium risk",
+        "low": "Low risk"
+      },
+      "codes": {
+        "wrong_password": "Wrong password",
+        "unknown_email": "No account with this email",
+        "wrong_code": "Wrong or expired code",
+        "suspended": "The account is suspended",
+        "deactivated": "Deactivated",
+        "activated": "Activated",
+        "withdrawn": "Withdrawn from review",
+        "approval_undone": "Approval undone",
+        "email_not_verified": "Email not verified",
+        "self_approval": "Tried to approve their own work",
+        "session_recording": "Session recording",
+        "support_flag": "Support flag",
+        "not_permitted": "Not allowed for this role",
+        "owner_required": "Only the owner can do this",
+        "support child search": "Child search for support",
+        "admin child search": "Child search",
+        "shared_login": "Possible shared login",
+        "security": "Account security",
+        "broke_rules": "Broke the rules",
+        "left_the_team": "Left the team",
+        "asked_by_owner": "Asked by the account owner",
+        "other": "Other",
+        "incident": "Incident",
+        "security_review": "Security review",
+        "legal_request": "Legal request",
+        "family_request": "Family request",
+        "regular_check": "Regular check",
+        "fixed": "Resolved",
+        "dismissed": "Dismissed"
+      },
+      "category": "Area",
+      "allCategories": "All areas",
+      "risk": "Risk level",
+      "allRisks": "All risk levels",
+      "id": "ID",
+      "copyId": "Copy ID {id}",
+      "copied": "ID copied",
+      "deletedAccount": "Deleted account",
+      "notSignedIn": "Not signed in",
+      "noTarget": "No specific target",
+      "planChange": {
+        "ends": "Ends {date}",
+        "from": "from {date}",
+        "until": "until {date}",
+        "more": "{count} more months free",
+        "off": "{percent}% off",
+        "words": {
+          "free": "Free",
+          "active": "Active",
+          "monthly": "Monthly",
+          "yearly": "Yearly"
+        }
       }
     },
     "assignments": {
@@ -4864,16 +5071,18 @@
       "reviewRules": "Subject to review rules",
       "eligible": "Eligible content",
       "restricted": "Password required. No Platform Admin grants.",
-      "changes": "Permission changes"
+      "changes": "Permission changes",
+      "terms": "Terms and Conditions",
+      "childConsent": "Consent to children’s data",
+      "agreed": "Agreed",
+      "notAgreed": "No record of it",
+      "termsVersion": "Version"
     },
     "reauth": {
       "title": "Confirm it’s you",
       "subtitle": "High-risk change · re-authentication required",
       "about": "You’re about to",
       "risk": "This is a high-risk change",
-      "password": "Password",
-      "code": "Verification code",
-      "unavailable": "Verification codes aren’t available for administrator changes.",
       "your": "Your password",
       "show": "Show password",
       "hide": "Hide password",
@@ -4978,7 +5187,19 @@
       "select": "Select",
       "verifiedOnly": "Pending accounts require email verification.",
       "onlyEligible": "Select active or pending accounts to suspend.",
-      "bulk": "Accounts are processed in order. If one fails, earlier changes remain in effect."
+      "bulk": "Accounts are processed in order. If one fails, earlier changes remain in effect.",
+      "delete": "Delete",
+      "deleted": "Account deleted permanently.",
+      "deleteParentWarning": "Deleting is permanent and cannot be undone. It removes the account, the family, every child and all their progress, recordings, messages and booked sessions, and ends the plan. No refund is made automatically. The email can then be used for a new account. To keep the data or block the person, deactivate the account instead.",
+      "deleteStaffWarning": "Deleting is permanent and cannot be undone. It removes the account and the person’s details. Content, reviews and past sessions they worked on stay, without their name. The email can then be used for a new account. To be able to open it again, deactivate the account instead.",
+      "deleteChildren": "Children who will be deleted with it",
+      "deleteBusy": "This teacher still has children or coming group sessions. End those first, then delete the account.",
+      "typeEmail": "Type the account’s email to confirm",
+      "emailMismatch": "This is not the account’s email. Check it and try again.",
+      "emailInUse": "This email is already used by another account. Use a different one.",
+      "emailUnchecked": "We couldn’t check this email. Try again.",
+      "paymentsOpen": "A payment is still in progress or PayPal could not be reached, so the account was not deleted. Try again in a few minutes.",
+      "filesLeft": "Some recordings could not be removed, so the account was not deleted. Try again."
     },
     "overview": {
       "period": "Period",
@@ -4986,7 +5207,7 @@
       "attention": "Need attention",
       "flags": "Open support flags",
       "reports": "Pending reports",
-      "risk": "High-risk · 24h",
+      "risk": "High-risk actions",
       "activity": "Active users by role",
       "children": "Children",
       "parents": "Parents",
@@ -4999,23 +5220,15 @@
       "events": "Recent audit events",
       "all": "View all",
       "shortcuts": "Shortcuts",
-      "empty": "No events yet",
+      "empty": "No events in this period",
       "error": "Couldn’t load dashboard data",
       "retryHelp": "Check your connection and try again.",
       "pending": "Unverified",
       "suspended": "Suspended",
       "newReports": "New reports",
       "previous": "vs previous period",
-      "previousDay": "vs previous 24h",
+      "now": "Total now",
       "unknown": "Audit event",
-      "role": "Role",
-      "account": "Account",
-      "childData": "Child data",
-      "consent": "Consent",
-      "content": "Content",
-      "staff": "Operations",
-      "access": "Access",
-      "billing": "Billing",
       "by": "By",
       "activeHelp": "People who used their account in this period, and children who did a learning activity."
     },
@@ -5234,13 +5447,21 @@
         "general": "General",
         "payments": "Payments",
         "safety": "Child safety and privacy",
-        "security": "Admin security"
+        "security": "Admin security",
+        "site": "Website and sign-in",
+        "email": "Email sending",
+        "learning": "Plans and lessons",
+        "launch": "Ready for launch"
       },
       "about": {
         "general": "Time zone, support email and language",
         "payments": "The company account that receives the parents’ money",
         "safety": "Protects children’s data across every school and family",
-        "security": "Sign-in rules for Content Admins, Review Admins and Platform Admins"
+        "security": "Sign-in rules for Content Admins, Review Admins and Platform Admins",
+        "site": "The site’s address, Google sign-in and children’s sign-in",
+        "email": "The Resend account that sends every email",
+        "learning": "Free trial, lesson length and teacher checks",
+        "launch": "What a real site needs, here and on the server"
       },
       "labels": {
         "timeZone": "Time zone",
@@ -5252,25 +5473,38 @@
         "inactiveChildMonths": "Delete inactive child accounts after",
         "adminTwoStep": "2-step verification for all admins",
         "adminIdleMinutes": "Sign admins out after inactivity",
-        "reauthMinutes": "Re-authentication is valid for"
+        "reauthMinutes": "Re-authentication is valid for",
+        "siteAddress": "Site address",
+        "googleClientId": "Google client ID",
+        "childSessionMinutes": "A child stays signed in for (minutes)",
+        "trialDays": "Free trial (days)",
+        "lessonMinutes": "Length of a one-to-one lesson (minutes)",
+        "reviewSamplePercent": "Accepted recitations a teacher checks too (%)",
+        "apiRateLimit": "Requests allowed per network in 15 minutes",
+        "authRateLimit": "Sign-in tries allowed per network in 15 minutes",
+        "uploadRateLimit": "Recordings allowed per account in 15 minutes",
+        "mailFrom": "Address emails are sent from",
+        "resendApiKey": "Resend key"
       },
       "help": {
         "parentConsent": "A child can’t use Child World until a parent agrees.",
         "childDataReason": "Teachers must choose a reason before they see a child’s progress report.",
-        "adminTwoStep": "Required at every sign-in."
+        "adminTwoStep": "Content Admins, Review Admins and Platform Admins enter their password, then a code we email them, at every sign-in."
       },
       "locked": "This is always on and can’t be changed.",
-      "unavailable": "The platform doesn’t support 2-step verification yet, so it isn’t in force.",
+      "unavailable": "It was turned off on the server (ADMIN_TWO_STEP).",
       "notAvailable": "Unavailable",
       "savedOnly": {
-        "supportEmail": "Saved only. No page or email shows a support contact yet.",
         "auditRetentionDays": "Saved only. No records are deleted until the retention policy is approved.",
         "inactiveChildMonths": "Saved only. No child account is deleted until the policy is approved."
       },
       "errors": {
         "email": "Enter a full email address, like help@school.org",
         "tooShort": "Keep records for at least 30 days",
-        "days": "Use a whole number of days, up to 3650"
+        "days": "Use a whole number of days, up to 3650",
+        "range": "Enter a whole number from {min} to {max}",
+        "address": "Enter only the site’s address, like https://tibyankids.com",
+        "googleId": "A Google client ID ends in .apps.googleusercontent.com"
       },
       "highRisk": "High risk",
       "on": "On",
@@ -5383,7 +5617,120 @@
         "idleLonger": "Admins stay signed in longer, also on shared devices.",
         "reauthLonger": "A started confirmation stays open longer before it must be repeated.",
         "reauthShorter": "Admins will have less time to finish a confirmation.",
-        "other": "This affects the whole platform."
+        "other": "This affects the whole platform.",
+        "twoStepOn": "From their next sign-in, every admin needs the code from their email. An admin whose email doesn’t work can’t sign in.",
+        "twoStepOff": "Admins will sign in with only their password.",
+        "site": "Every link in new emails will open this address. A wrong one breaks them.",
+        "google": "Google sign-in will use this client ID. A wrong one stops it for everyone.",
+        "googleOff": "Nobody can sign in with Google any more. They can set a password with “Forgot password?”.",
+        "trial": "This changes when new families pay for the first time.",
+        "limitHigher": "A higher limit gives someone attacking the platform more tries.",
+        "limitLower": "A lower limit can block people who share a network."
+      },
+      "hints": {
+        "siteAddress": "Used in the links of every email and when a parent comes back from PayPal. Your site must already open at this address.",
+        "googleClientId": "From Google Cloud, ending in .apps.googleusercontent.com. Add the site’s address there as an allowed origin. Leave it empty to turn Google sign-in off.",
+        "childSessionMinutes": "After a child scans the parent’s QR code. It applies to the next sign-in.",
+        "trialDays": "Free days before a family’s first payment, once per family. 0 means no trial.",
+        "lessonMinutes": "What parents and teachers are shown. Lessons already booked keep the time they were booked with.",
+        "reviewSamplePercent": "A random share that a teacher checks although the platform accepted them.",
+        "authRateLimit": "A school or home shares one network. Too low locks out people who did nothing wrong."
+      },
+      "percent": "{n}%",
+      "twoStep": {
+        "loadError": "Couldn’t check whether codes reach you. Reload the page.",
+        "confirmFirst": "Before you can turn this on, confirm that codes reach you. Otherwise you could lock yourself out.",
+        "confirmAgain": "Your email address hasn’t been confirmed for sign-in codes yet. Confirm it now, so you aren’t locked out.",
+        "address": "We’ll email a code to",
+        "send": "Email me a code",
+        "resend": "Send another code",
+        "sent": "We sent you a code. It works for 10 minutes.",
+        "testAddress": "This is a test address that gets no email. The code is printed in the server’s console.",
+        "code": "Six-digit code",
+        "confirm": "Confirm code",
+        "reaches": "Sign-in codes reach you at",
+        "problems": {
+          "wrong": "That code is incorrect. Please try again.",
+          "expired": "This code no longer works. Ask for a new one.",
+          "limited": "Too many codes. Wait 15 minutes, then try again.",
+          "unsent": "The code couldn’t be sent. Check “Email sending” above.",
+          "failed": "Something went wrong. Please try again."
+        },
+        "unreachable": {
+          "one": "{count} other admin has a test address that gets no email, so they couldn’t sign in any more.",
+          "other": "{count} other admins have test addresses that get no email, so they couldn’t sign in any more.",
+          "two": "{count} other admins have test addresses that get no email, so they couldn’t sign in any more.",
+          "few": "{count} other admins have test addresses that get no email, so they couldn’t sign in any more.",
+          "many": "{count} other admins have test addresses that get no email, so they couldn’t sign in any more."
+        }
+      },
+      "mail": {
+        "loadError": "Couldn’t load the email settings.",
+        "status": {
+          "saved": "Real emails are on, with the account below.",
+          "server": "Real emails are on, with the account set on the server. What you save here replaces it.",
+          "none": "No email leaves the server yet. Enter the account below."
+        },
+        "steps": [
+          "Add your domain at Resend and finish its verification.",
+          "Create an API key there. Permission to send is enough.",
+          "Enter the key and the address your emails should come from."
+        ],
+        "open": "Open Resend’s API keys",
+        "from": "Address emails are sent from",
+        "key": "Resend API key",
+        "keySaved": "A key is saved. Leave this empty to keep it.",
+        "keyHelp": "It starts with re_ and is kept encrypted. It’s never shown again.",
+        "newKey": "A new key",
+        "save": "Save email account",
+        "discard": "Discard",
+        "saved": "Email account saved. Resend accepted it.",
+        "risk": "Every email, sign-in codes included, will be sent with this account.",
+        "errors": {
+          "email": "Enter a full email address on your own domain",
+          "key": "A Resend key starts with re_",
+          "missing": "Enter the key",
+          "refused": "Resend didn’t accept this. Check the key, and that the address’s domain is verified there. Nothing was saved.",
+          "unavailable": "Resend didn’t answer. Try again in a moment. Nothing was saved."
+        }
+      },
+      "launch": {
+        "loadError": "Couldn’t load the list.",
+        "environment": "This server runs as: {name}",
+        "environments": {
+          "development": "Development",
+          "staging": "Staging",
+          "production": "Production (live site)"
+        },
+        "ready": "Ready",
+        "missing": "Not yet",
+        "where": {
+          "settings": "In these settings",
+          "server": "On the server"
+        },
+        "whereHelp": {
+          "settings": "You can set all of these on this page.",
+          "server": "Only whoever runs the server can set these. The platform needs them before it can open a page, or changing them would make saved data unreadable."
+        },
+        "checks": {
+          "siteAddress": "Site address with https",
+          "email": "Real emails",
+          "payments": "Real payments",
+          "cards": "Card payments",
+          "company": "Company name and address on receipts",
+          "supportEmail": "Support email",
+          "google": "Google sign-in",
+          "adminTwoStep": "2-step verification for admins",
+          "environment": "Live site mode",
+          "aiService": "Recitation checking service",
+          "recordings": "Encryption of children’s recordings",
+          "recordingStore": "Lasting storage for recordings",
+          "photos": "Encryption of profile pictures",
+          "photoStore": "Lasting storage for profile pictures",
+          "contentStore": "Lasting storage for lesson media",
+          "sessionVideos": "Encryption of session videos",
+          "proxy": "Real visitor addresses behind the load balancer"
+        }
       }
     },
     "subscriptions": {
@@ -5431,7 +5778,6 @@
       "pays": "Pays",
       "paidBy": "Paid by",
       "noPayment": "No payment",
-      "freeAccount": "Free account",
       "loading": "Loading…",
       "empty": "No subscriptions match these filters",
       "emptyHelp": "Try another name or account type, or clear the filters.",
@@ -5483,9 +5829,11 @@
       },
       "editPlans": "Edit plans and prices",
       "paying": "{count} paying",
-      "freeWithCoupon": "Free with a coupon",
       "nextCoupon": "Next payment",
-      "charged": "Charged"
+      "charged": "Charged",
+      "byCoupon": "Activated by coupon",
+      "withCoupon": "With coupon",
+      "payingSince": "Paying since"
     },
     "revenue": {
       "periods": {
@@ -5667,8 +6015,10 @@
           "groupSessions": "Group sessions a month, for each child",
           "levelUp": "Moving up in levels",
           "teacherReview": "A teacher reviews the recordings",
+          "placementTest": "Placement test",
           "minutes": "Minutes a day on each planet"
-        }
+        },
+        "planetMinutes": "Minutes a day on {planet}"
       },
       "hiddenTag": "Hidden from parents",
       "preview": "How parents see it",
@@ -5713,7 +6063,7 @@
         "live": "Real payments are on. Parents’ money goes to the PayPal account below."
       },
       "where": "Fill in these four steps once. Then what parents pay goes to the company’s own PayPal account, less PayPal’s fees.",
-      "testServer": "This isn’t the live site, so real payments can’t be turned on here. Try it with PayPal’s sandbox keys, and enter the company’s real keys on the live site.",
+      "testServer": "This is a developer’s computer, so real payments can’t be turned on here. Try it with PayPal’s sandbox keys, and enter the company’s real keys on the staging or live site.",
       "mode": "Payments",
       "modes": {
         "off": "Off",
@@ -5803,7 +6153,9 @@
         "on": "Turn payments on",
         "onHelp": "Choose Real payments when the steps above are done.",
         "noBank": "The company’s bank account isn’t marked as added. Parents can pay, but the money stays in PayPal until a bank account is linked there."
-      }
+      },
+      "staging": "This is the staging site. Test payments use PayPal’s sandbox keys, and real payments the company’s Live keys.",
+      "stagingLive": "This is the staging site, with real money: every card used here is really charged, also on test accounts, and plans renew every month. Refund your test payments in Revenue."
     },
     "coupons": {
       "title": "Coupons",
@@ -5931,6 +6283,159 @@
       "charged": "Families were charged",
       "takenOff": "Taken off",
       "notPaidYet": "No payment yet"
+    },
+    "emails": {
+      "title": "Emails",
+      "subtitle": "Write to your users: news, offers with a coupon, or a message to chosen people. Emails about closed accounts are here too.",
+      "loadError": "Couldn’t load the emails.",
+      "news": {
+        "title": "Write an email",
+        "none": {
+          "news": "Nobody you picked has product news on right now. You can still send it, but it won’t reach anyone.",
+          "offer": "Nobody you picked can get this offer: the coupon isn’t for their plan, their family already used it, or they stopped offers.",
+          "message": "These accounts can’t get emails now."
+        },
+        "subject": "Subject",
+        "body": "Message",
+        "bodyHelp": "Write it in English, like all our emails. Leave an empty line to start a new paragraph.",
+        "button": "Add a button",
+        "label": "Button text",
+        "url": "Button link",
+        "urlHelp": "A full address that starts with https://",
+        "needed": "Write this too.",
+        "tooLong": "Use at most {max} characters.",
+        "badUrl": "Enter an address that starts with https://",
+        "test": "Send me a test",
+        "testing": "Sending…",
+        "tested": "Sent to your own email. Check how it looks.",
+        "testFailed": "The test couldn’t be sent. Try again in a moment.",
+        "send": "Send",
+        "confirm": "Send this email",
+        "risk": "The email goes out right away and can’t be taken back.",
+        "noReaders": "Nobody can get this email any more.",
+        "done": "The email is on its way. The list shows how many were sent.",
+        "reach": {
+          "zero": "Nobody will get this email",
+          "one": "{count} person will get this email",
+          "two": "{count} people will get this email",
+          "few": "{count} people will get this email",
+          "many": "{count} people will get this email",
+          "other": "{count} people will get this email"
+        },
+        "counting": "Counting who will get it…",
+        "countFailed": "We couldn’t count who will get it. Change something to try again.",
+        "nobody": "Choose who gets it.",
+        "couponOver": "This coupon doesn’t work any more. Choose another one.",
+        "testAddress": "Your own account has a test address that can’t get email. Send it to a real account instead: choose “A message about an account”."
+      },
+      "sent": {
+        "title": "Emails written by admins",
+        "empty": "Nothing sent yet.",
+        "count": "{sent} of {total} sent",
+        "failed": "{count} could not be sent",
+        "states": {
+          "sending": "Sending",
+          "sent": "Sent",
+          "stopped": "Stopped",
+          "nobody": "Reached nobody",
+          "failed": "Not sent"
+        },
+        "refresh": "Refresh",
+        "newsReaders": "Everyone with product news on",
+        "leftOut": "{count} left out: they turned these emails off or their account closed first",
+        "help": "“Sent” means our email service accepted it. It can still land in spam or be refused by the mailbox: the Resend dashboard shows which."
+      },
+      "accounts": {
+        "title": "Suspended and deactivated accounts",
+        "help": "People are emailed automatically when their account is suspended, deactivated, activated again or deleted. Send the email again here if it didn’t arrive.",
+        "status": "Status",
+        "loadError": "Couldn’t load the accounts.",
+        "empty": {
+          "suspended": "No suspended accounts.",
+          "deactivated": "No deactivated accounts."
+        },
+        "send": "Send email again",
+        "sendTo": "Send email again: {email}",
+        "sent": "Email sent to {email}.",
+        "limited": "Too many emails to this account. Try again in an hour.",
+        "not_verified": "This person never confirmed their email, so nothing is sent to it.",
+        "account_open": "This account is open again.",
+        "failed": "The email couldn’t be sent. Try again in a moment.",
+        "more": "Show more"
+      },
+      "audience": {
+        "kind": "What is it?",
+        "kinds": {
+          "news": "News",
+          "offer": "An offer with a coupon",
+          "message": "A message about an account"
+        },
+        "kindHelp": {
+          "news": "You can send it to anyone, but only people who turned on product news get it.",
+          "offer": "It reaches everyone you pick, even with product news off. Every offer has a link to stop offers, and people who used it don’t get more.",
+          "message": "For a question or a problem with someone’s account. It reaches chosen people even with product news off, so don’t put offers in it."
+        },
+        "to": "Who is it for?",
+        "tos": {
+          "all": "Everyone",
+          "plans": "People on a plan",
+          "people": "Chosen people"
+        },
+        "plans": "Which plans?",
+        "coupon": "Coupon",
+        "couponOption": "{code} ({percent}% off)",
+        "couponHelp": "The code, the discount and the last day are added to the email. Only families that can still use it get the email.",
+        "noCoupons": "No coupon works right now. Make one on the Coupons page first.",
+        "search": "Find people",
+        "searchHelp": "Type 2 letters or more of a name or an email.",
+        "searchFailed": "The search didn’t work. Try again in a moment.",
+        "results": "People found",
+        "nobody": "No active account matches.",
+        "newsOff": "Product news is off, so news won’t reach them.",
+        "add": "Add",
+        "added": "Added",
+        "addPerson": "Add {email}",
+        "remove": "Remove",
+        "removePerson": "Remove {email}",
+        "chosen": {
+          "zero": "{count} people chosen",
+          "one": "{count} person chosen",
+          "two": "{count} people chosen",
+          "few": "{count} people chosen",
+          "many": "{count} people chosen",
+          "other": "{count} people chosen"
+        },
+        "offersOff": "They stopped offers, so this won’t reach them.",
+        "notParent": "Offers go to parents only, so this won’t reach them.",
+        "pickCoupon": "Choose a coupon"
+      },
+      "notReal": "No email service is set up on this server, so nothing is really sent. Emails are only kept for testing.",
+      "automatic": {
+        "title": "Automatic emails",
+        "help": "What the platform sends by itself. “Sent” means our email service accepted it, not that it was opened.",
+        "since": "Counted from {date}, for the last 30 days at most.",
+        "notYet": "Nothing counted yet. Counting starts with the next automatic email.",
+        "sent": "{count} sent",
+        "failed": "Failed tries: {count}",
+        "last": "Last sent {date}",
+        "kinds": {
+          "verification": "Code to confirm an email",
+          "password_reset": "Code for a new password",
+          "staff_invite": "Invitation to the team",
+          "account_recovered": "Code after an account recovery",
+          "email_change": "Change of email: code and notice",
+          "account_status": "Account suspended, closed, opened again or deleted",
+          "lesson_booked": "Session booked",
+          "lesson_notice": "Session requests, changes and cancellations",
+          "lesson_starting": "Session reminders",
+          "receipt": "Payment receipts",
+          "refund": "Refunds",
+          "payment_failed": "Payment didn’t go through",
+          "plan_notice": "Plan and price changes",
+          "admin_code": "Sign-in codes for admins"
+        }
+      },
+      "localLinks": "The links in emails point to this computer (localhost), so they don’t work for anyone else, and mailboxes may put the email in spam or refuse it. Set CLIENT_ORIGIN to the site’s https address before you write to real people."
     }
   },
   "contentAdmin": {
@@ -5943,7 +6448,7 @@
       "notificationLabels": {
         "reviewDecisions": "Review decisions",
         "contentReports": "Reports on my content",
-        "productNews": "Product news"
+        "productNews": "Product news by email"
       },
       "themes": {
         "light": "Light",
@@ -6914,7 +7419,22 @@
     "children": "Your plan has no place for another child.",
     "oneToOne": "Your plan has no one-to-one session left for this child.",
     "groupSessions": "Your plan has no group session left that month for every child you chose.",
-    "seePlans": "See the plans"
+    "seePlans": "See the plans",
+    "subscribe": "Subscribe",
+    "upgrade": "Upgrade plan",
+    "subscribeChild": "Subscribe to add a child",
+    "upgradeChild": "Upgrade to add a child",
+    "teachersTitle": "The teachers",
+    "teachersIntro": "Open About to get to know a teacher.",
+    "noneBooked": "No one-to-one sessions yet.",
+    "seeTeachers": "See the teachers",
+    "noSessions": "One-to-one sessions aren’t in your plan. You can still see every teacher.",
+    "sessionsUsed": "Your children have used all the one-to-one sessions in your plan. You can still see every teacher.",
+    "noGroups": "Group sessions aren’t in your plan. You can still see what is coming.",
+    "seatsUsed": "No group session left in your plan that month for {names}.",
+    "noReview": "A teacher’s review isn’t in your plan. Our AI still checks every reading.",
+    "noReviewShort": "A teacher’s review isn’t in your plan",
+    "quranSubtitle": "Listen, record, check."
   },
   "placementAdmin": {
     "title": "Placement test",
@@ -7149,5 +7669,23 @@
   "audioClip": {
     "position": "Position in the recording",
     "failed": "We can’t play this right now. Please try again."
+  },
+  "stopNews": {
+    "title": "Stop product news",
+    "body": "You won’t get product news by email any more. Emails about your account and sessions still arrive.",
+    "action": "Stop product news",
+    "busy": "Stopping…",
+    "done": "Product news is off",
+    "doneBody": "You can turn it on again in your settings at any time.",
+    "bad": "This link doesn’t work",
+    "badBody": "Open the link from the email again, or turn product news off in your settings.",
+    "failed": "We couldn’t save this. Please try again.",
+    "offers": {
+      "title": "Stop offers",
+      "body": "You won’t get offers and coupons by email any more. Emails about your account and sessions still arrive.",
+      "action": "Stop offers",
+      "done": "Offers are off",
+      "badBody": "Open the link from the email again."
+    }
   }
 }

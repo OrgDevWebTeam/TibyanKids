@@ -8,7 +8,7 @@ import AppError from "../utils/AppError.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import { assertPlanetOpen } from "../planets/planetTime.js";
 import { rewardJustNow } from "../rewards/rewardService.js";
-import { childLevel } from "../learner/childLevel.js";
+import { childLevel, trackCounts } from "../learner/childLevel.js";
 import {
   PLANETS,
   catalog,
@@ -21,12 +21,15 @@ import {
 
 // The planets open only the lessons and stories of the child's level (src/learner/childLevel.js).
 
-/** Each planet's lessons at the child's level, and the level with its XP bar. */
+/**
+ * What the child finished on each planet, of all the content admin set for their level (and, for the
+ * lessons and stories, their age band), and the level with its XP bar.
+ */
 export async function getPlanets(req, res) {
   const child = await activeChild(req);
   const level = await childLevel(child);
   const { planets, finished } = await catalog(child, { level: level.name });
-  const progress = {};
+  const progress = await trackCounts(child, level.name);
   for (const [name, lessons] of Object.entries(planets)) {
     const completed = [...lessons.keys()].filter((id) => finished.has(id)).length;
     progress[name] = { completed, total: lessons.size };
@@ -117,6 +120,16 @@ const getLesson = (planet) =>
         .lean());
     const lesson = lessons.find((item) => item._id.equals(selected?.[pinned]));
     if (!lesson) return res.json({ lesson: null });
+    // Answered right already, so another device goes on from there. Not in a lesson played again
+    const right = new Set(
+      finished.has(root(lesson))
+        ? []
+        : await FaithAttempt.distinct("code", {
+            ...mine(child),
+            contentId: lesson._id,
+            correct: true,
+          }),
+    );
     res.json({
       lesson: {
         id: lesson._id,
@@ -133,6 +146,7 @@ const getLesson = (planet) =>
         questions: (lesson.material?.questions ?? []).map((q) => ({
           ...(q.at === undefined ? {} : { at: q.at }),
           code: codeFor(lesson, q),
+          answered: right.has(codeFor(lesson, q)),
           prompt: q.prompt,
           audioUrl: q.audioUrl,
           choices: q.choices.map(({ code, label }) => ({ code, label, id: code, ...label })),

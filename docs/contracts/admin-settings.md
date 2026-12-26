@@ -8,18 +8,27 @@ role, and the page asks the API for nothing.
 
 ## The settings
 
-| Key                   | Today, until someone saves it  | Options                          | High risk | State       |
-| --------------------- | ------------------------------ | -------------------------------- | --------- | ----------- |
-| `timeZone`            | `FAMILY_TIME_ZONE`, else `UTC` | 11 IANA zones and the host's own | no        | active      |
-| `supportEmail`        | none                           | an email, up to 200 characters   | no        | saved only  |
-| `defaultLanguage`     | `ar`                           | `ar`, `en`                       | no        | active      |
-| `parentConsent`       | on                             | none                             | yes       | locked      |
-| `childDataReason`     | off                            | on, off                          | yes       | active      |
-| `auditRetentionDays`  | none: kept for good            | whole days, 30 to 3650           | yes       | saved only  |
-| `inactiveChildMonths` | none: never deleted            | 12, 24, 36                       | yes       | saved only  |
-| `adminTwoStep`        | off                            | none                             | yes       | unavailable |
-| `adminIdleMinutes`    | none: no limit                 | 15, 30, 60, 120                  | yes       | active      |
-| `reauthMinutes`       | 5                              | 2, 5, 10, 15                     | yes       | active      |
+| Key                   | Today, until someone saves it  | Options                          | High risk | State      |
+| --------------------- | ------------------------------ | -------------------------------- | --------- | ---------- |
+| `timeZone`            | `FAMILY_TIME_ZONE`, else `UTC` | 11 IANA zones and the host's own | no        | active     |
+| `supportEmail`        | none                           | an email, up to 200 characters   | no        | active     |
+| `defaultLanguage`     | `ar`                           | `ar`, `en`                       | no        | active     |
+| `parentConsent`       | on                             | none                             | yes       | locked     |
+| `childDataReason`     | off                            | on, off                          | yes       | active     |
+| `auditRetentionDays`  | none: kept for good            | whole days, 30 to 3650           | yes       | saved only |
+| `inactiveChildMonths` | none: never deleted            | 12, 24, 36                       | yes       | saved only |
+| `adminTwoStep`        | off                            | on, off                          | yes       | active     |
+| `adminIdleMinutes`    | none: no limit                 | 15, 30, 60, 120                  | yes       | active     |
+| `reauthMinutes`       | 5                              | 2, 5, 10, 15                     | yes       | active     |
+| `siteAddress`         | `CLIENT_ORIGIN`                | an https address, without a page | yes       | active     |
+| `googleClientId`      | `GOOGLE_CLIENT_ID`             | a Google client id, or none      | yes       | active     |
+| `childSessionMinutes` | `CHILD_SESSION_MINUTES`        | 5 to 1440                        | no        | active     |
+| `trialDays`           | `BILLING_TRIAL_DAYS`           | 0 to 90                          | yes       | active     |
+| `lessonMinutes`       | `LESSON_MINUTES`               | 15 to `BOOKING_MINUTES`          | no        | active     |
+| `reviewSamplePercent` | `REVIEW_SAMPLE_PERCENT`        | 0 to 100                         | no        | active     |
+| `apiRateLimit`        | `API_RATE_LIMIT`               | 300 to 20000 in 15 minutes       | yes       | active     |
+| `authRateLimit`       | `AUTH_RATE_LIMIT`              | 10 to 200 in 15 minutes          | yes       | active     |
+| `uploadRateLimit`     | `UPLOAD_RATE_LIMIT`            | 10 to 500 in 15 minutes          | yes       | active     |
 
 The values in the design are examples. What the platform did before this page was kept, so it starts
 with UTC, Arabic, no idle limit and no retention values. Once a limit or a retention value is chosen
@@ -33,14 +42,19 @@ it can be changed but not cleared.
   the new zone from then on, so an activity close to midnight can count for another day.
 - **Default language.** New accounts start with it, and it opens an address that names no language
   when neither a saved choice nor the browser's language is Arabic or English. Nobody's own choice
-  changes. The web app reads it from `GET /api/v1/platform`, the only public setting.
+  changes. The web app reads it from `GET /api/v1/platform`, which answers it and `googleClientId`. No
+  other setting is public.
 - **Support email.** No page or email shows a support contact yet. The page says so.
 - **Parent consent.** Always on, in the routes that already check it. The API refuses any change.
 - **Reason for child data.** See below.
 - **Retention and inactive accounts.** Kept only. No job reads them and nothing is deleted.
   The audit log has no retention job and refuses deletion. A child is deleted only by the parent.
-- **2-step verification.** Does not exist on the platform. The API refuses to turn it on and the page
-  shows it as unavailable.
+- **2-step verification.** The password, then a code by email: [admin-two-step.md](admin-two-step.md).
+- **Site address.** In the links of every email, PayPal's way back, and the browsers' right to call the API
+  (CORS). `CLIENT_ORIGIN` keeps that right too, so Settings can still be opened there after a wrong one.
+- **Google client id.** For the API's check and for the button of the web app. `VITE_GOOGLE_CLIENT_ID` is only
+  used when the API does not answer. Saved as none, Google sign-in is off.
+- **Request limits.** Read at each request. The lowest values keep a mistake from closing the platform.
 - **Inactivity.** `authenticate` keeps when each login of a content, review or platform admin was last
   used (`AdminSession`, a digest of the token). Over the limit it answers 401 `session_idle` and that
   login never works again. A new or shorter limit applies to logins that are already open. A page
@@ -48,6 +62,32 @@ it can be changed but not cleared.
 - **Re-authentication.** How long a started "Confirm it's you" may be finished
   ([admin-reauthentication.md](admin-reauthentication.md)). It is set when the confirmation starts, so
   a change never affects one already started, its own included.
+
+## From the server's `.env` to this page
+
+A value saved here wins over the server's variable, which is only the first value. Payments
+([admin-payments.md](admin-payments.md)) and the email account have a form of their own, because they hold a secret.
+
+**Email account.** `GET /api/v1/admin/settings/email` answers `version`, `from`, `source` (`saved`, `server` or
+`none`) and `hasKey`. `POST` takes `{ version, from, apiKey }` with the password; `apiKey: null` keeps the key in use.
+Before it is saved, one email goes to Resend's own test address, so nobody gets it. The key is encrypted
+(AES-256-GCM, a key made from `JWT_SECRET`) and never in an answer or the audit log. `version` is that of all the settings.
+Errors: 400 `key_missing`, 400 `email_refused`, 400 `unchanged`, 502 `email_unavailable`, 409 `stale`. So
+staging and production start without `RESEND_API_KEY` and `MAIL_FROM`; until an account is there, no email leaves
+the server.
+
+**Ready for launch.** `GET /api/v1/admin/settings/readiness` answers `environment` and `checks`, each
+`{ key, ok, where, variable }`. It only says whether something is there, never a value.
+
+**What stays on the server**, on purpose:
+
+- What the API needs before it can read a setting: `NODE_ENV`, `PORT`, `DATABASE`, `DATABASE_PASSWORD`, `TRUST_PROXY`.
+- Secrets that saved data depends on: `JWT_SECRET` and the encryption keys. Another one makes recordings, pictures
+  and videos unreadable, or signs everybody out.
+- Folders, buckets and the addresses of our own AI, voice and translation services: children's recordings are
+  sent there, so a stolen admin login must not be able to send them somewhere else.
+- How long recordings and videos are kept, and whether teachers may listen: the terms promise 14 days.
+- `BOOKING_MINUTES` and `WEEK_STARTS_ON`: booked lessons and saved weeks are built on them.
 
 ## Reason for child data
 
@@ -109,7 +149,7 @@ without a valid token gets a 401 without the database being asked.
 
 `settings.updated` for each setting, with `field`, `oldValue`, `newValue` and `method` (`password` or
 `none`). It counts as a high-risk action on the dashboard. A high-risk change without a password, and
-an attempt to change consent or 2-step verification, are written as `access.denied`.
+an attempt to change parental consent, are written as `access.denied`.
 
 Audit references are the events' own ids, so the page lists them. There are no `AUD-` numbers.
 

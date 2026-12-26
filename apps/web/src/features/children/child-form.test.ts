@@ -25,24 +25,18 @@ describe("dateOfBirthRange", () => {
 });
 
 describe("checkNewPin", () => {
-  it("accepts four digits that are not easy to guess", () => {
-    expect(checkNewPin("4729")).toEqual({ pin: "4729" });
+  it("accepts any four digits, also easy ones", () => {
+    for (const pin of ["4729", "1111", "0000", "1234", "4321"]) {
+      expect(checkNewPin(pin)).toEqual({ pin, complete: true });
+    }
   });
 
   it("waits for four digits", () => {
-    expect(checkNewPin("47")).toEqual({ pin: "47", problem: "incomplete" });
-  });
-
-  it("refuses repeats and runs, as the design says", () => {
-    for (const pin of ["1111", "0000", "1234", "6789", "4321"]) {
-      expect(checkNewPin(pin).problem, pin).toBe("tooEasy");
-    }
-    // A run that wraps from 9 to 0 is not one.
-    expect(checkNewPin("7890").problem).toBeUndefined();
+    expect(checkNewPin("47")).toEqual({ pin: "47", complete: false });
   });
 
   it("reads Arabic digits and drops anything else", () => {
-    expect(checkNewPin("٤٧٢٩")).toEqual({ pin: "4729" });
-    expect(checkNewPin("4 7-2a9")).toEqual({ pin: "4729" });
+    expect(checkNewPin("٤٧٢٩")).toEqual({ pin: "4729", complete: true });
+    expect(checkNewPin("4 7-2a9")).toEqual({ pin: "4729", complete: true });
   });
 });

@@ -1,0 +1,78 @@
+# The staging server (docs/DEPLOYMENT.md, "Staging from a USB drive"). setup.sh writes .env and starts
+# this. Only Caddy can be reached from outside. The database is MongoDB Atlas, not here.
+# ai, voice and translate start once setup-ai.sh has added them to COMPOSE_PROFILES.
+name: tibyan-staging
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 20m, max-file: "5" }
+
+x-gpu: &gpu
+  resources:
+    reservations:
+      devices:
+        - { driver: nvidia, count: all, capabilities: [gpu] }
+
+services:
+  caddy:
+    <<: *service
+    image: caddy:2
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?run setup.sh first}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./web:/srv/web:ro
+      - ./data/caddy:/data
+
+  api:
+    <<: *service
+    image: tibyan-api:staging
+    env_file: .env
+    environment:
+      NODE_ENV: staging
+      PORT: 5000
+      CLIENT_ORIGIN: https://${SITE_ADDRESS}
+      # Caddy is the one proxy in front
+      TRUST_PROXY: 1
+      AI_SERVICE_URL: http://ai:8000
+      UPLOAD_DIR: /data/uploads
+      AUDIO_DIR: /data/private-audio
+      CONTENT_MEDIA_DIR: /data/private-content
+      SESSION_VIDEO_DIR: /data/private-session-videos
+      ARABIC_VOICE_DIR: /data/arabic-voice
+      REFERENCE_AUDIO_DIR: /datasets/reference-recitation
+      LETTER_AUDIO_DIR: /datasets/arabic-letters-audio
+    volumes:
+      - ./data/api:/data
+      - ./datasets:/datasets:ro
+
+  ai:
+    <<: *service
+    profiles: [ai]
+    build: { context: ./services/ai, dockerfile: Dockerfile.gpu }
+    image: tibyan-ai-gpu
+    volumes:
+      - ./services/ai/models:/models:ro
+      - ./reference:/data/reference:ro
+    deploy: *gpu
+
+  voice:
+    <<: *service
+    profiles: [voice]
+    build: { context: ./services/voice, dockerfile: Dockerfile.gpu }
+    image: tibyan-voice-gpu
+    volumes:
+      - ./services/voice/models:/models:ro
+    deploy: *gpu
+
+  # Runs on the processor
+  translate:
+    <<: *service
+    profiles: [translate]
+    build: { context: ./services/translate, dockerfile: Dockerfile.models }
+    image: tibyan-translate-models
+    volumes:
+      - ./services/translate/models:/models:ro

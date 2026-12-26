@@ -68,6 +68,15 @@ const SETTINGS = {
   adminTwoStep: setting(false),
   adminIdleMinutes: setting(30, [30]),
   reauthMinutes: setting(5, [5]),
+  siteAddress: setting("https://staging.tibyan.io"),
+  googleClientId: setting(null),
+  childSessionMinutes: setting(60),
+  trialDays: setting(0),
+  lessonMinutes: setting(45),
+  reviewSamplePercent: setting(10),
+  apiRateLimit: setting(2000),
+  authRateLimit: setting(20),
+  uploadRateLimit: setting(60),
 };
 const area = (page: Page, name = "Payments") => page.getByRole("region", { name, exact: true });
 
@@ -163,11 +172,24 @@ test("a test server has no real payments, and warns about saved cards", async ({
     savedMethods: 2,
   });
   const payments = area(page);
-  await expect(payments.getByText(/This isn’t the live site/)).toBeVisible();
+  await expect(payments.getByText(/This is a developer’s computer/)).toBeVisible();
   const mode = payments.getByRole("combobox", { name: "Payments" });
   await expect(mode.getByRole("option", { name: "Real payments" })).toHaveCount(0);
   await mode.selectOption("sandbox");
   await expect(payments.getByText(/2 families saved a card/)).toBeVisible();
+});
+
+test("lets staging take real money, and says that cards are really charged", async ({ page }) => {
+  await open(page, { ...OFF, modes: ["off", "sandbox", "live"] });
+  const payments = area(page);
+  await expect(payments.getByText(/This is the staging site/)).toBeVisible();
+  const mode = payments.getByRole("combobox", { name: "Payments" });
+  await mode.selectOption("sandbox");
+  await payments.getByText("How to get the keys").click();
+  await expect(payments.getByText(/switch to Sandbox/)).toBeVisible();
+  await mode.selectOption("live");
+  await expect(payments.getByText(/switch to Live/)).toBeVisible();
+  await expect(payments.getByText(/every card used here is really charged/)).toBeVisible();
 });
 
 test("fits a phone in Arabic", async ({ page }) => {

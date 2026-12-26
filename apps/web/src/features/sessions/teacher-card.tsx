@@ -1,4 +1,5 @@
 import { Button } from "@tibyan/ui";
+import { type ReactNode } from "react";
 import { type Locale } from "@/i18n/config";
 import { plural } from "@/i18n/format";
 import { type Dictionary } from "@/i18n/locale-data";
@@ -30,6 +31,8 @@ type Props = {
   soonest?: FreeTime;
   onAbout: () => void;
   onBook: () => void;
+  /** In place of Book when the plan has no session left. */
+  bookInstead?: ReactNode;
 };
 
 /**
@@ -38,7 +41,7 @@ type Props = {
  * ages, then About and Book side by side. What the teacher has not filled in is left out. The Meta
  * line shows the next free time instead when they have not said their years, or have no free time.
  */
-export function TeacherCard({ t, locale, teacher, soonest, onAbout, onBook }: Props) {
+export function TeacherCard({ t, locale, teacher, soonest, onAbout, onBook, bookInstead }: Props) {
   const name = teacher.name ?? t.teacherFallback;
   const years = teacher.yearsOfExperience;
   // Arabic before Quran, as the design's cards have them.
@@ -90,9 +93,11 @@ export function TeacherCard({ t, locale, teacher, soonest, onAbout, onBook }: Pr
         <Button variant="secondary" className="min-w-0 flex-1" onClick={onAbout}>
           {t.book.about}
         </Button>
-        <Button className="min-w-0 flex-1" disabled={!soonest} onClick={onBook}>
-          {t.book.book}
-        </Button>
+        {bookInstead ?? (
+          <Button className="min-w-0 flex-1" disabled={!soonest} onClick={onBook}>
+            {t.book.book}
+          </Button>
+        )}
       </div>
     </li>
   );

@@ -1,6 +1,13 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { startTestApp, stopTestApp, api, registerParent, createChild } from "../helpers/api.js";
+import {
+  startTestApp,
+  stopTestApp,
+  api,
+  registerParent,
+  createChild,
+  makeStaff,
+} from "../helpers/api.js";
 import Child from "../../src/Models/Child.js";
 import AuditEvent from "../../src/Models/AuditEvent.js";
 import { MAX_PIN_ATTEMPTS } from "../../src/utils/childPin.js";
@@ -51,13 +58,13 @@ describe("a child's PIN (FR-AUTH-002)", () => {
     assert.equal(wrong.json.attemptsLeft, MAX_PIN_ATTEMPTS - 1);
   });
 
-  it("is stored only as a bcrypt hash and never returned", async () => {
+  it("is never stored as it is, nor in what the child's own routes return", async () => {
     const child = await createChild(parent.token);
     await setPin(child.id, "0427");
 
     const saved = await stored(child.id);
     assert.match(saved.pinHash, /^\$2[aby]\$10\$/);
-    assert.equal(saved.pinHash.includes("0427"), false);
+    assert.equal(JSON.stringify(saved).includes("0427"), false);
 
     for (const res of [
       await api(`/children/${child.id}`, { token: parent.token }),
@@ -69,8 +76,40 @@ describe("a child's PIN (FR-AUTH-002)", () => {
       }),
     ]) {
       const text = JSON.stringify(res.json);
-      assert.equal(/pinHash|pinFailedAttempts|pinLockedUntil|pinSetAt/.test(text), false, text);
+      assert.equal(
+        /pinHash|pinSealed|pinFailedAttempts|pinLockedUntil|pinSetAt/.test(text),
+        false,
+        text,
+      );
     }
+  });
+
+  it("is shown to the child's own parent only, also an easy one", async () => {
+    const read = (id, token = parent.token) => api(`/children/${id}/pin`, { token });
+    const child = await createChild(parent.token);
+    assert.deepEqual((await read(child.id)).json, { status: "success", hasPin: false, pin: null });
+
+    for (const pin of ["1111", "1234", "0427"]) {
+      assert.equal((await setPin(child.id, pin)).status, 200);
+      assert.deepEqual((await read(child.id)).json, { status: "success", hasPin: true, pin });
+    }
+    assert.equal((await read(child.id, other.token)).status, 404);
+    for (const role of ["teacher", "platform_admin"]) {
+      assert.equal((await read(child.id, (await makeStaff(role)).token)).status, 403, role);
+    }
+
+    // One from before a PIN could be shown: it appears once the child has typed it
+    await Child.updateOne({ _id: child.id }, { $unset: { pinSealed: "" } });
+    assert.deepEqual((await read(child.id)).json, { status: "success", hasPin: true, pin: null });
+    await verify(child.id, "0428");
+    assert.equal((await read(child.id)).json.pin, null);
+    await verify(child.id, "0427");
+    assert.equal((await read(child.id)).json.pin, "0427");
+
+    await removePin(child.id);
+    assert.equal((await read(child.id)).json.pin, null);
+    const { pinSealed } = await Child.findById(child.id).select("+pinSealed").lean();
+    assert.equal(pinSealed, undefined);
   });
 
   it("locks after 5 wrong PINs, refuses even the right one, and audits the lock once", async () => {

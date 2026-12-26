@@ -113,6 +113,39 @@ describe("a teacher cancels a weekly lesson", () => {
     assert.equal(String(events[0].actorId), teacher.id);
   });
 
+  it("records the lesson from the request to the messages, without what was written", async () => {
+    const more = await api(`/children/${child.id}/bookings`, {
+      method: "POST",
+      token: parent.token,
+      body: { teacherId: teacher.id, weekday: 1, start: "17:00", startsOn: mondayAfterNext() },
+      keepPending: true,
+    });
+    assert.equal(more.status, 201);
+    const { id } = more.json.booking;
+    const accepted = await api(`/teacher/bookings/${id}/accept`, {
+      method: "PATCH",
+      token: teacher.token,
+      body: { title: "Private topic", url: "https://meet.google.com/abc-defg-hij" },
+    });
+    assert.equal(accepted.status, 200);
+    const by = { method: "PATCH", token: parent.token };
+    assert.equal((await api(`/children/${child.id}/bookings/${id}/cancel`, by)).status, 200);
+
+    const events = await AuditEvent.find({ targetId: oid(id) })
+      .sort({ _id: 1 })
+      .lean();
+    assert.deepEqual(
+      events.map((event) => [event.action, String(event.actorId)]),
+      [
+        ["booking.requested", parent.userId],
+        ["booking.accepted", teacher.id],
+        ["booking.cancelled", parent.userId],
+      ],
+    );
+    assert.doesNotMatch(JSON.stringify(events), /Private topic|meet\.google/);
+    assert.equal(await AuditEvent.countDocuments({ action: "teacher.availability_updated" }), 1);
+  });
+
   it("cannot cancel another teacher's lesson", async () => {
     const res = await cancel(booking.id, otherTeacher.token);
     assert.equal(res.status, 404);

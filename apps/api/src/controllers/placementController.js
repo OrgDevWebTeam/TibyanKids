@@ -8,7 +8,11 @@
 //
 // The items come from a release of the bank (placement/placementBank.js). A test is pinned to the
 // release it started with, so the content team's changes never reach a test already open.
+//
+// The test is part of the plans whose `placementTest` is on (every paid one at first). On the others
+// the child starts as a beginner (learner/tracks.js), and the test comes once the plan has it.
 import mongoose from "mongoose";
+import { limitsOfFamily, overLimit } from "../billing/planLimits.js";
 import config from "../config/env.js";
 import Assessment from "../Models/Assessment.js";
 import Child from "../Models/Child.js";
@@ -37,6 +41,7 @@ import { bankOf, currentBank } from "../placement/placementBank.js";
 import { letterAudioUrl } from "./arabicController.js";
 
 const TRACKS = Object.keys(PLACEMENT_TRACKS);
+const LABELS = { arabic: "Arabic", quran: "Quran" };
 
 // A placement is a baseline Assessment whose domain is the track
 const placementOf = (childId, track) => ({ childId, domain: track, kind: "baseline" });
@@ -114,6 +119,15 @@ function openView(bank, assessment, notice = null) {
 
 // --- The test's state -----------------------------------------------------------------------------
 
+const inPlan = async (child) => (await limitsOfFamily(child.familyId)).placementTest;
+async function assertInPlan(child) {
+  if (!(await inPlan(child))) throw overLimit("The family's plan has no placement test");
+}
+
+/** A teacher confirmed the level of this track: no test sets it any more. */
+const isConfirmed = (child, track) =>
+  Boolean(track === "quran" ? child.quranLevelConfirmedAt : child.arabicLevelConfirmedAt);
+
 /** The parts the child still has to take, in order. A level the teacher confirmed needs no part. */
 async function partsLeft(child) {
   const done = await Assessment.distinct("domain", {
@@ -121,12 +135,13 @@ async function partsLeft(child) {
     kind: "baseline",
     status: "completed",
   });
-  return TRACKS.filter(
-    (track) => !done.includes(track) && !(track === "quran" && child.quranLevelConfirmedAt),
-  );
+  return TRACKS.filter((track) => !done.includes(track) && !isConfirmed(child, track));
 }
 
-/** Where the child stands in each track. The levels come once no part is left. */
+/**
+ * Where the child stands in each track. The levels come once no part is left. On a plan without the
+ * test, only the tracks already tested: there is nothing to take.
+ */
 export async function getPlacements(req, res) {
   const child = await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");
@@ -137,9 +152,10 @@ export async function getPlacements(req, res) {
     domain: { $in: TRACKS },
     status: { $in: ["in_progress", "completed"] },
   }).lean();
-  const over = !(await partsLeft(child)).length;
+  const testing = await inPlan(child);
+  const over = !testing || !(await partsLeft(child)).length;
 
-  const tracks = TRACKS.map((track) => {
+  const all = TRACKS.map((track) => {
     const done = found.find((a) => a.domain === track && a.status === "completed");
     if (done) {
       return {
@@ -153,6 +169,7 @@ export async function getPlacements(req, res) {
     const open = found.find((a) => a.domain === track && a.status === "in_progress");
     return open ? { id: open._id, track, status: "in_progress" } : { track, status: "not_started" };
   });
+  const tracks = testing ? all : all.filter(({ status }) => status === "completed");
   res.status(200).json({ status: "success", tracks });
 }
 
@@ -160,9 +177,10 @@ export async function getPlacements(req, res) {
 export async function startPlacement(req, res) {
   const child = await activeChild(req);
   const track = String(req.body.track);
+  await assertInPlan(child);
 
-  if (track === "quran" && child.quranLevelConfirmedAt) {
-    throw new AppError(409, "Quran level changes require teacher confirmation");
+  if (isConfirmed(child, track)) {
+    throw new AppError(409, `${LABELS[track]} level changes require teacher confirmation`);
   }
   if (await Assessment.exists({ ...placementOf(child._id, track), status: "completed" })) {
     throw new AppError(409, "This child already has a placement for this track");
@@ -218,6 +236,7 @@ export async function startPlacement(req, res) {
 /** The child's open test in the URL, with the checks every answer and reading needs. */
 async function openPlacement(req) {
   const child = await activeChild(req);
+  await assertInPlan(child);
   const { assessmentId } = req.params;
   if (!mongoose.isValidObjectId(assessmentId)) throw new AppError(404, "Placement not found");
 
@@ -228,8 +247,11 @@ async function openPlacement(req) {
     domain: { $in: TRACKS },
   });
   if (!assessment) throw new AppError(404, "Placement not found");
-  if (assessment.domain === "quran" && child.quranLevelConfirmedAt) {
-    throw new AppError(409, "Quran level changes require teacher confirmation");
+  if (isConfirmed(child, assessment.domain)) {
+    throw new AppError(
+      409,
+      `${LABELS[assessment.domain]} level changes require teacher confirmation`,
+    );
   }
   if (assessment.status !== "in_progress") {
     throw new AppError(409, "This placement is already finished");

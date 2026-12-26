@@ -71,16 +71,50 @@ describe("child login by QR", () => {
     assert.equal((await scan(code)).status, 401);
   });
 
-  it("refuses an expired code, a replaced one and a made-up one", async () => {
+  it("stays the same code until it is used or its hour is over, then there is a new one", async () => {
     const family = await makeFamily();
-    const first = (await makeQr(family)).json.code;
-    const second = (await makeQr(family)).json.code;
-    assert.equal((await scan(first)).status, 401);
+    const made = () =>
+      AuditEvent.countDocuments({ action: "child.login_created", targetId: family.child.id });
+    // Two screens asking together show one code
+    const [one, two] = await Promise.all([makeQr(family), makeQr(family)]);
+    assert.equal(one.json.code, two.json.code);
+    const first = one.json.code;
+    const audited = await made();
+
+    await Child.updateOne(
+      { _id: family.child.id },
+      { loginCodeExpiresAt: new Date(Date.now() + 5 * 60_000) },
+    );
+    const again = await makeQr(family);
+    assert.deepEqual([again.status, again.json.code], [200, first]);
+    assert.ok(again.json.secondsLeft > 290 && again.json.secondsLeft <= 300);
+    assert.equal(await made(), audited, "showing it again is not a new way in");
+
+    assert.equal((await scan(first)).status, 200);
+    const second = await makeQr(family);
+    assert.equal(second.status, 201);
+    assert.notEqual(second.json.code, first);
+
     await Child.updateOne(
       { _id: family.child.id },
       { loginCodeExpiresAt: new Date(Date.now() - 1000) },
     );
-    assert.equal((await scan(second)).status, 401);
+    assert.equal((await scan(second.json.code)).status, 401);
+    const third = await makeQr(family);
+    assert.equal(third.status, 201);
+    assert.ok(third.json.secondsLeft > 3590 && third.json.secondsLeft <= 3600);
+    assert.equal((await scan(third.json.code)).status, 200);
+  });
+
+  it("refuses a code the parent ended and a made-up one", async () => {
+    const family = await makeFamily();
+    const { code } = (await makeQr(family)).json;
+    await api(`/children/${family.child.id}/child-login`, {
+      method: "DELETE",
+      token: family.parent.token,
+    });
+    assert.equal((await scan(code)).status, 401);
+    assert.notEqual((await makeQr(family)).json.code, code);
     assert.equal((await scan("a".repeat(43))).status, 401);
     for (const code of ["", "short", { $ne: "" }, undefined]) {
       assert.equal((await scan(code)).status, 400);
@@ -103,7 +137,7 @@ describe("child login by QR", () => {
     assert.equal((await today(family.child, token)).status, 401);
   });
 
-  it("stores only a hash of the code, and never shows it", async () => {
+  it("never stores the code as it is, and never shows what it stores", async () => {
     const family = await makeFamily();
     const { code } = (await makeQr(family)).json;
     const stored = await Child.collection.findOne({
@@ -112,7 +146,7 @@ describe("child login by QR", () => {
     });
     assert.ok(!JSON.stringify(stored).includes(code));
     const child = await Child.findById(family.child.id).select(
-      "+loginCodeHash +loginCodeExpiresAt +loginVersion",
+      "+loginCodeHash +loginCodeSealed +loginCodeExpiresAt +loginVersion",
     );
     assert.ok(child.loginCodeHash);
     assert.doesNotMatch(JSON.stringify(child.toJSON()), /login/i);
@@ -152,6 +186,7 @@ describe("child login by QR", () => {
       ["PATCH", `/children/${id}`, { name: "New" }],
       ["DELETE", `/children/${id}`, { confirmName: "Sara" }],
       ["PATCH", `/children/${id}/archive`],
+      ["GET", `/children/${id}/pin`],
       ["PUT", `/children/${id}/pin`, { pin: "1234" }],
       ["DELETE", `/children/${id}/pin`],
       ["DELETE", `/children/${id}/photo`],

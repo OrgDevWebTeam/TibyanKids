@@ -17,7 +17,7 @@ import SessionRecording from "../Models/SessionRecording.js";
 import User from "../Models/User.js";
 import config from "../config/env.js";
 import AppError from "../utils/AppError.js";
-import { recordAudit } from "../utils/audit.js";
+import { noteAudit, recordAudit } from "../utils/audit.js";
 import { createSessionVideoStorage } from "../utils/sessionVideoStorage.js";
 import { findBookedChild } from "../teaching/assignedChild.js";
 import { seatedIn } from "../teaching/groupSeats.js";
@@ -423,7 +423,14 @@ export async function removeChildSessionVideos(childId) {
 export async function deleteExpiredRecordings(now = new Date()) {
   const expired = { expiresAt: { $lte: now } };
   const lessons = await deleteVideos(SessionRecording, expired);
-  return lessons + (await deleteVideos(GroupRecording, expired));
+  const count = lessons + (await deleteVideos(GroupRecording, expired));
+  if (count > 0) {
+    await noteAudit({
+      action: "recordings.expired",
+      meta: { field: "session videos", newValue: String(count) },
+    });
+  }
+  return count;
 }
 
 /** Checks every hour. */

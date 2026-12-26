@@ -27,6 +27,18 @@ let counter = 0;
 
 export async function startTestApp() {
   const { default: app } = await import("../../src/app.js");
+  // Most tests are about families that can use everything. The free plan's own limits are tested in
+  // tests/api/plan-limits.test.js.
+  const { DEFAULT_PLAN_VALUES, onEachPlanet } = await import("../../src/billing/plans.js");
+  DEFAULT_PLAN_VALUES.free.limits = {
+    children: null,
+    oneToOne: null,
+    groupSessions: null,
+    minutes: onEachPlanet(null),
+    levelUp: true,
+    teacherReview: true,
+    placementTest: true,
+  };
   // Registration and consent use transactions, so a replica set is needed.
   replset = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   await mongoose.connect(replset.getUri());

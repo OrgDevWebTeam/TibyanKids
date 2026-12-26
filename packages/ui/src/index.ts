@@ -27,6 +27,6 @@ export {
   type PinPadProps,
   type PinState,
 } from "./pin-pad";
-export { CircleAlertIcon, CloseIcon, LanguagesIcon, MenuIcon } from "./icons";
+export { CircleAlertIcon, CircleCheckIcon, CloseIcon, LanguagesIcon, MenuIcon } from "./icons";
 export { Skeleton, SkeletonText } from "./skeleton";
 export { StatusBadge, type StatusBadgeProps, type StatusTone } from "./status-badge";

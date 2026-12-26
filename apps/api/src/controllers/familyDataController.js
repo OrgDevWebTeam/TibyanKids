@@ -2,20 +2,16 @@
 // the request, so no parameter can point at another family.
 import bcrypt from "bcrypt";
 import Child from "../Models/Child.js";
-import Family from "../Models/Family.js";
 import Notification from "../Models/Notification.js";
 import User from "../Models/User.js";
 import ContentReport from "../Models/ContentReport.js";
-import RecoveryCase from "../Models/RecoveryCase.js";
-import SupportFlag from "../Models/SupportFlag.js";
 import { CHILD_DATA } from "../privacy/childData.js";
 import BillingAccount from "../Models/BillingAccount.js";
-import { CouponUse } from "../Models/Coupon.js";
 import Payment from "../Models/Payment.js";
-import { forgetBilling } from "../billing/forgetBilling.js";
+import { mailAccountStatus } from "../utils/accountMails.js";
 import { recordAudit } from "../utils/audit.js";
 import { inTransaction } from "../utils/inTransaction.js";
-import { deleteChildData, removeChildFiles } from "../privacy/deleteChildData.js";
+import { closeFamily, deleteFamilyRecords, deleteUserRecords } from "../privacy/deleteAccount.js";
 
 // Raised when the shape of the file changes, so an old file can be told apart from a new one
 const EXPORT_VERSION = 1;
@@ -95,70 +91,20 @@ export async function deleteFamily(req, res) {
     return res.status(403).json({ status: "fail", message: "The password is incorrect" });
   }
 
-  const children = await Child.find({ familyId: req.family._id }).select("_id").lean();
-  const childIds = children.map((child) => child._id);
-
-  // Their PayPal account is forgotten first: nobody is charged for an account that is gone
-  if (!(await forgetBilling(req.app.locals.paypalClient, req.family._id))) {
-    return res
-      .status(503)
-      .json({ status: "fail", message: "Could not close the payments, try again" });
-  }
-
-  // If this stops halfway, every record is still there and the parent can try again
-  for (const childId of childIds) {
-    if (!(await removeChildFiles(childId))) {
-      return res
-        .status(503)
-        .json({ status: "fail", message: "Could not delete the recordings, try again" });
-    }
-  }
-
+  const familyId = req.family._id;
+  const childIds = await closeFamily(req.app.locals.paypalClient, familyId);
   await inTransaction(async (session) => {
-    await deleteChildData(childIds, session);
-    // The parent's own notifications, about no child
-    await Notification.deleteMany({ userId: user._id }, { session });
-    // Their content reports stay, without who wrote them or the text they typed
-    await ContentReport.updateMany(
-      { reporterId: user._id },
-      { $unset: { reporterId: "" }, $set: { details: "" } },
-      { session },
-    );
-    await ContentReport.updateMany(
-      { familyId: req.family._id },
-      { $unset: { familyId: "", problem: "", subject: "", description: "" } },
-      { session },
-    );
-    // A recovery that was open ends, without the new address it held
-    await RecoveryCase.updateMany(
-      { userId: user._id, status: "active" },
-      { $set: { status: "stopped" }, $unset: { newEmail: "" }, $inc: { version: 1 } },
-      { session },
-    );
-    // The team's flags stay, without where the account was used
-    await SupportFlag.updateMany(
-      { targetType: "User", targetId: user._id },
-      { $unset: { places: "" } },
-      { session },
-    );
-    await BillingAccount.deleteOne({ familyId: req.family._id }, { session });
-    // The coupon still counts it, without who it was
-    await CouponUse.deleteMany({ familyId: req.family._id }, { session });
-    // The payments stay for the accounts, without who paid
-    await Payment.updateMany(
-      { familyId: req.family._id },
-      { $unset: { familyId: "", billedTo: "", paidWith: "" } },
-      { session },
-    );
-    await Family.deleteOne({ _id: req.family._id }, { session });
-    await User.deleteOne({ _id: user._id }, { session });
+    await deleteFamilyRecords({ familyId, childIds }, session);
+    await deleteUserRecords(user._id, session);
     await recordAudit({
       actor: req.user,
       action: "family.deleted",
-      target: { type: "Family", id: req.family._id },
+      target: { type: "Family", id: familyId },
       session,
     });
   });
 
   res.status(200).json({ status: "success", message: "Account deleted" });
+  // The address is only in memory now, and is forgotten after this
+  await mailAccountStatus(user, { kind: "deleted", key: String(user._id) });
 }

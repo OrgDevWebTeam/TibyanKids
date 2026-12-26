@@ -13,18 +13,19 @@ by name: `beginner`, `intermediate`, `advanced`. The content's `level` uses the 
 1. **The first level comes from the placement tests:** the lower of the Quran and Arabic levels
    (`quranLevel`, `arabicLevel`, 0 to 5; the tests give 0, 2 or 4), read as names: 0-1 beginner, 2-3 intermediate, 4-5
    advanced. There are no other placement questions. Before either test, the child is a beginner.
+   A family whose plan has no placement test ([limits](admin-plans.md#limits)) starts as a beginner on both tracks.
 2. **The level's tasks are what the admins set for it:**
    - Quran: the ayat of the days of the Content admin's plan of the level
      (`/content/quran-plans/:level`); without a plan, the prototype's 25 ayat. The child recites
-     them one day a day (`docs/contracts/quran-lessons.md`).
+     them one after the other (`docs/contracts/quran-lessons.md`).
    - Arabic: every item of the level's stage ([arabic-order.md](arabic-order.md)): beginner
      letters, intermediate words, advanced sentences. The Arabic planet and the day's Arabic task use
      this stage (Mohammad, 2026-12-21), also when the Arabic test alone gave a higher level: a
-     beginner starts with the letters. Once every item of the level was finished before today, a child
+     beginner starts with the letters. Once every item of the level is finished, a child
      whose `arabicLevel` is higher goes on to the next stage (`src/learner/arabicStage.js`).
    - Faith and Character: the lessons published at the level, for the child's age band.
    - Stories (Future Skills videos): those published at the level, for the child's age band.
-     A track (Quran or Arabic) without a placement test is left out.
+     A track (Quran or Arabic) not tested yet is left out, when the plan has the test.
 3. **The XP bar:** its end (`xpNeeded`) is the XP of all those tasks: an ayah 10, an Arabic item 5, a
    lesson 5 for each question, a story 15. Each task adds its XP when done (`xp`), so the bar is full
    exactly when the level's tasks are done. It is the level's own count, without the day's limit of

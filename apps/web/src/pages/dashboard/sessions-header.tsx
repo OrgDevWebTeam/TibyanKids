@@ -2,7 +2,9 @@ import { buttonClasses } from "@tibyan/ui";
 import { type ReactNode } from "react";
 import { Link } from "react-router";
 import { PlayIcon } from "@/features/dashboard/dashboard-icons";
+import { canBook } from "@/features/subscription/family-plan";
 import { useI18n } from "@/i18n/locale-data";
+import { useDashboard } from "./dashboard-context";
 
 // Card: radius/2xl, border/subtle, 24px padding (16px on phones), 16px gap, Elevation/1.
 export const SESSIONS_CARD =
@@ -10,6 +12,14 @@ export const SESSIONS_CARD =
 
 const FOCUS_RING =
   "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+
+/** The label of the way to the teachers: with no session left in the plan, only a look at them. */
+export function useBookLabel() {
+  const { dict } = useI18n();
+  const { kids, plan } = useDashboard();
+  const childIds = kids.map((kid) => kid.id);
+  return canBook(plan, childIds) ? dict.sessions.bookOneToOne : dict.planLimit.seeTeachers;
+}
 
 /**
  * The head of the Sessions pages (Figma "Parent Dashboard", section 14): the heading (H2 title, Body
@@ -24,6 +34,7 @@ export function SessionsHeader({
 }) {
   const { dict, locale } = useI18n();
   const t = dict.sessions;
+  const label = useBookLabel();
   const home = `/${locale}/dashboard/sessions`;
   const tabs = [
     { id: "upcoming", to: home },
@@ -47,7 +58,7 @@ export function SessionsHeader({
             </Link>
           )}
           <Link to={`${home}/book`} className={`${buttonClasses("primary", "md", true)} lg:w-auto`}>
-            {t.bookOneToOne}
+            {label}
           </Link>
         </div>
       </header>

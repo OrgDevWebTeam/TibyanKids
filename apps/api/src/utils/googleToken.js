@@ -14,6 +14,9 @@ const MIN_REFRESH_MS = 60 * 1000;
 /** Google's keys could not be read: nothing is wrong with the token, and it can be tried again. */
 export class GoogleUnavailableError extends Error {}
 
+/** There is no client id, so Google sign-in is off. */
+export class GoogleOffError extends Error {}
+
 async function fetchGoogleKeys() {
   const res = await fetch(KEYS_URL, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!res.ok) throw new Error(`status ${res.status}`);

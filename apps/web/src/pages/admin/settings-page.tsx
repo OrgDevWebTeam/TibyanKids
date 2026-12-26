@@ -23,18 +23,30 @@ import {
   ShieldCheckIcon,
 } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
-import { plural } from "@/i18n/format";
+import { formatNumber, formatTemplate, plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { apiRequest } from "@/lib/api/client";
 import { getSession, useSession } from "@/lib/session/session-store";
 import { Denied } from "./denied";
+import { LaunchChecks } from "./launch-checks";
+import { MailAccount } from "./mail-account";
 import { PaymentAccount } from "./payment-account";
+import { TwoStep } from "./two-step";
 
 // The platform's settings (docs/contracts/admin-settings.md). What may be chosen, what is high risk
 // and what is only saved all come from the API.
 
 const path = "/api/v1/admin/settings";
-const SECTIONS = ["general", "payments", "safety", "security"] as const;
+const SECTIONS = [
+  "general",
+  "site",
+  "email",
+  "payments",
+  "learning",
+  "safety",
+  "security",
+  "launch",
+] as const;
 type Section = (typeof SECTIONS)[number];
 const panel = "min-w-0 rounded-card border border-line bg-surface p-5";
 const link = "font-bold text-primary underline " + FOCUS_RING;
@@ -81,16 +93,22 @@ function useText() {
   /** A value as a person reads it, in a list, a summary or the audit log. */
   function say(key: SettingKey, value: SettingValue | undefined): string {
     if (value === null || value === undefined || value === "")
-      return key === "adminIdleMinutes" ? t.noLimit : t.notSet;
+      return key === "adminIdleMinutes" ? t.noLimit : key === "googleClientId" ? t.off : t.notSet;
     if (typeof value === "boolean") return value ? t.on : t.off;
     if (key === "timeZone") {
       const city = (t.zones as Record<string, string>)[value] ?? String(value);
       return value === "UTC" ? "UTC" : `${city} (${offsetOf(String(value))})`;
     }
     if (key === "defaultLanguage") return t.languages[value as keyof typeof t.languages];
-    if (key === "supportEmail") return String(value);
+    if (typeof value === "string") return value;
+    if (key === "reviewSamplePercent") return formatTemplate(locale, t.percent, { n: value });
+    if (key.endsWith("RateLimit")) return formatNumber(locale, value);
     const units =
-      key === "auditRetentionDays" ? t.days : key === "inactiveChildMonths" ? t.months : t.minutes;
+      key === "auditRetentionDays" || key === "trialDays"
+        ? t.days
+        : key === "inactiveChildMonths"
+          ? t.months
+          : t.minutes;
     return plural(locale, Number(value), units);
   }
   return { t, admin: dict.admin, locale, say };
@@ -199,7 +217,12 @@ function Settings({ token }: { token: string }) {
   const common = (key: SettingKey) => ({
     id: "setting-" + key,
     label: t.labels[key],
-    error: problems[key] && t.errors[problems[key]],
+    error:
+      problems[key] &&
+      formatTemplate(locale, t.errors[problems[key]], {
+        min: all[key].min ?? 0,
+        max: all[key].max ?? 0,
+      }),
   });
   const badge = (key: SettingKey) =>
     all[key].risk && (
@@ -238,8 +261,27 @@ function Settings({ token }: { token: string }) {
     );
   };
   const hintOf = (key: SettingKey) =>
-    all[key].state === "saved_only" ? t.savedOnly[key as keyof typeof t.savedOnly] : undefined;
-  const toggle = (key: SettingKey) => (
+    all[key].state === "saved_only"
+      ? t.savedOnly[key as keyof typeof t.savedOnly]
+      : (t.hints as Record<string, string>)[key];
+  const text = (key: SettingKey, isNumber = true) => (
+    <Field badge={badge(key)}>
+      <TextField
+        {...common(key)}
+        hint={hintOf(key)}
+        dir="ltr"
+        autoComplete="off"
+        spellCheck={false}
+        inputMode={isNumber ? "numeric" : undefined}
+        maxLength={isNumber ? 6 : 200}
+        placeholder={key === "googleClientId" ? t.off : t.notSet}
+        disabled={busy}
+        value={String(current(key) ?? "")}
+        onChange={(e) => set(key, e.target.value)}
+      />
+    </Field>
+  );
+  const toggle = (key: SettingKey, held = false) => (
     <Toggle
       id={"setting-" + key}
       setting={all[key]}
@@ -247,7 +289,7 @@ function Settings({ token }: { token: string }) {
       label={t.labels[key]}
       help={t.help[key as keyof typeof t.help]}
       badge={badge(key)}
-      busy={busy}
+      busy={busy || held}
       change={(on) => set(key, on)}
     />
   );
@@ -334,9 +376,33 @@ function Settings({ token }: { token: string }) {
               {select("defaultLanguage")}
             </div>
           </section>
+          <section aria-labelledby="section-site" className={panel + " space-y-5"}>
+            {title("site")}
+            {text("siteAddress", false)}
+            {text("googleClientId", false)}
+            <div className="grid items-start gap-5 sm:grid-cols-2">
+              {text("childSessionMinutes")}
+            </div>
+          </section>
+          <section aria-labelledby="section-email" className={panel + " space-y-5"}>
+            {title("email")}
+            <MailAccount
+              token={token}
+              version={saved.version}
+              changed={() => refresh((v) => v + 1)}
+            />
+          </section>
           <section aria-labelledby="section-payments" className={panel + " space-y-5"}>
             {title("payments")}
             <PaymentAccount token={token} />
+          </section>
+          <section aria-labelledby="section-learning" className={panel + " space-y-5"}>
+            {title("learning")}
+            <div className="grid items-start gap-5 sm:grid-cols-2">
+              {text("lessonMinutes")}
+              {text("reviewSamplePercent")}
+              {text("trialDays")}
+            </div>
           </section>
           <section aria-labelledby="section-safety" className={panel + " space-y-5"}>
             {title("safety")}
@@ -362,11 +428,25 @@ function Settings({ token }: { token: string }) {
           </section>
           <section aria-labelledby="section-security" className={panel + " space-y-5"}>
             {title("security")}
-            {toggle("adminTwoStep")}
+            {all.adminTwoStep.state === "active" ? (
+              <TwoStep token={token} on={all.adminTwoStep.value === true}>
+                {/* It can always be turned off */}
+                {(confirmed) => toggle("adminTwoStep", !confirmed && !current("adminTwoStep"))}
+              </TwoStep>
+            ) : (
+              toggle("adminTwoStep")
+            )}
             <div className="grid items-start gap-5 sm:grid-cols-2">
               {select("adminIdleMinutes")}
               {select("reauthMinutes")}
+              {text("authRateLimit")}
+              {text("uploadRateLimit")}
+              {text("apiRateLimit")}
             </div>
+          </section>
+          <section aria-labelledby="section-launch" className={panel + " space-y-5"}>
+            {title("launch")}
+            <LaunchChecks token={token} version={saved.version + revision} />
           </section>
         </div>
       </div>
@@ -483,6 +563,18 @@ function consequence(
       return risks.inactive;
     case "adminIdleMinutes":
       return from === null || Number(to) < Number(from) ? risks.idleShorter : risks.idleLonger;
+    case "adminTwoStep":
+      return to ? risks.twoStepOn : risks.twoStepOff;
+    case "siteAddress":
+      return risks.site;
+    case "googleClientId":
+      return to ? risks.google : risks.googleOff;
+    case "trialDays":
+      return risks.trial;
+    case "apiRateLimit":
+    case "authRateLimit":
+    case "uploadRateLimit":
+      return Number(to) > Number(from) ? risks.limitHigher : risks.limitLower;
     case "reauthMinutes":
       return Number(to) > Number(from) ? risks.reauthLonger : risks.reauthShorter;
     default:

@@ -64,6 +64,9 @@ const userSchema = new mongoose.Schema(
     emailChangeExpiresAt: { type: Date, select: false },
     emailChangeAttempts: { type: Number, min: 0, select: false },
 
+    // The address at which a code reached this admin (adminTwoStepController.js)
+    twoStepEmail: { type: String, select: false },
+
     // Set while a staff account made by an admin waits for its first password, then removed
     invitedAt: { type: Date, select: false },
 
@@ -105,6 +108,8 @@ const userSchema = new mongoose.Schema(
       },
       // When the parent turned product news on, the proof of their consent. null while it is off.
       productNewsConsentAt: { type: Date, default: null },
+      // When they pressed the link in an offer that stops offers. null: they can get offers
+      offersStoppedAt: { type: Date, default: null },
     },
   },
   {
@@ -125,6 +130,7 @@ const userSchema = new mongoose.Schema(
         delete ret.emailChangeHash;
         delete ret.emailChangeExpiresAt;
         delete ret.emailChangeAttempts;
+        delete ret.twoStepEmail;
         delete ret.invitedAt;
         delete ret.lastActiveAt;
         delete ret.recentPlaces;

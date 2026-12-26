@@ -89,7 +89,7 @@ After that two emails go out. A failure of either does not undo the recovery.
 | -------------------------------- | ---------------------------------------------------------------------------- |
 | Reset **link**, 30 minutes       | The platform's reset **code**, 15 minutes (`forgot-password.md`, decision 1) |
 | "Signed out of 2 devices"        | All devices. Their number is not recorded                                    |
-| 2-step verification is reset     | The platform has none                                                        |
+| 2-step verification is reset     | Parents have none, only admins ([admin-two-step.md](admin-two-step.md))      |
 | Case `F-1051`                    | The case has its own `RC-` number and links to the flag                      |
 | Children's names                 | Only how many there are                                                      |
 | The proposed email is just shown | The administrator enters it in step 2 and reads it back                      |

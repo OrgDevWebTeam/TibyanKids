@@ -5,9 +5,9 @@
 - Code: `apps/api/src/quran/quranLessons.js` (the rules), `apps/api/src/quran/childLesson.js`,
   `apps/api/src/Models/QuranLesson.js`, `apps/api/src/controllers/quranLessonController.js`.
 
-A child gets **one Quran lesson a day**, at every level. A lesson is the next day of the Content
-admin's plan of the child's level (see "The Content admin" below), and never crosses into another
-surah. The child cannot repeat a finished lesson or skip one, and since
+A child gets **the Quran lessons of their level one after the other**. A lesson is the next day of the
+Content admin's plan of the child's level (see "The Content admin" below), and never crosses into
+another surah. The child cannot repeat a finished lesson or skip one, and since
 2026-12-25 (Mohammad) a teacher cannot give one again. One given again before that still opens
 (`status: "waiting"`, `repeat: true`).
 
@@ -18,14 +18,16 @@ surah. The child cannot repeat a finished lesson or skip one, and since
 2. **The next lesson** is the plan's day after the one holding the last ayah of the last finished
    lesson. A lesson the teacher gave again does not move the child on. When the plan changed and
    that ayah is in none of its days, the child starts the plan again from its first day.
-3. **Finish it the same day:** a lesson is open until its session reaches its last ayah. Leaving
-   the session, or its 10 minutes running out, keeps the lesson open: the next session goes on from
+3. **Go on where you stopped:** a lesson is open until its session reaches its last ayah. Leaving
+   the session, or its time running out, keeps the lesson open: the next session goes on from
    the ayah the child was on, the same day or later.
-4. **One a day:** once the day's lesson is done, no other lesson opens until the next day in the
-   family's time zone (`FAMILY_TIME_ZONE`).
+4. **No daily limit** (Mohammad, 2026-12-26; it was one a day): once a lesson is done, the next one opens.
+   Only the plan's minutes on the Quran planet stop the child ([limits](admin-plans.md#limits)).
 5. **Wrong ayat move on:** after the third try of an ayah, the session moves on, and the ayah goes
    to the teacher (`forTeacher`). The lesson is still done when the last ayah is reached.
-6. **The end of the plan:** after the plan's last lesson there is no next one. The child waits for
+6. **The end of the plan:** after the plan's last lesson, only ayat that are not finished open again: those
+   a teacher marked wrong, and those of days the content admin added since. So the level can reach
+   100%. Then there is no next lesson: the child waits for
    the teacher, who confirms the next level (`/teacher/children/:childId/level-up`).
 
 ## The child's session
@@ -36,12 +38,11 @@ session of the lesson, whatever `surah` is asked for. The session carries the le
 
 When there is no lesson now, both answer 409 with an `error` the app shows:
 
-| `error`       | Why                              | The child sees               |
-| ------------- | -------------------------------- | ---------------------------- |
-| `lesson_done` | Today's lesson is done           | "Today's lesson is done"     |
-| `plan_done`   | Every lesson of the plan is done | "You finished every lesson!" |
+| `error`     | Why                              | The child sees               |
+| ----------- | -------------------------------- | ---------------------------- |
+| `plan_done` | Every lesson of the plan is done | "You finished every lesson!" |
 
-The celebration after a lesson has no "Continue": the next lesson is the next day's.
+The celebration after a lesson has no "Continue": opening the planet again opens the next lesson.
 
 ## The teacher
 

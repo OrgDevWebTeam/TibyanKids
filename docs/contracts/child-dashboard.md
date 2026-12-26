@@ -4,6 +4,8 @@ Use `/api/v1/children/:id` as the prefix. The family's parent or the child's own
 
 ## Placement (FR-ONB-002)
 
+The test is for plans that have it (`placementTest` in [admin-plans.md](admin-plans.md#limits)): every paid plan, not the free one. Without it, `POST` answers 409 `plan_limit` and `GET /placement` lists only the parts already done.
+
 One test in two parts, an Arabic part and then a Quran part, each one Assessment. The rules are in `docs/ai/placement-test-design.md`; the API applies them and leads the test. It gives one item at a time, and the answer to each request is the next item. The app never receives a right answer, a rule, a mark, or a level before the end.
 
 | Route                                          | Body                                                                                                                       |
@@ -73,11 +75,11 @@ When a part ends, `placement` has no item. After the Arabic part:
 }
 ```
 
-`next` is the part that follows, to start with `POST /placement`. When it is null the test is over and `level` is the child's starting level by name (`docs/contracts/child-level.md`). A Quran level the teacher confirmed ends the test after the Arabic part.
+`next` is the part that follows, to start with `POST /placement`. When it is null the test is over and `level` is the child's starting level by name (`docs/contracts/child-level.md`). A level the teacher confirmed skips its part, Arabic or Quran.
 
 `GET /placement` gives `tracks`, in order: `{ track, status, id?, completedAt? }`, with `level` (0, 2 or 4; 0 to 5 for older tests) once no part is left. The score is no longer sent.
 
-- **400:** an item the test did not ask, a choice it does not have, or no audio. **409:** the part is finished, the teacher confirmed the Quran level, the Arabic part is not done yet, or an older test has to start again (`POST /placement`). **403:** no active consent. **429:** too many recordings.
+- **400:** an item the test did not ask, a choice it does not have, or no audio. **409:** the part is finished, the teacher confirmed that part's level, the Arabic part is not done yet, or an older test has to start again (`POST /placement`). **403:** no active consent. **429:** too many recordings.
 - The same answer or the same `clientAttemptId` sent twice counts once, and gives the open item.
 - The audio goes to the AI service with an id made of the assessment and the item, and is never kept. Only the decision and the counts are saved: never a transcript, a Quran or Arabic attempt, or a teacher note.
 - When too little of the passage was clear, the Assessment is saved with `provisional: true`. No route returns it yet.
@@ -117,7 +119,7 @@ Each domain has `counts`, or null for Quran: `{ observations, storyDecisions }` 
 
 ## Planet progress
 
-`GET /planet-progress` returns `progress.character`, `progress.faith` and `progress.story`, each with numeric `completed` and `total`. Count age-appropriate published Character lessons in the `character` format, approved playable Faith lessons and stories by content lineage. Completing an earlier version counts once. A story belongs to Story even when its domain is Character. Zero available lessons gives zero counts. Arabic and Quran retain their dedicated endpoints.
+`GET /planet-progress` returns `progress.quran`, `progress.arabic`, `progress.character`, `progress.faith` and `progress.story`, each with numeric `completed` and `total`. Count age-appropriate published Character lessons in the `character` format, approved playable Faith lessons and stories by content lineage. Completing an earlier version counts once. A story belongs to Story even when its domain is Character. Zero available lessons gives zero counts. Quran counts the ayat of the level's plan, and Arabic the items of the level's stage: those finished, of all of them. So every planet reaches 100% exactly when the child finished what the content admin set for their level (and, for lessons and stories, their age band).
 
 Of the stories, only those the Story planet opens are counted: Future skills with a video, also one uploaded in Add content.
 
@@ -144,7 +146,7 @@ type Material = {
 
 Use 1?30 questions, 2?6 choices, distinct local codes of 1?30 letters, digits, underscores or hyphens, and an answer matching a choice code. Audio is an optional HTTPS URL. The existing reviewer approval and publication steps apply.
 
-`GET /faith/lesson` returns `{ lesson: null }` or a lesson with `id`, bilingual `title` and `questions`. Questions have a lesson-specific opaque code, prompt, optional audio URL and choices. Each choice also provides `id`, `ar` and `en` for the existing web client. Only staff can read answer keys. The selected lesson stays current until finished or unavailable. New selections follow creation time and ID.
+`GET /faith/lesson` returns `{ lesson: null }` or a lesson with `id`, bilingual `title` and `questions`. Questions have a lesson-specific opaque code, prompt, optional audio URL, choices and `answered` (true once answered right, false in a lesson played again), so a child goes on from there on any device. Each choice also provides `id`, `ar` and `en` for the existing web client. Only staff can read answer keys. The selected lesson stays current until finished or unavailable. New selections follow creation time and ID.
 
 A lesson with a video also has `video: { durationSeconds }` (`null` without one), played from `GET /content/:id/media?childId=`. A question with `at` stops the video at that second; the others come after it. A lesson with only a video has no questions: `POST /children/:id/faith/lesson/complete` (and `/character/lesson/complete`) with `{ "lessonId": "<id>" }` finishes it once the video ended and returns `reward.xp`, given once. It answers 404 for a lesson that has questions or is not the child's to open.
 

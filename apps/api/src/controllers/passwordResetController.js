@@ -2,7 +2,7 @@
 // Both routes are open to anyone, so neither may tell whether an email has an account here.
 import bcrypt from "bcrypt";
 import User from "../Models/User.js";
-import { recordAudit } from "../utils/audit.js";
+import { noteAudit, recordAudit } from "../utils/audit.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import { mailer } from "../utils/mailer.js";
 import {
@@ -27,13 +27,13 @@ const accountOf = (email) => ({
 });
 
 /**
- * Makes and sends a code, when this email has an account that may ask for one now. True if sent. A
+ * Makes and sends a code, when this email has an account that may ask for one now. Gives the account, or null when nothing was sent. A
  * staff member who still waits for their first password gets the invitation, whose code lasts longer.
  * `recovered`: an admin just recovered the account, so its email says so and opens the code's page.
  */
 export async function sendResetCode(email, { recovered = false } = {}) {
   const account = await User.findOne(accountOf(email)).select("role invitedAt").lean();
-  if (!account) return false;
+  if (!account) return null;
 
   const { invitedAt } = account;
   const minutes = invitedAt ? INVITE_CODE_HOURS * 60 : RESET_CODE_MINUTES;
@@ -62,11 +62,11 @@ export async function sendResetCode(email, { recovered = false } = {}) {
     },
     { returnDocument: "after" },
   );
-  if (!user) return false;
+  if (!user) return null;
   if (invitedAt) await mailer.sendStaffInviteEmail({ to: user.email, code, role: user.role });
   else if (recovered) await mailer.sendAccountRecoveredEmail({ to: user.email, code });
   else await mailer.sendPasswordResetEmail({ to: user.email, code });
-  return true;
+  return user;
 }
 
 /**
@@ -79,7 +79,14 @@ export async function forgotPassword(req, res) {
     message: "If this email has an account, a code was sent to it",
   });
   try {
-    await sendResetCode(req.body.email);
+    const user = await sendResetCode(req.body.email);
+    // Anyone can type an email, so it is not said to be the owner who asked
+    if (user) {
+      await noteAudit({
+        action: "account.password_reset_requested",
+        target: { type: "User", id: user._id },
+      });
+    }
   } catch (error) {
     // Never the address: it is personal data
     console.error("Failed to send a password reset code:", error.message);
@@ -109,7 +116,15 @@ export async function resetPassword(req, res) {
     { $inc: { passwordResetAttempts: 1 } },
     { returnDocument: "after" },
   ).select("+passwordResetHash +invitedAt");
-  if (!user || !resetCodeMatches(user._id, code, user.passwordResetHash)) return refuse();
+  if (!user || !resetCodeMatches(user._id, code, user.passwordResetHash)) {
+    await noteAudit({
+      action: "account.password_reset",
+      result: "denied",
+      ...(user && { target: { type: "User", id: user._id } }),
+      meta: { reason: "wrong_code" },
+    });
+    return refuse();
+  }
 
   const passwordHash = await bcrypt.hash(newPassword, 10);
   const changed = await inTransaction(async (session) => {

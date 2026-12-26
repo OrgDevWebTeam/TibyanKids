@@ -12,6 +12,8 @@ type Section = {
   clauses?: string[];
   items?: string[];
   end?: string;
+  /** Clauses that come after the list. */
+  after?: string[];
 };
 
 /** The text between two `**` is bold. */
@@ -51,6 +53,9 @@ export function TermsArticle({ background }: { background: ReactNode }) {
                 </ul>
               )}
               {section.end && <p>{section.end}</p>}
+              {section.after?.map((clause) => (
+                <p key={clause}>{withBold(clause)}</p>
+              ))}
             </section>
           </Fragment>
         ))}

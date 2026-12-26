@@ -1,11 +1,13 @@
 import { AlertBanner, SelectField } from "@tibyan/ui";
 import { useEffect, useState } from "react";
+import { PlanButton } from "@/components/plan-limit";
 import {
   type ReviewTeachers,
   getReviewTeachers,
   saveReviewTeacher,
 } from "@/features/sessions/sessions-api";
 import { fill, isolate } from "@/features/sessions/session-format";
+import { type FamilyPlan, isFree } from "@/features/subscription/family-plan";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 import { SESSIONS_CARD } from "./sessions-header";
@@ -16,8 +18,9 @@ import { SESSIONS_CARD } from "./sessions-header";
 
 type Kid = { id: string; name: string; status: string };
 
-export function ReviewTeacherCard({ kids }: { kids: Kid[] }) {
-  const t = useI18n().dict.sessions.reviewTeacher;
+export function ReviewTeacherCard({ kids, plan }: { kids: Kid[]; plan: FamilyPlan | undefined }) {
+  const { dict } = useI18n();
+  const t = dict.sessions.reviewTeacher;
   const [choices, setChoices] = useState<ReadonlyMap<string, ReviewTeachers>>(new Map());
   const childIds = kids
     .filter((kid) => kid.status === "active")
@@ -43,6 +46,17 @@ export function ReviewTeacherCard({ kids }: { kids: Kid[] }) {
     };
   }, [childIds]);
 
+  if (plan?.limits.teacherReview === false) {
+    return (
+      <section aria-labelledby="review-teacher" className={SESSIONS_CARD}>
+        <h2 id="review-teacher" className="leading-[22px] font-bold text-ink">
+          {t.title}
+        </h2>
+        <p className={`${LINE} text-ink-muted`}>{dict.planLimit.noReview}</p>
+        <PlanButton free={isFree(plan)} />
+      </section>
+    );
+  }
   if (choices.size === 0) return null;
   return (
     <section aria-labelledby="review-teacher" className={SESSIONS_CARD}>

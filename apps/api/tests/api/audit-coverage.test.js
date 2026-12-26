@@ -1,6 +1,7 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import AuditEvent from "../../src/Models/AuditEvent.js";
+import User from "../../src/Models/User.js";
 import { startTestApp, stopTestApp, api, registerParent, createChild } from "../helpers/api.js";
 import mongoose from "mongoose";
 
@@ -93,7 +94,87 @@ describe("audit coverage (SEC-007)", () => {
     const missing = new mongoose.Types.ObjectId();
     const res = await api(`/children/${missing}`, { token: c.token });
     assert.equal(res.status, 404);
-    assert.equal(await AuditEvent.countDocuments({ actorId: c.userId }), 0);
+    assert.equal(
+      await AuditEvent.countDocuments({ actorId: c.userId, action: "access.denied" }),
+      0,
+    );
+  });
+
+  const actionsBy = async (userId) =>
+    (await AuditEvent.find({ actorId: userId }).sort({ createdAt: 1, _id: 1 }).lean()).map(
+      ({ action, result }) => (result === "success" ? action : `${action} ${result}`),
+    );
+
+  it("records an account from its first day: sign-up, sign-ins and the ones that failed", async () => {
+    const email = "first.day@test.com";
+    const password = "Password123!";
+    const made = await api("/auth/register", {
+      method: "POST",
+      body: {
+        name: "First Day",
+        email,
+        password,
+        country: "US",
+        policyVersion: "v1",
+        childConsent: true,
+      },
+    });
+    assert.equal(made.status, 201);
+    const userId = made.json.user.id;
+    await User.updateOne({ _id: userId }, { $set: { emailVerifiedAt: new Date() } });
+    const login = (body) =>
+      api("/auth/login", { method: "POST", body: { email, password, ...body } });
+    assert.equal((await login()).status, 200);
+    assert.equal((await login({ password: "Wrong-password1!" })).status, 401);
+    assert.equal((await login({ email: "nobody.here@test.com" })).status, 401);
+    await User.updateOne({ _id: userId }, { $set: { status: "suspended" } });
+    assert.equal((await login()).status, 403);
+
+    assert.deepEqual(await actionsBy(userId), ["account.registered", "account.signed_in"]);
+    const failed = await AuditEvent.find({ action: "account.sign_in_failed" })
+      .sort({ _id: 1 })
+      .lean();
+    // Nobody proved who they are, so there is no actor
+    assert.ok(failed.every((event) => !event.actorId && event.result === "denied"));
+    assert.deepEqual(
+      failed.map((event) => [event.targetId ? String(event.targetId) : null, event.meta.reason]),
+      [
+        [userId, "wrong_password"],
+        [null, "unknown_email"],
+        [userId, "suspended"],
+      ],
+    );
+    const text = JSON.stringify(await AuditEvent.find().lean());
+    assert.doesNotMatch(text, /@test\.com|First Day|Wrong-password/);
+  });
+
+  it("records what a parent changes, by the names of the fields and never their values", async () => {
+    const parent = await registerParent();
+    const child = await createChild(parent.token);
+    const send = async (method, path, body, status = 200) =>
+      assert.equal((await api(path, { method, token: parent.token, body })).status, status, path);
+    await AuditEvent.collection.deleteMany({ actorId: new mongoose.Types.ObjectId(parent.userId) });
+    await send("PATCH", "/families/me", { name: "Renamed Person" });
+    await send("PATCH", "/families/me/notifications", { productNews: true });
+    await send("PATCH", `/children/${child._id}`, { name: "Renamed Child" });
+    await send("PUT", `/children/${child._id}/pin`, { pin: "4826" });
+    await send("DELETE", `/children/${child._id}/pin`, undefined, 204);
+    // Refused, so nothing happened
+    await send("PATCH", "/families/me", { name: "" }, 400);
+    await send("PATCH", `/children/${child._id}/archive`);
+    assert.deepEqual(await actionsBy(parent.userId), [
+      "account.updated",
+      "account.notifications_updated",
+      "child.updated",
+      "child.pin_changed",
+      "child.pin_removed",
+      "child.archived",
+    ]);
+    const events = await AuditEvent.find({ actorId: parent.userId }).sort({ _id: 1 }).lean();
+    assert.equal(events[0].meta.field, "name");
+    assert.equal(events[1].meta.newValue, "productNews: on");
+    assert.ok(events.slice(2).every((event) => String(event.targetId) === String(child._id)));
+    assert.doesNotMatch(JSON.stringify(events), /Renamed|4826/);
   });
 
   // child.data_accessed is covered where it is written: recordings, teacher-listening,

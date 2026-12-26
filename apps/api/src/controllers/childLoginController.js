@@ -7,17 +7,38 @@ import ConsentRecord from "../Models/ConsentRecord.js";
 import Family from "../Models/Family.js";
 import User from "../Models/User.js";
 import { recordAudit } from "../utils/audit.js";
-import { createLoginCode, hashLoginCode } from "../utils/childLogin.js";
+import { NO_LOGIN_CODE, codeNow, createLoginCode, hashLoginCode } from "../utils/childLogin.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { signChildToken } from "../utils/token.js";
 
-/** POST /children/:id/child-login: the code for the QR. A new one replaces the one before it. */
+/** `secondsLeft` too, so a device whose clock is wrong still knows when to ask again. */
+const showCode = (res, status, code, expiresAt) =>
+  res
+    .set("Cache-Control", "no-store")
+    .status(status)
+    .json({
+      status: "success",
+      code,
+      expiresAt,
+      secondsLeft: Math.max(0, Math.floor((expiresAt - Date.now()) / 1000)),
+    });
+
+/**
+ * POST /children/:id/child-login: the code for the QR. The same one until it is used or its hour is
+ * over, so every screen of the parent shows a code that works; then a new one (201).
+ */
 export async function createChildLogin(req, res) {
   const child = await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");
   if (child.status !== "active" || !(await ConsentRecord.hasActiveConsent(child._id))) {
     throw new AppError(403, "Active consent is required");
   }
+
+  const now = await Child.findById(child._id)
+    .select("+loginCodeHash +loginCodeSealed +loginCodeExpiresAt")
+    .lean();
+  const current = codeNow(now);
+  if (current) return showCode(res, 200, current, now.loginCodeExpiresAt);
 
   const { code, fields } = createLoginCode();
   // The audit event first: no way into a child's account without it
@@ -26,18 +47,20 @@ export async function createChildLogin(req, res) {
     action: "child.login_created",
     target: { type: "Child", id: child._id },
   });
-  await Child.updateOne({ _id: child._id }, { $set: fields });
-  res.status(201).json({ status: "success", code, expiresAt: fields.loginCodeExpiresAt });
+  // Only over the code that was read: of two screens asking together, both show the first one's
+  const saved = await Child.updateOne(
+    { _id: child._id, loginCodeHash: now.loginCodeHash ?? { $exists: false } },
+    { $set: fields },
+  );
+  if (saved.matchedCount === 0) return createChildLogin(req, res);
+  showCode(res, 201, code, fields.loginCodeExpiresAt);
 }
 
 /** DELETE /children/:id/child-login: ends the QR and signs the child out on every device. */
 export async function endChildLogins(req, res) {
   const child = await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");
-  await Child.updateOne(
-    { _id: child._id },
-    { $inc: { loginVersion: 1 }, $unset: { loginCodeHash: "", loginCodeExpiresAt: "" } },
-  );
+  await Child.updateOne({ _id: child._id }, { $inc: { loginVersion: 1 }, $unset: NO_LOGIN_CODE });
   await recordAudit({
     actor: req.user,
     action: "child.signed_out",
@@ -61,7 +84,7 @@ export async function childLogin(req, res) {
       loginCodeExpiresAt: { $gt: new Date() },
       status: "active",
     },
-    { $unset: { loginCodeHash: "", loginCodeExpiresAt: "" } },
+    { $unset: NO_LOGIN_CODE },
     { returnDocument: "after" },
   ).select("+loginVersion +photoKey");
   if (!child || !(await ConsentRecord.hasActiveConsent(child._id))) return refuse();

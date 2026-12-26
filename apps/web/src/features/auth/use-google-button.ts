@@ -1,29 +1,39 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/locale-data";
-import { GOOGLE_CLIENT_ID, loadGoogleIdentity, setCredentialHandler } from "./google-identity";
+import {
+  BUILT_IN_CLIENT_ID,
+  googleClientId,
+  loadGoogleIdentity,
+  setCredentialHandler,
+} from "./google-identity";
 
 /** The widest button Google draws. */
 const MAX_WIDTH = 400;
 
 /**
  * Google's own button, drawn in the element that gets `holder`, in the page's language. `isReady`
- * stays false without our client id, or when Google's script cannot load. One button a page.
+ * and `isOn` stay false without our client id, `isReady` also or when Google's script cannot load. One button a page.
  */
 export function useGoogleButton(onCredential: (credential: string) => void) {
   const { locale } = useI18n();
   const holder = useRef<HTMLDivElement>(null);
   const [isReady, setIsReady] = useState(false);
+  const [isOn, setIsOn] = useState(Boolean(BUILT_IN_CLIENT_ID));
   const handler = useRef(onCredential);
   handler.current = onCredential;
 
   useEffect(() => {
-    if (!GOOGLE_CLIENT_ID) return;
     let isCurrent = true;
     setCredentialHandler((credential) => handler.current(credential));
-    loadGoogleIdentity(locale).then(
+    const start = async () => {
+      const clientId = await googleClientId();
+      if (isCurrent) setIsOn(Boolean(clientId));
+      return clientId && isCurrent ? loadGoogleIdentity(locale, clientId) : undefined;
+    };
+    start().then(
       (identity) => {
         const parent = holder.current;
-        if (!isCurrent || !parent) return;
+        if (!identity || !isCurrent || !parent) return;
         parent.replaceChildren();
         identity.renderButton(parent, {
           type: "standard",
@@ -44,5 +54,5 @@ export function useGoogleButton(onCredential: (credential: string) => void) {
     };
   }, [locale]);
 
-  return { holder, isReady };
+  return { holder, isReady, isOn };
 }

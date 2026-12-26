@@ -311,29 +311,36 @@ describe("the Arabic track (BE-07)", () => {
       assert.equal(JSON.stringify(json).includes("01_alif"), false);
     });
 
-    it("keeps today's letters for the day, and finishes the plan's day before the next", async () => {
+    it("has no daily limit: the next letters come as soon as the set is finished, to the last", async () => {
       await placeAt(0);
-      const yesterday = new Date(Date.now() - 36 * 60 * 60 * 1000);
-      // Alif was matched before today: it is learnt
-      await ArabicAttempt.collection.insertOne({
-        familyId: (await Child.findById(child.id)).familyId,
-        childId: (await Child.findById(child.id))._id,
-        stage: "letters",
-        itemCode: "L-ALIF",
-        clientAttemptId: "yesterday",
-        correct: true,
-        createdAt: yesterday,
-      });
-      // Ba is matched today: it stays in today's set, finished
+      await letter("L-ALIF");
       await letter("L-BA");
       const { json } = await today();
       assert.deepEqual(
         json.items.map((item) => [item.code, item.finished]),
         [
+          ["L-ALIF", true],
           ["L-BA", true],
           ["L-TA", false],
         ],
       );
+      // All of the level's letters on one day
+      const seen = [];
+      for (;;) {
+        const { items } = (await today()).json;
+        if (!items.length) break;
+        for (const { code, finished } of items) if (!finished) await letter(code, randomUUID());
+        seen.push(...items.map((item) => item.code));
+        assert.ok(seen.length <= ARABIC.letters.length);
+      }
+      assert.deepEqual(new Set(seen), new Set(ARABIC.letters.map(({ code }) => code)));
+      const { progress } = (
+        await api(`/children/${child.id}/planet-progress`, { token: parent.token })
+      ).json;
+      assert.deepEqual(progress.arabic, {
+        completed: ARABIC.letters.length,
+        total: ARABIC.letters.length,
+      });
     });
 
     it("maps the placement level as the Quran planet does", async () => {
@@ -362,7 +369,7 @@ describe("the Arabic track (BE-07)", () => {
       assert.deepEqual([bayt.tries, bayt.finished], [0, false]);
     });
 
-    it("finishes a word read right, or read three times, and moves on the next day", async () => {
+    it("finishes a word read right, or read three times, and then moves on", async () => {
       await placeAt(2);
       await readWord("W-BAYT");
       nextOutcome = { kind: "result", result: result("uncertain") };
@@ -380,15 +387,14 @@ describe("the Arabic track (BE-07)", () => {
         ],
       );
 
-      // Read before today: the day's words left come first, the next day's after them
-      await ArabicAttempt.collection.updateMany(
-        {},
-        { $set: { createdAt: new Date(Date.now() - 36 * 60 * 60 * 1000) } },
-      );
-      const tomorrow = await today();
-      assert.deepEqual(
-        tomorrow.json.items.map((item) => item.code),
-        ["W-QALAM", "W-BAB", "W-NAHR"],
+      // The set's last words: the next set comes the same day
+      nextOutcome = { kind: "result", result: result("accepted") };
+      for (const word of ["W-QALAM", "W-BAB", "W-NAHR"]) await readWord(word);
+      const next = (await today()).json.items;
+      assert.equal(next.length, 5);
+      assert.equal(
+        next.some((item) => item.finished || item.code === "W-NAHR"),
+        false,
       );
     });
 
@@ -439,16 +445,6 @@ describe("the Arabic track (BE-07)", () => {
       assert.deepEqual(
         [json.items[0].sentence, json.items[0].en],
         ["أَسْكُنُ فِي بَيْتٍ كَبِيرٍ", "I live in a big house."],
-      );
-
-      await ArabicAttempt.collection.updateMany(
-        {},
-        { $set: { createdAt: new Date(Date.now() - 36 * 60 * 60 * 1000) } },
-      );
-      const tomorrow = await today();
-      assert.deepEqual(
-        tomorrow.json.items.map((item) => item.code),
-        ["S-SHAMS", "S-BAB", "S-NAHR"],
       );
     });
 

@@ -5,6 +5,7 @@ import { SETTINGS, effective, refreshSettings, settings } from "../config/platfo
 import { invalidInput } from "../middlewares/validate.js";
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
+import { codesReach } from "./adminTwoStepController.js";
 import { asActiveAdmin } from "./adminUserController.js";
 
 const describe = (key, value) => {
@@ -70,6 +71,9 @@ export async function checkSettings(req, res, next) {
     }
   }
   if (issues.length) return invalidInput(res, issues);
+  // Turning it on without a code that arrived could lock every admin out, this one first
+  if (checked.adminTwoStep?.to === true && !(await codesReach(req.user._id)))
+    throw new AppError(409, "Confirm first that codes reach you", "two_step_unconfirmed");
   req.body = { version, changes: checked, ...(password === undefined ? {} : { password }) };
   return next();
 }
@@ -139,5 +143,6 @@ export async function saveSettings(req, res) {
 
 /** GET /platform: what a visitor without an account needs. No other setting is public. */
 export function getPublicSettings(_req, res) {
-  res.json({ defaultLanguage: settings.defaultLanguage });
+  // Both are public: Google's client id is in every page that shows its button
+  res.json({ defaultLanguage: settings.defaultLanguage, googleClientId: settings.googleClientId });
 }

@@ -9,6 +9,7 @@ import Child from "../Models/Child.js";
 import TeacherAssignment from "../Models/TeacherAssignment.js";
 import User from "../Models/User.js";
 import { recordAudit } from "../utils/audit.js";
+import { mailCancelled, mailDeclined, mailLeft } from "../teaching/lessonMails.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import { invalidInput } from "../middlewares/validate.js";
 import { listAssignmentsQuery } from "../validations/teacherValidation.js";
@@ -77,6 +78,10 @@ export async function endAssignment(req, res) {
     );
     if (!assignment) return null;
 
+    // Read first, to tell the parent and the teacher afterwards
+    const bookings = await Booking.find({ assignmentId: assignment._id, status: "active" })
+      .session(session)
+      .lean();
     const cancelled = await Booking.updateMany(
       { assignmentId: assignment._id, status: "active" },
       { $set: { status: "cancelled", cancelledAt: now, cancelReason: "assignment_ended" } },
@@ -91,6 +96,9 @@ export async function endAssignment(req, res) {
       { $set: { assignmentId: assignment._id } },
       { session },
     );
+    const seats = await GroupEnrollment.find({ assignmentId: assignment._id, status: "active" })
+      .session(session)
+      .lean();
     await GroupEnrollment.updateMany(
       { assignmentId: assignment._id, status: "active" },
       { $set: { status: "cancelled", cancelledAt: now } },
@@ -103,7 +111,7 @@ export async function endAssignment(req, res) {
       meta: { reason: `teacher ${assignment.teacherId}` },
       session,
     });
-    return { assignment, bookingsCancelled: cancelled.modifiedCount };
+    return { assignment, bookings, seats, bookingsCancelled: cancelled.modifiedCount };
   });
 
   if (!ended) {
@@ -117,6 +125,30 @@ export async function endAssignment(req, res) {
     assignment: view(ended.assignment),
     bookingsCancelled: ended.bookingsCancelled,
   });
+  await mailEnded(ended);
+}
+
+/** Emails about every session that ended with the assignment. Those already over are left out. */
+async function mailEnded({ bookings, seats }) {
+  try {
+    for (const booking of bookings) {
+      const pending = booking.approval === "pending";
+      // A request nobody had answered: the parent hears that it was not accepted
+      await (pending ? mailDeclined(booking) : mailCancelled(booking, { by: "team" }));
+    }
+    const sessions = await GroupSession.find({
+      _id: { $in: seats.map((seat) => seat.sessionId) },
+      status: "active",
+      startsAt: { $gt: new Date() },
+    }).lean();
+    for (const session of sessions) {
+      for (const seat of seats.filter(({ sessionId }) => sessionId.equals(session._id))) {
+        await mailLeft(session, seat, "team");
+      }
+    }
+  } catch (error) {
+    console.error(`Emails for an ended assignment failed: ${error.message}`);
+  }
 }
 
 export async function listAssignments(req, res) {

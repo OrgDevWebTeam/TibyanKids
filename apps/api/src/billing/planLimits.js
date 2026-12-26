@@ -1,7 +1,7 @@
 // What a family's plan allows now (docs/contracts/admin-plans.md, "Limits"). A platform admin sets the
 // limits of each plan, and a change is for every family on it at once: nothing is kept with the
-// subscription. Nothing is ever taken away either. A family with more than its plan allows keeps
-// it and cannot add more, so a limit is only read where something new starts.
+// subscription. A family with more children or seats in group sessions than its plan allows keeps them
+// and cannot add more. Weekly lessons follow the plan the family has now (teaching/planLessons.js).
 import BillingAccount from "../Models/BillingAccount.js";
 import Family from "../Models/Family.js";
 import AppError from "../utils/AppError.js";
@@ -13,11 +13,14 @@ import { CUSTOM_KEY, limitsOfPlan } from "./plans.js";
 export const overLimit = (message) => new AppError(409, message, "plan_limit");
 
 /**
- * The limits of a family now, always read fresh. null in a number: no limit. In a custom plan
- * `minutes` has a number for each planet, 0 for one that is not in it. `shared`: the one-to-one
+ * The limits of a family now, always read fresh. null in a number: no limit. `minutes` has a number
+ * for each planet, 0 for one that is not in a custom plan. `shared`: the one-to-one
  * sessions are for all the children together, as a custom plan was bought at first.
  */
-export async function limitsOfFamily(familyId, now = new Date()) {
+export const limitsOfFamily = async (familyId, now) => (await planOfFamily(familyId, now)).limits;
+
+/** The key of the plan a family has now ("free" without one), with its limits. */
+export async function planOfFamily(familyId, now = new Date()) {
   const [account] = await Promise.all([
     BillingAccount.findOne({ familyId }).select("subscription").lean(),
     refreshPlans(),
@@ -25,7 +28,8 @@ export async function limitsOfFamily(familyId, now = new Date()) {
   const subscription = account?.subscription;
   const { type } = accountType(subscription, now);
   const plan = type === FREE ? { key: FREE } : subscription.plan;
-  return { ...limitsOfPlan(plan), shared: type === CUSTOM_KEY && !plan.picked };
+  const limits = { ...limitsOfPlan(plan), shared: type === CUSTOM_KEY && !plan.picked };
+  return { key: type, limits };
 }
 
 /**

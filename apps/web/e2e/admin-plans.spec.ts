@@ -5,13 +5,23 @@ import { openSignedIn } from "./admin-session";
 // apps/api/tests/api/admin-change-plan.test.js.
 const ID = "b".repeat(24);
 const both = (en: string) => ({ en, ar: en + " ع" });
+const PLANETS = {
+  quran: "Quran",
+  arabic: "Arabic",
+  faith: "Faith",
+  character: "Manners",
+  story: "Story",
+};
+const eachPlanet = <T>(value: T) =>
+  Object.fromEntries(Object.keys(PLANETS).map((planet) => [planet, value]));
 const noLimits = {
   children: null,
   oneToOne: null,
   groupSessions: null,
-  minutes: null,
+  minutes: eachPlanet(null),
   levelUp: false,
   teacherReview: true,
+  placementTest: false,
 };
 const offer = (key: string, name: string, monthlyCents: number) => ({
   key,
@@ -80,9 +90,16 @@ const SETTINGS = {
     children: both("Children"),
     review: both("Teacher review"),
     level_up: both("Moving up in levels"),
+    placement: both("Placement test"),
     one_to_one: both("One-to-one sessions"),
     group_sessions: both("Group sessions"),
     minutes: both("Minutes"),
+    ...Object.fromEntries(
+      Object.entries(PLANETS).flatMap(([planet, name]) => [
+        [`minutes_${planet}`, both(`Minutes a day on ${name}`)],
+        [`unlimited_minutes_${planet}`, both(`Unlimited time on ${name}`)],
+      ]),
+    ),
     unlimited_children: both("Unlimited children"),
     unlimited_one_to_one: both("Unlimited one-to-one sessions"),
     unlimited_group_sessions: both("Unlimited group sessions"),
@@ -266,7 +283,7 @@ test("changes the numbers on the card itself, and the preview says them", async 
     "true",
   );
   await card.getByLabel(group, { exact: true }).fill("4");
-  const minutes = card.getByLabel("Minutes a day on each planet", { exact: true });
+  const minutes = card.getByLabel("Minutes a day on Quran", { exact: true });
   await minutes.fill("0");
   await expect(card.getByText("Enter a number from 1 to 600")).toBeVisible();
   await save(page).click();
@@ -274,7 +291,9 @@ test("changes the numbers on the card itself, and the preview says them", async 
   await expect(minutes).toBeFocused();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await minutes.fill("90");
+  await card.getByLabel("Minutes a day on Story", { exact: true }).fill("20");
   await card.getByRole("switch", { name: "A teacher reviews the recordings" }).uncheck();
+  await card.getByRole("switch", { name: "Placement test" }).check();
   await card.getByRole("switch", { name: "Moving up in levels" }).check();
 
   await page.getByRole("button", { name: "How parents see it" }).click();
@@ -285,20 +304,21 @@ test("changes the numbers on the card itself, and the preview says them", async 
     "Up to 2 children",
     "Up to 2 one-to-one sessions a month for each child",
     "Up to 4 group sessions a month for each child",
-    "90 minutes a day on each planet",
+    "90 minutes a day on Quran",
+    "Unlimited time on Arabic",
+    "20 minutes a day on Story",
     "Moving up in levels",
   ])
     await expect(seen.getByText(line, { exact: true })).toBeVisible();
   await expect(seen.getByText("Teacher review")).toHaveCount(0);
+  await expect(seen.getByText("Placement test")).toBeVisible();
   await expect(page.getByRole("textbox")).toHaveCount(0);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
 
   await save(page).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Starter: Children, up to 1 → 2")).toBeVisible();
-  await expect(
-    dialog.getByText("Starter: Minutes a day on each planet no limit → 90"),
-  ).toBeVisible();
+  await expect(dialog.getByText("Starter: Minutes a day on Quran no limit → 90")).toBeVisible();
   await confirmChange(page);
   await expect(page.getByRole("status").getByText("The plans were saved.")).toBeVisible();
   await expect(save(page)).toHaveCount(0);
@@ -308,9 +328,10 @@ test("changes the numbers on the card itself, and the preview says them", async 
     children: 2,
     oneToOne: 2,
     groupSessions: 4,
-    minutes: 90,
+    minutes: { ...eachPlanet(null), quran: 90, story: 20 },
     levelUp: true,
     teacherReview: false,
+    placementTest: true,
   });
   expect(values.plans[1]).toEqual(SETTINGS.values.plans[1]);
 });
@@ -318,12 +339,12 @@ test("changes the numbers on the card itself, and the preview says them", async 
 test("makes the time unlimited, and brings the number back", async ({ page }) => {
   await open(page, "subscriptions/plans");
   const card = cardOf(page, "Family");
-  const minutes = card.getByLabel("Minutes a day on each planet", { exact: true });
-  const unlimited = card.getByRole("button", { name: "Unlimited: Minutes a day on each planet" });
+  const minutes = card.getByLabel("Minutes a day on Faith", { exact: true });
+  const unlimited = card.getByRole("button", { name: "Unlimited: Minutes a day on Faith" });
   await expect(minutes).toHaveValue("");
   await unlimited.click();
   await expect(minutes).toHaveValue("30");
-  await card.getByRole("button", { name: "More: Minutes a day on each planet" }).click();
+  await card.getByRole("button", { name: "More: Minutes a day on Faith" }).click();
   await expect(minutes).toHaveValue("35");
   await unlimited.click();
   await expect(minutes).toHaveValue("");

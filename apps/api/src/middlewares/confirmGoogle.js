@@ -2,7 +2,7 @@
 // token must be for the Google account joined to this one, and just made by Google's button. Without
 // a `credential` in the body it does nothing, and the route asks for the password as before.
 import User from "../Models/User.js";
-import { GoogleUnavailableError } from "../utils/googleToken.js";
+import { GoogleOffError, GoogleUnavailableError } from "../utils/googleToken.js";
 
 const MAX_AGE_MS = 5 * 60 * 1000;
 
@@ -14,12 +14,14 @@ export default async function confirmGoogle(req, res, next) {
   const refuse = (status, error, message) =>
     res.status(status).json({ status: "fail", error, message });
 
+  const off = () => refuse(503, "google_off", "Google sign-in is not set up");
   const verify = req.app.locals.verifyGoogleToken;
-  if (!verify) return refuse(503, "google_off", "Google sign-in is not set up");
+  if (!verify) return off();
   let account;
   try {
     account = await verify(credential);
   } catch (error) {
+    if (error instanceof GoogleOffError) return off();
     if (!(error instanceof GoogleUnavailableError)) throw error;
     console.error(error.message);
     return refuse(503, "google_unavailable", "Google cannot be reached, try again later");

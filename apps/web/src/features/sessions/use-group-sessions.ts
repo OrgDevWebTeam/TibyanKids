@@ -38,7 +38,12 @@ export function useGroupSessions(kids: { id: string; status: string }[]) {
       if (!childIds) {
         const all = await listAllGroupSessions(session.token);
         if (all.ok) {
-          const sessions = all.data.map((item) => ({ ...item, childIds: [], seatedIds: [] }));
+          const sessions = all.data.map((item) => ({
+            ...item,
+            childIds: [],
+            seatedIds: [],
+            overPlanIds: [],
+          }));
           setState({ status: "ready", sessions });
         } else if (!quietly) setState({ status: "failed" });
         return;

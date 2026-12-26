@@ -7,9 +7,11 @@ import { type GroupSession } from "./group-sessions-api";
 // so the answers are put together here.
 
 /** A group session with the family's children who may join it, and those who have a seat. */
-export type FamilyGroupSession = Omit<GroupSession, "enrolled"> & {
+export type FamilyGroupSession = Omit<GroupSession, "enrolled" | "inPlan"> & {
   childIds: string[];
   seatedIds: string[];
+  /** The children whose plan has no seat left in that month. */
+  overPlanIds: string[];
 };
 
 export type ChildGroupAnswer = { childId: string; sessions: ApiResult<GroupSession[]> };
@@ -25,10 +27,16 @@ export function mergeGroupSessions(answers: ChildGroupAnswer[]): FamilyGroupSess
       if (sessions.error.kind === "forbidden" || sessions.error.kind === "not-found") continue;
       return undefined;
     }
-    for (const { enrolled, ...session } of sessions.data) {
-      const known = found.get(session.id) ?? { ...session, childIds: [], seatedIds: [] };
+    for (const { enrolled, inPlan, ...session } of sessions.data) {
+      const known = found.get(session.id) ?? {
+        ...session,
+        childIds: [],
+        seatedIds: [],
+        overPlanIds: [],
+      };
       known.childIds.push(childId);
       if (enrolled) known.seatedIds.push(childId);
+      else if (!inPlan) known.overPlanIds.push(childId);
       found.set(session.id, known);
     }
   }
@@ -53,4 +61,8 @@ export const canLeave = (session: Pick<GroupSession, "startsAt">, now: Date) =>
 
 /** The children chosen at first: all of them, or as many as there are seats for. */
 export const firstChosen = (session: FamilyGroupSession) =>
-  session.childIds.slice(0, session.seatsLeft);
+  withPlace(session).slice(0, session.seatsLeft);
+
+/** The children a seat can be taken for with the plan the family has. */
+export const withPlace = ({ childIds, overPlanIds }: FamilyGroupSession) =>
+  childIds.filter((id) => !overPlanIds.includes(id));

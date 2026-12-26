@@ -3,6 +3,7 @@ import { type ChildDetails } from "@/features/children/children-api";
 import { type ChildPhotos } from "@/features/children/child-photos";
 import { type useFamilyConsent } from "@/features/consent/use-family-consent";
 import { type PlanetPage } from "@/features/dashboard/dashboard-planets";
+import { type FamilyPlan } from "@/features/subscription/family-plan";
 import { type LiveLesson } from "./live-lesson";
 
 /**
@@ -16,6 +17,8 @@ export type DashboardContext = {
   child?: ChildDetails;
   consent: ReturnType<typeof useFamilyConsent>;
   photos: ChildPhotos;
+  /** What the family's plan allows now; undefined while it is not known. */
+  plan: FamilyPlan | undefined;
   openChildren: () => void;
   /** The lessons about to start or under way, by their notice's id, at the time `now`. */
   lessonNotices: {

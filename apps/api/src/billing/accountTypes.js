@@ -7,7 +7,7 @@ import mongoose from "mongoose";
 import BillingAccount from "../Models/BillingAccount.js";
 import Family from "../Models/Family.js";
 import User from "../Models/User.js";
-import { CUSTOM_KEY, FREE_KEY, planValues } from "./plans.js";
+import { CUSTOM_KEY, FREE_KEY, plainName, planValues } from "./plans.js";
 
 export const FREE = FREE_KEY;
 /** Free and the plans there are now. A deleted plan is only listed while somebody has it. */
@@ -34,6 +34,20 @@ export function accountType(subscription, now) {
   if (granted) return over ? none : { type: plan.key, state: "granted" };
   return { type: plan.key, state: status };
 }
+
+/** A plan for the audit log: "family, monthly". The web says it in words (admin/audit-change.ts). */
+export const planLine = ({ key, cycle }) => `${plainName(key)}, ${cycle}`;
+
+/** What a family has now, for the audit log: "family, monthly, active", or "free". */
+export function planText(subscription, now = new Date()) {
+  const { type, state } = accountType(subscription, now);
+  return type === FREE
+    ? FREE
+    : `${planLine({ key: type, cycle: subscription.plan.cycle })}, ${state}`;
+}
+
+/** The day of a date, for the audit log. */
+export const auditDay = (date) => date.toISOString().slice(0, 10);
 
 /** One parent's plan now: { type, state }. */
 export async function planOfParent(parentId, now = new Date()) {
@@ -71,7 +85,8 @@ export async function readAccounts(session, now = new Date()) {
       "familyId methods._id methods.provider methods.label methods.brand defaultMethodId " +
         "details.name subscription.status subscription.cancelledAt " +
         "subscription.resumesAt subscription.periodEnd subscription.plan subscription.granted " +
-        "subscription.paidCents subscription.coupon",
+        "subscription.paidCents subscription.coupon subscription.pendingPlan " +
+        "subscription.priceNotice subscription.nextAttemptAt",
     )
     .session(session)
     .lean();
@@ -102,6 +117,7 @@ export async function readAccounts(session, now = new Date()) {
       type,
       state,
       plan: subscription.plan,
+      subscription,
       billedTo: details?.name || null,
       familyId,
       trial: subscription.status === "trialing",

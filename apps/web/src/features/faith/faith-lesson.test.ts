@@ -54,6 +54,14 @@ describe("the Faith lesson kept on this device", () => {
     expect(faithPlace("layla", WUDU)).toEqual({ step: 0, xp: 0 });
   });
 
+  test("goes on at the first question not answered, when another device went further", () => {
+    const [first, ...rest] = WUDU.questions;
+    const further = { ...WUDU, questions: [{ ...first!, answered: true }, ...rest] };
+    expect(faithPlace("layla", further)).toEqual({ step: 1, xp: 0 });
+    keepFaithPlace("layla", WUDU, { step: 1, xp: 5 });
+    expect(faithPlace("layla", further)).toEqual({ step: 1, xp: 5 });
+  });
+
   test("starts again on another lesson, a step that is gone or a broken value", () => {
     keepFaithPlace("layla", WUDU, { step: 1, xp: 5 });
     expect(faithPlace("layla", { ...WUDU, id: "salah" })).toEqual({ step: 0, xp: 0 });

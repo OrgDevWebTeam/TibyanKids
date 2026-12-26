@@ -6,7 +6,7 @@ import { type AccountRow, type AccountType, type Cycle, type PlanText } from "./
 
 type PlanKey = Exclude<AccountType, "free">;
 export const PLANETS = ["quran", "arabic", "faith", "character", "story"] as const;
-type Planet = (typeof PLANETS)[number];
+export type Planet = (typeof PLANETS)[number];
 type Picked = {
   planets: Partial<Record<Planet, number>>;
   oneToOne: number;
@@ -23,13 +23,11 @@ type Item = { label: PlanText; count: number | null; rule: LineRule | null };
 /** The limits a line can take its number from. */
 export const LINE_RULES = ["children", "oneToOne", "groupSessions"] as const;
 export type LineRule = (typeof LINE_RULES)[number];
-export const SWITCHES = ["levelUp", "teacherReview"] as const;
-/** `minutes` is a day on each planet, the same on all of them. */
-export type LimitNumber = LineRule | "minutes";
-export type LimitField = LimitNumber | (typeof SWITCHES)[number];
-/** What a plan allows. null: no limit. */
-export type Limits = Record<LimitNumber, number | null> &
-  Record<(typeof SWITCHES)[number], boolean>;
+export const SWITCHES = ["levelUp", "teacherReview", "placementTest"] as const;
+export type LimitField = LineRule | `minutes.${Planet}` | (typeof SWITCHES)[number];
+/** What a plan allows. `minutes` is a day on each planet. null: no limit. */
+export type Limits = Record<LineRule, number | null> &
+  Record<(typeof SWITCHES)[number], boolean> & { minutes: Record<Planet, number | null> };
 export type PlanOfferValues = {
   /** null: a new plan. The API makes its key. */
   key: PlanKey | null;
@@ -82,8 +80,8 @@ export type PlanSettings = {
 // The form: every number is the text a person typed, and each plan and line has an id for the page
 export type DraftItem = { id: string; label: PlanText; count: string; rule: LineRule | null };
 /** null: no limit. */
-export type DraftLimits = Record<LimitNumber, string | null> &
-  Record<(typeof SWITCHES)[number], boolean>;
+export type DraftLimits = Record<LineRule, string | null> &
+  Record<(typeof SWITCHES)[number], boolean> & { minutes: Record<Planet, string | null> };
 export type DraftPlan = {
   id: string;
   key: PlanKey | null;
@@ -166,20 +164,33 @@ export function rateOf(custom: PlanValues["custom"], name: Rate): number {
   return rate ? custom.planets[planet][rate] : custom[name as FlatRate];
 }
 
-const LIMIT_NUMBERS = [...LINE_RULES, "minutes"] as const;
-const LIMIT_FIELDS: readonly LimitField[] = [...LIMIT_NUMBERS, ...SWITCHES];
+const LIMIT_FIELDS: readonly LimitField[] = [
+  ...LINE_RULES,
+  ...PLANETS.map((planet) => `minutes.${planet}` as const),
+  ...SWITCHES,
+];
+/** The planet of a limit such as "minutes.quran". */
+export const planetOf = (field: LimitField) =>
+  PLANETS.find((planet) => field === `minutes.${planet}`);
+export function limitOf(limits: Limits, field: LimitField): number | boolean | null {
+  const planet = planetOf(field);
+  return planet ? limits.minutes[planet] : limits[field as Exclude<keyof Limits, "minutes">];
+}
 const limitChanges = (from: Limits, to: Limits) =>
-  LIMIT_FIELDS.filter((field) => from[field] !== to[field]);
+  LIMIT_FIELDS.filter((field) => limitOf(from, field) !== limitOf(to, field));
+
+const eachPlanet = <T>(value: (planet: Planet) => T) =>
+  Object.fromEntries(PLANETS.map((planet) => [planet, value(planet)])) as Record<Planet, T>;
+const text = (value: number | null) => (value === null ? null : String(value));
 
 const draftLimits = (limits: Limits): DraftLimits => ({
-  ...(Object.fromEntries(
-    LIMIT_NUMBERS.map((field) => {
-      const value = limits[field];
-      return [field, typeof value === "number" ? String(value) : null];
-    }),
-  ) as Record<LimitNumber, string | null>),
+  children: text(limits.children),
+  oneToOne: text(limits.oneToOne),
+  groupSessions: text(limits.groupSessions),
+  minutes: eachPlanet((planet) => text(limits.minutes[planet])),
   levelUp: limits.levelUp,
   teacherReview: limits.teacherReview,
+  placementTest: limits.placementTest,
 });
 
 let made = 0;
@@ -203,9 +214,10 @@ export const emptyPlan = (): DraftPlan => ({
     children: "1",
     oneToOne: "1",
     groupSessions: "1",
-    minutes: null,
+    minutes: eachPlanet(() => null),
     levelUp: true,
     teacherReview: true,
+    placementTest: true,
   },
 });
 
@@ -301,17 +313,19 @@ export function readDraft(draft: PlansDraft, limits: PlanSettings["limits"]) {
     seen.set(name, field);
   };
   const allowed = (id: string, typed: DraftLimits): Limits => {
-    const most = (field: LimitNumber) =>
-      typed[field] === null
-        ? null
-        : number(`${id}.limits.${field}`, "limit", typed[field], limits[field]);
+    const read = (field: LimitField, value: string | null, range: Range) =>
+      value === null ? null : number(`${id}.limits.${field}`, "limit", value, range);
+    const most = (field: LineRule) => read(field, typed[field], limits[field]);
     return {
       children: most("children"),
       oneToOne: most("oneToOne"),
       groupSessions: most("groupSessions"),
-      minutes: most("minutes"),
+      minutes: eachPlanet((planet) =>
+        read(`minutes.${planet}`, typed.minutes[planet], limits.minutes),
+      ),
       levelUp: typed.levelUp,
       teacherReview: typed.teacherReview,
+      placementTest: typed.placementTest,
     };
   };
   const names = new Map<string, string>();
@@ -378,11 +392,14 @@ const LIMIT_KINDS = {
   children: "children",
   oneToOne: "one_to_one",
   groupSessions: "group_sessions",
-  minutes: "minutes",
 } as const;
-const SWITCH_KINDS = { levelUp: "level_up", teacherReview: "review" } as const;
+const SWITCH_KINDS = {
+  levelUp: "level_up",
+  teacherReview: "review",
+  placementTest: "placement",
+} as const;
 /** What a limit is called on a card, until an admin gives it other words. */
-export const limitLabel = (field: LimitNumber, kinds: PlanSettings["kinds"]) =>
+export const limitLabel = (field: LineRule, kinds: PlanSettings["kinds"]) =>
   kinds[LIMIT_KINDS[field]] ?? { en: field, ar: field };
 
 /** The lines of a plan's card, as the API makes them (apps/api/src/billing/plans.js, linesOfPlan). */
@@ -391,16 +408,25 @@ export function cardLines(
   kinds: PlanSettings["kinds"],
   free = false,
 ) {
-  const lines = LIMIT_NUMBERS.flatMap((field): Omit<Item, "rule">[] => {
+  const lines = LINE_RULES.flatMap((field): Omit<Item, "rule">[] => {
     const count = limits[field];
     const own = items.find((item) => item.rule === field)?.label;
     if (count) return [{ label: own ?? limitLabel(field, kinds), count }];
-    if (count === 0 || (free && field !== "minutes")) return [];
+    if (count === 0 || free) return [];
     const label = own
       ? { en: `${own.en}: unlimited`, ar: `${own.ar}: بلا حدود` }
       : (kinds[`unlimited_${LIMIT_KINDS[field]}`] ?? limitLabel(field, kinds));
     return [{ label, count: null }];
   });
+  // One line for the time while it is the same on every planet, else one for each
+  const [first, ...others] = PLANETS.map((planet) => limits.minutes[planet]);
+  const timeLine = (kind: string, count: number | null | undefined) => {
+    const name = count === null ? `unlimited_${kind}` : kind;
+    return { label: kinds[name] ?? { en: name, ar: name }, count: count ?? null };
+  };
+  const time = others.every((other) => other === first)
+    ? [timeLine("minutes", first)]
+    : PLANETS.map((planet) => timeLine(`minutes_${planet}`, limits.minutes[planet]));
   // What is switched on is said; what is off is not
   const on = SWITCHES.flatMap((name) => {
     const label = kinds[SWITCH_KINDS[name]];
@@ -408,6 +434,7 @@ export function cardLines(
   });
   return [
     ...lines,
+    ...time,
     ...on,
     ...items.filter((item) => !item.rule).map(({ label, count }) => ({ label, count })),
   ].map((item) => ({ ...item, kind: kindOf(item, kinds) }));
@@ -419,7 +446,9 @@ function kindOf(
 ) {
   const [kind] =
     Object.entries(kinds).find(([, own]) => own.en === label.en && own.ar === label.ar) ?? [];
-  return kind && /^(review|level_up|unlimited_.*)$/.test(kind) === (count === null) ? kind : null;
+  return kind && /^(review|level_up|placement|unlimited_.*)$/.test(kind) === (count === null)
+    ? kind
+    : null;
 }
 /** What is left of a price after a discount, rounded as the API does. */
 export const lessPercent = (cents: number, percent: number) =>

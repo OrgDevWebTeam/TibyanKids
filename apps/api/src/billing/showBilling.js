@@ -1,7 +1,7 @@
 // What the parent's app gets about its plan. PayPal's keys and ids never leave the server.
 import { CUSTOM_KEY, givesNow, kindOf, nameOf } from "./plans.js";
 import { methodOf, shownMethod } from "./payments.js";
-import { dueDateOf, isLive, nextPlanOf, offOf } from "./quote.js";
+import { isLive, nextPaymentOf } from "./quote.js";
 import { addMonths } from "./periods.js";
 
 const textOf = ({ en, ar }) => ({ en, ar });
@@ -47,15 +47,7 @@ export const showMethod = (account, method) => ({
 function showSubscription(subscription) {
   if (!isLive(subscription)) return null;
   const { status, cancelledAt, resumesAt } = subscription;
-  // Given by an admin: open until periodEnd, and nothing is paid
-  const unpaid = cancelledAt || subscription.granted;
-  const next = nextPlanOf(subscription, dueDateOf(subscription));
-  // past_due is paid when it is tried again; a pause when it ends
-  const nextPaymentAt = unpaid
-    ? null
-    : status === "past_due"
-      ? subscription.nextAttemptAt
-      : (resumesAt ?? subscription.periodEnd);
+  const next = nextPaymentOf(subscription);
   return {
     status: cancelledAt ? "cancelled" : subscription.granted ? "granted" : status,
     plan: showPlan(subscription.plan),
@@ -66,8 +58,8 @@ function showSubscription(subscription) {
     pausesAt: resumesAt && status !== "paused" ? subscription.periodEnd : null,
     pausedFrom: subscription.pausedFrom,
     resumesAt,
-    nextPaymentAt,
-    nextPaymentCents: unpaid ? null : next.priceCents - offOf(next.priceCents, subscription.coupon),
+    nextPaymentAt: next?.at ?? null,
+    nextPaymentCents: next?.cents ?? null,
     nextAttemptAt: subscription.nextAttemptAt,
     // Taken off the next payment
     coupon: subscription.coupon

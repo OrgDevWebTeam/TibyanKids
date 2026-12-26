@@ -1,5 +1,12 @@
 import { EmptyState, buttonClasses } from "@tibyan/ui";
-import { Link, type LoaderFunctionArgs, redirect, useLoaderData } from "react-router";
+import { useState } from "react";
+import {
+  Link,
+  type LoaderFunctionArgs,
+  redirect,
+  useLoaderData,
+  useRevalidator,
+} from "react-router";
 import yellowUrl from "@/assets/child/planet-yellow.webp";
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
@@ -13,7 +20,7 @@ import {
 import {
   type ArabicLesson,
   buildLesson,
-  finishedToday,
+  isLevelDone,
   keepLesson,
   lessonItems,
   savedLesson,
@@ -24,7 +31,12 @@ import { PET_SHIP_ART, type Pet, chosenPet } from "@/features/pet/pet-choice";
 import { voiceVersion } from "@/features/quran/pet-voice";
 import { getNameClip } from "@/features/quran/quran-api";
 import "@/features/story/child-world.css";
-import { type Closed, isTimeUp } from "@/features/story/planet-time-api";
+import {
+  type Closed,
+  type PlanetTime as TimeToday,
+  closedBy,
+  getPlanetTime,
+} from "@/features/story/planet-time-api";
 import { RotatePrompt } from "@/features/story/rotate-prompt";
 import { SpaceBackground } from "@/features/story/space-background";
 import { useI18n } from "@/i18n/locale-data";
@@ -35,15 +47,15 @@ import { PlanetTime, TimeUp } from "./lesson/planet-time";
 import "@/pages/arabic-planet.css";
 
 // FE-07: the Arabic planet (Figma "Child World · 6–8", section "7· Arabic planet"), in the cockpit of
-// the Manners planet. At the letters level (the child's Arabic level 0-1) the day's three new
+// the Manners planet. At the letters level (the child's Arabic level 0-1) the next three
 // letters: the pet shows each one and plays its name and sound, asks which letter a sound is, and
-// the child traces it; then "Word meaning". At the words level (2-3) the day's five words: each one
+// the child traces it; then "Word meaning". At the words level (2-3) the next five words: each one
 // spelled by its letters' names and said by the pet, read aloud by the child (the AI word check,
-// three tries), then its meaning. At the sentences level (4-5) the day's five sentences: the child
+// three tries), then its meaning. At the sentences level (4-5) the next five sentences: the child
 // taps the word that fills the gap, the pet reads the sentence, and the child reads it (the AI
 // sentence check, three tries). The pet speaks (pet-voice.ts, as on the Quran planet), and each
-// step's sound plays once it has. A lesson under way is kept on this device ("Welcome back"). Once
-// the day is finished, the pet says "come back tomorrow" with what the child learnt today.
+// step's sound plays once it has. A lesson under way is kept on this device ("Welcome back"). There
+// is no daily limit but the plan's minutes: "Next lesson" opens the next ones, up to the level's end.
 
 type ArabicData =
   | {
@@ -55,8 +67,10 @@ type ArabicData =
       /** The pet's welcome with the child's name, in the page's language; null without one. */
       nameClip: Blob | null;
       lesson: ArabicLesson;
-      /** What the child learnt today, once the day is finished. */
-      done?: string[];
+      /** Every item of the child's level is finished. */
+      done: boolean;
+      /** Today's time on the planet, for its clock. */
+      time: TimeToday | undefined;
     }
   | { error: ApiError }
   /** Today's minutes on this planet are used up. */
@@ -67,7 +81,8 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<ArabicData
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
   const child = session.activeChild;
   if (!child) return redirect(`/${params.locale}/dashboard`);
-  const closed = await isTimeUp(session.token, child.id, "arabic");
+  const time = await getPlanetTime(session.token, child.id, "arabic");
+  const closed = time && closedBy(time);
   if (closed) {
     return { timeUp: closed, childId: child.id, pet: chosenPet(child.id) ?? "cat" };
   }
@@ -85,7 +100,6 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<ArabicData
   // Not placed yet: the placement test gives the level first.
   if (today.data.level === null) return redirect(`/${params.locale}/placement`);
   const gender = details.ok ? details.data.gender : undefined;
-  const done = finishedToday(today.data);
   return {
     childId: child.id,
     childName: child.displayName,
@@ -94,7 +108,8 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<ArabicData
     pet: chosenPet(child.id) ?? "cat",
     nameClip,
     lesson: buildLesson(today.data, meanings.data, progress.data, savedLesson(child.id)),
-    ...(done ? { done } : {}),
+    done: isLevelDone(today.data, progress.data),
+    time,
   };
 }
 
@@ -116,7 +131,7 @@ export function Component() {
       <div className="child-world" data-theme="dark">
         <SpaceBackground />
         <PageTitle title={t.title} />
-        <DoneToday {...data} done={data.done} />
+        <LevelDone {...data} />
       </div>
     );
   }
@@ -124,8 +139,8 @@ export function Component() {
     return (
       <div className="child-world" data-theme="dark">
         <PageTitle title={t.title} />
-        <PlanetTime childId={data.childId} pet={data.pet} planet="arabic">
-          <ArabicPlanet {...data} />
+        <PlanetTime childId={data.childId} pet={data.pet} planet="arabic" first={data.time}>
+          <ArabicLessons {...data} />
         </PlanetTime>
         <RotatePrompt />
       </div>
@@ -157,13 +172,21 @@ export function Component() {
 
 type PlanetProps = Extract<ArabicData, { lesson: ArabicLesson }>;
 
-/** Today's Arabic is finished: the pet says well done, lists what was learnt, and "see you tomorrow". */
-function DoneToday({
-  childName,
-  girl,
-  pet,
-  done,
-}: Pick<PlanetProps, "childName" | "girl" | "pet"> & { done: string[] }) {
+/** Each lesson, then the next one when the child asks for it. */
+function ArabicLessons(props: PlanetProps) {
+  const revalidator = useRevalidator();
+  const [round, setRound] = useState(0);
+  return (
+    <ArabicPlanet
+      key={round}
+      {...props}
+      onNext={() => void revalidator.revalidate().then(() => setRound(round + 1))}
+    />
+  );
+}
+
+/** The level's Arabic is all finished: the pet says well done. */
+function LevelDone({ childName, girl, pet }: Pick<PlanetProps, "childName" | "girl" | "pet">) {
   const { dict, locale } = useI18n();
   const t = dict.arabicPlanet;
   const words = girl ? { ...t, ...t.girl } : t;
@@ -172,11 +195,6 @@ function DoneToday({
       <img src={PET_SHIP_ART[pet].waving} alt="" width={160} height={160} />
       <h1 className="text-3xl font-bold">{words.doneTitle.replace("{name}", childName)}</h1>
       <p className="text-lg">{words.doneBody}</p>
-      <ul lang="ar" dir="rtl" className="ap-done-items" aria-label={t.doneList}>
-        {done.map((text, at) => (
-          <li key={at}>{text}</li>
-        ))}
-      </ul>
       <Link to={`/${locale}/today`} className={buttonClasses("fun")}>
         {dict.story.backToSpace}
       </Link>
@@ -184,7 +202,13 @@ function DoneToday({
   );
 }
 
-function ArabicPlanet({ lesson, gender, nameClip, ...child }: PlanetProps) {
+function ArabicPlanet({
+  lesson,
+  gender,
+  nameClip,
+  onNext,
+  ...child
+}: PlanetProps & { onNext: () => void }) {
   const { dict, locale } = useI18n();
   const t = dict.arabicPlanet;
   const { childId, girl } = child;
@@ -245,6 +269,7 @@ function ArabicPlanet({ lesson, gender, nameClip, ...child }: PlanetProps) {
         )
       }
       voice={{ version: voiceVersion(locale, gender), nameClip }}
+      onNext={onNext}
     />
   );
 }

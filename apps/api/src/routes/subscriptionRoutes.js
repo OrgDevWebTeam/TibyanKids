@@ -33,6 +33,8 @@ import {
 } from "../controllers/subscriptionController.js";
 
 // Under /families/me/subscription: familyRoutes already checked the parent and their family
+import audited from "../middlewares/audited.js";
+
 const router = Router();
 // The prices as the platform admin last saved them
 router.use(withPlans, withPayments);
@@ -53,8 +55,20 @@ router.post("/resume", resumePlan);
 
 router.post("/methods", billingLimiter, validate(addMethodSchema), startMethod);
 router.post("/methods/finish", billingLimiter, finishMethod);
-router.put("/methods/:methodId/default", billingLimiter, makeDefault);
+router.put(
+  "/methods/:methodId/default",
+  billingLimiter,
+  audited("billing.default_method_changed", (req) => ({
+    target: { type: "Family", id: req.family._id },
+  })),
+  makeDefault,
+);
 router.delete("/methods/:methodId", billingLimiter, removeMethod);
-router.put("/details", validate(detailsSchema), saveDetails);
+router.put(
+  "/details",
+  validate(detailsSchema),
+  audited("billing.details_updated", (req) => ({ target: { type: "Family", id: req.family._id } })),
+  saveDetails,
+);
 
 export default router;

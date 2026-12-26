@@ -50,7 +50,7 @@ describe("changing a verified email", () => {
     // Still signed in, and the settings show it
     const { account } = (await api("/families/me", { token: p.token })).json;
     assert.deepEqual([account.email, account.emailVerified], [email, true]);
-    assert.match(outbox.findLast((m) => m.to === p.email).email.subject, /was changed/);
+    assert.match(outbox.findLast((m) => m.to === p.email).email.subject, /has been changed/);
     // A code works once
     assert.deepEqual(answer(await confirm(p, code)), [400, "code_expired"]);
 

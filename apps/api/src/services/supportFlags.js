@@ -12,7 +12,9 @@ export const eligible = {
 };
 // A family that was checked is not flagged again at once
 const SHARED_LOGIN_PAUSE_MS = 30 * 24 * 60 * 60 * 1000;
-export const openCount = () => SupportFlag.countDocuments({ status: "open" });
+/** The open flags, or only those raised in `createdAt`. */
+export const openCount = (createdAt) =>
+  SupportFlag.countDocuments({ status: "open", ...(createdAt ? { createdAt } : {}) });
 export async function checkOwner(owner, session) {
   if (!owner) return;
   const valid = await User.updateOne(

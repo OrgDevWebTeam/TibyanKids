@@ -16,6 +16,8 @@ Platform admins only. All routes are under `/api/v1`.
 | `POST /admin/users/:id/reactivate` | `{ password, confirmationId }`                       | `{ user }`                      |
 | `POST /admin/users`                | `{ name, email, role, password, confirmationId }`    | 201, `{ user, codeSent }`       |
 | `POST /admin/users/:id/invite`     | none                                                 | `{ status }`                    |
+| `POST /admin/users/:id/delete`     | `{ reason, email, password, confirmationId }`        | `{ auditId, auditedAt }`        |
+| `POST /admin/users/check-email`    | `{ email }`                                          | `{ available, account }`        |
 | `PATCH /admin/users/:id/role`      | `{ role, password, confirmationId }`                 | `{ user }`                      |
 
 ```json
@@ -128,8 +130,33 @@ team. Both work the same way for every role, and an admin can open both again:
 - The parent's family is closed too: teachers no longer see the children, and no payment is taken.
 - A deactivated account does not count as needing attention on the Dashboard.
 - Nothing is deleted. Teachers keep their children and lessons stay booked, so both come back.
+- The person is told by email, with the reason, if their email was verified ([admin-emails.md](admin-emails.md)).
 - All are in the audit log: `user.suspended` and `user.deactivated` (with the reason) and
   `user.reactivated`.
+
+## Deleting
+
+`POST /admin/users/:id/delete` removes an account for good, of any role and in any state except the admin's own.
+It cannot be undone. To block a person or keep the data, deactivate the account instead.
+
+- `email` is the account's own email, typed again. Another one is 409 `email_mismatch`.
+- **A parent** goes with the family, every child and all their data, exactly as when the parent does it
+  (`apps/api/src/privacy/deleteAccount.js`). The plan ends and PayPal forgets the saved accounts first. If a payment is still on its
+  way or PayPal cannot be reached: 503 `payments_open`. If a recording cannot be removed: 503 `files_left`. The account
+  stays in both cases and can be tried again. No refund is made.
+- **A teacher** with children, lessons or coming group sessions is refused (409), as for a role change.
+- **Staff**: the account, profile, picture, hours and notifications go. Content, reviews, notes and past sessions
+  stay, without a name.
+- What remains of anyone: the audit log (ids only), consent records, and payments without who paid.
+- The email is free again, also for a staff account. The person is told by email ([admin-emails.md](admin-emails.md)).
+- Audited as `user.deleted`, in the same transaction, with the reason and the old role.
+
+## One email, one account
+
+An email belongs to one account on the whole platform: parent or staff, and pending, suspended and deactivated ones
+too. Capitals and spaces around it make no difference. `POST /admin/users/check-email` says so before the admin's password
+is asked: `{ available, account: { id, role, status } | null }`. `POST /admin/users` checks again (409 `email_in_use`), and the
+database allows an email only once, so two admins at the same moment cannot both make it.
 
 ## Exporting
 

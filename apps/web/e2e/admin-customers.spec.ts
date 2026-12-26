@@ -34,6 +34,9 @@ test.beforeEach(async ({ page }) => {
     );
     return route.fulfill({ json: { user: { ...row, children: 2, upcomingGroups: 3 } } });
   });
+  await page.route("**/admin/users/check-email", (route) =>
+    route.fulfill({ json: { available: true, account: null } }),
+  );
   await openSignedIn(page, "/en/admin/users/customers", "test", "platform_admin");
 });
 
@@ -65,7 +68,6 @@ test("verification clears credentials, expires, restarts and shows operation fai
   await modal.getByRole("combobox").selectOption("reviewer");
   await modal.getByRole("button", { name: "Continue" }).click();
   const field = modal.getByLabel("Your password", { exact: true });
-  await expect(modal.getByRole("button", { name: "Verification code" })).toBeDisabled();
   await expect(field).toHaveAttribute("type", "password");
   await modal.getByRole("button", { name: "Show password" }).click();
   await expect(field).toHaveAttribute("type", "text");
@@ -204,7 +206,7 @@ test("a parent and a staff member are deactivated, and opened again", async ({ p
   await confirm();
   await expect(main.getByText(/Deactivated\. Sessions revoked\./)).toContainText("Example 1");
 
-  // A deactivated account can only be opened again
+  // A deactivated account can only be opened again, or deleted
   await page.route("**/admin/users/" + reviewer.id, (r) => r.fulfill({ json: { user: reviewer } }));
   await main.getByRole("button", { name: "Deactivated", exact: true }).click();
   await expect(main.getByRole("button", { name: "Suspend", exact: true })).toHaveCount(0);
@@ -216,6 +218,79 @@ test("a parent and a staff member are deactivated, and opened again", async ({ p
     teacher.id + " deactivate left_the_team",
     reviewer.id + " reactivate undefined",
   ]);
+});
+test("an account is deleted for good, after its email is typed", async ({ page }) => {
+  const calls: unknown[] = [];
+  await page.route("**/admin/reauthentication", (r) =>
+    r.fulfill({ json: { confirmationId: "context", remainingMs: 300000 } }),
+  );
+  await page.route(/\/admin\/users\/\w+\/delete$/, (r) => {
+    calls.push(r.request().postDataJSON());
+    return r.fulfill({ json: { auditId: "f".repeat(24), sessionsRevoked: true } });
+  });
+  const main = page.locator("main");
+  const dialog = page.getByRole("dialog");
+  await main.getByRole("button", { name: "Active", exact: true }).first().click();
+  await main.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(dialog).toContainText("Deleting is permanent and cannot be undone");
+  await expect(dialog).toContainText("Children who will be deleted with it 2");
+  await dialog.getByRole("combobox").selectOption("asked_by_owner");
+  const email = dialog.getByLabel("Type the account’s email to confirm");
+  await email.fill("someone@example.org");
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await expect(dialog.getByText("This is not the account’s email")).toBeVisible();
+  await email.fill(parents[0]!.email);
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await dialog.locator("input[type=password]").fill("example");
+  await dialog.getByRole("button", { name: "Confirm and apply" }).click();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(main.getByText("Account deleted permanently.")).toBeVisible();
+  expect(calls).toEqual([
+    {
+      reason: "asked_by_owner",
+      email: parents[0]!.email,
+      password: "example",
+      confirmationId: "context",
+    },
+  ]);
+
+  // A teacher who still has children cannot be deleted yet
+  await page.route(list, (r) => r.fulfill({ json: { ...data, users: [users[1]] } }));
+  await main.getByRole("link", { name: "Staff", exact: true }).click();
+  await expect(main.getByRole("heading", { name: "Staff", exact: true })).toBeVisible();
+  await expect(main.getByText(users[1]!.email)).toBeVisible();
+  await main.getByRole("button", { name: "Active", exact: true }).click();
+  await main.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(dialog.getByText("This teacher still has children")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Continue" })).toBeDisabled();
+});
+test("a staff account cannot take an email that is already used", async ({ page }) => {
+  let used = true;
+  await page.route("**/admin/users/check-email", (r) =>
+    r.fulfill({
+      json: used
+        ? { available: false, account: { id: "a", role: "parent", status: "active" } }
+        : { available: true, account: null },
+    }),
+  );
+  await page.route("**/admin/reauthentication", (r) =>
+    r.fulfill({ json: { confirmationId: "context", remainingMs: 300000 } }),
+  );
+  await page.getByRole("link", { name: "Staff", exact: true }).click();
+  await page.getByRole("button", { name: "Create staff user" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Name").fill("Example");
+  await dialog.getByLabel("Email").fill(parents[0]!.email);
+  await dialog.getByRole("combobox").selectOption("teacher");
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("already used by another account");
+  await expect(dialog.getByRole("alert")).toContainText("Parent · Active");
+  await expect(dialog.locator("input[type=password]")).toHaveCount(0);
+  used = false;
+  await dialog.getByLabel("Email").fill("new@example.org");
+  await expect(dialog.getByText("already used by another account")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await expect(dialog.locator("input[type=password]")).toBeVisible();
 });
 test("accounts are exported from the list and from the details", async ({ page }) => {
   const sent: unknown[] = [];

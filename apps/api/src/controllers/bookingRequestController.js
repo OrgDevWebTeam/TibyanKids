@@ -10,6 +10,7 @@ import User from "../Models/User.js";
 import { findBookedChild } from "../teaching/assignedChild.js";
 import { syncPlanLessonsSafely } from "../teaching/planLessons.js";
 import { lessonWindow } from "../teaching/lessonRoom.js";
+import { mailAccepted, mailDeclined } from "../teaching/lessonMails.js";
 import { linkIsTaken } from "../teaching/meetingLink.js";
 import { shortDayAndTime } from "../teaching/teacherNotices.js";
 import { familyZone } from "../utils/familyZone.js";
@@ -114,6 +115,7 @@ export async function acceptBooking(req, res) {
     // The id only: an address is personal data
     console.error(`Email for booking ${accepted._id} failed: ${error.message}`);
   }
+  await mailAccepted(accepted);
 }
 
 /** PATCH /teacher/bookings/:bookingId/decline: the time is free again and the parent is told. */
@@ -150,4 +152,5 @@ export async function declineBooking(req, res) {
   if (!declined) throw new AppError(404, "Booking request not found");
   const shown = showToTeacher(declined, await teacherZone(declined.teacherId));
   res.status(200).json({ status: "success", booking: shown });
+  await mailDeclined(declined);
 }

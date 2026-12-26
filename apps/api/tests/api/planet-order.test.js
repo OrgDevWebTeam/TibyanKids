@@ -17,6 +17,8 @@ import Child from "../../src/Models/Child.js";
 import Content from "../../src/Models/Content.js";
 import DailyPlan from "../../src/Models/DailyPlan.js";
 import PlanetOrder from "../../src/Models/PlanetOrder.js";
+import LearnerProfile from "../../src/Models/LearnerProfile.js";
+import QuranAttempt from "../../src/Models/QuranAttempt.js";
 import QuranLesson from "../../src/Models/QuranLesson.js";
 import StoryTask from "../../src/Models/StoryTask.js";
 import { currentLesson } from "../../src/quran/childLesson.js";
@@ -44,7 +46,15 @@ describe("the order of a planet's content", () => {
   });
   after(stopTestApp);
   beforeEach(async () => {
-    for (const Model of [Content, PlanetOrder, QuranLesson, DailyPlan]) await Model.deleteMany({});
+    for (const Model of [
+      Content,
+      PlanetOrder,
+      QuranLesson,
+      QuranAttempt,
+      DailyPlan,
+      LearnerProfile,
+    ])
+      await Model.deleteMany({});
   });
 
   const list = async (who = author) => api("/content/planets", { token: who.token });
@@ -156,6 +166,17 @@ describe("the order of a planet's content", () => {
     const finish = async (n) => {
       const { lesson, none } = await currentLesson(child, day(n));
       if (!lesson) return none;
+      for (let ayah = lesson.fromAyah; ayah <= lesson.toAyah; ayah += 1)
+        await QuranAttempt.collection.insertOne({
+          familyId: child.familyId,
+          childId: child._id,
+          clientAttemptId: randomUUID(),
+          surah: lesson.surah,
+          ayah,
+          level: "beginner",
+          result: { decision: "accepted", findings: [] },
+          createdAt: new Date(),
+        });
       await QuranLesson.updateOne({ _id: lesson._id }, { status: "done" });
       return `${lesson.surah}:${lesson.fromAyah}-${lesson.toAyah}`;
     };

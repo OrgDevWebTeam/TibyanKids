@@ -44,7 +44,6 @@ const SESSION = {
   ayatInSurah: 4,
   status: "active",
   currentAyah: 1,
-  secondsLeft: 600,
   forTeacher: [],
   tries: [],
 };
@@ -90,8 +89,11 @@ async function mockFamily(
     madd = false,
     finishes = false,
     haraka = false,
-    lessonDone = false,
-    secondsLeft = SESSION.secondsLeft,
+    planDone = false,
+    time = { limitMinutes: 30, usedSeconds: 0 } as {
+      limitMinutes: number | null;
+      usedSeconds: number;
+    },
   } = {},
 ) {
   const decision = unsure || suspects ? "uncertain" : "error";
@@ -137,8 +139,8 @@ async function mockFamily(
     if (path === `/api/v1/children/${LAYLA}/pin/verify`) return ok({ ok: true });
     if (path === `/api/v1/children/${LAYLA}/placement`) return ok({ tracks: [] });
     if (path === `/api/v1/children/${LAYLA}/today`) {
-      // With `lessonDone`, today's ayah is a mission, but today's Quran lesson is already done
-      const items = lessonDone
+      // With `planDone`, today's ayah is a mission, but every lesson of the plan is done
+      const items = planDone
         ? [
             {
               kind: "ayah",
@@ -153,12 +155,17 @@ async function mockFamily(
       return ok({ plan: { date: "2026-12-15", timeZone: "Asia/Amman", items } });
     }
     if (path === `/api/v1/children/${LAYLA}/quran-sessions/current`)
-      return ok({ session: lessonDone ? null : { ...SESSION, secondsLeft } });
-    // One lesson a day: today's is done, so no session opens
-    if (path === `/api/v1/children/${LAYLA}/quran-sessions` && lessonDone) {
+      return ok({ session: planDone ? null : SESSION });
+    // Read again on each answer, so a test can change it as an admin does
+    if (path === `/api/v1/children/${LAYLA}/planet-time/quran`) {
+      const { limitMinutes, usedSeconds } = time;
+      return ok({ ...time, over: limitMinutes !== null && usedSeconds >= limitMinutes * 60 });
+    }
+    // Every lesson of the plan is done, so no session opens
+    if (path === `/api/v1/children/${LAYLA}/quran-sessions` && planDone) {
       return route.fulfill({
         status: 409,
-        json: { status: "fail", error: "lesson_done", message: "Today's Quran lesson is done" },
+        json: { status: "fail", error: "plan_done", message: "Every lesson of the plan is done" },
       });
     }
     if (path === "/api/v1/quran/ayat") return ok({ ayat: [AYAH] });
@@ -537,8 +544,8 @@ test("celebrates the finished surah with the light trails and its XP", async ({ 
   await expect(page.getByRole("button", { name: "Continue" })).toHaveCount(0);
 });
 
-test("says today's lesson is done when the child comes back the same day", async ({ page }) => {
-  await mockFamily(page, { lessonDone: true });
+test("says that every lesson of the plan is done", async ({ page }) => {
+  await mockFamily(page, { planDone: true });
   await prepareDevice(page, true);
   await page.goto("/en/dev/session");
   await page.getByRole("textbox").fill("e2e-parent");
@@ -556,9 +563,11 @@ test("says today's lesson is done when the child comes back the same day", async
   await page.getByRole("button", { name: /^Start: / }).click();
   await expect(page).toHaveURL(/\/en\/quran$/);
   await expect(
-    page.getByRole("heading", { level: 1, name: "Today's lesson is done" }),
+    page.getByRole("heading", { level: 1, name: "You finished every lesson!" }),
   ).toBeVisible();
-  await expect(page.getByText("Come back tomorrow for your next lesson.").first()).toBeVisible();
+  await expect(
+    page.getByText("You read every lesson of your level. Well done!").first(),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "Record the Ayah" })).toHaveCount(0);
 });
 
@@ -586,13 +595,40 @@ test("moves on after the third unclear recording, and says before it that it is 
 test("says that one minute is left after the welcome, when the session is reopened that late", async ({
   page,
 }) => {
-  await mockFamily(page, { secondsLeft: 50 });
+  await mockFamily(page, { time: { limitMinutes: 30, usedSeconds: 30 * 60 - 50 } });
   await prepareDevice(page, true);
   await openQuranPlanet(page);
   await expect(page.getByText("Welcome, Layla!", { exact: true })).toBeVisible();
   await expect(page.getByText("One minute left.", { exact: true })).toBeVisible({
     timeout: PET_TALKS,
   });
+});
+
+test("the clock is the plan's time on this planet, and follows an admin's change", async ({
+  page,
+}) => {
+  const time: { limitMinutes: number | null; usedSeconds: number } = {
+    limitMinutes: 30,
+    usedSeconds: 0,
+  };
+  await mockFamily(page, { time });
+  await prepareDevice(page, true);
+  await openQuranPlanet(page);
+  const clock = page.locator(".qp-timer");
+  await expect(clock).toContainText(/30:00|29:5\d/);
+  // Back on the tab asks again, as every 20 seconds does
+  const askAgain = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  time.limitMinutes = 45;
+  await askAgain();
+  await expect(clock).toContainText(/45:00|44:5\d/);
+  time.limitMinutes = null;
+  await askAgain();
+  await expect(clock).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Record the Ayah" })).toBeVisible();
+  // Less than was used already: the time is up
+  Object.assign(time, { limitMinutes: 10, usedSeconds: 600 });
+  await askAgain();
+  await expect(page.getByRole("button", { name: "Record the Ayah" })).toHaveCount(0);
 });
 
 /** Like a browser that blocks sound until the first tap on the page. */

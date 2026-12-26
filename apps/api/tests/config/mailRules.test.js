@@ -11,23 +11,19 @@ const FROM = "sender@example.com";
 describe("email settings (BE-20)", () => {
   const problems = (env) => mailSettingProblems(env).map((problem) => problem.setting);
 
-  it("accepts both settings everywhere, and none on a laptop", () => {
+  it("accepts both settings or none, everywhere", () => {
     for (const NODE_ENV of ["development", "staging", "production"]) {
       assert.deepEqual(problems({ NODE_ENV, RESEND_API_KEY: KEY, MAIL_FROM: FROM }), []);
+      // A platform admin can enter them in Settings instead
+      assert.deepEqual(problems({ NODE_ENV }), []);
     }
-    assert.deepEqual(problems({ NODE_ENV: "development" }), []);
   });
 
-  it("needs both in staging and production", () => {
-    for (const NODE_ENV of ["staging", "production"]) {
-      assert.deepEqual(problems({ NODE_ENV }), ["RESEND_API_KEY", "MAIL_FROM"]);
+  it("needs the other one when one is set", () => {
+    for (const NODE_ENV of ["development", "staging", "production"]) {
       assert.deepEqual(problems({ NODE_ENV, RESEND_API_KEY: KEY }), ["MAIL_FROM"]);
+      assert.deepEqual(problems({ NODE_ENV, MAIL_FROM: FROM }), ["RESEND_API_KEY"]);
     }
-  });
-
-  it("needs the other one on a laptop when one is set", () => {
-    assert.deepEqual(problems({ NODE_ENV: "development", RESEND_API_KEY: KEY }), ["MAIL_FROM"]);
-    assert.deepEqual(problems({ NODE_ENV: "development", MAIL_FROM: FROM }), ["RESEND_API_KEY"]);
   });
 });
 
@@ -52,10 +48,10 @@ describe("starting with the email settings", () => {
     assert.equal(run.status, 0, run.stderr);
   });
 
-  it("refuses to start in staging without them", () => {
-    const run = start({});
+  it("starts in staging without them, and not with half of them", () => {
+    assert.equal(start({}).status, 0);
+    const run = start({ RESEND_API_KEY: KEY });
     assert.equal(run.status, 1);
-    assert.match(run.stderr, /RESEND_API_KEY: is required/);
     assert.match(run.stderr, /MAIL_FROM: is required/);
   });
 

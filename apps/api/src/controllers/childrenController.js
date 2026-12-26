@@ -1,5 +1,6 @@
 import { holdFamily, limitsOfFamily, overLimit } from "../billing/planLimits.js";
 import { assignedLevel } from "../learner/childLevel.js";
+import { tracksOf } from "../learner/tracks.js";
 import { journeyWeeks } from "../summaries/journeyWeek.js";
 import Child from "../Models/Child.js";
 import { activeChild, findMyChild } from "../utils/findMyChild.js";
@@ -74,7 +75,8 @@ export async function getChild(req, res) {
     status: "success",
     child: {
       ...child.toJSON(),
-      level: assignedLevel(child),
+      // A beginner, not "not assigned yet", on a plan without the placement test
+      level: assignedLevel({ level: child.level, ...(await tracksOf(child)) }),
       journeyWeek: weeks.get(String(child._id)),
     },
   });

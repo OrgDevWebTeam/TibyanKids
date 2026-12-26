@@ -5,7 +5,12 @@ import { PageTitle } from "@/components/page-title";
 import { getChildDetails } from "@/features/children/children-api";
 import { type Pet, chosenPet } from "@/features/pet/pet-choice";
 import "@/features/story/child-world.css";
-import { type Closed, isTimeUp } from "@/features/story/planet-time-api";
+import {
+  type Closed,
+  type PlanetTime as TimeToday,
+  closedBy,
+  getPlanetTime,
+} from "@/features/story/planet-time-api";
 import { RotatePrompt } from "@/features/story/rotate-prompt";
 import { SpaceBackground } from "@/features/story/space-background";
 import { chosenStory } from "@/features/story/story-choice";
@@ -25,7 +30,14 @@ import { PlanetTime, TimeUp } from "./lesson/planet-time";
 // from the Content admin through the API; until there is one, the planet says so.
 
 type StoryData =
-  | { childId: string; childName: string; girl: boolean; pet: Pet; story: VideoStory | null }
+  | {
+      childId: string;
+      childName: string;
+      girl: boolean;
+      pet: Pet;
+      story: VideoStory | null;
+      time: TimeToday | undefined;
+    }
   | { error: ApiError }
   /** Today's minutes on this planet are used up. */
   | { timeUp: Closed; childId: string; pet: Pet };
@@ -35,7 +47,8 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<StoryData 
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
   const child = session.activeChild;
   if (!child) return redirect(`/${params.locale}/dashboard`);
-  const closed = await isTimeUp(session.token, child.id, "story");
+  const time = await getPlanetTime(session.token, child.id, "story");
+  const closed = time && closedBy(time);
   if (closed) {
     return { timeUp: closed, childId: child.id, pet: chosenPet(child.id) ?? "cat" };
   }
@@ -51,6 +64,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<StoryData 
     girl: details.ok && details.data.gender === "female",
     pet: chosenPet(child.id) ?? "cat",
     story: story.data,
+    time,
   };
 }
 
@@ -81,7 +95,7 @@ export function Component() {
     return (
       <div className="child-world" data-theme="dark">
         <PageTitle title={t.title} />
-        <PlanetTime childId={data.childId} pet={data.pet} planet="story">
+        <PlanetTime childId={data.childId} pet={data.pet} planet="story" first={data.time}>
           <StoryPlanet key={data.story.id} {...data} story={data.story} />
         </PlanetTime>
         <RotatePrompt />

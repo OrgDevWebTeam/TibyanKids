@@ -44,6 +44,10 @@
   --mp-step: 36px;
   --mp-step-current: 48px;
   --mp-step-gap: 4px;
+  /* The clock of the plan's time: the Quran planet's pill, at 64%, 95% and 115%. */
+  --mp-clock-scale: 0.64;
+  --mp-clock-y: 12px;
+  --mp-clock-x: 14px;
 
   position: relative;
   min-height: 100dvh;
@@ -80,6 +84,9 @@
     --mp-step: 45px;
     --mp-step-current: 60px;
     --mp-step-gap: 8px;
+    --mp-clock-scale: 0.95;
+    --mp-clock-y: 24px;
+    --mp-clock-x: 32px;
   }
 }
 
@@ -101,6 +108,9 @@
     --mp-pet-centre: 200px;
     --mp-step: 54px;
     --mp-step-current: 72px;
+    --mp-clock-scale: 1.15;
+    --mp-clock-y: 28px;
+    --mp-clock-x: 63px;
   }
 }
 
@@ -122,6 +132,44 @@
   /* The sky's own colour, as on the landing page and in the design (world/space/base). */
   background: var(--tibyan-background);
   box-shadow: 0 0 calc(var(--mp-window-glow) + var(--mp-window-border)) rgb(124 92 255 / 0.45);
+}
+
+/* The time left on the planet today, at the window's top start. */
+.mp-clock {
+  --mp-clock-size: var(--mp-clock-scale, 0.8);
+
+  position: absolute;
+  top: var(--mp-clock-y);
+  inset-inline-start: var(--mp-clock-x);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: calc(8px * var(--mp-clock-size));
+  height: calc(56px * var(--mp-clock-size));
+  padding-inline: calc(18px * var(--mp-clock-size));
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 9999px;
+  background: rgb(20 11 58 / 0.6);
+  color: #f3f0ff;
+  font-size: calc(1rem * var(--mp-clock-size));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(12px);
+}
+
+/* In a header of its own, outside the cockpit. */
+.mp-clock.is-inline {
+  position: static;
+}
+
+.mp-clock.is-warn {
+  border: 2px solid #ffd44f;
+}
+
+.mp-clock-glyph {
+  flex: none;
+  width: calc(24px * var(--mp-clock-size));
+  height: calc(24px * var(--mp-clock-size));
 }
 
 .mp-window .cw-space {

@@ -77,6 +77,10 @@ letters, five words or five sentences (`apps/api/src/arabic/arabicDay.js`). It r
 mission is done once each of today's items is finished: a letter traced, a word or a sentence read
 right or read three times. A child without an Arabic level gets no Arabic mission.
 
+Since 2026-12-26 the portion is only the size of the mission: the planet itself has no daily limit but the
+plan's minutes (`docs/contracts/admin-plans.md`). A child whose plan has no placement test is a beginner
+here, and one whose plan has it takes the test first.
+
 ## 3. The rules, in order
 
 1. **Filter.** Keep a mission only if it is for the child's age band, takes no longer than the

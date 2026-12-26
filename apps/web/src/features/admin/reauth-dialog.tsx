@@ -308,22 +308,6 @@ export function ReauthDialog({
               {risk}
             </AlertBanner>
             <div>
-              <div className="flex gap-2 font-bold">
-                <button
-                  type="button"
-                  aria-pressed
-                  disabled={busy}
-                  className="rounded-full border border-primary bg-secondary px-3 py-2 text-primary disabled:opacity-50"
-                >
-                  {t.password}
-                </button>
-                <button type="button" disabled className="rounded-full border px-3 py-2 opacity-60">
-                  {t.code}
-                </button>
-              </div>
-              <p className="mt-1 text-xs text-ink-muted">{t.unavailable}</p>
-            </div>
-            <div>
               <label htmlFor="reauth-secret" className="font-bold">
                 {t.your}
               </label>

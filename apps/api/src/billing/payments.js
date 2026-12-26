@@ -3,9 +3,13 @@
 import Payment, { nextReceiptNumber } from "../Models/Payment.js";
 import { paymentMode, sellerNow } from "./paymentAccount.js";
 import AppError from "../utils/AppError.js";
+import { noteAudit } from "../utils/audit.js";
 import { tellPaid } from "./billingNotices.js";
 import { giveBackCoupon, giveBackKept, holdCoupon, keepCoupon } from "./coupons.js";
 import { PayPalUnclear } from "./paypalClient.js";
+import { planLine } from "./accountTypes.js";
+import Coupon from "../Models/Coupon.js";
+import Family from "../Models/Family.js";
 import { CURRENCY, plainName } from "./plans.js";
 
 // PayPal remembers a request's id for some hours. After this, asking again could take the money
@@ -91,6 +95,44 @@ async function settleCoupon({ kind, coupon, familyId, status }) {
   }
 }
 
+// The platform took it, or tried to: a renewal has nobody behind it, and what the parent pressed has its
+// own event. The money has moved already, so the log never stops it.
+const noted = (payment, action, result) =>
+  noteAudit({
+    action,
+    result,
+    target: { type: "Payment", id: payment._id },
+    meta: { field: payment.kind, newValue: planLine(payment.plan) },
+  });
+
+/**
+ * A coupon made this payment smaller. Written once the payment went through, so a code that was only
+ * typed or whose payment failed is not "used". The parent typed it, also when the platform renews.
+ */
+async function noteCoupon({ coupon, familyId, plan, currency }) {
+  if (!coupon) return;
+  try {
+    const [used, family] = await Promise.all([
+      Coupon.findOne({ code: { $eq: coupon.code } })
+        .select("_id")
+        .lean(),
+      Family.findById(familyId).select("parentId").lean(),
+    ]);
+    await noteAudit({
+      actor: family && { _id: family.parentId, role: "parent" },
+      action: "coupon.used",
+      target: { type: "Coupon", id: used?._id },
+      meta: {
+        field: coupon.code,
+        newValue: `${coupon.percent}% off, -${(coupon.offCents / 100).toFixed(2)} ${currency}, ${planLine(plan)}`,
+      },
+    });
+  } catch (error) {
+    // The money has moved already
+    console.error("Could not write down coupon %s: %s", coupon.code, error.message);
+  }
+}
+
 /** Saves what PayPal said about a payment. `account` is locked by the caller. */
 export async function settle(account, payment, outcome, now = new Date()) {
   if (outcome.orderId) payment.orderId = outcome.orderId;
@@ -104,6 +146,8 @@ export async function settle(account, payment, outcome, now = new Date()) {
     await payment.save();
     await settleCoupon(payment);
     await applyPayment(account, payment);
+    await noted(payment, "billing.payment_received", "success");
+    await noteCoupon(payment);
     await tellPaid(account, payment);
     return;
   }
@@ -111,6 +155,7 @@ export async function settle(account, payment, outcome, now = new Date()) {
     payment.status = "failed";
     payment.failure = outcome.reason ?? null;
     await payment.save();
+    await noted(payment, "billing.payment_failed", "failure");
     return settleCoupon(payment);
   }
   await payment.save();

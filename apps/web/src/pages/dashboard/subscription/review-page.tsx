@@ -431,6 +431,11 @@ function Checkout({ choice, onDone, onLeave }: CheckoutProps) {
               <dd className="text-2xl leading-8">{amount}</dd>
             </div>
           </dl>
+          {quote.coupon && quote.todayCents === 0 && (
+            <p className="text-sm leading-[22px] font-medium text-ink rtl:leading-6">
+              {r.coveredNote}
+            </p>
+          )}
           <Button
             fullWidth
             loading={savingCard}
@@ -537,8 +542,15 @@ function Success({ answer }: { answer: BillingAnswer }) {
           ...(payment ? couponRows(locale, t, payment) : []),
           payment && { label: t.receipts.total, value: formatMoney(locale, payment.amountCents) },
           subscription?.nextPaymentAt && {
-            label: r.nextBilling,
-            value: longDay(locale, subscription.nextPaymentAt),
+            label: covered ? r.nextPayment : r.nextBilling,
+            // After a coupon the next one is the whole price, so it is said
+            value:
+              covered && subscription.nextPaymentCents !== null
+                ? [
+                    formatMoney(locale, subscription.nextPaymentCents),
+                    longDay(locale, subscription.nextPaymentAt),
+                  ].join(" · ")
+                : longDay(locale, subscription.nextPaymentAt),
           },
           payment?.paidWith && {
             label: t.receipts.paidWith,

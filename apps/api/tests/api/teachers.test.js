@@ -249,12 +249,13 @@ describe("the teacher side (BE-08)", () => {
       const requested = await request({ topic: "Al-Fil please" });
       assert.equal(requested.status, 201);
       await new Promise((resolve) => setTimeout(resolve, 100));
-      assert.equal(outbox.length, 0, "nothing while it is a request");
+      const toParent = () => outbox.filter((mail) => mail.to === parent.email);
+      assert.equal(toParent().length, 0, "nothing while it is a request");
       const res = await accept(requested.json.booking.id);
       assert.equal(res.status, 200);
-      await until(() => outbox.length > 0);
-      assert.equal(outbox.length, 1, "the parent only");
-      const [{ to, email }] = outbox;
+      await until(() => toParent().length > 0);
+      assert.equal(toParent().length, 1);
+      const [{ to, email }] = toParent();
       assert.equal(to, (await User.findById(parent.userId)).email);
 
       const first = new Date(res.json.booking.nextLesson.startsAt);
@@ -290,7 +291,7 @@ describe("the teacher side (BE-08)", () => {
         `Email for booking ${res.json.booking.id} failed: Resend took too long`,
       );
       assert.equal(await Booking.countDocuments({ status: "active" }), 1);
-      assert.equal(outbox.length, 0);
+      assert.equal(outbox.filter((mail) => mail.to === parent.email).length, 0);
     });
 
     it("shows the child's teachers with their hours and taken times, not who took them", async () => {

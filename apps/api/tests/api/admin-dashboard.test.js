@@ -17,6 +17,7 @@ import Family from "../../src/Models/Family.js";
 import Notification from "../../src/Models/Notification.js";
 import QuranAttempt from "../../src/Models/QuranAttempt.js";
 import RewardEvent from "../../src/Models/RewardEvent.js";
+import SupportFlag from "../../src/Models/SupportFlag.js";
 import User from "../../src/Models/User.js";
 
 const HOUR = 60 * 60 * 1000;
@@ -119,9 +120,9 @@ describe("admin dashboard", () => {
     await event("audit.exported", -1);
     await event("child.data_accessed", 2, { targetId: newId(), meta: { reason: "private" } });
     const data = (await overview(7)).json;
-    assert.deepEqual(data.reports, { open: 4, new: 2, newBefore: 2 });
+    assert.deepEqual(data.reports, { open: 2, now: 4, new: 2, newBefore: 2 });
     assert.equal(
-      data.reports.open,
+      data.reports.now,
       (await api("/admin/shell", { token: admin.token })).json.openReports,
     );
     assert.equal(data.highRisk.recent[0].by, "platform_admin");
@@ -134,12 +135,65 @@ describe("admin dashboard", () => {
     );
     for (const days of [7, 30, 90]) {
       const other = (await overview(days)).json;
-      assert.equal(other.highRisk.last24Hours, 1);
-      assert.equal(other.highRisk.dayBefore, 2);
-      if (days !== 7) assert.deepEqual(other.reports, { open: 4, new: 4, newBefore: 0 });
+      assert.deepEqual([other.highRisk.new, other.highRisk.newBefore], [3, 0]);
+      if (days !== 7) assert.deepEqual(other.reports, { open: 4, now: 4, new: 4, newBefore: 0 });
     }
+    const day = (await overview(1)).json;
+    assert.deepEqual([day.highRisk.new, day.highRisk.newBefore], [1, 2]);
+    assert.deepEqual(
+      day.highRisk.recent.map(({ action }) => action),
+      ["user.suspended"],
+    );
+    assert.equal(day.recentAudit.length, 2);
+    assert.deepEqual(day.reports, { open: 2, now: 4, new: 2, newBefore: 0 });
     assert.equal((await overview(8)).status, 400);
     assert.equal((await dashboard("?view=overview", await makeStaff("reviewer"))).status, 403);
+  });
+
+  it("counts the accounts and flags of the period, and beside them all there are now", async () => {
+    const joined = async (who, days) =>
+      User.collection.updateOne(
+        { _id: new mongoose.Types.ObjectId(who.userId ?? who.id) },
+        { $set: { createdAt: ago(days * 24) } },
+      );
+    await registerParent({ verified: false });
+    const older = await registerParent({ verified: false });
+    await joined(older, 20);
+    // Joined long ago. What counts is when they were suspended, and that they still are.
+    const suspended = async (days, status = "suspended") => {
+      const who = await makeStaff("teacher");
+      await joined(who, 200);
+      await User.updateOne({ _id: who.id }, { $set: { status } });
+      const target = { targetType: "User", targetId: new mongoose.Types.ObjectId(who.id) };
+      await event("user.suspended", days * 24, target);
+      await event("user.suspended", days * 24, target);
+    };
+    await suspended(0.5);
+    await suspended(3);
+    await suspended(60);
+    await suspended(0.5, "active");
+    await SupportFlag.collection.deleteMany({});
+    await SupportFlag.collection.insertMany(
+      [
+        [1, "open"],
+        [5 * 24, "open"],
+        [2, "resolved"],
+      ].map(([hours, status], i) => ({ reference: "SF-" + i, status, createdAt: ago(hours) })),
+    );
+
+    const of = async (days) => {
+      const { needAttention, supportFlags, supportFlagsNow } = (
+        await dashboard("?view=overview&days=" + days)
+      ).json;
+      const { pending, suspended: held, total, now } = needAttention;
+      assert.deepEqual([total, now, supportFlagsNow], [pending + held, 5, 2]);
+      return [pending, held, supportFlags];
+    };
+    assert.deepEqual(await of(1), [1, 1, 1]);
+    assert.deepEqual(await of(7), [1, 2, 2]);
+    assert.deepEqual(await of(30), [2, 2, 2]);
+    assert.deepEqual(await of(90), [2, 3, 2]);
+    await SupportFlag.collection.deleteMany({});
   });
 
   it("counts who used the platform in the period, by role, without closed accounts", async () => {
@@ -176,9 +230,9 @@ describe("admin dashboard", () => {
     assert.deepEqual(json, {
       status: "success",
       days: 7,
-      needAttention: { total: 0, pending: 0, suspended: 0 },
-      reports: { open: 0, new: 0, newBefore: 0 },
-      highRisk: { last24Hours: 0, dayBefore: 0, recent: [] },
+      needAttention: { total: 0, pending: 0, suspended: 0, now: 0 },
+      reports: { open: 0, now: 0, new: 0, newBefore: 0 },
+      highRisk: { new: 0, newBefore: 0, recent: [] },
       people: [
         { role: "child", total: 0, new: 0 },
         { role: "parent", total: 0, new: 0 },
@@ -204,13 +258,17 @@ describe("admin dashboard", () => {
     await registerParent({ verified: false });
     const suspended = await makeStaff("reviewer");
     await User.updateOne({ _id: suspended.id }, { $set: { status: "suspended" } });
+    await event("user.suspended", 1, {
+      targetType: "User",
+      targetId: new mongoose.Types.ObjectId(suspended.id),
+    });
 
     const { json } = await dashboard();
     const of = (answer, role) => {
       const row = answer.people.find((each) => each.role === role);
       return [row.total, row.new];
     };
-    assert.deepEqual(json.needAttention, { total: 2, pending: 1, suspended: 1 });
+    assert.deepEqual(json.needAttention, { total: 2, pending: 1, suspended: 1, now: 2 });
     assert.deepEqual(of(json, "child"), [1, 1]);
     assert.deepEqual(of(json, "parent"), [1, 1]);
     assert.deepEqual(of(json, "teacher"), [2, 1]);
@@ -223,9 +281,15 @@ describe("admin dashboard", () => {
     await report(2, "fixed");
     await report(9 * 24);
     await report(20 * 24);
-    assert.deepEqual((await dashboard()).json.reports, { open: 3, new: 2, newBefore: 1 });
+    assert.deepEqual((await dashboard()).json.reports, {
+      open: 1,
+      now: 3,
+      new: 2,
+      newBefore: 1,
+    });
     assert.deepEqual((await dashboard("?days=30")).json.reports, {
       open: 3,
+      now: 3,
       new: 4,
       newBefore: 0,
     });
@@ -246,7 +310,7 @@ describe("admin dashboard", () => {
     await event("consent.granted", 1);
 
     const { highRisk } = (await dashboard()).json;
-    assert.deepEqual([highRisk.last24Hours, highRisk.dayBefore], [2, 1]);
+    assert.deepEqual([highRisk.new, highRisk.newBefore], [3, 0]);
     assert.deepEqual(
       highRisk.recent.map(({ action }) => action),
       ["role.changed", "user.suspended", "audit.exported"],
@@ -274,8 +338,8 @@ describe("admin dashboard", () => {
         targetId: newId(),
       });
     }
-    const { recent, last24Hours } = (await dashboard()).json.highRisk;
-    assert.deepEqual([recent.length, last24Hours], [5, 6]);
+    const { recent, new: count } = (await dashboard()).json.highRisk;
+    assert.deepEqual([recent.length, count], [5, 6]);
     assert.deepEqual([recent[0].by, recent[0].account.name], [null, null]);
   });
 
@@ -292,7 +356,7 @@ describe("admin dashboard", () => {
   });
 
   it("refuses another period and unknown fields", async () => {
-    for (const query of ["?days=1", "?days=all", "?days[$gt]=7", "?from=2026-12-01"]) {
+    for (const query of ["?days=2", "?days=all", "?days[$gt]=7", "?from=2026-12-01"]) {
       assert.equal((await dashboard(query)).status, 400, query);
     }
   });

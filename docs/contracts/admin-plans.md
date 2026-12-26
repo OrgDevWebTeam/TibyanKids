@@ -38,8 +38,9 @@ The page changes each card where it stands. One bar, shown only when something c
 together, also added and deleted plans, with one password.
 
 Each limit of a plan is a line on its card by itself, such as "Up to 5 children" or "90 minutes a day on each
-planet". No limit is "Unlimited time on each planet", and 0 has no line. The free card says "unlimited" only about
-the time. `levelUp` and `teacherReview` have a line while they are on. The `items` come after them. A line whose label is exactly one of the API's
+planet". When the planets do not all have the same time, each has a line: "45 minutes a day on Quran". No limit is
+"Unlimited time on each planet" or "on Quran", and 0 has no line. The free card says "unlimited" only about
+the time. `levelUp`, `teacherReview` and `placementTest` have a line while they are on. The `items` come after them. A line whose label is exactly one of the API's
 `kinds` is written in the app's own words. Any other line is shown as "Printed books: 3".
 
 Each changed value is one `plans.updated` audit event, with the value before and after, shortened to 200
@@ -91,22 +92,44 @@ is saved (`apps/api/src/billing/planLimits.js`). null is no limit.
 | `children`      | The family's children that are not archived.                                                   |
 | `oneToOne`      | One-to-one sessions a month, for each child. In an old custom plan, for all children together. |
 | `groupSessions` | Seats in group sessions that start in one month, where the family lives, for each child.       |
-| `minutes`       | Minutes a day on each planet. A custom plan has its own for each planet; 0 is closed.          |
+| `minutes`       | Minutes a day, a number for each planet. 0, only in a custom plan, is closed.                  |
 | `levelUp`       | false: the child stays on the level. A teacher can still set a first or a lower one.           |
 | `teacherReview` | false: no recording goes to a teacher for review.                                              |
+| `placementTest` | false: no placement test. The child starts as a beginner on every planet.                      |
 
-- **Nothing is taken away.** A family over a limit keeps its children, lessons and seats, and cannot add more: 409
-  `plan_limit`.
+- **A family without a plan has the free plan's limits**, from the moment its plan ends or pauses. Until an admin
+  sets them they are one child, 30 minutes a day on each planet, and no sessions, level increase, review or
+  placement test.
+- **The placement test** (since 2026-12-26) is in every paid plan and the custom plan, and not in the free one,
+  until an admin says something else; so also for plans saved before it was a limit. Without it `POST /placement`
+  and its answers are 409 `plan_limit`, and a child with no tested level reads as a beginner, with nothing
+  saved (`apps/api/src/learner/tracks.js`). Once the plan has it, a child without a tested level takes the test first.
+- **Children and seats are kept.** A family over a limit keeps its children and the group seats it has, and cannot
+  add more: 409 `plan_limit`.
 - **Weekly lessons.** A booking is a lesson every week, so the first ones of a month take place and the rest are
   left out (`apps/api/src/teaching/planLessons.js`). They are in the booking's `notInPlan`, not in
-  `cancelledDates`. A lesson that was cancelled does not count, so a later one takes its place. A smaller plan
-  does not lower what a lesson was booked with, and lessons booked before a plan had a limit are never left
-  out. A job works out this month and the next two every 10 minutes; a lesson within a day is not changed.
+  `cancelledDates`. A lesson that was cancelled does not count, so a later one takes its place. The plan
+  the family has now decides, whenever the lesson was booked: a smaller plan or none leaves more of them out, and
+  a bigger one gives them back. The weekly time stays the family's. A job works out this month and the next two every 10 minutes; a lesson within a day is not changed.
+- **Time is the only daily limit inside a planet** (since 2026-12-26). A child goes on to the next lesson,
+  ayat or Arabic set as long as time is left. The clock shown on every planet runs while the child is there and stops
+  when they leave. It starts full again each day; the child's place and progress stay.
 - **Planet time.** `GET` and `POST /api/v1/children/:id/planet-time/:planet` answer
   `{ limitMinutes, usedSeconds, over }`. The open planet sends the POST every 20 seconds and the API adds the
-  time since the last one, up to 45 seconds. It is counted without a limit too, and kept, because Child growth shows it (`child-dashboard.md`). When the time is over the
+  time since the last one, up to 45 seconds. It also sends one on leaving, and `{ "arrived": true }` on opening or
+  coming back, which adds nothing: the time stands still while the child is away. It is counted without a limit too, and kept, because Child growth shows it (`child-dashboard.md`). When the time is over the
   child finishes the step they are on, and the planet opens again the next day (the platform's time zone).
   The API then opens no new Quran, Arabic, Faith or Character lesson (409 `plan_limit`). The Story planet is
   closed by the app only: its stories are also read outside the planet.
+- **The parent's pages.** `GET /api/v1/families/me/plan` answers `plan` (`key`, `name`), `limits`, `canAddChild` and
+  `canBookFor` (the children another one-to-one session can be booked for). Each group session in
+  `GET /children/:id/group-sessions` has `inPlan`. Where nothing is left, Add child and Book become a way to the plans:
+  "Subscribe" on the free plan, "Upgrade plan" on another. Teachers and sessions can still be looked at. The pages
+  read it on every page, back on the tab and every minute, so an admin's change shows without a reload.
+- **The Quran session** lasts as long as the time left on the Quran planet, and its clock shows that time. It has
+  no limit of its own (it was 10 minutes until 2026-12-26). It ends when the time is used up, or 10 minutes after
+  the child was last on the planet; the next one goes on from the same ayah.
+- **An admin's change** is in the next answer, so an open planet follows it within 20 seconds.
+- **Minutes saved as one number** (until 2026-12-26) are that number on every planet.
 - **A plan saved before there were limits** allows the children and the sessions that its lines say, and
   everything else without a limit.

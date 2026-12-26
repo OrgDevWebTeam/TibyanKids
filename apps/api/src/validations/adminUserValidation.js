@@ -73,6 +73,13 @@ export const suspendSchema = z
   .object({ reason: oneOf("Reason", SUSPEND_REASONS), password })
   .strict();
 
+// For good, so the admin also types the account's email
+export const deleteUserSchema = z
+  .object({ reason: oneOf("Reason", SUSPEND_REASONS), email, password })
+  .strict();
+
+export const checkEmailSchema = z.object({ email }).strict();
+
 export const reactivateSchema = z.object({ password }).strict();
 
 // What a downloaded file is about: who the accounts are, or what was done by and to them

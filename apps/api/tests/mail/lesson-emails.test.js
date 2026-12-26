@@ -1,4 +1,5 @@
 // The emails about a lesson, without sending them. Synthetic names.
+import "../helpers/env.js";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { lessonBookedEmail, lessonStartingEmail } from "../../src/mail/lessonEmails.js";
@@ -14,19 +15,17 @@ const lesson = {
 };
 
 describe("the email after a booking", () => {
-  it("has every detail in both languages, in the family's time zone", () => {
-    const { text, html } = lessonBookedEmail(lesson);
+  it("has every detail in English only, in the family's time zone", () => {
+    const { subject, text, html } = lessonBookedEmail(lesson);
+    assert.doesNotMatch(`${subject}${text}${html}`, /\p{Script=Arabic}/u);
     // 22:30 UTC is already Thursday in Amman
     for (const detail of [
       "Thursday, December 17, 2026",
       "1:30 AM (Jordan Time)",
       "30 minutes",
-      "الخميس، 17 ديسمبر 2026",
-      "1:30 ص (توقيت الأردن)",
-      "30 دقيقة",
       "Maryam",
       "Surah Al-Fil",
-      "anytime until 15 minutes",
+      "at least 15 minutes before",
     ]) {
       assert.ok(text.includes(detail), detail);
       assert.ok(html.includes(detail), detail);
@@ -37,7 +36,6 @@ describe("the email after a booking", () => {
     const { text } = lessonBookedEmail({ ...lesson, topic: null, teacherName: undefined });
     assert.match(text, /Topic: The teacher will choose/);
     assert.match(text, /Teacher: Your child's teacher/);
-    assert.match(text, /الموضوع: يختاره المعلّم/);
     assert.doesNotMatch(text, /undefined|null/);
   });
 
@@ -61,7 +59,6 @@ describe("the email before a lesson", () => {
   it("has the link on the button, and not where a locked phone shows it", () => {
     const { subject, text, html } = lessonStartingEmail({ ...lesson, meetingUrl });
     assert.equal(after(text, "Join the session"), meetingUrl);
-    assert.equal(after(text, "انضم إلى الجلسة"), meetingUrl);
     assert.ok(!subject.includes("meet.google"));
     assert.ok(!html.slice(0, html.indexOf("<table")).includes("meet.google"));
     // The sessions page is not offered beside it
@@ -71,7 +68,6 @@ describe("the email before a lesson", () => {
   it("opens the sessions page when there is no link yet", () => {
     for (const none of [null, undefined]) {
       const { text, html } = lessonStartingEmail({ ...lesson, meetingUrl: none });
-      assert.ok(html.includes(`href="${lesson.sessionsUrl("ar")}"`));
       assert.ok(html.includes(`href="${lesson.sessionsUrl("en")}"`));
       assert.doesNotMatch(text, /Join the session|undefined|null/);
     }

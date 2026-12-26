@@ -12,6 +12,7 @@ import {
   api,
   apiUrl,
   registerParent,
+  createChild,
   makeStaff,
 } from "../helpers/api.js";
 
@@ -48,6 +49,10 @@ const ALLOWED_FIELDS = [
   "meta",
   "createdAt",
   "actorName",
+  "targetName",
+  "targetRole",
+  "category",
+  "risk",
 ];
 
 describe("admin audit view (FR-ADM-002)", () => {
@@ -155,6 +160,8 @@ describe("admin audit view (FR-ADM-002)", () => {
       "actorId=not-an-id",
       "targetId=123",
       "role=king",
+      "risk=huge",
+      "category=other",
       "q=a",
       `q=${"a".repeat(101)}`,
       "from=yesterday",
@@ -249,6 +256,77 @@ describe("admin audit view (FR-ADM-002)", () => {
     assert.equal(gone.json.items[0].actorName, null);
   });
 
+  it("filters by risk and by area, alone and together with an action", async () => {
+    const target = { type: "User", id: new mongoose.Types.ObjectId() };
+    const admin = { _id: new mongoose.Types.ObjectId(), role: "platform_admin" };
+    for (const action of ["role.changed", "user.invite_resent", "coupon.created", "news.tested"])
+      await recordAudit({ actor: admin, action, target });
+    const found = async (query) => {
+      const { json } = await api(`${PATH}?actorId=${admin._id}&${query}`, {
+        token: platformAdmin.token,
+      });
+      return json.items.map((item) => item.action).sort();
+    };
+    assert.deepEqual(await found("risk=high"), ["coupon.created", "role.changed"]);
+    assert.deepEqual(await found("category=accounts"), ["role.changed", "user.invite_resent"]);
+    assert.deepEqual(await found("category=accounts&risk=high"), ["role.changed"]);
+    assert.deepEqual(await found("risk=low&action=role.changed"), []);
+    assert.deepEqual(await found("risk=high&action=role.changed"), ["role.changed"]);
+    const { json } = await api(`${PATH}?actorId=${admin._id}&action=coupon.created`, {
+      token: platformAdmin.token,
+    });
+    assert.deepEqual([json.items[0].category, json.items[0].risk], ["payments", "high"]);
+  });
+
+  it("names the target, a child only by their parent, and finds a parent's children", async () => {
+    const child = await createChild(parent.token);
+    const teacher = await makeStaff("teacher");
+    await User.updateOne({ _id: teacher.id }, { $set: { name: "Omar Nasser" } });
+    await User.updateOne({ _id: parent.userId }, { $set: { name: "Layla Unique" } });
+    const admin = { _id: new mongoose.Types.ObjectId(), role: "platform_admin" };
+    const gone = new mongoose.Types.ObjectId();
+    for (const [type, id] of [
+      ["User", teacher.id],
+      ["Child", child._id],
+      ["User", gone],
+    ])
+      await recordAudit({ actor: admin, action: "child.data_accessed", target: { type, id } });
+    const { json } = await api(`${PATH}?actorId=${admin._id}`, { token: platformAdmin.token });
+    assert.deepEqual(
+      json.items.map(({ targetName, targetRole }) => [targetName, targetRole]).reverse(),
+      [
+        ["Omar Nasser", "teacher"],
+        ["Layla Unique", null],
+        [null, null],
+      ],
+    );
+    assert.doesNotMatch(JSON.stringify(json), new RegExp(child.name));
+    const search = await api(`${PATH}?q=layla unique&action=child.data_accessed`, {
+      token: platformAdmin.token,
+    });
+    assert.deepEqual(
+      search.json.items.map((item) => item.targetId),
+      [String(child._id)],
+    );
+  });
+
+  it("says where someone was refused, and never what was typed", async () => {
+    const actor = { _id: new mongoose.Types.ObjectId(), role: "parent" };
+    const reasons = [
+      "POST /api/v1/content",
+      "wrong password: POST /api/v1/admin (locked)",
+      "Secret",
+    ];
+    for (const reason of reasons)
+      await recordAudit({ actor, action: "access.denied", result: "denied", meta: { reason } });
+    const { json } = await api(`${PATH}?actorId=${actor._id}`, { token: platformAdmin.token });
+    assert.deepEqual(json.items.map((item) => item.meta).reverse(), [
+      { reason: "not_permitted", route: "POST /api/v1/content" },
+      { reason: "wrong_password", route: "POST /api/v1/admin" },
+      {},
+    ]);
+  });
+
   it("is read-only: nothing can create, change or delete an event", async () => {
     const id = (await AuditEvent.findOne())._id;
     for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
@@ -262,7 +340,8 @@ describe("admin audit view (FR-ADM-002)", () => {
 
   describe("export (CSV)", () => {
     const EXPORT = `${PATH}/export`;
-    const HEADER = "createdAt,action,result,actorId,actorRole,targetType,targetId,meta";
+    const HEADER =
+      "createdAt,action,result,actorId,actorRole,targetType,targetId,meta,category,risk";
 
     it("is only for a platform admin", async () => {
       const url = `${EXPORT}?reason=other`;

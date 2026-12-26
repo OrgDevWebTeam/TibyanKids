@@ -2,10 +2,10 @@
 // easy to test; arabicController.js reads the attempts they need.
 //
 // The stage comes from the child's one level (src/learner/arabicStage.js): beginner letters,
-// intermediate words, advanced sentences. Each day brings the next few items in
-// the content admin's order (arabicOrder.js): the first day of them with items the child has not
-// finished before today. Items finished today stay in today's set, so the set does not change during
-// the day, and new items come only the next day. A letter is finished once it is traced; a word once it is read right or read three times (then the child moves on, and a
+// intermediate words, advanced sentences. The planet brings the next few items in
+// the content admin's order (arabicOrder.js), in small sets. There is no daily limit: once a set is
+// finished the next one opens, up to the level's last item (Mohammad, 2026-12-26). The day's task
+// (the planner) is one set: the first with items not finished before today. A letter is finished once it is traced; a word once it is read right or read three times (then the child moves on, and a
 // teacher checks the last reading while recordings are kept: arabicReviews.js).
 
 /** The stages, from the first. */
@@ -31,11 +31,15 @@ export const COUNTED = Object.freeze({ teacherDecision: { $ne: "poor_audio" } })
 /** A word (or a sentence) is finished once it was read right, or read TRIES times. */
 export const isFinished = ({ accepted, tries }) => accepted || tries >= TRIES;
 
-/** How many new items a day, at each level. */
+/** How many items a set has, at each level. A day's task is one set; the planet goes on after it. */
 export const PER_DAY = Object.freeze({ letters: 3, words: 5, sentences: 5 });
 
+/** The planet's set now, whole: the first with an item not finished yet. Empty once all are. */
+export const nextSet = (sets, finished) =>
+  sets.find((codes) => codes.some((itemCode) => !finished.has(itemCode))) ?? [];
+
 /**
- * Today's items: those of the first day that has items not finished before today, without
+ * The day's task: the items of the first day that has items not finished before today, without
  * the finished ones. Empty when every item was finished before today.
  */
 export function itemsOfTheDay(days, finishedBefore) {

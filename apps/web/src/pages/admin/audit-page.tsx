@@ -13,17 +13,13 @@ import { useLocation, useNavigate } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import { ResizableTable } from "@/components/resizable-table";
 import {
-  AUDIT_ACTIONS,
   AUDIT_RANGES,
-  type AuditAction,
   type AuditEvent,
   type AuditFilters,
-  type AuditKind,
   type AuditPage,
   type AuditRange,
   type AuditResult,
   MAX_EXPORT_ROWS,
-  auditKind,
   exportAuditEvents,
   saveExport,
   listAuditEvents,
@@ -32,6 +28,17 @@ import {
   type ChargePage,
   rangeFilter,
 } from "@/features/admin/admin-api";
+import {
+  AUDIT_CATEGORIES,
+  AUDIT_RISKS,
+  type AuditAction,
+  type AuditCategory,
+  type AuditRisk,
+  aboutAction,
+  auditActions,
+} from "@/features/admin/audit-catalog";
+import { planChange } from "./audit-change";
+import { AuditActor, AuditTarget } from "./audit-people";
 import { pageList, pageRange, shortId } from "@/features/admin/audit-format";
 import {
   CalendarIcon,
@@ -43,15 +50,14 @@ import {
   DownloadIcon,
   EyeIcon,
   InboxIcon,
-  KeyIcon,
   ListChecksIcon,
   LockIcon,
   RocketIcon,
   SearchIcon,
+  SettingsIcon,
   UserIcon,
-  UsersIcon,
 } from "@/features/dashboard/dashboard-icons";
-import { Avatar, FOCUS_RING } from "@/features/dashboard/parent-frame";
+import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { TEACHER_CARD, TeacherPageHeader } from "@/features/dashboard/teacher-frame";
 import { fill } from "@/features/sessions/session-format";
 import { formatDate, formatNumber, plural } from "@/i18n/format";
@@ -73,6 +79,8 @@ type Params = {
   start?: string;
   end?: string;
   action?: AuditAction;
+  category?: AuditCategory;
+  risk?: AuditRisk;
   result?: AuditResult;
   page: number;
   size: Size;
@@ -86,7 +94,9 @@ function readParams(search: string): Params {
   const query = new URLSearchParams(search);
   const get = (key: string) => query.get(key) ?? "";
   const range = AUDIT_RANGES.find((value) => value === get("range")) ?? "7";
-  const action = AUDIT_ACTIONS.find((value) => value === get("type"));
+  const action = auditActions().find((value) => value === get("type"));
+  const category = AUDIT_CATEGORIES.find((value) => value === get("category"));
+  const risk = AUDIT_RISKS.find((value) => value === get("risk"));
   const result = RESULTS.find((value) => value === get("result"));
   const page = Math.max(1, Math.floor(Number(get("page")) || 1));
   const size = SIZES.find((value) => String(value) === get("size")) ?? 8;
@@ -102,6 +112,8 @@ function readParams(search: string): Params {
     start: get("start") || undefined,
     end: get("end") || undefined,
     ...(action ? { action } : {}),
+    ...(category ? { category } : {}),
+    ...(risk ? { risk } : {}),
     ...(result ? { result } : {}),
   };
 }
@@ -169,6 +181,8 @@ function AuditWorkspace() {
           ...dates,
           q: q || undefined,
           action: p.action,
+          category: p.category,
+          risk: p.risk,
           result: p.result,
           role: p.tab === "all" ? p.role : p.tab,
         };
@@ -226,6 +240,8 @@ function AuditWorkspace() {
       if (merged.end) search.set("end", merged.end);
     }
     if (merged.range !== "7") search.set("range", merged.range);
+    if (merged.category) search.set("category", merged.category);
+    if (merged.risk) search.set("risk", merged.risk);
     if (merged.action) search.set("type", merged.action);
     if (merged.result) search.set("result", merged.result);
     if (merged.page > 1) search.set("page", String(merged.page));
@@ -243,6 +259,8 @@ function AuditWorkspace() {
     params.tab !== "all" ||
     params.role ||
     params.action ||
+    params.category ||
+    params.risk ||
     params.result;
   const rangeLabel = custom ? [params.start, params.end].join(" – ") : t.rangeLower[params.range];
   return (
@@ -294,6 +312,8 @@ function AuditWorkspace() {
                     tab,
                     role: undefined,
                     action: payment || tab === "payments" ? undefined : params.action,
+                    category: payment || tab === "payments" ? undefined : params.category,
+                    risk: payment || tab === "payments" ? undefined : params.risk,
                     result: payment || tab === "payments" ? undefined : params.result,
                     state: undefined,
                     kind: undefined,
@@ -382,6 +402,11 @@ function AuditWorkspace() {
           }}
           event={shown}
           onClose={() => setShown(null)}
+          search={(id) => {
+            setShown(null);
+            setTerm(id);
+            void navigate("?range=all", { preventScrollReset: true });
+          }}
         />
       )}
       {exporting && events?.ok && !payment && (
@@ -419,6 +444,12 @@ function Filters({
   const payment = params.tab === "payments";
   const { dict } = useI18n();
   const t = dict.admin.audit;
+  // A chosen event type that is not in the new area or risk would find nothing
+  const narrow = (next: Pick<Params, "category" | "risk">) => {
+    const { action } = params;
+    const kept = action && auditActions({ ...params, ...next }).includes(action);
+    onChange({ ...next, action: kept ? action : undefined });
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -440,12 +471,7 @@ function Filters({
           />
         </div>
       </div>
-      <div
-        className={
-          "grid gap-4 sm:grid-cols-2 " +
-          (params.tab === "all" ? "lg:grid-cols-4" : "lg:grid-cols-3")
-        }
-      >
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <SelectField
           id="audit-range"
           label={t.dateRange}
@@ -488,6 +514,30 @@ function Filters({
         ) : (
           <>
             <SelectField
+              id="audit-risk"
+              label={t.risk}
+              value={params.risk ?? ""}
+              onChange={(event) =>
+                narrow({ risk: (event.target.value || undefined) as AuditRisk | undefined })
+              }
+              options={[
+                { value: "", label: t.allRisks },
+                ...AUDIT_RISKS.map((value) => ({ value, label: t.risks[value] })),
+              ]}
+            />
+            <SelectField
+              id="audit-category"
+              label={t.category}
+              value={params.category ?? ""}
+              onChange={(event) =>
+                narrow({ category: (event.target.value || undefined) as AuditCategory | undefined })
+              }
+              options={[
+                { value: "", label: t.allCategories },
+                ...AUDIT_CATEGORIES.map((value) => ({ value, label: t.categories[value] })),
+              ]}
+            />
+            <SelectField
               id="audit-type"
               label={t.eventType}
               value={params.action ?? ""}
@@ -496,7 +546,7 @@ function Filters({
               }
               options={[
                 { value: "", label: t.allTypes },
-                ...AUDIT_ACTIONS.map((value) => ({ value, label: t.actions[value] })),
+                ...auditActions(params).map((value) => ({ value, label: t.actions[value] })),
               ]}
             />
             {params.tab === "all" && (
@@ -544,32 +594,25 @@ function Filters({
     </div>
   );
 }
-function chipKind(action: string) {
-  if (action.startsWith("support_flag.") || action.startsWith("report.")) return "support";
-  if (action.startsWith("billing.")) return "payment";
-  if (/^(booking|lesson|group_session|session)\./.test(action)) return "session";
-  return auditKind(action);
-}
 const KIND_STYLE: Record<
-  AuditKind | "support" | "payment" | "session",
+  AuditCategory,
   { style: string; Icon: (props: { className?: string }) => ReactNode }
 > = {
-  role: { style: "bg-secondary text-on-secondary", Icon: KeyIcon },
-  account: { style: "bg-secondary text-on-secondary", Icon: UserIcon },
-  childData: { style: "bg-warning-tint text-warning", Icon: EyeIcon },
+  security: { style: "bg-danger-tint text-danger", Icon: LockIcon },
+  accounts: { style: "bg-secondary text-on-secondary", Icon: UserIcon },
+  children: { style: "bg-warning-tint text-warning", Icon: EyeIcon },
   consent: { style: "bg-info-tint text-info", Icon: ListChecksIcon },
+  sessions: { style: "bg-surface-muted text-ink-muted", Icon: CalendarIcon },
   content: { style: "bg-secondary text-on-secondary", Icon: RocketIcon },
+  payments: { style: "bg-info-tint text-info", Icon: CreditCardIcon },
   support: { style: "bg-warning-tint text-warning", Icon: CircleHelpIcon },
-  payment: { style: "bg-info-tint text-info", Icon: CreditCardIcon },
-  session: { style: "bg-surface-muted text-ink-muted", Icon: CalendarIcon },
-  staff: { style: "bg-surface-muted text-ink-muted", Icon: UsersIcon },
-  access: { style: "bg-danger-tint text-danger", Icon: LockIcon },
+  platform: { style: "bg-surface-muted text-ink-muted", Icon: SettingsIcon },
 };
 
 /** The event type's chip: its own icon and colour per kind, and the event's name. */
 function EventChip({ action }: { action: string }) {
   const { dict } = useI18n();
-  const { style, Icon } = KIND_STYLE[chipKind(action)];
+  const { style, Icon } = KIND_STYLE[aboutAction(action)?.category ?? "platform"];
   const label = (dict.admin.audit.actions as Record<string, string>)[action] ?? action;
   return (
     <span
@@ -579,6 +622,35 @@ function EventChip({ action }: { action: string }) {
       {label}
     </span>
   );
+}
+
+/** The coupon, and the plan before and after, under the event type. */
+function PlanChange({ event }: { event: AuditEvent }) {
+  const { dict, locale } = useI18n();
+  const change = planChange(event, dict);
+  if (!change) return null;
+  const { about, from, to } = change;
+  return (
+    <span className="text-sm leading-5 font-medium [overflow-wrap:anywhere] text-ink">
+      {about && <bdi className="block font-bold">{about}</bdi>}
+      {from && (
+        <>
+          <bdi className="text-ink-muted">{from}</bdi> {locale === "ar" ? "←" : "→"}{" "}
+        </>
+      )}
+      <bdi>{to}</bdi>
+    </span>
+  );
+}
+
+const RISK_TONE = { high: "danger", medium: "warning", low: "neutral" } as const;
+
+function RiskBadge({ action }: { action: string }) {
+  const { dict } = useI18n();
+  const risk = aboutAction(action)?.risk;
+  return risk ? (
+    <StatusBadge tone={RISK_TONE[risk]}>{dict.admin.audit.risks[risk]}</StatusBadge>
+  ) : null;
 }
 
 const RESULT_TONE = { success: "success", denied: "danger", failure: "warning" } as const;
@@ -615,19 +687,10 @@ function when(locale: "ar" | "en", at: string) {
   };
 }
 
-function useLabels() {
-  const { dict } = useI18n();
-  const t = dict.admin.audit;
-  const role = (value?: string) =>
-    value ? ((t.roles as Record<string, string>)[value] ?? value) : t.unknown;
-  // The table shows a short id; the details sheet shows all of it.
-  const target = (event: AuditEvent, full = false) =>
-    event.targetType
-      ? `${(t.targets as Record<string, string>)[event.targetType] ?? event.targetType}${
-          event.targetId ? ` · ${full ? event.targetId : shortId(event.targetId)}` : ""
-        }`
-      : "—";
-  return { role, target };
+function useRoleName() {
+  const { roles, unknown } = useI18n().dict.admin.audit;
+  return (value?: string) =>
+    value ? ((roles as Record<string, string>)[value] ?? value) : unknown;
 }
 
 const CELL = "px-4 py-3 align-middle";
@@ -649,11 +712,9 @@ function EventTable({
 }) {
   const { dict, locale } = useI18n();
   const t = dict.admin.audit;
-  const labels = useLabels();
   const columns = [
     t.columns.when,
     t.columns.actor,
-    t.columns.role,
     t.columns.type,
     t.columns.target,
     t.columns.result,
@@ -666,7 +727,7 @@ function EventTable({
     >
       <ResizableTable
         name="audit"
-        className="w-full min-w-[740px] border-collapse text-start max-lg:[&_td]:px-2 max-lg:[&_th]:px-2"
+        className="w-full min-w-[860px] border-collapse text-start max-lg:[&_td]:px-2 max-lg:[&_th]:px-2"
       >
         <thead className="bg-surface-muted">
           <tr>
@@ -688,7 +749,7 @@ function EventTable({
           {events === null
             ? Array.from({ length: 8 }, (_, index) => (
                 <tr key={index} className="border-t border-line">
-                  {Array.from({ length: 7 }, (_, cell) => (
+                  {Array.from({ length: 6 }, (_, cell) => (
                     <td key={cell} className={CELL}>
                       <Skeleton className="h-4 w-full max-w-28" />
                     </td>
@@ -705,24 +766,21 @@ function EventTable({
                         {at.time}
                       </span>
                     </td>
-                    <td className={`${CELL} text-sm leading-5 font-bold text-ink`}>
-                      <div className="flex items-center gap-2">
-                        {event.actorName && (
-                          <Avatar name={event.actorName} letters={2} size="top" />
-                        )}
-                        <bdi className="max-w-36 break-words">
-                          {event.actorName || (event.actorId ? shortId(event.actorId) : t.unknown)}
-                        </bdi>
-                      </div>
-                    </td>
-                    <td className={`${CELL} text-sm leading-5 font-medium text-ink`}>
-                      {labels.role(event.actorRole)}
+                    <td className={CELL}>
+                      <AuditActor event={event} />
                     </td>
                     <td className={CELL}>
-                      <EventChip action={event.action} />
+                      <div className="flex flex-col items-start gap-1.5">
+                        <EventChip action={event.action} />
+                        <PlanChange event={event} />
+                        {/* Low is the everyday use: a badge on every row would hide the others */}
+                        {aboutAction(event.action)?.risk !== "low" && (
+                          <RiskBadge action={event.action} />
+                        )}
+                      </div>
                     </td>
-                    <td className={`${CELL} text-sm leading-5 font-medium text-ink`}>
-                      <bdi>{labels.target(event)}</bdi>
+                    <td className={CELL}>
+                      <AuditTarget event={event} />
                     </td>
                     <td className={CELL}>
                       <ResultBadge result={event.result} />
@@ -1010,15 +1068,19 @@ function EventDetail({
   event,
   onClose,
   single,
+  search,
 }: {
   event: AuditEvent;
   onClose: () => void;
   single: () => void;
+  /** Shows everything the log has with this id. */
+  search: (id: string) => void;
 }) {
   const { dict, locale } = useI18n();
   const t = dict.admin.audit;
   const d = t.detail;
-  const labels = useLabels();
+  const roleName = useRoleName();
+  const about = aboutAction(event.action);
   const ref = useRef<HTMLDialogElement>(null);
   const at = when(locale, event.createdAt);
   const meta = event.meta ?? {};
@@ -1031,20 +1093,14 @@ function EventDetail({
   // [label, value, shown in a tinted box like the design's "Change"]
   const rows: [string, ReactNode, boolean?][] = [
     [d.when, `${at.day}${locale === "ar" ? "،" : ","} ${at.time} (${at.zone})`],
-    [
-      d.actor,
-      <bdi key="actor">
-        {event.actorName && event.actorName + " · "}
-        {labels.role(event.actorRole)}
-        {event.actorId ? ` · ${event.actorId}` : ""}
-      </bdi>,
-    ],
-    [d.target, <bdi key="target">{labels.target(event, true)}</bdi>],
+    [d.actor, <AuditActor key="actor" event={event} />],
+    [d.target, <AuditTarget key="target" event={event} />],
   ];
+  if (about) rows.push([d.category, t.categories[about.category]]);
   if (meta.fromRole && meta.toRole) {
     rows.push([
       d.change,
-      fill(d.roleChange, { from: labels.role(meta.fromRole), to: labels.role(meta.toRole) }),
+      fill(d.roleChange, { from: roleName(meta.fromRole), to: roleName(meta.toRole) }),
       true,
     ]);
   }
@@ -1052,12 +1108,18 @@ function EventDetail({
     rows.push([
       d.reason,
       <bdi key="reason">
-        {(dict.accessReasons as Record<string, string>)[meta.reason] ?? meta.reason}
+        {(dict.accessReasons as Record<string, string>)[meta.reason] ??
+          (t.codes as Record<string, string>)[meta.reason] ??
+          meta.reason}
       </bdi>,
     ]);
   const setting = (dict.admin.settings.labels as Record<string, string>)[meta.field ?? ""];
-  if (meta.field) rows.push([d.field, <bdi key="field">{setting ?? meta.field}</bdi>]);
-  if (meta.oldValue !== undefined && meta.newValue !== undefined)
+  const plan = planChange(event, dict);
+  if (plan) rows.push([d.change, <PlanChange key="plan" event={event} />, true]);
+  else if (meta.field) rows.push([d.field, <bdi key="field">{setting ?? meta.field}</bdi>]);
+  if (plan) {
+    // Said above, in words
+  } else if (meta.oldValue !== undefined && meta.newValue !== undefined)
     rows.push([
       d.change,
       <span key="values">
@@ -1065,6 +1127,16 @@ function EventDetail({
       </span>,
       true,
     ]);
+  else if (meta.newValue) rows.push([d.value, <bdi key="value">{meta.newValue}</bdi>]);
+  if (meta.route)
+    rows.push([
+      d.route,
+      <bdi key="route" dir="ltr">
+        {meta.route}
+      </bdi>,
+    ]);
+  if (meta.date) rows.push([d.date, <bdi key="date">{meta.date}</bdi>]);
+  if (meta.teacherId) rows.push([d.teacher, <bdi key="teacher">{meta.teacherId}</bdi>]);
   if (meta.method)
     rows.push([d.confirmed, (d.methods as Record<string, string>)[meta.method] ?? meta.method]);
   if (meta.requestId) rows.push([d.request, <bdi key="request">{meta.requestId}</bdi>]);
@@ -1080,10 +1152,14 @@ function EventDetail({
         <div className="flex items-start gap-4">
           <div className="flex min-w-0 flex-1 flex-col gap-3">
             <h2 id="audit-event-title" className="text-2xl leading-8 font-bold">
-              <bdi>{event._id}</bdi>
+              {(t.actions as Record<string, string>)[event.action] ?? event.action}
             </h2>
+            <p className="text-sm break-all text-ink-muted">
+              {d.eventId} <bdi>{event._id}</bdi>
+            </p>
             <div className="flex flex-wrap items-center gap-2">
               <EventChip action={event.action} />
+              <RiskBadge action={event.action} />
               <ResultBadge result={event.result} />
               <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2.5 py-0.5 text-caption font-medium text-ink-muted">
                 <LockIcon className="size-3.5 shrink-0" />
@@ -1116,6 +1192,18 @@ function EventDetail({
           {d.readOnly}
         </p>
         <p className="text-sm text-ink-muted">{t.noEvidence}</p>
+        {event.actorId && (
+          <Button variant="secondary" onClick={() => search(event.actorId!)}>
+            <SearchIcon className="size-4" />
+            {d.byActor}
+          </Button>
+        )}
+        {event.targetId && event.targetId !== event.actorId && (
+          <Button variant="secondary" onClick={() => search(event.targetId!)}>
+            <SearchIcon className="size-4" />
+            {d.onTarget}
+          </Button>
+        )}
         <Button variant="secondary" onClick={single}>
           <DownloadIcon className="size-4" />
           {t.single}
@@ -1200,6 +1288,8 @@ function ExportDialog({
         {[
           rangeLabel,
           filters.action ? t.actions[filters.action] : t.allTypes,
+          filters.category ? t.categories[filters.category] : null,
+          filters.risk ? t.risks[filters.risk] : null,
           filters.role ? t.roles[filters.role as keyof typeof t.roles] : null,
           filters.result ? t.results[filters.result] : null,
           filters.q,

@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
 import {
   LINE_RULES,
+  PLANETS,
   SWITCHES,
   emptyItem,
   isMoney,
@@ -46,7 +47,8 @@ const DOLLAR = "$",
   PLUS = "+",
   ENDLESS = "∞";
 /** The first number after "Unlimited". */
-const FIRST = { children: 1, oneToOne: 1, groupSessions: 1, minutes: 30 };
+const FIRST = 1;
+const FIRST_MINUTES = 30;
 
 /** Looks like the text it changes, with a faint line under it that says it can be typed over. */
 const TEXT = `min-w-0 rounded-md border border-transparent border-b-line bg-transparent text-ink hover:border-control hover:bg-surface focus:border-primary focus:bg-surface aria-[invalid=true]:border-danger ${FOCUS_RING}`;
@@ -281,7 +283,7 @@ function LimitAmount({
   onChange,
 }: {
   id: string;
-  field: "minutes" | LineRule;
+  field: LineRule;
   own: DraftLimits;
   editing: Editing;
   onChange: (own: DraftLimits) => void;
@@ -293,8 +295,7 @@ function LimitAmount({
       label={t.limits.fields[field]}
       value={own[field]}
       range={editing.limits[field]}
-      step={field === "minutes" ? 5 : 1}
-      first={FIRST[field]}
+      first={FIRST}
       editing={editing}
       onChange={(value) => onChange({ ...own, [field]: value })}
     />
@@ -453,13 +454,32 @@ export function PlanEditor({
             <p className="text-sm leading-5 font-medium text-ink">{t.limits.fields.minutes}</p>
           }
         >
-          <LimitAmount
-            id={id}
-            field="minutes"
-            own={plan.limits}
-            editing={editing}
-            onChange={(own) => onChange({ limits: own })}
-          />
+          <ul className="space-y-2">
+            {PLANETS.map((planet) => (
+              <li key={planet} className="flex flex-wrap items-center justify-between gap-x-3">
+                <span aria-hidden="true" className="text-sm leading-5 text-ink-muted">
+                  {words.custom.planets[planet]}
+                </span>
+                <Amount
+                  field={`${id}.limits.minutes.${planet}`}
+                  label={fill(t.limits.planetMinutes, { planet: words.custom.planets[planet] })}
+                  value={plan.limits.minutes[planet]}
+                  range={limits.minutes}
+                  step={5}
+                  first={FIRST_MINUTES}
+                  editing={editing}
+                  onChange={(value) =>
+                    onChange({
+                      limits: {
+                        ...plan.limits,
+                        minutes: { ...plan.limits.minutes, [planet]: value },
+                      },
+                    })
+                  }
+                />
+              </li>
+            ))}
+          </ul>
         </LimitRow>
         <li className="space-y-1 py-2">
           {SWITCHES.map((field) => (

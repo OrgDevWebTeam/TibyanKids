@@ -1,9 +1,9 @@
 import rateLimit from "express-rate-limit";
-import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 
 export const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: config.apiRateLimit,
+  limit: () => settings.apiRateLimit,
   standardHeaders: true,
   legacyHeaders: false,
   message: { status: "fail", message: "Too many requests, please try again later" },
@@ -12,7 +12,7 @@ export const apiLimiter = rateLimit({
 // Register, verify and resend (SEC-008): every request counts, per IP
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: config.authRateLimit,
+  limit: () => settings.authRateLimit,
   standardHeaders: true,
   legacyHeaders: false,
   message: { status: "fail", message: "Too many requests, please try again later" },
@@ -21,7 +21,7 @@ export const authLimiter = rateLimit({
 // Login: only failed attempts count, so correct logins from a shared network do not block others
 export const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: config.authRateLimit,
+  limit: () => settings.authRateLimit,
   skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
@@ -34,7 +34,7 @@ export const loginLimiter = rateLimit({
 // down, and one account cannot spread its uploads over many addresses. Use it after authenticate.
 export const uploadLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: config.uploadRateLimit,
+  limit: () => settings.uploadRateLimit,
   keyGenerator: (req) => String(req.user._id),
   standardHeaders: true,
   legacyHeaders: false,
@@ -64,6 +64,16 @@ export const emailChangeLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { status: "fail", message: "Too many email changes, please try again later" },
+});
+
+// Tests of product news a platform admin sends to themselves: per account
+export const testEmailLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  keyGenerator: (req) => String(req.user._id),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { status: "fail", message: "Too many test emails, please try again later" },
 });
 
 // Whatever can start a payment, or a visit to PayPal: per account

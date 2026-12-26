@@ -22,7 +22,7 @@ import { asActiveAdmin } from "./adminUserController.js";
 const named = (keys) => keys.map((key) => ({ key, name: nameOf(key) }));
 /** What a coupon can be for, and who can have it: the last also without a plan. */
 const plansNow = () => [...planValues().plans.map(({ key }) => key), CUSTOM_KEY];
-const holdersNow = () => [FREE_KEY, ...plansNow()];
+export const holdersNow = () => [FREE_KEY, ...plansNow()];
 
 const NO_MONEY = { payments: 0, free: 0, off: 0, charged: 0 };
 

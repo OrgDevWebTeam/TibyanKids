@@ -289,6 +289,15 @@ export async function verifyChildPin(
   return toPinCheck(result);
 }
 
+/** The child's PIN for their parent. null: it was set before a PIN could be shown. */
+export async function getChildPin(
+  token: string,
+  childId: string,
+): Promise<ApiResult<string | null>> {
+  const result = await apiRequest<{ pin: string | null }>(pinPath(childId), { token });
+  return result.ok ? { ok: true, data: result.data.pin } : result;
+}
+
 /** Sets or changes the child's PIN (PUT /children/:id/pin). A new PIN also ends a lock. */
 export async function setChildPin(
   token: string,

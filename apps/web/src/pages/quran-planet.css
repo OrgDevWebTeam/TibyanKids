@@ -61,7 +61,7 @@
   }
 }
 
-/* Session timer · 10 min, at the window's top start, and the AI notice's button beside it. */
+/* Session timer (the plan's time left today), at the window's top start, and the AI notice's button beside it. */
 .qp-top {
   position: absolute;
   top: var(--qp-top-y);

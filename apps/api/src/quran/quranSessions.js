@@ -1,13 +1,26 @@
-// Ending Quran sessions whose 10 minutes are over (BE-02, FR-QUR-007). The server's clock decides,
-// never the app's. A session is ended when a request touches it after its deadline, and by a job
-// every minute for the sessions nobody touches again.
+// Ending Quran sessions whose time is over (BE-02, FR-QUR-007): the minutes a day the family's plan
+// gives on the Quran planet are used up, or the child went away. The server's clock decides, never
+// the app's. A session is ended when a request touches it after its deadline, and by a job every
+// minute for the sessions nobody touches again.
 import Child from "../Models/Child.js";
 import Family from "../Models/Family.js";
 import Notification from "../Models/Notification.js";
 import QuranSession from "../Models/QuranSession.js";
 import { inTransaction } from "../utils/inTransaction.js";
+import { deadlineFrom } from "./sessionRules.js";
 
 const MINUTE_MS = 60 * 1000;
+
+/**
+ * The child is on the Quran planet now, so the running session goes on. `over`: today's time is used
+ * up, so it ends here. A session that has ended already stays ended.
+ */
+export async function keepSession(childId, over, now = new Date()) {
+  await QuranSession.updateOne(
+    { childId, status: "active", deadlineAt: { $gt: now } },
+    { $set: { deadlineAt: over ? now : deadlineFrom(now) } },
+  );
+}
 
 /**
  * Marks one session incomplete and tells the parent, together or not at all. Gives back the

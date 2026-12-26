@@ -17,7 +17,8 @@ const { default: Notification } = await import("../../src/Models/Notification.js
 const { default: Payment } = await import("../../src/Models/Payment.js");
 const { default: PlanSettings } = await import("../../src/Models/PlanSettings.js");
 const { default: User } = await import("../../src/Models/User.js");
-const { KINDS, completeValues, planFrom } = await import("../../src/billing/plans.js");
+const { KINDS, completeValues, onEachPlanet, planFrom } =
+  await import("../../src/billing/plans.js");
 const { received } = await import("../../src/billing/revenue.js");
 const { quoteFor } = await import("../../src/billing/quote.js");
 const { holdCoupon, withCoupon } = await import("../../src/billing/coupons.js");
@@ -380,7 +381,9 @@ describe("changing what the plans cost", () => {
       (v) => void named(v, "starter").items.push(LINE, LINE),
       (v) => void (named(v, "starter").items = [{ ...LINE, count: -1 }]),
       (v) => void (named(v, "starter").limits.children = 0),
-      (v) => void (named(v, "starter").limits.minutes = 0),
+      (v) => void (named(v, "starter").limits.minutes.quran = 0),
+      (v) => void delete named(v, "starter").limits.minutes.story,
+      (v) => void (named(v, "starter").limits.minutes = 30),
       (v) => void (named(v, "starter").discount = 91),
       (v) => void delete v.custom.planets.story,
       (v) => void (v.custom.planets.quran.minutesCents = -1),
@@ -415,9 +418,10 @@ describe("adding, renaming and deleting plans", () => {
       children: 3,
       oneToOne: null,
       groupSessions: null,
-      minutes: null,
+      minutes: onEachPlanet(null),
       levelUp: true,
       teacherReview: true,
+      placementTest: true,
     },
   };
   const addGold = async () => {
@@ -441,7 +445,11 @@ describe("adding, renaming and deleting plans", () => {
         kind: `unlimited_${kind}`,
       })),
       // What is on in it is said too
-      ...["level_up", "review"].map((kind) => ({ label: { ...KINDS[kind] }, count: null, kind })),
+      ...["level_up", "review", "placement"].map((kind) => ({
+        label: { ...KINDS[kind] },
+        count: null,
+        kind,
+      })),
       ...GOLD.items.map(({ label, count }) => ({ label, count, kind: null })),
     ]);
     assert.ok(outbox.at(-1).email.text.includes("Gold"));
@@ -470,7 +478,7 @@ describe("adding, renaming and deleting plans", () => {
       Object.assign(starter.limits, {
         children: 2,
         groupSessions: 4,
-        minutes: 90,
+        minutes: onEachPlanet(90),
         levelUp: false,
       });
       starter.items = [
@@ -488,17 +496,48 @@ describe("adding, renaming and deleting plans", () => {
         ["Group sessions a month for each child", 4, "group_sessions"],
         ["Minutes a day on each planet", 90, "minutes"],
         ["Teacher review", null, "review"],
+        ["Placement test", null, "placement"],
         ["Story books", 1, null],
       ],
     );
     assert.deepEqual([offer.children, offer.sessions], [2, 2]);
     const now = await view(parent);
     assert.equal(now.plan.name.en, "Seed");
-    assert.equal(now.plan.items.length, 6);
+    assert.equal(now.plan.items.length, 7);
     const receipt = (await call(parent, "/payments")).json.payments[0];
     assert.equal(receipt.plan.name.en, "Starter");
     await runBilling(paypal, at(now.periodEnd));
-    assert.equal((await view(parent)).plan.items.length, 6);
+    assert.equal((await view(parent)).plan.items.length, 7);
+  });
+
+  it("gives each planet its own minutes: a line for each on the card, and an event for each change", async () => {
+    const minutes = { quran: 45, arabic: 20, faith: 20, character: null, story: 10 };
+    const parent = await paying();
+    const res = await savePlans(
+      (values) => void (named(values, "starter").limits.minutes = minutes),
+    );
+    assert.equal(res.status, 200, JSON.stringify(res.json));
+    assert.deepEqual(named(res.json.values, "starter").limits.minutes, minutes);
+    const time = ({ items }) =>
+      items
+        .filter(({ kind }) => /minutes/.test(kind))
+        .map(({ label, count, kind }) => [label.en, count, kind]);
+    const lines = [
+      ["Minutes a day on Quran", 45, "minutes_quran"],
+      ["Minutes a day on Arabic", 20, "minutes_arabic"],
+      ["Minutes a day on Faith", 20, "minutes_faith"],
+      ["Unlimited time on Manners", null, "unlimited_minutes_character"],
+      ["Minutes a day on Story", 10, "minutes_story"],
+    ];
+    assert.deepEqual(time((await call(parent, "/plans")).json.plans[0]), lines);
+    assert.deepEqual(time((await view(parent)).plan), lines);
+
+    const change = (values) => void (named(values, "starter").limits.minutes.quran = 50);
+    const { json } = await savePlans(change);
+    const event = await AuditEvent.findOne({ action: "plans.updated" }).sort({ _id: -1 }).lean();
+    assert.equal(json.status, "success");
+    assert.match(JSON.stringify(event.meta), /limits\.minutes\.quran/);
+    assert.deepEqual([event.meta.oldValue, event.meta.newValue], ["45", "50"]);
   });
 
   it("deletes a plan: families that have it keep and renew it, and nobody else gets it", async () => {
@@ -516,7 +555,7 @@ describe("adding, renaming and deleting plans", () => {
     await runBilling(paypal, at((await view(parent)).periodEnd));
     assert.equal(paypal.charges.at(-1).amountCents, 4000);
     const now = await view(parent);
-    assert.deepEqual([now.plan.name, now.plan.items.length], [GOLD.name, 8]);
+    assert.deepEqual([now.plan.name, now.plan.items.length], [GOLD.name, 9]);
     assert.equal((await rowOf(parent)).type, key);
     // An unpaid one can still be paid
     await BillingAccount.updateMany(
@@ -666,6 +705,10 @@ describe("the discount of a plan, and coupons", () => {
     );
     assert.match(email.text, /Price before the coupon: \$9\.00\nCoupon WELCOME: 100% off/);
     assert.match(email.text, /Total paid: \$0\.00/);
+    assert.match(email.text, /Next payment: \$9\.00/);
+    // The coupon is said once, with what it took off
+    assert.equal(email.text.split("WELCOME").length, 2);
+    assert.match(email.text, /taken from your saved payment method/);
     assert.equal(json.subscription.nextPaymentCents, 900);
     assert.equal(paypal.charges.length, 0);
     assert.equal((await only()).used, 1);
@@ -713,6 +756,52 @@ describe("the discount of a plan, and coupons", () => {
     assert.equal((await only()).used, 1);
     const { _id: familyId } = await Family.findOne({ parentId: parent.userId });
     assert.equal((await CouponUse.findOne({ familyId })).done, true);
+  });
+
+  it("writes down a coupon that was used, by whom and for what, but not one that was only typed", async () => {
+    await make();
+    const parent = await newcomer();
+    await quoted(parent, FAMILY, "WELCOME");
+    const used = () => AuditEvent.find({ action: "coupon.used", actorId: parent.userId }).lean();
+    assert.equal((await used()).length, 0);
+    assert.equal((await buyWith(parent, FAMILY, "WELCOME")).status, 200);
+    const [event, ...more] = await used();
+    assert.equal(more.length, 0);
+    assert.equal(event.actorRole, "parent");
+    assert.equal(String(event.targetId), String((await Coupon.findOne()).id));
+    assert.deepEqual(event.meta, {
+      field: "WELCOME",
+      newValue: "50% off, -9.50 USD, family, monthly",
+    });
+    const log = await api("/admin/audit-events?action=coupon.used", { token: admin.token });
+    assert.equal(log.json.items[0].targetName, "WELCOME");
+    assert.deepEqual(log.json.items[0].meta, event.meta);
+  });
+
+  it("writes down the plan before and after when the parent changes, cancels or resumes", async () => {
+    const parent = await paying(FAMILY);
+    assert.equal((await buyWith(parent, STARTER)).status, 200);
+    assert.equal((await call(parent, "/cancel", "POST", { details: "my secret" })).status, 200);
+    assert.equal((await call(parent, "/resume", "POST")).status, 200);
+    const events = await AuditEvent.find({
+      actorId: parent.userId,
+      action: /^billing\.(plan_changed|cancelled|resumed)$/,
+    })
+      .sort({ _id: -1 })
+      .limit(3)
+      .lean();
+    const day = /\d{4}-\d{2}-\d{2}/;
+    assert.deepEqual(
+      events
+        .reverse()
+        .map(({ action, meta }) => [action, meta.oldValue, meta.newValue.replace(day, "DAY")]),
+      [
+        ["billing.plan_changed", "family, monthly, active", "starter, monthly, from DAY"],
+        ["billing.cancelled", "family, monthly, active", "ends DAY"],
+        ["billing.resumed", "family, monthly, cancelled", "family, monthly, active"],
+      ],
+    );
+    assert.doesNotMatch(JSON.stringify(events), /my secret/);
   });
 
   it("says what a coupon is now: scheduled, live, expired, used up or off", async () => {
@@ -772,6 +861,7 @@ describe("the discount of a plan, and coupons", () => {
       "coupon.deleted",
       "coupon.turned_off",
       "coupon.turned_on",
+      "coupon.used",
     ]);
   });
 
@@ -1034,6 +1124,15 @@ describe("the discount of a plan, and coupons", () => {
     assert.ok(!("coupon" in first.plans[0]));
     assert.deepEqual([first.custom.name.en, first.custom.maxChildren], ["Mine", 3]);
     assert.deepEqual(Object.keys(first.custom), Object.keys(completeValues().custom));
-    assert.deepEqual([read[0].limits.minutes, read[1].limits.minutes], [90, null]);
+    // One without a number gets the most of the others
+    assert.deepEqual(read[0].limits.minutes, { ...onEachPlanet(90), quran: 20 });
+    assert.deepEqual(read[1].limits.minutes, { ...onEachPlanet(null), quran: 20 });
+    // Saved while there was one number for all the planets
+    const one = completeValues({
+      plans: [{ ...before[0], limits: old(45) }],
+      free: { ...completeValues().free, limits: old(null) },
+    });
+    assert.deepEqual(one.plans[0].limits.minutes, onEachPlanet(45));
+    assert.deepEqual(one.free.limits.minutes, onEachPlanet(null));
   });
 });

@@ -234,19 +234,11 @@ test.describe("Space home, ages 9–11", () => {
   });
 
   test("rings the planets of the journey map with their progress", async ({ page }) => {
-    const all = { items: 2, done: 2, tries: 2 };
     await mockFamily(page, "6-8", {
-      [`/api/v1/children/${LAYLA}/arabic/progress`]: {
-        progress: { letters: all, words: all, meanings: all },
-      },
-      [`/api/v1/children/${LAYLA}/quran-progress`]: {
+      [`/api/v1/children/${LAYLA}/planet-progress`]: {
         progress: {
-          current: null,
-          waitingForTeacher: 0,
-          surahs: [
-            { surah: 108, name: null, status: "memorized", ayat: 3, ayatMemorized: 3 },
-            { surah: 112, name: null, status: "in_progress", ayat: 2, ayatMemorized: 0 },
-          ],
+          arabic: { completed: 28, total: 28 },
+          quran: { completed: 3, total: 5 },
         },
       },
     });

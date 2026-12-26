@@ -112,11 +112,10 @@ export async function confirmLevelUp(req, res) {
       throw new AppError(404, "Child not found");
     }
 
-    if (child[track.level] !== expectedLevel) {
+    const eligibility = await track.eligibility(child, session);
+    if (eligibility.currentLevel !== expectedLevel) {
       throw new AppError(409, `${track.name} level has changed`);
     }
-
-    const eligibility = await track.eligibility(child, session);
 
     if (!eligibility.eligible) {
       throw new AppError(409, `Child is not eligible for a ${track.name} level-up`);
@@ -127,7 +126,8 @@ export async function confirmLevelUp(req, res) {
         _id: child._id,
         familyId: child.familyId,
         status: "active",
-        [track.level]: expectedLevel,
+        // null: a child who started without the placement test (src/learner/tracks.js)
+        [track.level]: child[track.level] ?? null,
         [track.confirmedAt]: child[track.confirmedAt] ?? null,
       },
       {

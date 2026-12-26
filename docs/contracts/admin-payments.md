@@ -11,7 +11,7 @@ an IBAN, which would change nothing. It says where in PayPal it goes, and `bankA
 
 1. A verified PayPal Business account, with the company's bank account added in PayPal.
 2. A Live app in PayPal's developer page, with saving payment methods (Vault) on. Without it no plan can renew.
-3. That app's Client ID and Secret, entered in Settings on the live site.
+3. That app's Client ID and Secret, entered in Settings on the staging or live site.
 4. For cards: PayPal's approval for "Advanced Credit and Debit Card Payments".
 
 ## Routes
@@ -44,8 +44,9 @@ at PayPal itself, or uses the one already there. Only a development server may l
 
 ## Rules
 
-- **Kinds of money.** Production has `off` and `live`, staging `off` and `sandbox`, development `off`, `mock` and
-  `sandbox`. So real money can only be turned on from the live site.
+- **Kinds of money.** Production has `off` and `live`, staging `off`, `sandbox` and `live`, development `off`, `mock` and
+  `sandbox`. Real money on staging is for the last tests before the launch: a card used there is really charged, also
+  on a test account, and its plan renews. The page says so. A laptop never has real money.
 - **What counts.** The saved account, once there is one. Until then the `PAYPAL_` variables of the server.
   Every server uses a change from its next request that can move money, and the billing job from its next run.
 - **The secret** is encrypted (AES-256-GCM) with a key made from `JWT_SECRET`. After a new `JWT_SECRET` it cannot

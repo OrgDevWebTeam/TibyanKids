@@ -162,7 +162,30 @@ describe("a plan as a platform admin wrote it", () => {
       unlimitedSessions: true,
     });
     expect(losses("en", en.subscription, some, all, 1)).toEqual([]);
-    expect(losses("en", en.subscription, all, some, 1)).toEqual(["all time"]);
+    expect(losses("en", en.subscription, all, some, 1)).toEqual([
+      "all time → 90 minutes a day on each planet",
+    ]);
+  });
+
+  it("compares the time planet by planet when a plan does not give all of them the same", () => {
+    const same = plan({ items: [item("m", 30, "minutes")] });
+    const own = plan({
+      items: [
+        item("q", 45, "minutes_quran"),
+        item("a", 10, "minutes_arabic"),
+        item("f", 30, "minutes_faith"),
+        item("c", null, "unlimited_minutes_character"),
+        item("s", 30, "minutes_story"),
+      ],
+    });
+    expect(losses("en", en.subscription, same, own, 1)).toEqual([
+      "30 minutes a day on each planet → 10 minutes a day on Arabic",
+    ]);
+    expect(losses("en", en.subscription, own, same, 1)).toEqual([
+      "45 minutes a day on Quran → 30 minutes a day on each planet",
+      "c → 30 minutes a day on each planet",
+    ]);
+    expect(planFeatures("en", en.subscription, own)[0]).toBe("45 minutes a day on Quran");
   });
 
   it("says which of their lines a smaller plan loses", () => {

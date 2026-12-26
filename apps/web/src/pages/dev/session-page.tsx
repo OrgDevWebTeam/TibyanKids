@@ -95,7 +95,11 @@ type TestSession = { account: SignedInAccount; needsCode: boolean };
 async function startTestSession(subject: string): Promise<ApiResult<TestSession>> {
   const email = `${subject}@${TEST_EMAIL_DOMAIN}`;
   const loggedIn = await logIn(email, TEST_PASSWORD);
-  if (loggedIn.ok) return { ok: true, data: { account: loggedIn.data, needsCode: false } };
+  if (loggedIn.ok) {
+    // The test account is a parent, who is never asked for an admin's code
+    if ("twoStep" in loggedIn.data) throw new Error("This is an admin's account");
+    return { ok: true, data: { account: loggedIn.data, needsCode: false } };
+  }
   const unverified = unverifiedAccount(loggedIn);
   if (unverified) {
     await resendEmailCode(unverified.token);

@@ -5,8 +5,8 @@
 //
 // - A month's lessons are counted for each child, or for the family together (a custom plan).
 // - A lesson the parent or the teacher cancelled does not count, so a later one takes its place.
-// - The plan the family has now decides, but never less than when the lesson was booked
-//   (`planSessions`): a smaller plan does not take booked sessions away.
+// - The plan the family has now decides, whenever the lesson was booked: without a plan there are only
+//   the free one's sessions, and a bigger plan gives the dates back.
 // - A lesson that starts within a day is never changed, nor is one that is over.
 import Booking from "../Models/Booking.js";
 import { limitsOfFamily } from "../billing/planLimits.js";
@@ -51,7 +51,7 @@ function datesOf(booking, now) {
 
 /**
  * Which dates of these bookings change: [{ booking, date, skip }]. `limit` is the plan's number a
- * month now; null is no limit, there and in a booking's `planSessions`.
+ * month now; null is no limit.
  */
 export function planChanges(bookings, limit, now = new Date()) {
   const taken = new Map();
@@ -61,10 +61,8 @@ export function planChanges(bookings, limit, now = new Date()) {
     const { booking, date, startsAt, skipped } = lesson;
     const month = monthOf(date);
     const count = taken.get(month) ?? 0;
-    const booked = booking.planSessions ?? null;
-    const most = limit === null || booked === null ? Infinity : Math.max(limit, booked);
     const settled = startsAt.getTime() <= now.getTime() + SETTLED_MS;
-    const skip = settled ? skipped : count >= most;
+    const skip = settled ? skipped : limit !== null && count >= limit;
     if (skip !== skipped) changes.push({ booking, date, skip });
     if (!skip) taken.set(month, count + 1);
   }
@@ -82,8 +80,7 @@ export async function syncPlanLessons(familyId, now = new Date()) {
       { cancelledAt: { $gte: new Date(now.getTime() - 32 * SETTLED_MS) } },
     ],
   }).lean();
-  if (!bookings.some((item) => item.status === "active" && (item.planSessions ?? null) !== null))
-    return;
+  if (!bookings.some((item) => item.status === "active")) return;
   const { oneToOne, shared } = await limitsOfFamily(familyId, now);
   const groups = shared
     ? [bookings]
@@ -113,10 +110,7 @@ export async function syncPlanLessonsSafely(familyId) {
 }
 
 export async function syncAllPlanLessons() {
-  const families = await Booking.distinct("familyId", {
-    status: "active",
-    planSessions: { $ne: null },
-  });
+  const families = await Booking.distinct("familyId", { status: "active" });
   for (const familyId of families) await syncPlanLessonsSafely(familyId);
 }
 

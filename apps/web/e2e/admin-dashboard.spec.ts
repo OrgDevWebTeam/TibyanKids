@@ -10,9 +10,11 @@ const empty = {
   activeUsers: activeUsers([0, 0, 0, 0, 0, 0]),
   timeZone: "UTC",
   asOf: "2026-12-17T09:00:00Z",
-  needAttention: { total: 0, pending: 0, suspended: 0 },
-  reports: { open: 0, new: 0, newBefore: 0 },
-  highRisk: { last24Hours: 0, dayBefore: 0, recent: [] },
+  needAttention: { total: 0, pending: 0, suspended: 0, now: 0 },
+  supportFlags: 0,
+  supportFlagsNow: 0,
+  reports: { open: 0, now: 0, new: 0, newBefore: 0 },
+  highRisk: { new: 0, newBefore: 0, recent: [] },
   recentAudit: [],
 };
 test.beforeEach(async ({ page }) => {
@@ -54,7 +56,12 @@ test("overview handles loading, failure, retry, zero counts and period changes",
           ? empty
           : {
               ...empty,
-              reports: { open: 3, new: 4, newBefore: 2 },
+              reports: { open: 3, now: 5, new: 4, newBefore: 2 },
+              highRisk: {
+                new: days === "1" ? 2 : 9,
+                newBefore: days === "1" ? 1 : 6,
+                recent: [],
+              },
               activeUsers: activeUsers([30, 1200, 14, 2, 1, 3]),
             },
     });
@@ -66,11 +73,26 @@ test("overview handles loading, failure, retry, zero counts and period changes",
   await expect(main.getByText("Couldn’t load dashboard data")).toBeVisible();
   offline = false;
   await main.getByRole("button", { name: "Try again" }).click();
-  await expect(main.getByText("No events yet")).toHaveCount(2);
+  await expect(main.getByText("No events in this period")).toHaveCount(2);
   await expect(main.getByText(/7 days · Total 0$/)).toBeVisible();
   await expect(main.getByLabel("Period")).toHaveValue("7");
   await main.getByLabel("Period").selectOption("30");
-  await expect(main.getByText(/100%/)).toBeVisible();
+  await expect(
+    main.getByText("New reports 4 · +100% vs previous period · Total now 5"),
+  ).toBeVisible();
+  const risk = main.locator("section").filter({ hasText: /^High-risk actions/ });
+  await expect(risk).toContainText("9+50% vs previous period");
+  await expect(main.getByRole("link", { name: "View all" })).toHaveAttribute(
+    "href",
+    "/en/admin/audit?range=30",
+  );
+  await expect(main.getByRole("link", { name: "Audit log", exact: true })).toHaveAttribute(
+    "href",
+    "/en/admin/audit?range=30&risk=high",
+  );
+  await main.getByLabel("Period").selectOption({ label: "Last 24 hours" });
+  await expect(risk).toContainText("2+100% vs previous period");
+  await main.getByLabel("Period").selectOption("30");
   // The people who used the platform in the chosen period
   const active = main.locator("section").filter({ hasText: "Active users by role" });
   await expect(active.getByText(/Total 1,250$/)).toBeVisible();
@@ -90,7 +112,7 @@ test("overview handles loading, failure, retry, zero counts and period changes",
   }
   await expect(main.getByRole("link", { name: "View all" })).toHaveAttribute(
     "href",
-    "/en/admin/audit",
+    "/en/admin/audit?range=30",
   );
   await page.route("**/api/v1/admin/users?scope=staff&**", (route) =>
     route.fulfill({

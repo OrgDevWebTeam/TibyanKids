@@ -9,6 +9,8 @@ type Words = { ar: string; en: string };
 /** A question ("In wudu’, what do we wash first?"), with its sound when it has one. */
 export type FaithQuestion = {
   code: string;
+  /** Answered right before, on any device; never in a lesson played again. */
+  answered?: boolean;
   prompt: Words;
   audioUrl?: string;
   choices: (Words & { id: string })[];

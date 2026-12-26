@@ -37,6 +37,12 @@ import {
   type SidebarChild,
   SidebarDrawer,
 } from "@/features/dashboard/parent-frame";
+import {
+  type FamilyPlan,
+  getFamilyPlan,
+  isFree,
+  useFamilyPlan,
+} from "@/features/subscription/family-plan";
 import { plural } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
@@ -70,6 +76,7 @@ type LayoutData = {
   children: ApiResult<ChildDetails[]>;
   /** Unread notifications, for the bell's dot (0 when they cannot be read). */
   unread: number;
+  plan?: FamilyPlan;
 };
 
 export async function loader({ params }: LoaderFunctionArgs): Promise<LayoutData | Response> {
@@ -79,15 +86,17 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<LayoutData
   if (target) return redirect(`/${params.locale}/${target}`);
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
 
-  const [result, inbox] = await Promise.all([
+  const [result, inbox, allowed] = await Promise.all([
     listChildDetails(session.token),
     listNotifications(session.token),
+    getFamilyPlan(session.token),
     // Before the pages read their lessons, so the times are already the family's
     syncFamilyZone(session.token),
   ]);
   const unread = inbox.ok ? inbox.data.unread : 0;
-  if (!result.ok) return { children: result, unread };
-  return { children: { ok: true, data: sortByAge(result.data) }, unread };
+  const rest = { unread, ...(allowed.ok ? { plan: allowed.data } : {}) };
+  if (!result.ok) return { children: result, ...rest };
+  return { children: { ok: true, data: sortByAge(result.data) }, ...rest };
 }
 
 /** Choosing another child changes only `?child=`: the children and the bell are not read again. */
@@ -122,6 +131,7 @@ export function Component() {
     kids.find((item) => item.id === named) ?? kids.find((item) => item.id === lastId) ?? kids[0];
   if (child && child.id !== lastId) setLastId(child.id);
   const photos = useChildPhotos(kids);
+  const plan = useFamilyPlan(data.plan);
   const today = new Date();
   const sidebarKids = kids.map((kid) => {
     const age = childAge(kid.dateOfBirth, today);
@@ -197,7 +207,17 @@ export function Component() {
   }
 
   const sidebar = data.children.ok && (
-    <ParentSidebar kids={sidebarKids} selectedId={child?.id} onSelect={choose} onShowQr={showQr} />
+    <ParentSidebar
+      kids={sidebarKids}
+      selectedId={child?.id}
+      onSelect={choose}
+      onShowQr={showQr}
+      subscribe={
+        plan && !plan.canAddChild
+          ? dict.planLimit[isFree(plan) ? "subscribeChild" : "upgradeChild"]
+          : undefined
+      }
+    />
   );
   // A family with no children sees the empty dashboard (J-01) instead of a child's pages. The
   // family's own pages need no child.
@@ -289,6 +309,7 @@ export function Component() {
                     child,
                     consent,
                     photos,
+                    plan,
                     openChildren: () => setMenuOpen(true),
                     menuId,
                     setPlanets,

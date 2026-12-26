@@ -1,6 +1,7 @@
 // Cancelling lessons (FE-08, docs/contracts/lessons.md): one lesson on one date, or the weekly lesson
 // for good. The parent and the teacher can both cancel until 15 minutes before it starts.
-// Both sides are told in the app, whoever cancels, together with the cancel or not at all.
+// Both sides are told in the app, whoever cancels, together with the cancel or not at all, and then by
+// email (lessonMails.js).
 import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
 import Booking from "../Models/Booking.js";
@@ -13,6 +14,7 @@ import { familyZone } from "../utils/familyZone.js";
 import { findMyChild } from "../utils/findMyChild.js";
 import { inTransaction } from "../utils/inTransaction.js";
 import { bookedChildFor } from "../teaching/assignedChild.js";
+import { mailCancelled } from "../teaching/lessonMails.js";
 import { lessonOn } from "../teaching/lessonDate.js";
 import { lessonTimes, lessonWindow } from "../teaching/lessonRoom.js";
 import { syncPlanLessonsSafely } from "../teaching/planLessons.js";
@@ -180,6 +182,7 @@ export async function cancelBooking(req, res) {
   });
   if (!booking) throw new AppError(404, "Booking not found");
   res.status(200).json({ status: "success", booking: showBooking(booking) });
+  await mailCancelled(booking, { by: "parent", pending: booking.approval === "pending" });
 }
 
 /** PATCH /children/:id/bookings/:bookingId/lessons/:date/cancel: the parent cancels one lesson. */
@@ -199,6 +202,7 @@ export async function cancelLesson(req, res) {
     await tellParent(updated, date, session, "parent");
   });
   res.status(200).json({ status: "success", booking: showBooking(booking) });
+  await mailCancelled(booking, { date, by: "parent" });
 }
 
 /**
@@ -226,6 +230,7 @@ export async function cancelMyBooking(req, res) {
   res
     .status(200)
     .json({ status: "success", booking: showToTeacher(booking, await teacherZone(req.user._id)) });
+  await mailCancelled(booking, { by: "teacher", pending: booking.approval === "pending" });
 }
 
 /** PATCH /teacher/bookings/:bookingId/lessons/:date/cancel: the teacher cancels one lesson. */
@@ -252,4 +257,5 @@ export async function cancelMyLesson(req, res) {
   res
     .status(200)
     .json({ status: "success", booking: showToTeacher(booking, await teacherZone(req.user._id)) });
+  await mailCancelled(booking, { date, by: "teacher" });
 }

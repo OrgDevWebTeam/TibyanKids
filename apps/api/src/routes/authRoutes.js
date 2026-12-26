@@ -4,6 +4,8 @@ import validate from "../middlewares/validate.js";
 import {
   registerSchema,
   loginSchema,
+  loginCodeSchema,
+  loginResendSchema,
   verifyEmailCodeSchema,
   changeEmailSchema,
   changePasswordSchema,
@@ -20,6 +22,7 @@ import {
   changePassword,
 } from "../controllers/authController.js";
 import { forgotPassword, resetPassword } from "../controllers/passwordResetController.js";
+import { resendLoginCode, verifyLoginCode } from "../controllers/adminTwoStepController.js";
 import { childLogin } from "../controllers/childLoginController.js";
 import {
   googleLogin,
@@ -29,16 +32,33 @@ import {
 import { googleLoginSchema, googleRegisterSchema } from "../validations/googleValidation.js";
 import authenticate, { authenticateUnverified } from "../middlewares/authenticate.js";
 import { authLimiter, loginLimiter, emailChangeLimiter } from "../middlewares/rateLimiter.js";
+import audited from "../middlewares/audited.js";
 
 const router = Router();
 
 router.post("/register", authLimiter, validate(registerSchema), withSettings, registerParent);
-router.post("/login", loginLimiter, validate(loginSchema), login);
+router.post("/login", loginLimiter, validate(loginSchema), withSettings, login);
+// The second step of an admin. Every wrong code counts, and so does every code that is sent
+router.post(
+  "/login/verify",
+  loginLimiter,
+  validate(loginCodeSchema),
+  withSettings,
+  verifyLoginCode,
+);
+router.post(
+  "/login/resend",
+  authLimiter,
+  validate(loginResendSchema),
+  withSettings,
+  resendLoginCode,
+);
 router.post(
   "/verify-email-code",
   authLimiter,
   authenticateUnverified,
   validate(verifyEmailCodeSchema),
+  audited("account.email_verified", (req) => ({ target: { type: "User", id: req.user._id } })),
   verifyEmailCode,
 );
 router.post("/resend-verification", authLimiter, authenticateUnverified, resendVerification);

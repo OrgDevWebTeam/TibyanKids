@@ -403,6 +403,12 @@ function Account({
   // A plan an admin gave has no payments either
   const granted = row.state === "granted";
   const free = row.type === "free" || granted;
+  // Each fact is said once: when the receipt is of the payment that activated the plan, its day and its
+  // coupon are already beside it, and a next payment of the usual price needs only its day
+  const activated =
+    row.activated ?? (row.paymentStartedAt ? { at: row.paymentStartedAt, coupon: null } : null);
+  const sameReceipt = !free && !!activated && activated.at === row.receipt?.paidAt;
+  const usualPrice = row.nextPayment?.amount === row.pays?.amount;
   const day = (at: string) => (
     <time dateTime={at}>
       {new Date(at).toLocaleDateString(locale === "ar" ? "ar-u-nu-latn" : "en-GB", {
@@ -427,7 +433,7 @@ function Account({
       <td>
         <div className="flex items-center gap-2">
           <Avatar name={row.name ?? "?"} size="top" letters={2} />
-          <div className="max-w-52 [overflow-wrap:anywhere]">
+          <div className="max-w-52 min-w-24 [overflow-wrap:anywhere] in-data-resized:min-w-0">
             <span className="block font-bold">
               <bdi>{row.name ?? admin.customers.unavailable}</bdi>
             </span>
@@ -449,17 +455,25 @@ function Account({
         )}
       </td>
       <td className="whitespace-nowrap">
-        {row.paymentStartedAt ? (
-          day(row.paymentStartedAt)
+        {activated ? (
+          <>
+            {day(activated.at)}
+            {activated.coupon && (
+              <span className="block max-w-36 text-xs whitespace-normal text-success">
+                {(activated.coupon.percent === 100 ? t.byCoupon : t.withCoupon) +
+                  colon +
+                  couponText(activated.coupon)}
+              </span>
+            )}
+            {activated.coupon?.percent === 100 && row.paymentStartedAt && (
+              <span className="block text-xs text-ink-muted">
+                {t.payingSince} {day(row.paymentStartedAt)}
+              </span>
+            )}
+          </>
         ) : (
           <span className="text-ink-muted">
-            {free
-              ? dash
-              : row.state === "trialing"
-                ? t.afterTrial
-                : row.receipt?.amount === 0
-                  ? t.freeWithCoupon
-                  : t.notStarted}
+            {free ? dash : row.state === "trialing" ? t.afterTrial : t.notStarted}
           </span>
         )}
       </td>
@@ -468,9 +482,25 @@ function Account({
           <>
             <bdi>{formatAmount(locale, row.pays.amount, row.pays.currency)}</bdi>
             {row.pays.cycle && " " + per[row.pays.cycle]}
+            {row.nextPayment && (
+              <span className="block text-xs text-ink-muted">
+                {t.nextCoupon + colon}
+                {!usualPrice && (
+                  <>
+                    <bdi>
+                      {formatAmount(locale, row.nextPayment.amount, row.nextPayment.currency)}
+                    </bdi>
+                    {dot}
+                  </>
+                )}
+                {day(row.nextPayment.at)}
+              </span>
+            )}
             {row.nextCoupon && (
               <span className="block text-xs text-success">
-                {t.nextCoupon + colon + couponText(row.nextCoupon)}
+                {(row.nextPayment ? t.withCoupon : t.nextCoupon) +
+                  colon +
+                  couponText(row.nextCoupon)}
               </span>
             )}
           </>
@@ -480,12 +510,9 @@ function Account({
       </td>
       <td>
         {free ? (
-          <>
-            <span className="block font-bold">{t.noPayment}</span>
-            {!granted && <span className="text-xs text-ink-muted">{t.freeAccount}</span>}
-          </>
+          <span className="font-bold">{t.noPayment}</span>
         ) : row.method ? (
-          <div className="max-w-52 [overflow-wrap:anywhere]">
+          <div className="max-w-52 min-w-24 [overflow-wrap:anywhere] in-data-resized:min-w-0">
             <span className="block font-bold">{t.methods[row.method.provider]}</span>
             <span className="block text-xs text-ink-muted">
               <bdi>{row.method.label}</bdi>
@@ -507,8 +534,8 @@ function Account({
               <bdi className="select-all">{row.receipt.number}</bdi>
             </span>
             <span className="text-xs text-ink-muted">
-              {day(row.receipt.paidAt)}
-              {row.receipt.refunded && dot + t.refunded}
+              {!sameReceipt && day(row.receipt.paidAt)}
+              {row.receipt.refunded && (sameReceipt ? "" : dot) + t.refunded}
             </span>
             {typeof row.receipt.amount === "number" && (
               <span className="block text-xs">
@@ -518,7 +545,7 @@ function Account({
                 </bdi>
               </span>
             )}
-            {row.receipt.coupon && (
+            {row.receipt.coupon && !sameReceipt && (
               <span className="block text-xs text-success">{couponText(row.receipt.coupon)}</span>
             )}
           </>

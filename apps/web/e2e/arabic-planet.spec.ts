@@ -173,9 +173,14 @@ async function mockFamily(
     [`/api/v1/children/${LAYLA}/arabic/progress`]: {
       progress: { letters: stage, words: stage, meanings: stage, sentences: stage },
     },
+    [`/api/v1/children/${LAYLA}/planet-time/arabic`]: {
+      limitMinutes: 30,
+      usedSeconds: 600,
+      over: false,
+    },
     [`/api/v1/children/${LAYLA}/arabic/today`]:
       level === "words"
-        ? { level, items: [{ ...BAYT, finished }, ...(twoWords ? [BAB] : [])] }
+        ? { level, items: finished ? [] : [BAYT, ...(twoWords ? [BAB] : [])] }
         : level === "sentences"
           ? { level, items: [SENTENCE] }
           : { level, items: [questions ? { ...letter, questions: QUESTIONS } : letter] },
@@ -444,6 +449,11 @@ test.describe("Arabic planet", () => {
     await openSpaceHome(page, "en");
     await openPlanet(page, "en");
 
+    // The plan's time on this planet, running while the child is here
+    const timer = page.locator(".mp-clock");
+    await expect(timer).toHaveText(/Time left:? ?(20:00|19:\d\d)/);
+    await expect(timer).toContainText("19:");
+
     // Without questions the tracing follows the letter, without a pointer too. A failed save is
     // sent again as the same step.
     await expect(page.locator(".mp-progress-step")).toHaveCount(3);
@@ -631,18 +641,20 @@ test.describe("Arabic planet, sentences level", () => {
   });
 });
 
-test.describe("Arabic planet, the day finished", () => {
-  test("says well done and come back tomorrow, with what was learnt today", async ({ page }) => {
+test.describe("Arabic planet, the level finished", () => {
+  test("says well done, and that new lessons come with the next level", async ({ page }) => {
     await mockFamily(page, { level: "words", finished: true });
     await prepareDevice(page, true);
     await openSpaceHome(page, "en");
     await openPlanet(page, "en");
 
     await expect(
-      page.getByRole("heading", { level: 1, name: "You finished today's Arabic, Layla!" }),
+      page.getByRole("heading", {
+        level: 1,
+        name: "You finished all the Arabic of your level, Layla!",
+      }),
     ).toBeVisible();
-    await expect(page.getByText("Well done! Come back tomorrow for new ones.")).toBeVisible();
-    await expect(page.getByRole("list", { name: "What you learnt today" })).toHaveText("بَيْت");
+    await expect(page.getByText("Well done! New lessons come with your next level.")).toBeVisible();
     await page.getByRole("link", { name: "Back to space" }).click();
     await expect(page).toHaveURL(/\/en\/today$/);
   });

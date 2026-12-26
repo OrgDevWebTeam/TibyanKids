@@ -100,12 +100,12 @@ new one replaces it. An account can ask for 5 codes an hour. The parent stays si
 
 ## What each switch does today
 
-| Switch          | Starts | Today                                                                                               |
-| --------------- | ------ | --------------------------------------------------------------------------------------------------- |
-| `weeklyReport`  | on     | **Works.** Off = no notice about a new weekly report. The report itself is still made.              |
-| `dailyReminder` | on     | **Works.** One `task_reminder` notice per child at 07:30 family time while a task is open           |
-| `teacherNotes`  | on     | **Works.** Off = no notice about a new message or lesson note from a teacher. Both are still there. |
-| `productNews`   | off    | Saved only, with the date the parent agreed. Nothing is sent yet                                    |
+| Switch          | Starts | Today                                                                                                           |
+| --------------- | ------ | --------------------------------------------------------------------------------------------------------------- |
+| `weeklyReport`  | on     | **Works.** Off = no notice about a new weekly report. The report itself is still made.                          |
+| `dailyReminder` | on     | **Works.** One `task_reminder` notice per child at 07:30 family time while a task is open                       |
+| `teacherNotes`  | on     | **Works.** Off = no notice about a new message or lesson note from a teacher. Both are still there.             |
+| `productNews`   | off    | **Works.** On = [product news](admin-emails.md) by email. Offers do not follow it. The date they agreed is kept |
 
 Whoever builds one of those notices must check its switch first. A cancelled lesson, a
 lesson that starts soon, the daily summary and an unfinished Quran session have no switch: they are always sent.

@@ -1,5 +1,5 @@
 // A parent books a weekly lesson for their child with one of the child's teachers (BE-08).
-import { limitsOfFamily, overLimit } from "../billing/planLimits.js";
+import { holdFamily, limitsOfFamily, overLimit } from "../billing/planLimits.js";
 import AppError from "../utils/AppError.js";
 import Booking from "../Models/Booking.js";
 import ConsentRecord from "../Models/ConsentRecord.js";
@@ -9,6 +9,7 @@ import User from "../Models/User.js";
 import config from "../config/env.js";
 import { settings } from "../config/platformSettings.js";
 import { findMyChild } from "../utils/findMyChild.js";
+import { inTransaction } from "../utils/inTransaction.js";
 import { fitsIn, showWindow, toClock, toMinute, weeklyClash } from "../teaching/weeklyTime.js";
 import { showBooking } from "./teacherController.js";
 import { profileSummaries, showProfile } from "../teaching/teacherProfile.js";
@@ -32,6 +33,7 @@ async function groupSessionsOf(teacherId, now = new Date()) {
     .lean();
 }
 import { familyZone } from "../utils/familyZone.js";
+import { mailRequested } from "../teaching/lessonMails.js";
 import { tellNewBooking } from "../teaching/teacherNotices.js";
 
 export async function myActiveChild(req) {
@@ -145,7 +147,7 @@ async function sendTeachers(req, res, child) {
     status: "success",
     // How long the live lesson lasts: what the parent is shown. Each lesson takes a slot of
     // `slotMinutes` in the teacher's week, so the teacher is busy for all of it.
-    bookingMinutes: config.lessonMinutes,
+    bookingMinutes: settings.lessonMinutes,
     slotMinutes: config.bookingMinutes,
     familyTimeZone: familyZone(req.family),
     teachers,
@@ -257,22 +259,26 @@ function firstLessonDate(slot, timeZone, picked, now = new Date()) {
 // A weekly lesson is at least this many a month
 const LESSONS_A_MONTH = 4;
 
-/** The plan's one-to-one sessions a month, or 409 when the lessons booked already use them up. */
-async function sessionsLeft(child) {
-  const { oneToOne, shared } = await limitsOfFamily(child.familyId);
-  if (oneToOne === null) return null;
+/** Whether the plan's one-to-one sessions a month leave room for another weekly lesson. */
+export async function hasSessionsLeft(child, { oneToOne, shared }, dbSession = null) {
+  if (oneToOne === null) return true;
   const booked = await Booking.countDocuments({
     status: "active",
     ...(shared ? { familyId: child.familyId } : { childId: child._id }),
-  });
-  if (booked * LESSONS_A_MONTH >= oneToOne)
+  }).session(dbSession);
+  return booked * LESSONS_A_MONTH < oneToOne;
+}
+
+/** 409 when the lessons booked already use up the plan's one-to-one sessions a month. */
+async function assertSessionsLeft(child, limits, dbSession) {
+  if (!(await hasSessionsLeft(child, limits, dbSession)))
     throw overLimit("The plan has no one-to-one session left");
-  return oneToOne;
 }
 
 export async function createBooking(req, res) {
   const child = await myActiveChild(req);
-  const planSessions = await sessionsLeft(child);
+  const limits = await limitsOfFamily(child.familyId);
+  await assertSessionsLeft(child, limits);
   const teacherId = String(req.body.teacherId);
   const slot = {
     weekday: Number(req.body.weekday),
@@ -332,7 +338,7 @@ export async function createBooking(req, res) {
 
   let booking;
   try {
-    booking = await Booking.create({
+    const request = {
       familyId: child.familyId,
       childId: child._id,
       teacherId: match.teacher._id,
@@ -342,16 +348,23 @@ export async function createBooking(req, res) {
       // Only the date the parent picked: left out, the lessons start from the booking on
       startsOn: req.body.startsOn ?? null,
       // The live lesson; its slot (`slot.minutes`) stays the teacher's, as the start grid shows
-      minutes: config.lessonMinutes,
+      minutes: settings.lessonMinutes,
       timeZone,
       outsideHours,
-      planSessions,
       // A request until the teacher accepts it (acceptBooking), holding the time meanwhile
       approval: "pending",
       subject,
       topic: req.body.topic === null ? null : String(req.body.topic),
       parentNote: req.body.parentNote === null ? null : String(req.body.parentNote),
       bookedBy: req.user._id,
+    };
+    // Counted again with the family held, so two requests at the same moment cannot both have the
+    // plan's last session
+    booking = await inTransaction(async (dbSession) => {
+      await holdFamily(child.familyId, dbSession);
+      await assertSessionsLeft(child, limits, dbSession);
+      const [made] = await Booking.create([request], { session: dbSession });
+      return made;
     });
   } catch (error) {
     if (error.code === 11000) throw new AppError(409, "This time is already taken");
@@ -383,6 +396,7 @@ export async function createBooking(req, res) {
     console.error(`Notice for booking ${booking._id} failed: ${error.message}`);
   }
 
-  // The parent is emailed when the teacher accepts (bookingRequestController.js)
+  // The parent is emailed when the teacher answers (bookingRequestController.js)
   res.status(201).json({ status: "success", booking: showBooking(booking) });
+  await mailRequested(booking);
 }

@@ -6,32 +6,38 @@ import TeacherNote from "../Models/TeacherNote.js";
 import TeacherMessage from "../Models/TeacherMessage.js";
 import config from "../config/env.js";
 import { WAITING_SOURCES } from "../notes/noteRules.js";
+import { noteAudit } from "./audit.js";
 import { audioStorage } from "./childRecordings.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
-// Runs a piece of work. A failure is logged, not thrown, so the rest goes on.
+// Runs a piece of work. A failure is logged, not thrown, so the rest goes on. True when it worked.
 // Only the kind of error is logged: its message can contain the name of the file.
 async function safely(what, work) {
   try {
     await work();
+    return true;
   } catch (error) {
     console.error(`Failed: ${what}: ${error.code ?? error.name}`);
+    return false;
   }
 }
 
-// Deletes every recording that matches. One that fails does not stop the others.
+// Deletes every recording that matches. One that fails does not stop the others. Gives back how many.
 async function removeWhere(filter) {
   const recordings = await AudioRecording.find(filter).select("+storageKey").lean();
+  let removed = 0;
 
   for (const { _id, storageKey } of recordings) {
-    await safely(`remove recording ${_id}`, async () => {
+    const done = await safely(`remove recording ${_id}`, async () => {
       // The file first: if this fails, the record stays and the next cleanup tries again
       await audioStorage.remove(storageKey);
       await AudioRecording.deleteOne({ _id });
     });
+    if (done) removed += 1;
   }
+  return removed;
 }
 
 // What can have a voice, and those whose voice file is still there
@@ -40,16 +46,19 @@ const WITH_VOICE = { "voice.storageKey": { $exists: true } };
 
 // Deletes the voice of every message and review that matches. The message or the review itself stays.
 async function removeVoicesWhere(filter, models = VOICE_MODELS) {
-  for (const Model of models) await removeVoicesOf(Model, filter);
+  let removed = 0;
+  for (const Model of models) removed += await removeVoicesOf(Model, filter);
+  return removed;
 }
 
 async function removeVoicesOf(Model, filter) {
   const records = await Model.find({ ...WITH_VOICE, ...filter })
     .select("+voice.storageKey")
     .lean();
+  let removed = 0;
 
   for (const { _id, voice } of records) {
-    await safely(`remove the voice of ${Model.modelName} ${_id}`, async () => {
+    const done = await safely(`remove the voice of ${Model.modelName} ${_id}`, async () => {
       // The file first, for the same reason
       await audioStorage.remove(voice.storageKey);
       await Model.updateOne(
@@ -57,7 +66,9 @@ async function removeVoicesOf(Model, filter) {
         { $unset: { "voice.storageKey": "" }, $set: { "voice.removedAt": new Date() } },
       );
     });
+    if (done) removed += 1;
   }
+  return removed;
 }
 
 /** The voice of one message or review. It never throws. */
@@ -112,8 +123,16 @@ async function removeUnreviewed() {
 
 // Recordings past their delete date
 async function removeExpired() {
-  await removeWhere({ expiresAt: { $lte: new Date() } });
-  await removeVoicesWhere({ "voice.expiresAt": { $lte: new Date() } });
+  const count =
+    (await removeWhere({ expiresAt: { $lte: new Date() } })) +
+    (await removeVoicesWhere({ "voice.expiresAt": { $lte: new Date() } }));
+  // The proof that recordings go when we say they do. A number only: whose they were is gone too
+  if (count > 0) {
+    await noteAudit({
+      action: "recordings.expired",
+      meta: { field: "voice recordings", newValue: String(count) },
+    });
+  }
 }
 
 // Recordings of children who are no longer active, when deleting them failed the first time

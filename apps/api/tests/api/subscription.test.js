@@ -1,6 +1,8 @@
 import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import AuditEvent from "../../src/Models/AuditEvent.js";
+import Family from "../../src/Models/Family.js";
 import {
   api,
   apiUrl,
@@ -99,6 +101,17 @@ async function subscribed(plan = PLAN) {
 const view = async (parent) => (await call(parent)).json.subscription;
 const periodEndOf = async (parent) => new Date((await view(parent)).periodEnd);
 const later = (date, days = 0) => new Date(new Date(date).getTime() + days * DAY + 1000);
+/** The emails this parent got whose English title is this one, once at least `count` are there. */
+async function mailed(parent, title, count = 1) {
+  const found = () =>
+    outbox.filter(({ to, email }) => to === parent.email && email.subject === title);
+  // Some go out after the answer
+  for (let i = 0; i < 100 && found().length < count; i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  assert.equal(found().length, count, title);
+  return found().at(-1).email.text;
+}
 const told = (parent, type) => Notification.countDocuments({ userId: parent.userId, type });
 
 /** One of PayPal's messages to us. */
@@ -169,6 +182,11 @@ describe("the parent's subscription", () => {
     const mail = outbox.findLast((item) => item.to === parent.email);
     assert.ok(mail.email.text.includes(json.payment.receiptNumber));
     assert.ok(mail.email.text.includes("$19.00"));
+    const text = await mailed(parent, "Your subscription is active");
+    assert.match(text, /Your Family plan is now active/);
+    assert.match(text, /Renews on: /);
+    // A locked phone shows the subject
+    assert.doesNotMatch(mail.email.subject, /Family|19/);
   });
 
   it("takes the money once for one press, also when the answer is lost", async () => {
@@ -275,6 +293,11 @@ describe("the parent's subscription", () => {
     assert.equal(down.json.subscription.plan.key, "family_plus");
     assert.equal(down.json.subscription.pendingPlan.key, "starter");
     assert.equal(down.json.subscription.nextPaymentCents, 900);
+    assert.match(await mailed(parent, "Your plan has been changed"), /moved to the Family\+ plan/);
+    assert.match(
+      await mailed(parent, "Your plan change is scheduled"),
+      /Plan: Starter\nStarts on: /,
+    );
 
     const kept = await call(parent, "/pending-change", "DELETE");
     assert.equal(kept.json.subscription.pendingPlan, null);
@@ -297,12 +320,18 @@ describe("cancelling and pausing", () => {
 
     const back = await call(parent, "/resume", "POST");
     assert.equal(back.json.subscription.status, "active");
+    assert.match(
+      await mailed(parent, "Your subscription has been cancelled"),
+      /Plan: Family\nLast day: /,
+    );
+    assert.match(await mailed(parent, "Your subscription will continue"), /Amount: \$19\.00/);
 
     await call(parent, "/cancel", "POST", {});
     await runBilling(paypal, later(await periodEndOf(parent)));
     assert.equal(await view(parent), null);
     assert.equal(paypal.charges.length, 1);
     assert.equal(await told(parent, "subscription_ended"), 1);
+    assert.match(await mailed(parent, "Your subscription has ended"), /Plan: Family\nEnded on: /);
     assert.equal((await call(parent, "/cancel", "POST", {})).json.error, "no_plan");
   });
 
@@ -311,6 +340,10 @@ describe("cancelling and pausing", () => {
     const res = await call(parent, "/pause", "POST", { months: 2 });
     const { pausesAt, resumesAt } = res.json.subscription;
     assert.equal(res.json.subscription.status, "active");
+    assert.match(
+      await mailed(parent, "Your subscription will be paused"),
+      /Last day: .+\nStarts again on: /,
+    );
 
     await runBilling(paypal, later(pausesAt));
     const paused = await view(parent);
@@ -344,6 +377,7 @@ describe("renewing", () => {
     await Promise.all([runBilling(paypal, later(end)), runBilling(paypal, later(end))]);
     assert.equal(paypal.charges.length, 2);
     assert.equal((await view(parent)).periodStart, end.toISOString());
+    assert.match(await mailed(parent, "Your subscription has been renewed"), /Your Family plan/);
   });
 
   it("tries a failed payment twice more, three days apart, then ends the plan", async () => {
@@ -363,6 +397,21 @@ describe("renewing", () => {
     await runBilling(paypal, later((await view(parent)).nextAttemptAt));
     assert.equal(await view(parent), null);
     assert.equal(paypal.charges.length, 4);
+
+    // The audit log has the money and the end of the plan. The platform did them, not a person.
+    const { _id: familyId } = await Family.findOne({ parentId: parent.userId }).lean();
+    const payments = await Payment.distinct("_id", { familyId });
+    const events = await AuditEvent.find({ targetId: { $in: [familyId, ...payments] } })
+      .sort({ _id: 1 })
+      .lean();
+    const system = events.filter((event) => !event.actorId).map((event) => event.action);
+    assert.deepEqual(system, [
+      "billing.payment_received",
+      "billing.payment_failed",
+      "billing.payment_failed",
+      "billing.payment_failed",
+      "billing.plan_ended",
+    ]);
   });
 
   it("pays an unpaid plan at once when the parent adds another account", async () => {
@@ -387,15 +436,23 @@ describe("renewing", () => {
     assert.equal(paypal.charges.length, 2);
   });
 
-  it("reminds a family before a yearly payment, once", async () => {
-    const parent = await subscribed({ key: "family", cycle: "yearly" });
-    const end = await periodEndOf(parent);
-    await runBilling(paypal, later(end, -10));
-    assert.equal(await told(parent, "renewal_soon"), 0);
-    await runBilling(paypal, later(end, -5));
-    await runBilling(paypal, later(end, -4));
-    assert.equal(await told(parent, "renewal_soon"), 1);
-  });
+  for (const cycle of ["monthly", "yearly"]) {
+    it(`reminds a family before a ${cycle} payment, once for each`, async () => {
+      const parent = await subscribed({ key: "family", cycle });
+      const end = await periodEndOf(parent);
+      await runBilling(paypal, later(end, -10));
+      assert.equal(await told(parent, "renewal_soon"), 0);
+      await runBilling(paypal, later(end, -5));
+      await runBilling(paypal, later(end, -4));
+      assert.equal(await told(parent, "renewal_soon"), 1);
+      const text = await mailed(parent, "Your subscription will renew soon");
+      assert.match(text, /Plan: Family\nRenews on: .+\nAmount: \$/);
+      // The next period has its own
+      await runBilling(paypal, later(end));
+      await runBilling(paypal, later(await periodEndOf(parent), -3));
+      assert.equal(await told(parent, "renewal_soon"), 2);
+    });
+  }
 });
 
 describe("the saved PayPal accounts", () => {

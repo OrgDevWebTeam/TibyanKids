@@ -159,7 +159,6 @@ async function mockFamily(
     ayatInSurah: 4,
     status: "active",
     currentAyah: 1,
-    secondsLeft: 600,
     forTeacher: [],
     tries: [],
   };

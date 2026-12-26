@@ -3,10 +3,16 @@ import { AlertBanner, Button } from "@tibyan/ui";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { type Locale } from "@/i18n/config";
 import { plural } from "@/i18n/format";
-import { type Dictionary } from "@/i18n/locale-data";
+import { type Dictionary, useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { ChoiceChip } from "./choice-chip";
-import { type FamilyGroupSession, canLeave, firstChosen, joinOpens } from "./group-sessions";
+import {
+  type FamilyGroupSession,
+  canLeave,
+  firstChosen,
+  joinOpens,
+  withPlace,
+} from "./group-sessions";
 import { DANGER_GHOST, DateTile, TeacherInitials } from "./session-card";
 import { fill, formatTimeRange, nameList } from "./session-format";
 import { ClockIcon, UserIcon, VideoIcon } from "./session-icons";
@@ -26,6 +32,8 @@ type Props = {
   onCancel: () => void;
   joining: boolean;
   onJoin: () => void;
+  /** In place of Book when the plan has no seat left for any of the children. */
+  bookInstead?: ReactNode;
 };
 
 /**
@@ -48,6 +56,7 @@ export function GroupSessionCard({
   onCancel,
   joining,
   onJoin,
+  bookInstead,
 }: Props) {
   const g = t.group;
   const ruleId = useId();
@@ -107,7 +116,7 @@ export function GroupSessionCard({
     );
   } else if (!picking) {
     const full = session.seatsLeft === 0;
-    actions = (
+    actions = (!full && bookInstead) || (
       <Button
         disabled={full}
         aria-describedby={titleId}
@@ -197,13 +206,15 @@ type PickerProps = Pick<Props, "t" | "locale" | "session" | "nameOf"> & {
  * a chip for all the children and one for each, and the rule; Cancel and Confirm under it.
  */
 function SeatPicker({ t, locale, session, nameOf, onBook, onCancel }: PickerProps) {
+  const { seatsUsed } = useI18n().dict.planLimit;
   const g = t.group;
   const labelId = useId();
   const hintId = useId();
   const box = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [chosen, setChosen] = useState(() => firstChosen(session));
-  const { childIds, seatsLeft } = session;
+  const { seatsLeft, overPlanIds } = session;
+  const childIds = withPlace(session);
   const all = chosen.length === childIds.length;
   const tooMany = chosen.length > seatsLeft;
 
@@ -258,6 +269,11 @@ function SeatPicker({ t, locale, session, nameOf, onBook, onCancel }: PickerProp
         >
           {tooMany ? plural(locale, seatsLeft, g.left) : g.hint}
         </p>
+        {overPlanIds.length > 0 && (
+          <p className="text-sm leading-[22px] font-medium text-ink-muted">
+            {fill(seatsUsed, { names: nameList(locale, overPlanIds.map(nameOf)) })}
+          </p>
+        )}
       </div>
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button variant="ghost" disabled={busy} onClick={onCancel}>

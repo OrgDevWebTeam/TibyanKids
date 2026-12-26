@@ -66,7 +66,8 @@ PayPal sends the parent back to `/{language}/dashboard/subscription/paypal?resul
 
 ## Renewals
 
-- `renewal_soon` is sent 7 days before a payment after a trial, or of a plan that is not monthly.
+- `renewal_soon` is sent 7 days before every payment, also the monthly ones and the first after a trial, in the app and by email.
+- The parent is emailed about every change, with the plan's name: subscribed, changed, renewed or active again (with the receipt), and trial started, a coming change, cancelled, paused, resumed and ended (without one). The subject never has the plan or an amount: a locked phone shows it.
 - A renewal is at the price of that day. A higher price counts only when the family was told at least 7 days before (`plan_price_changing`, in the app and by email, from 14 days before). Otherwise the old price is paid once more.
 - A failed renewal makes the plan `past_due`. The parent gets an email and `payment_failed`, and the API tries again 3 days later, twice. Choosing another account tries at once. Then the plan ends, with `subscription_ended`.
 - A payment PayPal has not decided stays `pending` (`paymentPending: true`) and is asked about again. Nothing else can be bought until then.

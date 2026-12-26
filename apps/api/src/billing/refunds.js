@@ -19,10 +19,11 @@ export const refundableCents = ({ status, mode, captureId, amountCents, refunded
 /**
  * Notes that `totalCents` of a payment is refunded in all. Compares with the stored total in the same
  * write as the history entry, so a repeated message changes nothing.
+ * @returns whether this call counted it
  */
 export async function recordRefund(payment, totalCents, { at = new Date(), tell = true } = {}) {
   const next = Math.min(payment.amountCents, totalCents);
-  if (!(next > 0)) return;
+  if (!(next > 0)) return false;
   const before = await Payment.findOneAndUpdate(
     { _id: payment._id, $or: [{ refundedCents: { $lt: next } }, { refundedCents: null }] },
     [
@@ -46,6 +47,7 @@ export async function recordRefund(payment, totalCents, { at = new Date(), tell 
     { updatePipeline: true, returnDocument: "before" },
   ).lean();
   if (before && tell) await tellRefunded(before, next - (before.refundedCents ?? 0), next);
+  return Boolean(before);
 }
 
 const refuse = (status, message, code) => new AppError(status, message, code);

@@ -145,6 +145,9 @@ const schema = z
     PAYPAL_CARDS: z.enum(["off", "on"]).default("off"),
     // Free days before a family's first payment, once per family. 0: no trial
     BILLING_TRIAL_DAYS: z.coerce.number().int().min(0).max(90).default(0),
+    // "off" lets the admins in with only their password, whatever Settings says. For when the emailed
+    // codes stop arriving and nobody could open Settings (docs/contracts/admin-two-step.md).
+    ADMIN_TWO_STEP: z.enum(["off"]).optional(),
     // How many proxies sit in front of the API (0 = none). Needed behind a load balancer, so that
     // each client has its own rate limit instead of all sharing the proxy's address.
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
@@ -222,6 +225,7 @@ const config = Object.freeze({
   uploadRateLimit: env.UPLOAD_RATE_LIMIT,
   cacheTtlSeconds: env.CACHE_TTL_SECONDS,
   trustProxy: env.TRUST_PROXY,
+  adminTwoStepOff: env.ADMIN_TWO_STEP === "off",
   uploadDir: path.resolve(env.UPLOAD_DIR),
   photoStore: env.PHOTO_STORE,
   contentMediaDir: path.resolve(env.CONTENT_MEDIA_DIR),

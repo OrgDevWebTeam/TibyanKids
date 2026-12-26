@@ -68,8 +68,12 @@ import { type Dictionary, useI18n } from "@/i18n/locale-data";
 import { localizedPath } from "@/i18n/paths";
 import { rememberLocale } from "@/i18n/preferred-locale";
 import {
+  ADMIN_CODE_LENGTH,
+  type AdminCodeProblem,
   changeEmail,
+  checkAdminCode,
   EMAIL_CODE_LENGTH,
+  resendAdminCode,
   resendEmailCode,
   verifyEmailCode,
   logIn,
@@ -78,6 +82,7 @@ import {
   RESET_CODE_LENGTH,
   resetPassword,
   type SignedInAccount,
+  type TwoStep,
   closedAccount,
   unverifiedAccount,
 } from "@/lib/session/account";
@@ -110,6 +115,7 @@ type View =
   | "signup-account"
   | "signup-code"
   | "google-signup"
+  | "login-code"
   | "success"
   | "forgot-email"
   | "forgot-code"
@@ -120,6 +126,7 @@ const VIEW_ORDER: readonly View[] = [
   "accounts",
   "password",
   "form",
+  "login-code",
   "signup",
   "signup-account",
   "signup-code",
@@ -265,6 +272,8 @@ type LoginFormProps = PasswordHandlers & {
   onSignedIn: (signedIn: SignedInAccount, email: string, button: HTMLElement | null) => void;
   /** The password is right, but the email still waits for its code; `sent` says a new one is on its way. */
   onUnverified: (account: SignedInAccount, email: string, sent: boolean) => void;
+  /** An admin with 2-step verification: the password is right, and a code was emailed. */
+  onTwoStep: (step: TwoStep, email: string) => void;
 };
 
 /** Log in with email and password, or with the password only for a saved account. */
@@ -277,6 +286,7 @@ function LoginForm({
   onChangeAccount,
   onSignedIn,
   onUnverified,
+  onTwoStep,
   onPasswordFocus,
   onPasswordBlur,
 }: LoginFormProps) {
@@ -327,12 +337,17 @@ function LoginForm({
           ? t.closed[closed]
           : result.error.kind === "unauthorized"
             ? t.wrongCredentials
-            : result.error.kind === "rate-limited"
-              ? t.tooManyTries
-              : t.serverError,
+            : result.error.code === "too_many_codes"
+              ? t.adminCode.problems["rate-limited"]
+              : result.error.code === "code_not_sent"
+                ? t.adminCode.problems.unsent
+                : result.error.kind === "rate-limited"
+                  ? t.tooManyTries
+                  : t.serverError,
       );
       return;
     }
+    if ("twoStep" in result.data) return onTwoStep(result.data.twoStep, address);
     setState("success");
     onSignedIn(result.data, address, formRef.current?.querySelector(".auth-submit") ?? null);
   }
@@ -1221,6 +1236,141 @@ function ResetCodeForm({
   );
 }
 
+/** The second step of an admin's sign-in: the code from the email (docs/contracts/admin-two-step.md). */
+function AdminCodeForm({
+  t,
+  step,
+  onSignedIn,
+  onBack,
+  onAnnounce,
+}: {
+  t: AuthText;
+  step: TwoStep;
+  onSignedIn: (signedIn: SignedInAccount, button: HTMLElement | null) => void;
+  onBack: () => void;
+  onAnnounce: (text: string) => void;
+}) {
+  const a = t.adminCode;
+  const formRef = useRef<HTMLFormElement>(null);
+  const boxes = useRef<(HTMLInputElement | null)[]>([]);
+  const empty = () => Array<string>(ADMIN_CODE_LENGTH).fill("");
+  const [digits, setDigits] = useState(empty);
+  const [state, setState] = useState<ButtonState>("idle");
+  const [problem, setProblem] = useState<AdminCodeProblem>();
+  const [resending, setResending] = useState(false);
+  const [deadline, setDeadline] = useState(() => Date.now() + RESEND_MS);
+  const [now, setNow] = useState(() => Date.now());
+  const left = Math.max(0, Math.ceil((deadline - now) / 1000));
+  const waiting = left > 0;
+  const refused = problem === "wrong" || problem === "expired";
+  const boxLabels = useMemo(
+    () => empty().map((_, index) => fill(a.digit, { n: String(index + 1) })),
+    [a.digit],
+  );
+
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(timer);
+  }, [deadline, waiting]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (state !== "idle" || !digits.every(Boolean)) return;
+    setState("loading");
+    setProblem(undefined);
+    const answer = await checkAdminCode(step.challenge, digits.join(""));
+    if (typeof answer !== "string") {
+      setState("success");
+      return onSignedIn(answer, formRef.current?.querySelector(".auth-submit") ?? null);
+    }
+    setState("idle");
+    setProblem(answer);
+    if (answer === "wrong" || answer === "expired") {
+      setDigits(empty());
+      boxes.current[0]?.focus();
+    }
+  }
+
+  async function resend() {
+    if (waiting || resending || state !== "idle") return;
+    setResending(true);
+    setProblem(undefined);
+    const failed = await resendAdminCode(step.challenge);
+    setResending(false);
+    if (failed) return setProblem(failed);
+    setDigits(empty());
+    setDeadline(Date.now() + RESEND_MS);
+    setNow(Date.now());
+    onAnnounce(t.codeResent);
+    boxes.current[0]?.focus();
+  }
+
+  return (
+    <ViewFrame
+      title={a.title}
+      sub={a.sub}
+      badge={
+        <span className="auth-badge" data-tone="brand" aria-hidden="true">
+          <MailIcon />
+        </span>
+      }
+    >
+      <p className="auth-view-sub auth-address" dir="ltr">
+        {step.email}
+      </p>
+      <p className="auth-view-sub">
+        {step.sent ? fill(a.note, { minutes: String(step.minutes) }) : a.testAddress}
+      </p>
+      <form ref={formRef} className="auth-form" noValidate onSubmit={(e) => void submit(e)}>
+        <div className="auth-code">
+          <CodeBoxes
+            digits={digits}
+            onDigits={setDigits}
+            onEdit={() => setProblem(undefined)}
+            boxes={boxes}
+            groupLabel={a.aria}
+            boxLabels={boxLabels}
+            describedBy="admin-code-msg"
+            invalid={refused}
+          />
+          <p
+            id="admin-code-msg"
+            className="auth-msg auth-code-msg"
+            data-tone={problem ? "error" : undefined}
+            aria-live="polite"
+          >
+            {problem && <AlertIcon />}
+            <span>{problem ? a.problems[problem] : t.forgot.codeHint}</span>
+          </p>
+        </div>
+        <SubmitButton
+          state={state}
+          idle={t.loginButton}
+          loading={t.loading}
+          done={t.done}
+          disabled={!digits.every(Boolean)}
+        />
+      </form>
+      <div className="auth-resend">
+        <button
+          type="button"
+          className="auth-resend-button"
+          data-ready={waiting ? undefined : "true"}
+          disabled={waiting || resending}
+          onClick={() => void resend()}
+        >
+          {waiting ? <ClockIcon /> : <RotateIcon />}
+          <span>{waiting ? fill(t.resendCodeIn, { s: String(left) }) : t.resendCode}</span>
+        </button>
+      </div>
+      <button type="button" className="auth-link auth-center" onClick={onBack}>
+        {a.back}
+      </button>
+    </ViewFrame>
+  );
+}
+
 type ResetField = "password" | "confirm";
 type ResetDraft = Record<ResetField, string>;
 const EMPTY_RESET: ResetDraft = { password: "", confirm: "" };
@@ -1512,6 +1662,8 @@ export function Component() {
   const [draft, setDraft] = useState<SignupDraft>(EMPTY_DRAFT);
   const changeDraft = (change: Partial<SignupDraft>) =>
     setDraft((current) => ({ ...current, ...change }));
+  // An admin whose password was right, waiting for the emailed code.
+  const [twoStep, setTwoStep] = useState<{ step: TwoStep; email: string }>();
   // The new account waiting for its emailed code.
   const [pending, setPending] = useState<PendingAccount>();
   // The pending account's code could not be emailed: the code screen offers a new one at once.
@@ -1603,6 +1755,7 @@ export function Component() {
     setSelected(undefined);
     // The other side starts afresh; logging in asks for the code again if it is still needed.
     setPending(undefined);
+    setTwoStep(undefined);
     setGoogleNew(undefined);
     setGoogleProblem(undefined);
     if (group === "forgot" || group === "setup") {
@@ -1648,6 +1801,7 @@ export function Component() {
       "signup-account": t.announceSignupStep2,
       "signup-code": t.announceCode,
       "google-signup": t.google.announceSignup,
+      "login-code": t.adminCode.announce,
       "forgot-email": t.forgot.announceEmail,
       "forgot-code": t.forgot.announceCode,
       "forgot-new": t.forgot.announceNew,
@@ -1721,6 +1875,12 @@ export function Component() {
 
   function handleLoggedIn(signedIn: SignedInAccount, email: string, button: HTMLElement | null) {
     celebrate("login", keepSignedIn(signedIn, email, remember), button);
+  }
+
+  /** An admin's second step. Nobody is signed in until the code is checked. */
+  function waitForAdminCode(step: TwoStep, email: string) {
+    setTwoStep({ step, email });
+    setView("login-code");
   }
 
   /** Asks for the emailed code. Nobody is signed in until it is checked. */
@@ -2009,6 +2169,20 @@ export function Component() {
         onAnnounce={setAnnouncement}
       />
     );
+  } else if (view === "login-code" && twoStep) {
+    panel = (
+      <AdminCodeForm
+        t={t}
+        step={twoStep.step}
+        onSignedIn={(signedIn, button) => handleLoggedIn(signedIn, twoStep.email, button)}
+        onBack={() => {
+          setTwoStep(undefined);
+          setSelected(undefined);
+          setView(startView(group, accounts.length > 0));
+        }}
+        onAnnounce={setAnnouncement}
+      />
+    );
   } else if (view === "accounts" && accounts.length > 0) {
     panel = (
       <ViewFrame title={t.loginTitle} sub={t.chooseAccount}>
@@ -2043,6 +2217,7 @@ export function Component() {
           onChangeAccount={() => setView("accounts")}
           onSignedIn={handleLoggedIn}
           onUnverified={waitForCode}
+          onTwoStep={waitForAdminCode}
           {...passwordHandlers}
         />
       </ViewFrame>
@@ -2126,6 +2301,7 @@ export function Component() {
                   screens. */}
               {view !== "success" &&
                 view !== "signup-code" &&
+                view !== "login-code" &&
                 view !== "google-signup" &&
                 !isForgot && (
                   <p className="auth-foot">

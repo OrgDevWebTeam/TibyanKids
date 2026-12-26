@@ -31,7 +31,7 @@ import {
 import { stageCodes, stageDays } from "../arabic/arabicOrder.js";
 import { arabicItemsQuery } from "../validations/arabicValidation.js";
 import { sendLetterRecording } from "./letterRecordingController.js";
-import { COUNTED, isFinished, itemsOfTheDay } from "../arabic/arabicDay.js";
+import { COUNTED, isFinished, itemsOfTheDay, nextSet } from "../arabic/arabicDay.js";
 import { arabicStage } from "../learner/arabicStage.js";
 import { dayOf, startOfDay } from "../summaries/days.js";
 
@@ -376,19 +376,24 @@ const threeFrom = (choices, own) =>
     .map((index) => choices[index]);
 
 /** When today started for families (FAMILY_TIME_ZONE). */
-const todayStarts = () => startOfDay(dayOf(new Date(), settings.timeZone), settings.timeZone);
+export const todayStarts = () =>
+  startOfDay(dayOf(new Date(), settings.timeZone), settings.timeZone);
 
-/** Today's letters: each with its recordings and its question among the day's letters. */
-async function lettersToday(child) {
+/** `start`: the day's task, by what was finished before it. Without it, the planet's set now. */
+const setOf = (sets, finished, start) => (start ? itemsOfTheDay : nextSet)(sets, finished);
+
+/** The set's letters: each with its recordings and its question among the set's letters. */
+async function lettersOf(child, start) {
   const finished = await ArabicAttempt.find({ childId: child._id, stage: "letters", correct: true })
     .select("itemCode createdAt")
     .lean();
-  const start = todayStarts();
-  const before = new Set(finished.filter((a) => a.createdAt < start).map((a) => a.itemCode));
+  const before = new Set(
+    finished.filter((a) => !start || a.createdAt < start).map((a) => a.itemCode),
+  );
   const done = new Set(finished.map((a) => a.itemCode));
 
   const days = await stageDays("letters");
-  const codes = itemsOfTheDay(days, before);
+  const codes = setOf(days, before, start);
   const choices = codes.length > 0 ? choiceCodes(codes, days.flat()) : [];
   const girl = child.gender === "female";
   return codes.map((itemCode) => {
@@ -424,19 +429,18 @@ function readings(attempts) {
 }
 
 /**
- * Today's words: each with its letters (to spell it by their names), its meaning question and how
+ * The set's words: each with its letters (to spell it by their names), its meaning question and how
  * many times the child read it.
  */
-async function wordsToday(child) {
+async function wordsOf(child, start) {
   const attempts = await ArabicAttempt.find({ childId: child._id, stage: "words", ...COUNTED })
     .select("itemCode correct createdAt")
     .lean();
-  const start = todayStarts();
-  const earlier = readings(attempts.filter((a) => a.createdAt < start));
+  const earlier = readings(attempts.filter((a) => !start || a.createdAt < start));
   const all = readings(attempts);
   const before = new Set([...earlier].filter(([, word]) => isFinished(word)).map(([c]) => c));
 
-  const codes = itemsOfTheDay(await stageDays("words"), before);
+  const codes = setOf(await stageDays("words"), before, start);
   return codes.map((itemCode) => {
     const { code: wordCode, word, meaning } = findItem("words", itemCode);
     const read = all.get(itemCode) ?? { accepted: false, tries: 0 };
@@ -459,20 +463,19 @@ async function wordsToday(child) {
 }
 
 /**
- * Today's sentences: each with its gap question among three of the day's words, and how many times
+ * The set's sentences: each with its gap question among three of the set's words, and how many times
  * the child read it. The word that fills the gap comes only with a right answer (answerQuestion).
  */
-async function sentencesToday(child) {
+async function sentencesOf(child, start) {
   const attempts = await ArabicAttempt.find({ childId: child._id, stage: "sentences", ...COUNTED })
     .select("itemCode correct createdAt")
     .lean();
-  const start = todayStarts();
-  const earlier = readings(attempts.filter((a) => a.createdAt < start));
+  const earlier = readings(attempts.filter((a) => !start || a.createdAt < start));
   const all = readings(attempts);
   const before = new Set([...earlier].filter(([, read]) => isFinished(read)).map(([c]) => c));
 
   const days = await stageDays("sentences");
-  const codes = itemsOfTheDay(days, before);
+  const codes = setOf(days, before, start);
   // The day's sentences, and those next to them on a short day: their words are the choices
   const pool = codes.length > 0 ? choiceCodes(codes, days.flat()) : [];
   const girl = child.gender === "female";
@@ -496,24 +499,27 @@ async function sentencesToday(child) {
 }
 
 /**
- * The Arabic planet's day (arabicDay.js): the child's level and today's items, each with whether it
- * is finished. Before placement the level is null and there are no items: the app sends the child
+ * What the Arabic planet teaches now (arabicDay.js): the child's level and its next set of items,
+ * each with whether it is finished. No daily limit: with a set finished, the next one comes, and the
+ * list is empty once the level's items are all finished. Before placement the level is null and there are no items: the app sends the child
  * to the placement test first.
  */
 export async function getArabicToday(req, res) {
   const child = await myActiveChild(req);
   await assertPlanetOpen(child, "arabic");
   const level = await arabicStage(child);
-  res.status(200).json({ status: "success", level, items: await arabicItemsToday(child, level) });
+  res.status(200).json({ status: "success", level, items: await itemsOf(child, level) });
 }
 
-/** Today's items of the Arabic planet at a level (the planner's mission reads them too). */
-export async function arabicItemsToday(child, level) {
-  if (level === "letters") return lettersToday(child);
-  if (level === "words") return wordsToday(child);
-  if (level === "sentences") return sentencesToday(child);
+async function itemsOf(child, level, start = null) {
+  if (level === "letters") return lettersOf(child, start);
+  if (level === "words") return wordsOf(child, start);
+  if (level === "sentences") return sentencesOf(child, start);
   return [];
 }
+
+/** The day's Arabic task at a level: one set, whatever more the child does on the planet. */
+export const arabicItemsToday = (child, level) => itemsOf(child, level, todayStarts());
 
 /**
  * A question answered. One the content team wrote inside a letter: right when the choice is its

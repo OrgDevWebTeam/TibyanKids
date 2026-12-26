@@ -7,10 +7,19 @@ import { type ParentNotification, type Words } from "./notifications-api";
 
 /** The kinds of notice the design draws, and the one left for any other. */
 export type TeacherNoticeKind =
-  "starting" | "recording" | "reply" | "booked" | "tomorrow" | "cancelled" | "report" | "other";
+  | "starting"
+  | "started"
+  | "recording"
+  | "reply"
+  | "booked"
+  | "tomorrow"
+  | "cancelled"
+  | "report"
+  | "other";
 
 const KINDS: Record<string, TeacherNoticeKind> = {
   lesson_starting: "starting",
+  lesson_started: "started",
   recitation_to_review: "recording",
   parent_message: "reply",
   lesson_booked: "booked",
@@ -22,6 +31,8 @@ const KINDS: Record<string, TeacherNoticeKind> = {
 export type HeadingWords = {
   starting: string;
   startingNamed: string;
+  started: string;
+  startedNamed: string;
   recording: string;
   reply: string;
   replyNamed: string;
@@ -35,7 +46,7 @@ export type TeacherNotice = {
   kind: TeacherNoticeKind;
   heading: string;
   details?: string;
-  /** The lesson starts now: the row offers Join session. */
+  /** The lesson starts soon or has started: the row offers Join session. */
   join: boolean;
 };
 
@@ -58,12 +69,13 @@ export function teacherNotice(
   const name = item.childId ? names.get(item.childId) : undefined;
   switch (kind) {
     case "starting":
+    case "started":
       // A group session has no child: its sentence names it
       return item.groupSessionId || !item.childId
         ? { kind, heading: sentence, join: true }
         : {
             kind,
-            heading: name ? named(t.startingNamed, name) : t.starting,
+            heading: name ? named(t[`${kind}Named`], name) : t[kind],
             ...(item.details ? { details: item.details[locale] } : {}),
             join: true,
           };

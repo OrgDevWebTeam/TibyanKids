@@ -2,6 +2,7 @@
 // once. The rules are in noteRules.js.
 import { createHmac } from "node:crypto";
 import config from "../config/env.js";
+import { settings } from "../config/platformSettings.js";
 import QuranSession from "../Models/QuranSession.js";
 import TeacherNote from "../Models/TeacherNote.js";
 import { limitsOfFamily } from "../billing/planLimits.js";
@@ -44,7 +45,7 @@ async function noteSession(session, percent) {
 }
 
 /** Notes every ended session that has none yet. Gives back how many notes were made. */
-export async function makeSessionNotes({ percent = config.reviewSamplePercent } = {}) {
+export async function makeSessionNotes({ percent = settings.reviewSamplePercent } = {}) {
   const ended = await QuranSession.find({
     status: { $in: ["completed", "incomplete"] },
     notesMadeAt: null,

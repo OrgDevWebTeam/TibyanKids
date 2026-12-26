@@ -8,8 +8,20 @@ import { LANGUAGES } from "../constants/index.js";
 import AppError from "../utils/AppError.js";
 import config from "./env.js";
 import { usePlatformSettings } from "./platformZone.js";
+import { useMailAccount } from "./mailAccount.js";
 
 const oneOf = (options) => z.literal(options);
+
+/** The web app's address alone, such as https://tibyankids.com. A laptop may use http. */
+const siteAddress = z
+  .url({ protocol: config.nodeEnv === "development" ? /^https?$/ : /^https$/ })
+  .max(200)
+  .transform((url) => new URL(url))
+  .refine(
+    (url) => url.pathname === "/" && !url.search && !url.hash && !url.username && !url.password,
+    "Only the address of the site, without a page",
+  )
+  .transform((url) => url.origin);
 
 // state: "active" (the code enforces it), "saved_only" (kept, and nothing uses it yet), "locked"
 // (never changes) or "unavailable" (the platform cannot do it). risk: the admin confirms it is them.
@@ -35,13 +47,65 @@ const defined = {
   },
   supportEmail: {
     section: "general",
-    // No screen or email shows a support contact yet
-    state: "saved_only",
+    // In the emails about a suspended, deactivated or deleted account
+    state: "active",
     default: null,
     // The audit log keeps at most 200 characters
     check: z.string().trim().toLowerCase().max(200).email(),
   },
   defaultLanguage: { section: "general", state: "active", default: "ar", options: [...LANGUAGES] },
+  // Until an admin saves a value, the ones below follow the server's own variables (config/env.js)
+  siteAddress: {
+    section: "site",
+    // In the links of every email, PayPal's way back, and the browsers' right to call the API
+    state: "active",
+    risk: true,
+    default: config.clientOrigin,
+    check: siteAddress,
+  },
+  googleClientId: {
+    section: "site",
+    state: "active",
+    risk: true,
+    default: config.googleClientId ?? null,
+    // null turns "Continue with Google" off
+    check: z
+      .string()
+      .trim()
+      .max(200)
+      .regex(/^[\w-]+\.apps\.googleusercontent\.com$/, "This is not a Google client id")
+      .nullable(),
+  },
+  childSessionMinutes: {
+    section: "site",
+    state: "active",
+    default: config.childSessionMinutes,
+    min: 5,
+    max: 1440,
+  },
+  trialDays: {
+    section: "learning",
+    state: "active",
+    risk: true,
+    default: config.billingTrialDays,
+    min: 0,
+    max: 90,
+  },
+  lessonMinutes: {
+    section: "learning",
+    state: "active",
+    default: config.lessonMinutes,
+    min: 15,
+    // A lesson never passes its slot in the teacher's week
+    max: config.bookingMinutes,
+  },
+  reviewSamplePercent: {
+    section: "learning",
+    state: "active",
+    default: config.reviewSamplePercent,
+    min: 0,
+    max: 100,
+  },
   parentConsent: { section: "safety", state: "locked", risk: true, default: true },
   childDataReason: {
     section: "safety",
@@ -67,7 +131,14 @@ const defined = {
     default: null,
     options: [12, 24, 36],
   },
-  adminTwoStep: { section: "security", state: "unavailable", risk: true, default: false },
+  adminTwoStep: {
+    section: "security",
+    // The server can turn it off for everyone, see ADMIN_TWO_STEP in env.js
+    state: config.adminTwoStepOff ? "unavailable" : "active",
+    risk: true,
+    default: false,
+    ...(config.adminTwoStepOff ? {} : { check: z.boolean() }),
+  },
   adminIdleMinutes: {
     section: "security",
     state: "active",
@@ -83,6 +154,31 @@ const defined = {
     default: 5,
     options: [2, 5, 10, 15],
   },
+  // Requests in 15 minutes. The lowest values keep a mistake from closing the platform to everyone
+  apiRateLimit: {
+    section: "security",
+    state: "active",
+    risk: true,
+    default: config.apiRateLimit,
+    min: 300,
+    max: 20000,
+  },
+  authRateLimit: {
+    section: "security",
+    state: "active",
+    risk: true,
+    default: config.authRateLimit,
+    min: 10,
+    max: 200,
+  },
+  uploadRateLimit: {
+    section: "security",
+    state: "active",
+    risk: true,
+    default: config.uploadRateLimit,
+    min: 10,
+    max: 500,
+  },
 };
 
 export const SETTINGS = Object.freeze(
@@ -97,7 +193,7 @@ export const SETTINGS = Object.freeze(
         setting.check ??
         (options
           ? oneOf(options)
-          : setting.min && z.number().int().min(setting.min).max(setting.max));
+          : setting.min !== undefined && z.number().int().min(setting.min).max(setting.max));
       return [key, { risk: false, ...setting, options, check }];
     }),
   ),
@@ -110,7 +206,11 @@ export const DEFAULT_SETTINGS = Object.freeze(
 /** The saved values over the defaults. A name this version does not know is left out. */
 export const effective = (values = {}) =>
   Object.fromEntries(
-    Object.entries(DEFAULT_SETTINGS).map(([key, value]) => [key, values[key] ?? value]),
+    Object.entries(DEFAULT_SETTINGS).map(([key, value]) => [
+      key,
+      // A saved null counts: it turns Google sign-in off, although the server has a client id
+      Object.hasOwn(values, key) ? values[key] : value,
+    ]),
   );
 
 /** The values now, such as `settings.timeZone`. Read it when it is needed and never keep a copy. */
@@ -124,6 +224,8 @@ export async function refreshSettings() {
   if (saved && saved.version < version) return;
   version = saved?.version ?? 0;
   Object.assign(settings, effective(saved?.values));
+  if (config.adminTwoStepOff) settings.adminTwoStep = false;
+  useMailAccount(saved?.mail);
 }
 
 const WAIT_MS = 3000;

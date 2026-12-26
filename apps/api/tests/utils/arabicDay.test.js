@@ -7,6 +7,7 @@ import {
   arabicLevelFor,
   isFinished,
   itemsOfTheDay,
+  nextSet,
 } from "../../src/arabic/arabicDay.js";
 
 describe("the Arabic planet's day", () => {
@@ -23,11 +24,22 @@ describe("the Arabic planet's day", () => {
     ]);
   });
 
-  it("learns 3 letters, 5 words or 5 sentences a day", () => {
+  it("has 3 letters, 5 words or 5 sentences in a set", () => {
     assert.deepEqual(PER_DAY, { letters: 3, words: 5, sentences: 5 });
   });
 
-  it("takes the first day with items not finished before today, without the finished ones", () => {
+  it("opens the next set as soon as one is finished, whole, up to the last", () => {
+    const sets = [
+      ["a", "b", "c"],
+      ["d", "e"],
+    ];
+    assert.deepEqual(nextSet(sets, new Set()), ["a", "b", "c"]);
+    assert.deepEqual(nextSet(sets, new Set(["a", "c"])), ["a", "b", "c"]);
+    assert.deepEqual(nextSet(sets, new Set(["a", "b", "c"])), ["d", "e"]);
+    assert.deepEqual(nextSet(sets, new Set(["a", "b", "c", "d", "e"])), []);
+  });
+
+  it("takes the first set with items not finished before today, without the finished ones", () => {
     const days = [
       ["a", "b", "c"],
       ["d", "e"],

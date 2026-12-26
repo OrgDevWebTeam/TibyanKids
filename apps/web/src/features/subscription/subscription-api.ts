@@ -23,7 +23,7 @@ export type PlanLineKind =
   | "group_sessions"
   | "minutes"
   | `minutes_${Planet}`
-  | `unlimited_${"children" | "one_to_one" | "group_sessions" | "minutes"}`
+  | `unlimited_${"children" | "one_to_one" | "group_sessions" | "minutes" | `minutes_${Planet}`}`
   | "review"
   | "level_up";
 

@@ -63,6 +63,8 @@ async function mockParent(
     withPhoto = false,
     consent = "granted" as "granted" | "withdrawn" | "none",
     childConsentAt = undefined as string | undefined,
+    /** The PIN the children have. null: from before it could be shown. */
+    pin = "2580" as string | null,
   } = {},
 ) {
   const calls = {
@@ -73,8 +75,11 @@ async function mockParent(
     added: [] as unknown[],
     pins: [] as unknown[],
     codes: 0,
+    /** The code the API has now, and how long it still works. */
+    qr: { number: 1, secondsLeft: 3600 },
     consents: [] as string[],
   };
+  const pins: Record<string, string> = {};
   const photos = new Set<string>(withPhoto ? [LAYLA.id] : []);
   // Without consent, the children wait for it.
   const status = consent === "granted" ? "active" : "pending_consent";
@@ -125,10 +130,14 @@ async function mockParent(
     }
     if (rest === "/child-login" && method === "POST") {
       calls.codes += 1;
-      return ok({ code: `e2e-code-${calls.codes}`, expiresAt: "2099-01-01T00:00:00.000Z" });
+      return ok({ code: `e2e-code-${calls.qr.number}`, secondsLeft: calls.qr.secondsLeft });
+    }
+    if (rest === "/pin" && method === "GET") {
+      return ok({ hasPin: true, pin: pins[id] ?? pin });
     }
     if (rest === "/pin" && method === "PUT") {
       calls.pins.push({ id, body: request.postDataJSON() as unknown });
+      pins[id] = (request.postDataJSON() as { pin: string }).pin;
       kids = kids.map((kid) => (kid.id === id ? { ...kid, hasPin: true } : kid));
       return ok({ hasPin: true });
     }
@@ -341,14 +350,18 @@ test("a child just added opens on their profile, ready for a PIN", async ({ page
   const pin = page.getByRole("textbox", { name: "New 4-digit PIN" });
   await expect(pin).toBeFocused();
   await expect(pin).toBeInViewport();
-  await pin.fill("4729");
+  await pin.fill("1111");
   await page.getByRole("button", { name: "Save PIN" }).click();
   await expect(page.getByText("PIN updated.")).toBeVisible();
-  expect(calls.pins).toEqual([{ id: "c00000000000000000000003", body: { pin: "4729" } }]);
+  expect(calls.pins).toEqual([{ id: "c00000000000000000000003", body: { pin: "1111" } }]);
+  // The parent sees the PIN itself
+  const pinCard = page.getByRole("region", { name: "Child PIN" });
+  await expect(pinCard.getByText("1111", { exact: true })).toBeVisible();
 
   // Another child's profile does not open on the PIN.
   await page.getByRole("complementary").getByRole("button", { name: /Yusuf/ }).click();
   await expect(page.getByRole("button", { name: "Change PIN" })).toBeVisible();
+  await expect(pinCard.getByText("2580", { exact: true })).toBeVisible();
 });
 
 test("the header shows the nickname, and its row stays when there is none", async ({ page }) => {
@@ -371,8 +384,8 @@ test("shows the sign-in QR, the same one as the pop-up", async ({ page }) => {
   const card = page.getByRole("region", { name: "Sign-in QR code" });
   const drawn = card.getByRole("img", { name: /Layla/ }).locator("path");
   await expect(drawn).toBeVisible();
-  await expect(card).toContainText("This code changes regularly for security.");
-  const before = await drawn.getAttribute("d");
+  await expect(card).toContainText("A new code appears every hour and after each use.");
+  const before = (await drawn.getAttribute("d")) ?? "";
   // Dark on white; on the dark theme light on the page's colour, whatever the device's own theme
   const box = card.locator("div", { has: page.getByRole("img", { name: /Layla/ }) });
   await expect(box).toHaveCSS("background-color", "rgb(255, 255, 255)");
@@ -380,20 +393,43 @@ test("shows the sign-in QR, the same one as the pop-up", async ({ page }) => {
   await page.getByRole("button", { name: "Dark mode" }).click();
   await expect(box).toHaveCSS("background-color", "rgb(18, 12, 43)");
   await expect(drawn).toHaveCSS("fill", "rgb(243, 240, 255)");
-  // One code only: a second request would end the code the card shows.
-  const made = calls.codes;
-  expect(made).toBe(1);
+  expect(calls.codes).toBe(1);
 
-  // The pop-up makes a new code, which ends the card's: the card shows the new one too.
   await page.getByRole("button", { name: "QR code", exact: true }).click();
   const popup = page.getByRole("dialog", { name: "Sign-in QR code" });
   const inPopup = popup.getByRole("img", { name: /Layla/ }).locator("path");
   await expect(inPopup).toBeVisible();
-  expect(calls.codes).toBeGreaterThan(made);
-  const after = await inPopup.getAttribute("d");
-  expect(after).not.toBe(before);
+  await expect(inPopup).toHaveAttribute("d", before);
+  await expect(popup.getByText(/New code in (01:00:00|00:59:)/)).toBeVisible();
+
+  // The child scans it: the API has a new code, and both places show it by themselves
+  calls.qr.number += 1;
+  await expect(inPopup).not.toHaveAttribute("d", before, { timeout: 15_000 });
+  const after = (await inPopup.getAttribute("d")) ?? "";
   await popup.getByRole("button", { name: "Close" }).click();
-  await expect(drawn).toHaveAttribute("d", after ?? "");
+  await expect(drawn).toHaveAttribute("d", after);
+});
+
+test("the sign-in QR is a new one when its hour is over", async ({ page }) => {
+  const calls = await mockParent(page);
+  calls.qr.secondsLeft = 3;
+  await openProfile(page);
+  const drawn = page
+    .getByRole("region", { name: "Sign-in QR code" })
+    .getByRole("img", { name: /Layla/ })
+    .locator("path");
+  const before = (await drawn.getAttribute("d")) ?? "";
+  Object.assign(calls.qr, { number: 2, secondsLeft: 3600 });
+  // Well before the page would ask by itself
+  await expect(drawn).not.toHaveAttribute("d", before, { timeout: 6_000 });
+});
+
+test("a PIN from before it could be shown says how to see it", async ({ page }) => {
+  await mockParent(page, { pin: null });
+  await openProfile(page);
+  const card = page.getByRole("region", { name: "Child PIN" });
+  await expect(card.getByLabel("A PIN is set")).toBeVisible();
+  await expect(card).toContainText("This PIN was set before we could show it.");
 });
 
 test("without the family's consent, the QR card asks for it", async ({ page }) => {

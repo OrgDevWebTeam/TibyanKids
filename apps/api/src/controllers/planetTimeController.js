@@ -1,6 +1,7 @@
 // The time a child has left on a planet today (docs/contracts/admin-plans.md, "Limits")
 import { TIMED_PLANETS } from "../Models/PlanetTime.js";
 import { onPlanet, planetTime } from "../planets/planetTime.js";
+import { keepSession } from "../quran/quranSessions.js";
 import AppError from "../utils/AppError.js";
 import { activeChild } from "../utils/findMyChild.js";
 
@@ -16,8 +17,15 @@ export async function getPlanetTime(req, res) {
   res.json({ status: "success", ...(await planetTime(await activeChild(req), planet)) });
 }
 
-/** POST /children/:id/planet-time/:planet: the child is on the planet now. */
+/**
+ * POST /children/:id/planet-time/:planet: the child is on the planet now. `{ "arrived": true }`: they
+ * came to it just now, so the time before is not counted.
+ */
 export async function addPlanetTime(req, res) {
   const planet = planetOf(req);
-  res.json({ status: "success", ...(await onPlanet(await activeChild(req), planet)) });
+  const child = await activeChild(req);
+  const time = await onPlanet(child, planet, { arrived: req.body?.arrived === true });
+  // The Quran session lasts as long as the plan's time
+  if (planet === "quran") await keepSession(child._id, time.over);
+  res.json({ status: "success", ...time });
 }

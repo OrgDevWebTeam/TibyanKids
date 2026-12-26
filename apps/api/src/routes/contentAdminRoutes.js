@@ -19,6 +19,7 @@ import {
   saveMyAccount,
   saveMyNotifications,
 } from "../controllers/contentAdminSettingsController.js";
+import audited, { ownAccount, ownSwitches } from "../middlewares/audited.js";
 
 const router = Router();
 router.use(apiLimiter);
@@ -28,8 +29,18 @@ router.use(apiLimiter);
 router.use(authenticate, authorize("content_admin"));
 
 router.get("/me", getMyAccount);
-router.patch("/me", validate(contentAdminAccountSchema), saveMyAccount);
-router.patch("/me/notifications", validate(contentAdminNotificationsSchema), saveMyNotifications);
+router.patch(
+  "/me",
+  validate(contentAdminAccountSchema),
+  audited("account.updated", ownAccount),
+  saveMyAccount,
+);
+router.patch(
+  "/me/notifications",
+  validate(contentAdminNotificationsSchema),
+  audited("account.notifications_updated", ownSwitches),
+  saveMyNotifications,
+);
 
 // A new email, as the parent's: it changes only once the code sent to the new address is typed.
 // The password is asked first; loginLimiter counts wrong passwords and codes.

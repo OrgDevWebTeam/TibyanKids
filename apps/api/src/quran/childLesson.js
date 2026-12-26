@@ -1,19 +1,20 @@
 // The child's Quran lesson now (rules in src/quran/quranLessons.js): the open one, or the
-// plan's next day, once a day. Teachers could once ask for a lesson again ("waiting"): one asked for
+// plan's next day. Teachers could once ask for a lesson again ("waiting"): one asked for
 // before that ended still opens.
 import config from "../config/env.js";
 import QuranLesson from "../Models/QuranLesson.js";
 import { dayOf } from "../summaries/days.js";
 import { arrangedAyat, planOf } from "./childPlan.js";
-import { DEFAULT_AYAT_PER_LESSON, NO_LESSON, nextLesson, nextPlanDay } from "./quranLessons.js";
-import { recitationLevelFor } from "./quranPlan.js";
+import { DEFAULT_AYAT_PER_LESSON, PLAN_DONE, nextLesson, nextPlanDay } from "./quranLessons.js";
+import { ayatLeft } from "./levelUp.js";
+import { planAyat, recitationLevelFor } from "./quranPlan.js";
 import { AYAT } from "./referenceAyat.js";
 
 /** Today in the family's time zone (YYYY-MM-DD). */
 export const lessonDay = (now = new Date()) => dayOf(now, config.familyTimeZone);
 
 /**
- * `{ lesson }`, or `{ none }` (NO_LESSON) when today's lesson is done or the plan is finished.
+ * `{ lesson }`, or `{ none }` (PLAN_DONE) when every ayah of the plan is finished.
  * Opening the lesson waiting for the child, or a new one, is saved: a second request at the same
  * moment gets the same lesson.
  */
@@ -31,26 +32,25 @@ export async function currentLesson(child, now = new Date()) {
   );
   if (waiting) return { lesson: waiting };
 
-  if (await QuranLesson.exists({ ...mine, status: "done", day })) return { none: NO_LESSON.done };
-
   const plan = await planOf(child);
   const arranged = plan ? null : await arrangedAyat(child);
-  const last = arranged
-    ? null
-    : await QuranLesson.findOne({ ...mine, status: "done", repeatOf: null })
-        .sort({ createdAt: -1, _id: -1 })
-        .lean();
+  const last = await QuranLesson.findOne({ ...mine, status: "done", repeatOf: null })
+    .sort({ createdAt: -1, _id: -1 })
+    .lean();
   const after = last && { surah: last.surah, ayah: last.toAyah };
   // The plan's next day, or the next few ayat of every ayah (arranged or not)
   const next = plan
     ? nextPlanDay(plan.days, after)
-    : nextLesson(arranged ?? AYAT, after, DEFAULT_AYAT_PER_LESSON);
-  if (!next) return { none: NO_LESSON.planDone };
+    : nextLesson(arranged ?? AYAT, arranged ? null : after, DEFAULT_AYAT_PER_LESSON);
+  const again = next ? null : lessonAgain(plan, await ayatLeft(child, planAyat(plan)));
+  if (!next && !again) return { none: PLAN_DONE };
   try {
     const lesson = await QuranLesson.create({
       familyId: child.familyId,
       ...mine,
-      ...next,
+      ...(next ?? again),
+      // So the plan does not start over after it
+      ...(again && last ? { repeatOf: last._id } : {}),
       status: "open",
       day,
     });
@@ -60,6 +60,17 @@ export async function currentLesson(child, now = new Date()) {
     if (error.code !== 11000) throw error;
     return { lesson: await QuranLesson.findOne({ ...mine, status: "open" }) };
   }
+}
+
+/** A lesson of the first ayat left, inside their own day of the plan; null with none left. */
+function lessonAgain(plan, left) {
+  const [first] = left;
+  if (!first) return null;
+  const inDay = (day, { surah, ayah }) =>
+    day.surah === surah && ayah >= day.fromAyah && ayah <= day.toAyah;
+  const day = plan?.days.find((one) => inDay(one, first));
+  const ayat = day ? left.filter((ayah) => inDay(day, ayah)) : left;
+  return nextLesson(ayat, null, day ? ayat.length : DEFAULT_AYAT_PER_LESSON);
 }
 
 /** The lesson is done once its session reaches its last ayah. */

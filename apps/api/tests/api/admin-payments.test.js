@@ -332,7 +332,7 @@ describe("refunds by a platform admin", () => {
     });
     assert.equal((await read(payment)).refunds.length, 2);
     assert.equal(await Notification.countDocuments({ type: "payment_refunded" }), 2);
-    const mails = outbox.filter(({ email }) => email.text.includes("We refunded your payment"));
+    const mails = outbox.filter(({ email }) => email.text.includes("Your refund has been issued"));
     assert.equal(mails.length, 2);
     assert.match(mails[0].email.text, /Refunded: \$5\.00/);
     const events = await AuditEvent.find({ action: "payment.refunded" }).sort({ _id: 1 }).lean();

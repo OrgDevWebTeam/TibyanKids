@@ -70,7 +70,12 @@ import { getChildTeacherPhoto } from "../controllers/teacherPhotoController.js";
 import { createRecordingLink, playReviewVoice } from "../controllers/recordingController.js";
 import { getNameClip } from "../controllers/childNameClipController.js";
 import { createChildLogin, endChildLogins } from "../controllers/childLoginController.js";
-import { setChildPin, removeChildPin, verifyChildPin } from "../controllers/childPinController.js";
+import {
+  getChildPin,
+  setChildPin,
+  removeChildPin,
+  verifyChildPin,
+} from "../controllers/childPinController.js";
 import {
   getPlacements,
   startPlacement,
@@ -147,6 +152,7 @@ import {
 } from "../controllers/messageController.js";
 import { messageSchema, readMessagesSchema } from "../validations/messageValidation.js";
 import { parentRoom } from "../controllers/lessonRoomController.js";
+import audited, { param } from "../middlewares/audited.js";
 
 const router = Router();
 router.use(apiLimiter);
@@ -155,11 +161,24 @@ router.use(apiLimiter);
 
 router.use(authenticate, authorize("parent", "child"), loadFamily);
 
-router.post("/", validate(createChildSchema), createChild);
+router.post(
+  "/",
+  validate(createChildSchema),
+  audited("child.created", (_req, body) => ({ target: { type: "Child", id: body.child._id } })),
+  createChild,
+);
 router.get("/", listChildren);
 router.get("/:id", getChild);
-router.patch("/:id", validate(updateChildSchema), updateChild);
-router.patch("/:id/archive", archiveChild);
+router.patch(
+  "/:id",
+  validate(updateChildSchema),
+  audited("child.updated", (req, _body, fields) => ({
+    ...param("Child", "id")(req),
+    meta: { field: fields.join(",").slice(0, 200) },
+  })),
+  updateChild,
+);
+router.patch("/:id/archive", audited("child.archived", param("Child", "id")), archiveChild);
 // BE-13: delete a child and all their data, for good
 router.delete("/:id", validate(deleteChildSchema), deleteChild);
 // The Growth Map of one child (API-004)
@@ -223,13 +242,25 @@ router.get(
 );
 // The child's profile picture
 router.get("/:id/photo", getChildPhoto);
-router.put("/:id/photo", uploadLimiter, photoUpload, saveChildPhoto);
-router.delete("/:id/photo", deleteChildPhoto);
+router.put(
+  "/:id/photo",
+  uploadLimiter,
+  photoUpload,
+  audited("child.photo_changed", param("Child", "id")),
+  saveChildPhoto,
+);
+router.delete("/:id/photo", audited("child.photo_removed", param("Child", "id")), deleteChildPhoto);
 // The pet's welcome with the child's name, in Arabic or English (the Quran planet)
 router.get("/:id/name-clip", getNameClip);
 // The child's PIN for the profile picker (FR-AUTH-002)
-router.put("/:id/pin", validate(childPinSchema), setChildPin);
-router.delete("/:id/pin", removeChildPin);
+router.get("/:id/pin", getChildPin);
+router.put(
+  "/:id/pin",
+  validate(childPinSchema),
+  audited("child.pin_changed", param("Child", "id")),
+  setChildPin,
+);
+router.delete("/:id/pin", audited("child.pin_removed", param("Child", "id")), removeChildPin);
 router.post("/:id/pin/verify", validate(childPinSchema), verifyChildPin);
 // The QR that signs the child in on their own device, and signing them out everywhere
 router.post("/:id/child-login", createChildLogin);
@@ -256,6 +287,7 @@ router.post(
   messageLimiter,
   audioUpload,
   validate(messageSchema),
+  audited("message.sent", param("Child", "id")),
   sendParentMessage,
 );
 router.patch(
@@ -281,18 +313,45 @@ router.post(
   "/:id/session-notes/:noteId/reply",
   authorize("parent"),
   validate(sessionNoteSchema),
+  audited("message.sent", param("Child", "id")),
   replyToSessionNote,
 );
-router.post("/:id/bookings", validate(createBookingSchema), createBooking);
+router.post(
+  "/:id/bookings",
+  validate(createBookingSchema),
+  audited("booking.requested", (_req, body) => ({
+    target: { type: "Booking", id: body.booking.id },
+  })),
+  createBooking,
+);
 // The weekly lesson for good, or only the lesson of one date; until 15 minutes before
-router.patch("/:id/bookings/:bookingId/cancel", cancelBooking);
-router.patch("/:id/bookings/:bookingId/lessons/:date/cancel", cancelLesson);
+router.patch(
+  "/:id/bookings/:bookingId/cancel",
+  audited("booking.cancelled", param("Booking", "bookingId")),
+  cancelBooking,
+);
+router.patch(
+  "/:id/bookings/:bookingId/lessons/:date/cancel",
+  audited("booking.cancelled", (req) => ({
+    ...param("Booking", "bookingId")(req),
+    meta: { reason: `one lesson, ${req.params.date}` },
+  })),
+  cancelLesson,
+);
 // The Google Meet link of a lesson, around its time only (BE-09)
 router.post("/:id/bookings/:bookingId/room", parentRoom);
 // Group sessions of the child's teachers (FE-08)
 router.get("/:id/group-sessions", listChildGroupSessions);
-router.post("/:id/group-sessions/:sessionId/enroll", enrollChild);
-router.patch("/:id/group-sessions/:sessionId/leave", leaveGroupSession);
+router.post(
+  "/:id/group-sessions/:sessionId/enroll",
+  audited("group_session.joined", param("GroupSession", "sessionId")),
+  enrollChild,
+);
+router.patch(
+  "/:id/group-sessions/:sessionId/leave",
+  audited("group_session.left", param("GroupSession", "sessionId")),
+  leaveGroupSession,
+);
 router.post("/:id/group-sessions/:sessionId/room", childGroupRoom);
 router.post("/:id/group-sessions/:sessionId/recording-link", createGroupRecordingLink);
 // The Arabic track: letters, words and sentences read aloud (AI checks), meanings (BE-07)

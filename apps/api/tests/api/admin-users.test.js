@@ -16,6 +16,7 @@ import AuditEvent from "../../src/Models/AuditEvent.js";
 import Child from "../../src/Models/Child.js";
 import Family from "../../src/Models/Family.js";
 import TeacherAssignment from "../../src/Models/TeacherAssignment.js";
+import TeacherProfile from "../../src/Models/TeacherProfile.js";
 import User from "../../src/Models/User.js";
 
 const PASSWORD = "Password123!";
@@ -622,6 +623,127 @@ describe("admin users (FR-ADM-001)", () => {
       assert.equal((await reactivate(teacher.id, { password: "wrong" })).status, 403);
       assert.equal(await statusOf(teacher.id), "suspended");
       assert.equal((await reactivate(teacher.id)).status, 200);
+    });
+  });
+
+  const create = (token, body) => confirmed("/admin/users", { method: "POST", token, body });
+
+  describe("deleting", () => {
+    const remove = async (id, email, extra = {}) =>
+      confirmed(`/admin/users/${id}/delete`, {
+        method: "POST",
+        token: admin.token,
+        body: { reason: "asked_by_owner", email, password: PASSWORD, ...extra },
+      });
+    const emailOf = async (id) => (await User.findById(id).select("email").lean()).email;
+
+    it("deletes a parent with the family and the children, and frees the email", async () => {
+      const email = await emailOf(parent.userId);
+      const done = await remove(parent.userId, email.toUpperCase());
+      assert.equal(done.status, 200);
+      assert.equal(await User.countDocuments({ _id: parent.userId }), 0);
+      assert.equal(await Family.countDocuments({ parentId: parent.userId }), 0);
+      assert.equal(await Child.countDocuments({ _id: child.id }), 0);
+      assert.equal(await TeacherAssignment.countDocuments({ childId: child.id }), 0);
+      assert.equal((await api("/children", { token: parent.token })).status, 401);
+
+      const event = await AuditEvent.findById(done.json.auditId).lean();
+      assert.equal(event.action, "user.deleted");
+      assert.equal(String(event.actorId), admin.id);
+      assert.equal(String(event.targetId), parent.userId);
+      assert.equal(event.meta.reason, "asked_by_owner");
+      assert.ok(!JSON.stringify(event).includes(email));
+
+      const again = await create(admin.token, {
+        name: "Someone New",
+        email,
+        role: "reviewer",
+        password: PASSWORD,
+      });
+      assert.equal(again.status, 201);
+    });
+
+    it("deletes a staff member with their profile, but not a teacher who has children", async () => {
+      const busy = await remove(teacher.id, await emailOf(teacher.id));
+      assert.equal(busy.status, 409);
+      assert.equal(await User.countDocuments({ _id: teacher.id }), 1);
+
+      await TeacherAssignment.updateMany({}, { $set: { status: "ended" } });
+      await TeacherProfile.create({ teacherId: teacher.id, city: "Amman" });
+      const done = await remove(teacher.id, await emailOf(teacher.id));
+      assert.equal(done.status, 200);
+      assert.equal(await User.countDocuments({ _id: teacher.id }), 0);
+      assert.equal(await TeacherProfile.countDocuments({ teacherId: teacher.id }), 0);
+      assert.equal((await api("/teacher/children", { token: teacher.token })).status, 401);
+      // The child stays with the family
+      assert.equal(await Child.countDocuments({ _id: child.id }), 1);
+    });
+
+    it("needs the right email, a reason and the password, and never the admin's own account", async () => {
+      const email = await emailOf(parent.userId);
+      const wrong = await remove(parent.userId, "other@test.com");
+      assert.deepEqual([wrong.status, wrong.json.error], [409, "email_mismatch"]);
+      assert.equal((await remove(parent.userId, email, { reason: "because" })).status, 400);
+      assert.equal((await remove(parent.userId, email, { password: "Wrong-1234!" })).status, 403);
+      assert.equal((await remove(admin.id, await emailOf(admin.id))).status, 409);
+      assert.equal((await remove("f".repeat(24), email)).status, 404);
+      assert.equal(await User.countDocuments({ _id: parent.userId }), 1);
+      assert.equal(await Child.countDocuments({ _id: child.id }), 1);
+    });
+
+    it("keeps everything when the audit event cannot be saved", async (t) => {
+      const email = await emailOf(parent.userId);
+      t.mock.method(AuditEvent, "create", async () => {
+        throw new Error("no log");
+      });
+      assert.equal((await remove(parent.userId, email)).status, 500);
+      assert.equal(await User.countDocuments({ _id: parent.userId }), 1);
+      assert.equal(await Child.countDocuments({ _id: child.id }), 1);
+    });
+  });
+
+  describe("an email is one account on the whole platform", () => {
+    const check = (email, token = admin.token) =>
+      api("/admin/users/check-email", { method: "POST", token, body: { email } });
+
+    it("says before the password whether a new account can have it", async () => {
+      await User.updateOne({ _id: parent.userId }, { $set: { status: "deactivated" } });
+      const { email } = await User.findById(parent.userId).lean();
+      const used = await check(` ${email.toUpperCase()} `);
+      assert.equal(used.status, 200);
+      assert.equal(used.json.available, false);
+      assert.deepEqual(used.json.account, {
+        id: parent.userId,
+        role: "parent",
+        status: "deactivated",
+      });
+      const free = await check("nobody.has.this@test.com");
+      assert.deepEqual([free.json.available, free.json.account], [true, null]);
+      assert.equal((await check("not an email")).status, 400);
+      assert.equal((await check(email, teacher.token)).status, 403);
+    });
+
+    it("refuses a staff account with an email that a parent or another staff member has", async () => {
+      for (const id of [parent.userId, teacher.id]) {
+        const { email } = await User.findById(id).lean();
+        const made = await create(admin.token, {
+          name: "Someone New",
+          email: email.toUpperCase(),
+          role: "teacher",
+          password: PASSWORD,
+        });
+        assert.deepEqual([made.status, made.json.error], [409, "email_in_use"]);
+        assert.equal(await User.countDocuments({ email }), 1);
+      }
+    });
+
+    it("makes one account when two admins use the same email at the same moment", async () => {
+      await User.init();
+      const other = await makeAdmin();
+      const body = { name: "Twice", email: "twice@test.com", role: "teacher", password: PASSWORD };
+      const made = await Promise.all([admin, other].map(({ token }) => create(token, body)));
+      assert.deepEqual(made.map((res) => res.status).sort(), [201, 409]);
+      assert.equal(await User.countDocuments({ email: "twice@test.com" }), 1);
     });
   });
 });

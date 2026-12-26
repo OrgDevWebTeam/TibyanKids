@@ -6,6 +6,7 @@ import {
   ChartColumnIcon,
   LayoutDashboardIcon,
   ListChecksIcon,
+  MailIcon,
   SettingsIcon,
   TriangleAlertIcon,
   UsersIcon,
@@ -13,7 +14,7 @@ import {
 import { FOCUS_RING } from "./parent-frame";
 import { useI18n } from "@/i18n/locale-data";
 
-// The approved nine.
+// The approved nine, and Emails.
 const PAGES = [
   { key: "dashboard", Icon: LayoutDashboardIcon },
   { key: "users", Icon: UsersIcon },
@@ -23,6 +24,7 @@ const PAGES = [
   { key: "subscriptions", Icon: CreditCardIcon },
   { key: "revenue", Icon: ChartColumnIcon },
   { key: "reported", Icon: TriangleAlertIcon },
+  { key: "emails", Icon: MailIcon },
   { key: "settings", Icon: SettingsIcon },
 ] as const;
 
@@ -36,6 +38,7 @@ const PAGE_PATHS: Partial<Record<PageKey, string>> = {
   sessions: "admin/sessions",
   audit: "admin/audit",
   reported: "admin/reports",
+  emails: "admin/emails",
   settings: "admin/settings",
   subscriptions: "admin/subscriptions",
   revenue: "admin/revenue",

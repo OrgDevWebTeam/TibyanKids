@@ -49,14 +49,35 @@ The API never talks to Google, so no Google account or key is needed on the serv
 
 `PUT .../meeting-link` answers 409 when the link is already used for another lesson.
 
+## The emails about a session
+
+Each is in English, goes out after the answer, and never names the child. One that fails
+changes nothing: it is only logged, with ids.
+
+| When                                              | The parent                | The teacher              |
+| ------------------------------------------------- | ------------------------- | ------------------------ |
+| a parent asks for a weekly session                | -                         | new request, to answer   |
+| the teacher accepts                               | booked, the first session | accepted                 |
+| the teacher declines                              | declined                  | declined                 |
+| the parent withdraws a request                    | withdrawn                 | withdrawn                |
+| one session, or the weekly one, is cancelled      | cancelled, and by whom    | cancelled, and by whom   |
+| an admin ends the assignment                      | cancelled by the team     | cancelled by the team    |
+| a seat in a group session is taken, or given back | seat booked, or cancelled | a child joined, or left  |
+| the teacher cancels a group session               | cancelled                 | cancelled                |
+| 15 minutes before                                 | with the Meet link        | with a button to the app |
+| at the start                                      | -                         | the session has started  |
+
+A teacher's button opens `/<locale>/teacher/sessions`, not Google Meet: Join there writes down that
+the teacher came.
+
 ## The email after a booking
 
-After `POST /children/:id/bookings` the parent gets one email, in Arabic and English: the teacher, the
+After the teacher accepts, the parent gets one email, in English: the teacher, the
 day and time of the first lesson in the family's time zone, the length, the topic, and a button to
 `/<locale>/dashboard/sessions` on `CLIENT_ORIGIN`.
 
 - It is sent after the answer, so the parent never waits for it. If it fails, the lesson stays booked.
-- One email for each booking, not for each week. It has no Meet link: the teacher has not added it yet.
+- One email for each booking, not for each week. The Meet link comes with the reminder.
 - It does not name the child. The topic is sent as the parent typed it.
 
 ## Cancelling
@@ -189,6 +210,15 @@ in `GET /notifications`:
 - The link is never in the notification.
 
 There is no push: the app shows it the next time it reads the notifications.
+
+**The child** is reminded in Child World at the same time: the pet and the bell say it, with Join. A
+child's login cannot read notifications, so the page reads the child's own sessions every minute.
+
+**When it starts,** the teacher gets one more notification, `type: "lesson_started"`, with `bookingId`
+and `childId`, or `groupSessionId`, and an email. Neither is sent later than 10 minutes after the start.
+
+**The teacher also gets an email** with the 15-minute reminder. It never waits for the link: without
+one, it asks the teacher to add it.
 
 **The parent also gets an email,** for a lesson and for a group session: the teacher, the day, the
 time in the family's time zone, the length, the topic and a button with the Google Meet link.
