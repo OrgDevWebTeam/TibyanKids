@@ -86,8 +86,8 @@ export function Component() {
   const about = teachers.find((teacher) => teacher.id === aboutId);
   const picking = teachers.find((teacher) => teacher.id === pickingId);
 
-  // Book: the teacher's free times only. Pick another time: any time the parent types. With no
-  // child to book for, both ask for one first.
+  // Book: the teacher's free times only. Pick another time: any hour of the day. With no child
+  // to book for, both ask for one first.
   function openBook(teacher: FamilyTeacher) {
     if (teacher.childIds.length === 0) return setNeedsChild(true);
     setInitial(slotToBook(teacher, filter, new Date()));

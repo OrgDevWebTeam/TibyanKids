@@ -10,8 +10,8 @@ const TEACHER = "64b000000000000000000001";
 // Thursday 3 December 2026, 17:10 in Amman (UTC+3).
 const NOW = new Date(Date.UTC(2026, 11, 3, 14, 10));
 
-/** The parent's API: Layla and her teacher Mariam, free all week. Gives back what was booked. */
-async function mockParent(page: Page) {
+/** The parent's API: Layla and her teacher Mariam, free all week or at these hours. Gives back what was booked. */
+async function mockParent(page: Page, hours = { start: "00:00", end: "24:00" }) {
   const booked: Record<string, unknown>[] = [];
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request();
@@ -45,8 +45,7 @@ async function mockParent(page: Page) {
     if (path === `/api/v1/children/${LAYLA}/teachers`) {
       const windows = [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
         weekday,
-        start: "00:00",
-        end: "24:00",
+        ...hours,
       }));
       return ok({
         bookingMinutes: 30,
@@ -100,7 +99,7 @@ async function mockParent(page: Page) {
 }
 
 /** Signs the synthetic parent in, opens Book a one-to-one session and taps Mariam's Book. */
-async function openConfirm(page: Page, locale: "en" | "ar" = "en") {
+async function openConfirm(page: Page, locale: "en" | "ar" = "en", anyTime = false) {
   await page.clock.setFixedTime(NOW);
   await page.goto(`/${locale}/dev/session`);
   await page.getByRole("textbox").fill("e2e-parent");
@@ -113,10 +112,15 @@ async function openConfirm(page: Page, locale: "en" | "ar" = "en") {
     history.pushState({}, "", path);
     dispatchEvent(new PopStateEvent("popstate"));
   }, `/${locale}/dashboard/sessions/book`);
-  await page
-    .getByRole("button", { name: locale === "en" ? "Book" : "احجز", exact: true })
-    .first()
-    .click();
+  if (anyTime) {
+    await page.getByRole("button", { name: "About", exact: true }).click();
+    await page.getByRole("button", { name: "Pick another time" }).click();
+  } else {
+    await page
+      .getByRole("button", { name: locale === "en" ? "Book" : "احجز", exact: true })
+      .first()
+      .click();
+  }
   return page.getByRole("dialog", {
     name: locale === "en" ? "Pick another time" : "اختر وقتًا آخر",
   });
@@ -155,6 +159,37 @@ test.describe("Booking a one-to-one session", () => {
     await dialog.getByRole("button", { name: "Book", exact: true }).click();
     await page.waitForURL(new RegExp(`/en/dashboard/sessions\\?child=${LAYLA}$`));
     expect(booked[0]).not.toHaveProperty("parentNote");
+  });
+
+  test("Pick another time asks for a whole hour, any day", async ({ page }) => {
+    const booked = await mockParent(page, { start: "18:00", end: "20:00" });
+    const dialog = await openConfirm(page, "en", true);
+    const hour = dialog.getByRole("combobox", { name: "Your time · Thu 3 Dec" });
+
+    // The teacher's soonest hour first, then every whole hour left that day
+    await expect(hour).toHaveValue(String(18 * 60));
+    await expect(hour.getByRole("option")).toHaveText([
+      "6:00 PM",
+      "7:00 PM",
+      "8:00 PM",
+      "9:00 PM",
+      "10:00 PM",
+      "11:00 PM",
+    ]);
+    await expect(dialog).not.toContainText("usual hours. Your request");
+
+    // The hour stays from day to day, and another one can be asked for
+    await dialog.getByRole("button", { name: "Sat 5 Dec" }).click();
+    const saturday = dialog.getByRole("combobox", { name: "Your time · Sat 5 Dec" });
+    await expect(saturday).toHaveValue(String(18 * 60));
+    await expect(saturday.getByRole("option")).toHaveCount(24);
+    await saturday.selectOption("9:00 AM");
+    await expect(dialog).toContainText("30-minute session · Sat 5 Dec, 9:00 AM");
+    await expect(dialog).toContainText("usual hours. Your request is sent");
+
+    await dialog.getByRole("button", { name: "Book", exact: true }).click();
+    await page.waitForURL(new RegExp(`/en/dashboard/sessions\\?child=${LAYLA}$`));
+    expect(booked[0]).toMatchObject({ weekday: 6, start: "09:00", startsOn: "2026-12-05" });
   });
 
   test("reads the pop-up in Arabic", async ({ page }) => {

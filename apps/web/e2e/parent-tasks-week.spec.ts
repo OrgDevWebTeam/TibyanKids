@@ -51,8 +51,11 @@ const LAST_WEEK = [
   mission("b1", "Help carry the shopping bags", "2026-11-17T06:00:00.000Z", true),
 ];
 
-/** The parent's API: one child (Layla) with consent, and her missions. Keeps the weeks asked. */
-async function mockParent(page: Page, thisWeek = THIS_WEEK) {
+/**
+ * The parent's API: one child (Layla) with consent, her missions, and the last weekly report when it
+ * has ideas. Keeps the weeks asked.
+ */
+async function mockParent(page: Page, thisWeek = THIS_WEEK, ideas?: object[]) {
   const weeks: (string | null)[] = [];
   await page.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url());
@@ -85,6 +88,18 @@ async function mockParent(page: Page, thisWeek = THIS_WEEK) {
         },
       });
     }
+    if (ideas && path === `/api/v1/children/${LAYLA}/insights/weekly`) {
+      const insight = {
+        id: "w1",
+        from: "2026-11-16",
+        to: "2026-11-22",
+        evidenceStatus: "sufficient",
+        progress: [],
+        recommendedActions: ideas,
+        message: null,
+      };
+      return route.fulfill({ json: { status: "success", insight } });
+    }
     if (path === `/api/v1/children/${LAYLA}/tasks`) {
       const week = url.searchParams.get("week");
       if (route.request().resourceType() === "fetch") weeks.push(week);
@@ -102,11 +117,11 @@ async function mockParent(page: Page, thisWeek = THIS_WEEK) {
 }
 
 const TEXT = {
-  en: { start: "Start session", tab: "Tasks" },
-  ar: { start: "ابدأ الجلسة", tab: "المهام" },
+  en: { start: "Start session", tab: "Family tasks" },
+  ar: { start: "ابدأ الجلسة", tab: "المهام العائلية" },
 } as const;
 
-/** Signs the synthetic parent in, then opens Tasks. */
+/** Signs the synthetic parent in, then opens Family tasks. */
 async function openTasks(page: Page, locale: "en" | "ar" = "en") {
   await page.clock.setFixedTime(NOW);
   await page.goto(`/${locale}/dev/session`);
@@ -222,13 +237,46 @@ test("family tasks are apart from the child's tasks, and not counted with them",
   await openTasks(page);
 
   const main = page.getByRole("main");
-  const family = main.getByRole("region", { name: "Family tasks" });
+  await expect(main.getByRole("heading", { level: 1, name: "Family tasks" })).toBeVisible();
+  const family = main.getByRole("region", { name: "Recommended actions" });
   await expect(family.getByText("Cook something together")).toBeVisible();
   await expect(family.getByRole("button", { name: "Mark as done" })).toBeVisible();
   const today = main.getByRole("region", { name: "Today's tasks" });
   await expect(today.getByText("Cook something together")).toHaveCount(0);
   await expect(main.getByText("1 of 2 tasks done today")).toBeVisible();
   await expect(main.getByText("Wednesday: 1 of 2 done")).toBeAttached();
+});
+
+test("Recommended actions has the last report's ideas, on this week only", async ({ page }) => {
+  await mockParent(page, THIS_WEEK, [
+    {
+      en: "Trace the letter together",
+      ar: "ارسما الحرف معًا",
+      contentId: "i1",
+      minutes: 5,
+      domain: "arabic",
+    },
+    { en: "Plant a seed", ar: "ازرعا بذرة", contentId: "i2", minutes: null, domain: null },
+  ]);
+  await openTasks(page);
+
+  const main = page.getByRole("main");
+  const box = main.getByRole("region", { name: "Recommended actions" });
+  await expect(box).toContainText(/Pick one — .?Layla.?’s next journey adapts/);
+  await expect(box.getByRole("listitem")).toHaveText([
+    "Trace the letter together5 min · Arabic",
+    "Plant a seed",
+  ]);
+  await main.getByRole("button", { name: "Previous week" }).click();
+  await expect(main.getByText("Help carry the shopping bags")).toBeVisible();
+  await expect(box).toHaveCount(0);
+});
+
+test("Recommended actions says when there is nothing yet", async ({ page }) => {
+  await mockParent(page);
+  await openTasks(page, "ar");
+  const box = page.getByRole("main").getByRole("region", { name: "إجراءات مقترحة" });
+  await expect(box).toContainText("تظهر هنا أفكار لتفعلوها معًا");
 });
 
 test("a day without a planned task says so under Today's tasks", async ({ page }) => {

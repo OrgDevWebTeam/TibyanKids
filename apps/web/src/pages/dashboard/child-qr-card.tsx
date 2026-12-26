@@ -8,9 +8,10 @@ import { QrImage } from "./qr-image";
 import { useChildLoginCode } from "./use-child-login-code";
 
 // "Sign-in QR code" on Child Profile (Figma "Parent Dashboard", section 7, `248:10582`): the code
-// the child scans with their own device, in a 200px box, and the note under it. The box stays white
-// in both themes, as in the pop-up, so every camera reads the code. The API makes a code only for a
-// child with the family's consent; without it the box says so.
+// the child scans with their own device, in a 200px box, and the note under it. As designed, the box
+// is white with a dark code, and on the dark theme the page's colour with a light code (the pop-up's
+// stays white). The API makes a code only for a child with the family's consent; without it the box
+// says so.
 
 export function ChildQrCard({ child }: { child: ChildDetails }) {
   const { dict } = useI18n();
@@ -33,9 +34,9 @@ export function ChildQrCard({ child }: { child: ChildDetails }) {
       <h2 id={titleId} className="text-xl leading-7 font-bold text-ink">
         {t.qrTitle}
       </h2>
-      <div className="grid h-50 place-items-center rounded-2xl border border-line bg-white p-4">
+      <div className="grid h-50 place-items-center rounded-2xl border border-line bg-white p-4 text-[#1a1238] [[data-theme=dark]_&]:bg-background [[data-theme=dark]_&]:text-ink">
         {refused ? (
-          <p className="text-center leading-6 text-[#1a1238]">{t.needsConsent}</p>
+          <p className="text-center leading-6">{t.needsConsent}</p>
         ) : status === "ready" ? (
           <QrImage
             value={link}
@@ -44,7 +45,7 @@ export function ChildQrCard({ child }: { child: ChildDetails }) {
           />
         ) : status === "failed" ? (
           <div role="alert" className="flex flex-col items-center gap-3 text-center">
-            <p className="leading-6 text-[#1a1238]">{t.failed}</p>
+            <p className="leading-6">{t.failed}</p>
             <button
               type="button"
               onClick={() => void load()}
@@ -57,7 +58,7 @@ export function ChildQrCard({ child }: { child: ChildDetails }) {
           <div
             role="status"
             aria-label={t.making}
-            className="size-38 animate-pulse rounded-xl bg-[#ece9f6] motion-reduce:animate-none"
+            className="size-38 animate-pulse rounded-xl bg-[#ece9f6] motion-reduce:animate-none dark:bg-surface-muted"
           />
         )}
       </div>

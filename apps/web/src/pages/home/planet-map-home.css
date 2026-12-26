@@ -1,5 +1,5 @@
-/* The 12–14 planet map (planet-map-home.tsx): its frame, drawn whole and centred, its still
-   lines and its rocket. The flight is the orbit's (orbit-home.css), and the planets are the journey map's (space-home.css). */
+/* The 12–14 planet map (planet-map-home.tsx), over the whole screen: its still lines and its
+   rocket. The flight is the orbit's (orbit-home.css), and the planets are the journey map's (space-home.css). */
 
 .cw-map-sky {
   position: absolute;
@@ -9,9 +9,7 @@
 
 .cw-map-stage {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  translate: -50% -50%;
+  inset: 0;
 }
 
 .cw-map-lines {

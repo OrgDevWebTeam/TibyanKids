@@ -12,6 +12,7 @@ export default tseslint.config(
       "**/coverage/**",
       "**/.turbo/**",
       "**/.venv/**",
+      "staging-bundle/**",
     ],
   },
   js.configs.recommended,

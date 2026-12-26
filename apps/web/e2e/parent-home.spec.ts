@@ -33,6 +33,8 @@ const TASKS = [
   mission("m3", "Help set the table for dinner", "2026-12-13T12:00:00+03:00", false),
   mission("m2", "Water the plants together", "2026-12-12T12:00:00+03:00", false),
   mission("m1", "Say good morning to the family", "2026-12-12T07:00:00+03:00", true),
+  // Suggested to the parents today: on Family tasks only, not under Today's tasks
+  { ...mission("f1", "Cook together", "2026-12-14T07:00:00+03:00", false), forParent: true },
 ];
 
 const level = (domain: string, value: number | null) => ({
@@ -209,6 +211,8 @@ test("shows today's count, the latest pending day, and the rest in the same card
 
   const today = page.getByRole("article", { name: "Today's tasks" });
   await expect(today.getByText("2 real-life tasks, seen all day")).toBeVisible();
+  await expect(today.getByRole("article")).toHaveCount(2);
+  await expect(page.getByText("Cook together")).toHaveCount(0);
 
   const pending = page.getByRole("article", { name: "Pending observations" });
   await expect(pending.getByText("Help set the table for dinner")).toBeVisible();
