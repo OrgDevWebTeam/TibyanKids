@@ -13,7 +13,6 @@ import {
   pendingFromEarlier,
   splitPending,
   stillOpen,
-  familyTasksOf,
   tasksOf,
   todaysMissions,
 } from "@/features/missions/mission-day";
@@ -55,9 +54,8 @@ function Home({ child }: { child: ChildDetails }) {
   const week = useWeekInsight(child.id);
   const missions = state.status === "ready" ? state.missions : [];
   const given = todaysMissions(missions, now);
-  // The child's tasks first, then what is suggested to the parents
+  // The child's tasks only: what is suggested to the parents is on Family tasks
   const today = tasksOf(given);
-  const family = familyTasksOf(given);
   const pending = pendingFromEarlier(missions, now);
   const { latest, rest, restDay } = splitPending(pending);
   const latestDay = latest[0] && new Date(latest[0].assignedAt);
@@ -169,23 +167,6 @@ function Home({ child }: { child: ChildDetails }) {
                   mission={mission}
                   childName={nameShown}
                   meta={meta(mission)}
-                  onObserve={observe}
-                  onFinish={finish}
-                />
-              ))}
-              {family.length > 0 && (
-                <h4 className="border-t border-line pt-4 leading-6 font-bold text-ink-muted">
-                  {tasks.familyHeading}
-                </h4>
-              )}
-              {family.map((mission) => (
-                <TaskRow
-                  key={mission.id}
-                  t={tasks}
-                  locale={locale}
-                  mission={mission}
-                  childName={nameShown}
-                  meta=""
                   onObserve={observe}
                   onFinish={finish}
                 />

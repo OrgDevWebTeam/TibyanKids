@@ -1026,7 +1026,7 @@
     "body": "Tibyan Kids is being updated. Please try again a little later."
   },
   "familyTasks": {
-    "title": "Tasks",
+    "title": "Family tasks",
     "subtitle": "Real-life tasks linked to a value — never homework.",
     "status": {
       "pending": "Open",
@@ -1082,7 +1082,7 @@
       "future_skills": "Future Skills"
     },
     "loop": {
-      "title": "How a task works",
+      "title": "How a family task works",
       "story": "Watch a story",
       "decision": "Decision challenge",
       "concept": "Learn the concept",
@@ -1157,7 +1157,19 @@
     },
     "aboutStory": "About the story “{title}”",
     "familyHeading": "Family tasks",
-    "familySub": "Suggested things to do with your child."
+    "recommended": {
+      "title": "Recommended actions",
+      "hint": "Pick one — {name}’s next journey adapts",
+      "empty": "Ideas to do together appear here once the week has some activity.",
+      "minutes": {
+        "zero": "{count} min",
+        "one": "{count} min",
+        "two": "{count} min",
+        "few": "{count} min",
+        "many": "{count} min",
+        "other": "{count} min"
+      }
+    }
   },
   "dashboard": {
     "accountMenu": "Account menu",
@@ -1190,7 +1202,7 @@
     "tabsLabel": "Child pages",
     "tabs": {
       "home": "Dashboard",
-      "tasks": "Tasks",
+      "tasks": "Family tasks",
       "growth": "Child growth",
       "weekly": "Weekly reports",
       "quran": "Quran progress"
@@ -1599,11 +1611,10 @@
       "usualHours": "{teacher}’s usual free hours: {times}.",
       "outsideHours": "This time is outside {teacher}’s usual hours. Your request is sent, and {teacher} accepts or declines it.",
       "timeLabel": "Your time · {day}",
-      "timeHint": "Type the time you want. {teacher} accepts or declines it.",
+      "timeHint": "Choose the hour you want. {teacher} accepts or declines it.",
+      "chooseHour": "Choose an hour",
+      "noHours": "No hours left on this day. Pick another day.",
       "busyHours": "{teacher} is busy from: {times} (for the whole hour).",
-      "timeStep": "Pick a time on 5 minutes, like 4:05 PM.",
-      "timePassed": "This time has already passed. Pick a later one.",
-      "timeBusy": "{teacher} is busy then. Each session takes the whole hour. Pick another time.",
       "subject": "Subject",
       "subjectMissing": "Choose Quran or Arabic.",
       "note": "Note for the teacher",
@@ -1615,10 +1626,9 @@
     "teacherNote": "Teacher's note: {note}",
     "reviewTeacher": {
       "title": "Who reviews recordings",
-      "body": "When our AI isn’t sure about a Quran recitation or an Arabic reading, this teacher listens and tells you how it went.",
+      "body": "When our AI isn’t sure about a Quran recitation, this teacher listens and tells you how it went.",
       "label": "{child}’s {subject} reviewer",
       "only": "You can choose another teacher once {child}’s first session with them starts.",
-      "none": "{child} has no teacher yet, so any available teacher reviews. The first teacher {child} has a one-to-one session with takes over.",
       "saved": "Saved.",
       "failed": "We couldn’t save this. Please try again.",
       "noneOf": "{child} has no {subject} teacher yet, so any available {subject} teacher reviews."

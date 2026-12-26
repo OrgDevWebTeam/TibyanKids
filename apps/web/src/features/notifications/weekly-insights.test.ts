@@ -41,9 +41,18 @@ describe("getWeeklyInsight", () => {
     const [url] = fetchMock.mock.calls[0] as [string];
     expect(url).toBe("/api/v1/children/child%201/insights/weekly");
     expect(result.ok && result.data?.averageMinutes).toBeNull();
+    expect(result.ok && result.data?.recommendedActions).toEqual([
+      {
+        en: "Suggested family activity: Plant a seed",
+        ar: "نشاط أسري مقترح: Plant a seed",
+        contentId: "c1",
+        minutes: null,
+        domain: null,
+      },
+    ]);
   });
 
-  it("keeps the minutes a day", async () => {
+  it("keeps the minutes a day, and each recommended activity's minutes and domain", async () => {
     answer({
       status: "success",
       insight: {
@@ -71,6 +80,10 @@ describe("getWeeklyInsight", () => {
     });
     const result = await getWeeklyInsight("t", "c");
     expect(result.ok && result.data?.averageMinutes).toBe(18);
+    expect(result.ok && result.data?.recommendedActions).toEqual([
+      { en: "Letters", ar: "الحروف", contentId: "c1", minutes: 5, domain: "arabic" },
+      { en: "Gone", ar: "محذوف", contentId: "c2", minutes: null, domain: null },
+    ]);
   });
 
   it("gives no minutes a day for a week without learning", async () => {

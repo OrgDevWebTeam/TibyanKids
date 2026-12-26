@@ -18,33 +18,37 @@ export function onScreenChange(onChange: () => void) {
   return () => window.removeEventListener("resize", onChange);
 }
 
-/** The planets' size in each frame, against the desktop one (156px at the front of the orbit). */
-const FRAME_SCALE: Record<Size, number> = { desktop: 1, tablet: 0.8333, phone: 0.6667 };
+/**
+ * The planets' largest scale (at 1 a planet is 156px at the front of the orbit). Desktop and Tablet
+ * are 1.4 times the design's frames, as asked in the review; on a phone the frame's size is already
+ * the largest its low screen holds.
+ */
+const LARGEST: Record<Size, number> = { desktop: 1.4, tablet: 1.2, phone: 0.6667 };
+
+/** Two planets pass one above the other at each end of the orbit, clear up to height / this. */
+const PASS: Record<Size, number> = { desktop: 605, tablet: 620, phone: 650 };
+
+/** On an upright screen: up to width / this, no planet leaves the screen or touches its neighbour. */
+const NARROW = 700;
 
 /**
  * The bottom bar keeps its height on a low screen, so there the planets shrink faster:
  * (height - from) / per. Measured on the narrowest screen of each size, where the bar is closest.
  */
 const BAR: Record<Size, { from: number; per: number }> = {
-  desktop: { from: 350, per: 295 },
-  tablet: { from: 270, per: 355 },
+  desktop: { from: 382, per: 250 },
+  tablet: { from: 380, per: 280 },
   phone: { from: 210, per: 300 },
 };
 
-/**
- * The planets' scale: the frame's, or less where they would cover one another as they drift. The
- * orbit is as low as the screen, and two planets pass one above the other at each of its ends: they
- * are clear up to height / 650. An upright phone is narrow too: up to width / 700, no planet leaves
- * the screen. The Tablet and Desktop frames keep the design's size; the Phone's planets, which
- * would touch in its 390px, are a tenth smaller.
- */
+/** The planets' scale: the largest, or less where they would cover one another as they drift. */
 export function orbitScale(size: Size, width: number, height: number): number {
   const bar = BAR[size];
   const scale = Math.min(
-    FRAME_SCALE[size],
-    height / 650,
+    LARGEST[size],
+    height / PASS[size],
     (height - bar.from) / bar.per,
-    width / 700,
+    width / NARROW,
   );
   // A window too low for any planet still shows them
   return Math.max(0.3, Number(scale.toFixed(4)));

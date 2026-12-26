@@ -3,16 +3,16 @@
  * (844×390), Tablet (1024×768) and Desktop (1440×1024), English and Arabic, dark only.
  *
  * "Planet orbit stage": a dashed ellipse (2px, white at 16%) and the five planets on it, 72°
- * apart, drifting along it, one turn in 60s (still with reduced motion). The ellipse is the
- * frames': its centre at 50% of the width and 46.2–46.9% of the height, its radii 35.2–36.1% of
- * the width and 21.5% of the height. The stage is a size container, so those are cqw and cqh.
+ * apart, drifting along it, one turn in 60s (still with reduced motion). On phones the ellipse is
+ * the frame's. On tablets and desktops the planets are larger than the frames', as asked in the
+ * review, so there the ellipse is a little taller, narrower and higher: the planets pass clear of
+ * one another and of the bars. The stage is a size container, so its measures are cqw and cqh.
  *
- * Every planet is drawn at the desktop size (the planet box P is 156px at the front of the orbit)
- * and scaled by --k and by its depth on the orbit. --k is 1 on desktops, 5/6 on tablets and 2/3 on
- * phones, as the frames are, and less on a low screen, so no planet covers another as they pass
- * (orbit-size.ts). The depth is 1 at the front, 0.92 at the sides and 0.82 at the back, as in the
- * frames (156, 143.52 and 127.92 on desktop). The curve through those three is
- * 0.8888 + 0.0968·sin(a) + 0.0144·sin²(a), where a is the planet's angle (90° at the front).
+ * Every planet is drawn at the desktop frame's size (the planet box P is 156px at the front of the
+ * orbit) and scaled by --k (orbit-size.ts) and by its depth on the orbit. The depth is 1 at the
+ * front, 0.92 at the sides and 0.82 at the back, as in the frames (156, 143.52 and 127.92 on
+ * desktop). The curve through those three is 0.8888 + 0.0968·sin(a) + 0.0144·sin²(a), where a is
+ * the planet's angle (90° at the front).
  */
 @property --cw-drift {
   syntax: "<angle>";
@@ -33,16 +33,9 @@
 
 @media (min-width: 768px) and (min-height: 501px) {
   .cw-orbit-stage {
-    --rx: 35.156cqw;
-    --ry: 21.484cqh;
-    --cy: 46.224cqh;
-  }
-}
-
-@media (min-width: 1280px) and (min-height: 501px) {
-  .cw-orbit-stage {
-    --rx: 36.111cqw;
-    --cy: 46.875cqh;
+    --rx: 34cqw;
+    --ry: 23cqh;
+    --cy: 44cqh;
   }
 }
 

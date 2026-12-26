@@ -46,7 +46,7 @@ export function ChildQrDialog({
           <QrImage
             value={link}
             label={t.qrLabel.replace("{name}", child.name)}
-            className="size-[232px]"
+            className="size-[232px] text-[#1a1238]"
           />
         )}
         {status === "loading" && (
