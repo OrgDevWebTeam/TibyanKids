@@ -60,6 +60,43 @@ export function buildWeeklyInsight(evidence) {
   };
 }
 
+/** Whether the child's account is still open. */
+function isActive(childId, familyId, session = null) {
+  return Child.exists({ _id: childId, familyId, status: "active" }).session(session);
+}
+
+/** Tells the parent about a new report, unless they turned these notices off (on when not saved). */
+async function tellParent(insight, parentId, session) {
+  const parent = await User.findById(parentId)
+    .select("preferences.notifications.weeklyReport")
+    .session(session)
+    .lean();
+  if (parent?.preferences?.notifications?.weeklyReport === false) return;
+  const { familyId, childId, from, to } = insight;
+  const notice = {
+    userId: parentId,
+    familyId,
+    childId,
+    type: "weekly_insight",
+    title: {
+      en: `Weekly report available: ${from} - ${to}`,
+      ar: `التقرير الأسبوعي متاح: ${from} - ${to}`,
+    },
+    weeklyInsightId: insight._id,
+  };
+  await Notification.create([notice], { session });
+}
+
+/** Saves the report and its notice together; null when the child's account closed meanwhile. */
+function saveInsight(report, parentId) {
+  return inTransaction(async (session) => {
+    if (!(await isActive(report.childId, report.familyId, session))) return null;
+    const [created] = await WeeklyInsight.create([report], { session });
+    await tellParent(created, parentId, session);
+    return created;
+  });
+}
+
 export async function generateWeeklyInsight(
   childId,
   { now = new Date(), timeZone = settings.timeZone, from = previousWeek(now, timeZone).from } = {},
@@ -97,13 +134,7 @@ export async function generateWeeklyInsight(
     return null;
   }
 
-  const stillActive = await Child.exists({
-    _id: child._id,
-    familyId: child.familyId,
-    status: "active",
-  });
-
-  if (!stillActive) return null;
+  if (!(await isActive(child._id, child.familyId))) return null;
 
   const report = buildWeeklyInsight(evidence);
 
@@ -114,67 +145,13 @@ export async function generateWeeklyInsight(
   });
 
   const family = await Family.findById(child.familyId).select("parentId").lean();
-
   if (!family?.parentId) return null;
 
-  let savedReport;
-
   try {
-    await inTransaction(async (session) => {
-      const active = await Child.exists({
-        _id: child._id,
-        familyId: child.familyId,
-        status: "active",
-      }).session(session);
-
-      if (!active) return;
-
-      const [created] = await WeeklyInsight.create(
-        [
-          {
-            ...scope,
-            to: period.to,
-            timeZone,
-            ...report,
-          },
-        ],
-        { session },
-      );
-
-      savedReport = created;
-
-      // The report is always saved. The parent can turn off only the notice about it (settings);
-      // an account from before the switches has none saved, which means on.
-      const parent = await User.findById(family.parentId)
-        .select("preferences.notifications.weeklyReport")
-        .session(session)
-        .lean();
-      if (parent?.preferences?.notifications?.weeklyReport === false) return;
-
-      await Notification.create(
-        [
-          {
-            userId: family.parentId,
-            familyId: child.familyId,
-            childId: child._id,
-            type: "weekly_insight",
-            title: {
-              en: `Weekly report available: ${period.from} - ${period.to}`,
-              ar: `التقرير الأسبوعي متاح: ${period.from} - ${period.to}`,
-            },
-            weeklyInsightId: created._id,
-          },
-        ],
-        { session },
-      );
-    });
-
-    return savedReport ?? null;
+    return await saveInsight({ ...scope, to: period.to, timeZone, ...report }, family.parentId);
   } catch (error) {
-    if (error.code === 11000) {
-      return WeeklyInsight.findOne(scope).lean();
-    }
-
+    // Made by another run at the same moment
+    if (error.code === 11000) return WeeklyInsight.findOne(scope).lean();
     throw error;
   }
 }

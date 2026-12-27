@@ -1,3 +1,4 @@
+import { weekOf, weekRange } from "../../../shared/weeks.js";
 import AppError from "../../../shared/AppError.js";
 import Child from "../../children/models/Child.js";
 import { inTransaction } from "../../../shared/database/inTransaction.js";
@@ -52,42 +53,24 @@ export async function taskAfterPlanet(child, domain, { lessonId, ...options } = 
   return task ?? null;
 }
 
-/**
- * The child's tasks, newest first, each with its status and what was said about it. `zone` is the
- * family's: `today` says whether a task was given on their day. `links` is what linked tasks open.
- */
-export async function listTasks(
-  child,
-  { week, assignmentId, zone = platformZone(), linksOf } = {},
-) {
+/** The newest 50 assignments of a child, or all those of `week`, or only `assignmentId`. */
+function findAssignments(child, { week, assignmentId }) {
   const filter = {
     childId: child._id,
     familyId: child.familyId,
     ...(assignmentId ? { _id: assignmentId } : {}),
   };
+  if (!week) return TaskAssignment.find(filter).sort({ assignedAt: -1 }).limit(50).lean();
+  const range = weekRange(weekOf(week).from);
+  filter.assignedAt = { $gte: range.from, $lt: range.to };
+  return TaskAssignment.find(filter).sort({ assignedAt: -1 }).lean();
+}
 
-  if (week) {
-    const { weekOf, weekRange } = await import("../../../shared/weeks.js");
+/** Documents by the text of one of their ids. */
+const mapBy = (documents, key) => new Map(documents.map((doc) => [String(doc[key]), doc]));
 
-    const period = weekOf(week);
-    const range = weekRange(period.from);
-
-    filter.assignedAt = {
-      $gte: range.from,
-      $lt: range.to,
-    };
-  }
-
-  const query = TaskAssignment.find(filter).sort({ assignedAt: -1 });
-
-  if (!week) {
-    query.limit(50);
-  }
-
-  const assignments = await query.lean();
-
-  if (assignments.length === 0) return [];
-
+/** What the tasks need from other collections, each in a map. */
+async function detailsFor(assignments) {
   const ids = assignments.map((a) => a._id);
   const [tasks, observations, reflections] = await Promise.all([
     Content.find({ _id: { $in: assignments.map((a) => a.taskId) } })
@@ -102,103 +85,121 @@ export async function listTasks(
       .select("assignmentId choice")
       .lean(),
   ]);
-
-  const competencyIds = [
-    ...new Set(tasks.flatMap((task) => (task.competencies ?? []).map(String))),
-  ];
-
-  const valueCompetencies = await Competency.find({
-    _id: { $in: competencyIds },
+  const competencyIds = new Set(tasks.flatMap((task) => (task.competencies ?? []).map(String)));
+  const values = await Competency.find({
+    _id: { $in: [...competencyIds] },
     domain: "character",
     active: true,
   })
     .select("name")
     .lean();
+  return {
+    tasks: mapBy(tasks, "_id"),
+    observations: mapBy(observations, "assignmentId"),
+    reflections: mapBy(reflections, "assignmentId"),
+    values: new Map(values.map((item) => [String(item._id), item.name])),
+  };
+}
 
-  const valueById = new Map(valueCompetencies.map((item) => [String(item._id), item.name]));
-
-  const taskById = new Map(tasks.map((m) => [String(m._id), m]));
-  const observationById = new Map(observations.map((o) => [String(o.assignmentId), o]));
-  const reflectionById = new Map(reflections.map((r) => [String(r.assignmentId), r]));
-
-  const day = dayOf(new Date(), zone);
-  const links = linksOf ? await linksOf(assignments) : new Map();
-
-  // The newest day first, and in a day the order the content admin gave the tasks
+/** The newest day first, and in a day the order the content admin gave the tasks. */
+async function sortTasks(assignments, tasks, zone) {
   const order = (await orderOf(TASKS)) ?? [];
   const placeOf = ({ taskId }) => {
-    const task = taskById.get(String(taskId));
-    const at = order.indexOf(String(task?.rootId ?? taskId));
+    const at = order.indexOf(String(tasks.get(String(taskId))?.rootId ?? taskId));
     return at === -1 ? order.length : at;
   };
+  return assignments
+    .map((a) => ({ a, on: dayOf(a.assignedAt, zone), place: placeOf(a) }))
+    .sort((x, y) => (x.on === y.on ? x.place - y.place : x.on < y.on ? 1 : -1))
+    .map(({ a }) => a);
+}
+
+/** The good manner a task practises, when it has exactly one and the child does it. */
+function valueOf(assignment, task, values) {
+  const ids = new Set((task?.competencies ?? []).map(String));
+  const names = [...ids].map((id) => values.get(id)).filter(Boolean);
+  return !assignment.forParent && names.length === 1 ? names[0] : null;
+}
+
+/** The task itself; a lesson's own mission has its words on the lesson. */
+function showTask(assignment, task, values) {
+  if (!task) return null;
+  const { mission } = task;
+  return {
+    id: task._id,
+    title: mission?.title?.en ?? task.title,
+    description: task.description,
+    // What the child does, as the content admin wrote it, in both languages
+    text: {
+      en: mission?.task?.en ?? task.taskText ?? null,
+      ar: mission?.task?.ar ?? task.arabic?.taskText ?? null,
+    },
+    arabicTitle: mission?.title?.ar ?? task.arabic?.title ?? null,
+    estimatedMinutes: task.estimatedMinutes,
+    domain: assignment.forParent ? null : task.domain,
+    level: task.level,
+    value: valueOf(assignment, task, values),
+  };
+}
+
+/** The story a task came with, and what its author says to the parents about it. */
+function showStory(story) {
+  if (!story) return null;
+  return { title: { en: story.title, ar: story.arabic?.title ?? null }, notes: notesOf(story) };
+}
+
+/** What the parent said about a task. */
+function showObservation(observation) {
+  if (!observation) return null;
+  const { status, note, additionalNote, additionalNoteAt } = observation;
+  return {
+    status,
+    note,
+    additionalNote: additionalNote ?? null,
+    additionalNoteAt: additionalNoteAt ?? null,
+  };
+}
+
+/**
+ * The child's tasks, newest first, each with its status and what was said about it. `zone` is the
+ * family's: `today` says whether a task was given on their day. `links` is what linked tasks open.
+ */
+export async function listTasks(
+  child,
+  { week, assignmentId, zone = platformZone(), linksOf } = {},
+) {
+  const assignments = await findAssignments(child, { week, assignmentId });
+  if (assignments.length === 0) return [];
+
+  const { tasks, observations, reflections, values } = await detailsFor(assignments);
+  const today = dayOf(new Date(), zone);
+  const links = linksOf ? await linksOf(assignments) : new Map();
   const stories = await storiesOf(assignments);
   // A task deactivated on Taxonomy is no longer asked for, nor one whose story is not live any more;
   // what was done stays in the history
   const shown = assignments.filter(
-    (a) => a.completedAt || (!taskById.get(String(a.taskId))?.hidden && !storyIsOver(a, stories)),
+    (a) => a.completedAt || (!tasks.get(String(a.taskId))?.hidden && !storyIsOver(a, stories)),
   );
-  const inOrder = shown
-    .map((a) => ({ a, on: dayOf(a.assignedAt, zone), place: placeOf(a) }))
-    .sort((x, y) => (x.on === y.on ? x.place - y.place : x.on < y.on ? 1 : -1))
-    .map(({ a }) => a);
 
-  return inOrder.map((a) => {
-    const task = taskById.get(String(a.taskId));
-
-    const values = [...new Set((task?.competencies ?? []).map(String))]
-      .map((id) => valueById.get(id))
-      .filter(Boolean);
-
-    const value = !a.forParent && values.length === 1 ? values[0] : null;
-    const story = a.storyRoot ? stories.get(String(a.storyRoot)) : null;
-    const observation = observationById.get(String(a._id));
-    const reflection = reflectionById.get(String(a._id));
+  return (await sortTasks(shown, tasks, zone)).map((a) => {
+    const id = String(a._id);
+    const reflection = reflections.get(id);
     return {
       id: a._id,
       status: assignmentStatus(a),
       childDoneAt: a.childDoneAt ?? null,
       assignedAt: a.assignedAt,
-      today: dayOf(a.assignedAt, zone) === day,
+      today: dayOf(a.assignedAt, zone) === today,
       expiresAt: a.expiresAt,
       completedAt: a.completedAt ?? null,
       reasonRule: a.reasonRule ?? null,
       // Done with this content; without it, a parent confirms the task
-      link: links.get(String(a._id)) ?? null,
+      link: links.get(id) ?? null,
       // A suggestion for the parent, who marks it done; the child's screens leave it out
       forParent: Boolean(a.forParent),
-      // The story it came with, and what its author says to the parents about it
-      story: story
-        ? {
-            title: { en: story.title, ar: story.arabic?.title ?? null },
-            notes: notesOf(story),
-          }
-        : null,
-      task: task
-        ? {
-            id: task._id,
-            // A lesson's own mission has its words on the lesson
-            title: task.mission?.title?.en ?? task.title,
-            description: task.description,
-            // What the child does, as the content admin wrote it, in both languages
-            text: {
-              en: task.mission?.task?.en ?? task.taskText ?? null,
-              ar: task.mission?.task?.ar ?? task.arabic?.taskText ?? null,
-            },
-            arabicTitle: task.mission?.title?.ar ?? task.arabic?.title ?? null,
-            estimatedMinutes: task.estimatedMinutes,
-            domain: a.forParent ? null : task.domain,
-            level: task.level,
-            value,
-          }
-        : null,
-      observation: observation
-        ? {
-            status: observation.status,
-            note: observation.note,
-            additionalNote: observation.additionalNote ?? null,
-            additionalNoteAt: observation.additionalNoteAt ?? null,
-          }
-        : null,
+      story: showStory(a.storyRoot ? stories.get(String(a.storyRoot)) : null),
+      task: showTask(a, tasks.get(String(a.taskId)), values),
+      observation: showObservation(observations.get(id)),
       reflection: reflection ? { choice: reflection.choice } : null,
     };
   });

@@ -14,93 +14,77 @@ import { contentDetails, getLearningTime } from "../services/learningTime.js";
 
 const DEFAULT_HISTORY_WEEKS = 12;
 
-function buildSummary(report, child) {
-  const name = child.name || "";
-  const subjectEn = name || "Your child";
-  const subjectAr = name || "طفلك";
+/** The report's title and sentence, by what the week was like. {name} is the child's. */
+const WEEK_WORDS = {
+  limited: {
+    title: { en: "Small Steps in Learning", ar: "خطوات صغيرة نحو التعلم" },
+    summary: {
+      en: "{name} engaged in learning this week, but more evidence is needed to understand learning progress reliably.",
+      ar: "شهد هذا الأسبوع مشاركة {name} في التعلم، ونحتاج إلى مزيد من الأدلة لتقييم التقدم بشكل موثوق.",
+    },
+  },
+  consistent: {
+    title: { en: "A Week of Consistent Learning", ar: "أسبوع من الاستمرارية في التعلم" },
+    summary: {
+      en: "{name} maintained a regular learning routine across most of the week, building a foundation for continued learning.",
+      ar: "أظهر سجل تعلم {name} انتظامًا في المشاركة خلال معظم أيام الأسبوع، مما يدعم استمرارية التعلم.",
+    },
+  },
+  varied: {
+    title: { en: "A Week of Varied Learning", ar: "أسبوع من التعلم المتنوع" },
+    summary: {
+      en: "{name} explored different learning experiences this week through completed activities and Quran recitation practice.",
+      ar: "تنوعت تجربة تعلم {name} هذا الأسبوع بين إكمال الأنشطة التعليمية وممارسة تلاوة القرآن.",
+    },
+  },
+  quran: {
+    title: { en: "A Week of Quran Practice", ar: "أسبوع من ممارسة التلاوة" },
+    summary: {
+      en: "{name} engaged in Quran recitation practice this week, with opportunities to continue developing recitation skills.",
+      ar: "شهد هذا الأسبوع مشاركة {name} في ممارسة تلاوة القرآن، مع فرص لمواصلة تطوير مهارات التلاوة.",
+    },
+  },
+  activities: {
+    title: { en: "Learning Through Activities", ar: "التعلم من خلال الأنشطة" },
+    summary: {
+      en: "{name} completed learning activities this week, providing a foundation for further practice and exploration.",
+      ar: "شهد هذا الأسبوع إكمال {name} للأنشطة التعليمية، مما يوفر أساسًا لمواصلة التعلم والممارسة.",
+    },
+  },
+  other: {
+    title: { en: "A Week of Learning Engagement", ar: "أسبوع من المشاركة في التعلم" },
+    summary: {
+      en: "{name} engaged in recorded learning experiences this week, with opportunities to build a more regular learning routine.",
+      ar: "شهد هذا الأسبوع مشاركة {name} في تجارب تعليمية، مع فرص لتعزيز انتظام التعلم.",
+    },
+  },
+};
 
-  const readCount = (items, prefix) => {
-    const line = items.find((item) => item.en.startsWith(prefix));
-    return Number(line?.en.match(/\d+/)?.[0] ?? 0);
-  };
+/** The first number in the line that starts with these words. */
+function readCount(items, prefix) {
+  const line = items.find((item) => item.en.startsWith(prefix));
+  return Number(line?.en.match(/\d+/)?.[0] ?? 0);
+}
 
+/** Which words of WEEK_WORDS fit the report. */
+function kindOfWeek(report) {
   const activities = readCount(report.progress, "Completed activities:");
   const attempts = readCount(report.progress, "Quran attempts:");
-  const days = readCount(report.consistency, "Active learning days:");
+  if (report.evidenceStatus === "limited") return "limited";
+  if (readCount(report.consistency, "Active learning days:") >= 5) return "consistent";
+  if (activities > 0 && attempts > 0) return "varied";
+  if (attempts > 0) return "quran";
+  return activities > 0 ? "activities" : "other";
+}
 
-  if (report.evidenceStatus === "limited") {
-    return {
-      title: {
-        en: "Small Steps in Learning",
-        ar: "خطوات صغيرة نحو التعلم",
-      },
-      summary: {
-        en: `${subjectEn} engaged in learning this week, but more evidence is needed to understand learning progress reliably.`,
-        ar: `شهد هذا الأسبوع مشاركة ${subjectAr} في التعلم، ونحتاج إلى مزيد من الأدلة لتقييم التقدم بشكل موثوق.`,
-      },
-    };
-  }
-
-  if (days >= 5) {
-    return {
-      title: {
-        en: "A Week of Consistent Learning",
-        ar: "أسبوع من الاستمرارية في التعلم",
-      },
-      summary: {
-        en: `${subjectEn} maintained a regular learning routine across most of the week, building a foundation for continued learning.`,
-        ar: `أظهر سجل تعلم ${subjectAr} انتظامًا في المشاركة خلال معظم أيام الأسبوع، مما يدعم استمرارية التعلم.`,
-      },
-    };
-  }
-
-  if (activities > 0 && attempts > 0) {
-    return {
-      title: {
-        en: "A Week of Varied Learning",
-        ar: "أسبوع من التعلم المتنوع",
-      },
-      summary: {
-        en: `${subjectEn} explored different learning experiences this week through completed activities and Quran recitation practice.`,
-        ar: `تنوعت تجربة تعلم ${subjectAr} هذا الأسبوع بين إكمال الأنشطة التعليمية وممارسة تلاوة القرآن.`,
-      },
-    };
-  }
-
-  if (attempts > 0) {
-    return {
-      title: {
-        en: "A Week of Quran Practice",
-        ar: "أسبوع من ممارسة التلاوة",
-      },
-      summary: {
-        en: `${subjectEn} engaged in Quran recitation practice this week, with opportunities to continue developing recitation skills.`,
-        ar: `شهد هذا الأسبوع مشاركة ${subjectAr} في ممارسة تلاوة القرآن، مع فرص لمواصلة تطوير مهارات التلاوة.`,
-      },
-    };
-  }
-
-  if (activities > 0) {
-    return {
-      title: {
-        en: "Learning Through Activities",
-        ar: "التعلم من خلال الأنشطة",
-      },
-      summary: {
-        en: `${subjectEn} completed learning activities this week, providing a foundation for further practice and exploration.`,
-        ar: `شهد هذا الأسبوع إكمال ${subjectAr} للأنشطة التعليمية، مما يوفر أساسًا لمواصلة التعلم والممارسة.`,
-      },
-    };
-  }
-
+/** The report's title and one sentence about the child, in both languages. */
+function buildSummary(report, child) {
+  const { title, summary } = WEEK_WORDS[kindOfWeek(report)];
   return {
-    title: {
-      en: "A Week of Learning Engagement",
-      ar: "أسبوع من المشاركة في التعلم",
-    },
+    title,
     summary: {
-      en: `${subjectEn} engaged in recorded learning experiences this week, with opportunities to build a more regular learning routine.`,
-      ar: `شهد هذا الأسبوع مشاركة ${subjectAr} في تجارب تعليمية، مع فرص لتعزيز انتظام التعلم.`,
+      en: summary.en.replace("{name}", () => child.name || "Your child"),
+      ar: summary.ar.replace("{name}", () => child.name || "طفلك"),
     },
   };
 }

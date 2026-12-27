@@ -22,10 +22,9 @@ const JUST_NOW_MS = 10 * 60 * 1000;
 
 const familyDay = (instant) => dayOf(instant, settings.timeZone);
 
-/** Everything the child finished since then, as { source, key, at }. */
-async function finishedSince(childId, since) {
+/** What the child finished since then, from each collection. */
+async function readFinished(childId, since) {
   const after = { $gte: since };
-
   const [faith, sessions, ayat, activities, observations, placements, arabic] = await Promise.all([
     FaithAttempt.aggregate([
       { $match: { childId, correct: true, createdAt: after } },
@@ -81,7 +80,11 @@ async function finishedSince(childId, since) {
       },
     ]),
   ]);
+  return { faith, sessions, ayat, activities, observations, placements, arabic };
+}
 
+/** The observed family tasks as facts; one done after its own day earns less. */
+async function taskFacts(childId, observations) {
   const assignments = await TaskAssignment.find({
     childId,
     _id: { $in: observations.map((o) => o.assignmentId) },
@@ -89,36 +92,46 @@ async function finishedSince(childId, since) {
     .select("assignedAt")
     .lean();
   const assignedById = new Map(assignments.map((a) => [String(a._id), a.assignedAt]));
+  return observations.map((o) => {
+    const assignedAt = assignedById.get(String(o.assignmentId));
+    const late = assignedAt && familyDay(assignedAt) < familyDay(o.createdAt);
+    return {
+      source: "family_task",
+      key: o.assignmentId,
+      at: o.createdAt,
+      points: late ? REWARD_RULES.LATE_FAMILY_TASK_XP : REWARD_RULES.POINTS.family_task,
+    };
+  });
+}
 
-  return [
-    ...sessions.map((s) => ({
+/** Everything the child finished since then, as { source, key, at }. */
+async function finishedSince(childId, since) {
+  const found = await readFinished(childId, since);
+  const facts = [
+    // Reciting a surah again is good on another day, but not for XP twice on the same day
+    ...found.sessions.map((s) => ({
       source: "quran_session",
-      // Reciting a surah again is good on another day, but not for XP twice on the same day
       key: `${s.surah}:${familyDay(s.endedAt)}`,
       at: s.endedAt,
     })),
-    ...faith.map(({ _id, at }) => ({ source: _id.planet + "_question", key: _id.code, at })),
-    ...activities
+    ...found.faith.map(({ _id, at }) => ({ source: `${_id.planet}_question`, key: _id.code, at })),
+    ...found.activities
       .filter((a) => !a.faithLesson)
       .map((a) => ({ source: "activity", key: a._id, at: a.completedAt })),
-    ...ayat.map(({ _id, at }) => ({ source: "quran_ayah", key: `${_id.surah}:${_id.ayah}`, at })),
-    ...observations.map((o) => {
-      const assignedAt = assignedById.get(String(o.assignmentId));
-      const late = assignedAt && familyDay(assignedAt) < familyDay(o.createdAt);
-      return {
-        source: "family_task",
-        key: o.assignmentId,
-        at: o.createdAt,
-        points: late ? REWARD_RULES.LATE_FAMILY_TASK_XP : REWARD_RULES.POINTS.family_task,
-      };
-    }),
-    ...placements.map((p) => ({ source: "placement", key: p.domain, at: p.completedAt })),
-    ...arabic.map(({ _id, at }) => ({
+    ...found.ayat.map(({ _id, at }) => ({
+      source: "quran_ayah",
+      key: `${_id.surah}:${_id.ayah}`,
+      at,
+    })),
+    ...(await taskFacts(childId, found.observations)),
+    ...found.placements.map((p) => ({ source: "placement", key: p.domain, at: p.completedAt })),
+    ...found.arabic.map(({ _id, at }) => ({
       source: "arabic_item",
       key: `${_id.stage}:${_id.itemCode}`,
       at,
     })),
-  ].map((fact) => ({ ...fact, key: `${fact.source}:${fact.key}` }));
+  ];
+  return facts.map((fact) => ({ ...fact, key: `${fact.source}:${fact.key}` }));
 }
 
 /** The key of the reward for one ayah, for rewardJustNow. */

@@ -199,6 +199,49 @@ export async function stopRecovery(req, res) {
   await answer(res, { found });
 }
 
+/** Sets the new email and password, and ends everything that still opens the account the old way. */
+function giveAccountBack(userId, { email, passwordHash }, session) {
+  const oldWays = [
+    "googleId",
+    "verificationCodeHash",
+    "verificationCodeExpiresAt",
+    "verificationAttempts",
+    "passwordResetHash",
+    "passwordResetExpiresAt",
+    "passwordResetAttempts",
+    "passwordResetSentAt",
+    "emailChangeTo",
+    "emailChangeHash",
+    "emailChangeExpiresAt",
+    "emailChangeAttempts",
+  ];
+  const changes = {
+    // Verified at once: emailVerifiedAt stays the day the parent first joined
+    $set: { email, passwordHash },
+    // Signs out every device, and the children's logins that hang on this account
+    $inc: { tokenVersion: 1 },
+    $unset: Object.fromEntries(oldWays.map((field) => [field, ""])),
+  };
+  return User.updateOne({ _id: userId }, changes, { session, runValidators: true });
+}
+
+/** Emails both addresses; gives back "sent" or "failed" for the code. A failed email undoes nothing. */
+async function mailAfterRecovery(email, oldEmail) {
+  let reset = "failed";
+  try {
+    if (await sendResetCode(email, { recovered: true })) reset = "sent";
+  } catch (error) {
+    console.error("Failed to send a password reset code:", error.message);
+  }
+  // So the owner of the old address finds out when it was not them
+  try {
+    await mailer.sendEmailChangedNotice({ to: oldEmail });
+  } catch (error) {
+    console.error("Failed to send the email change notice:", error.message);
+  }
+  return reset;
+}
+
 /**
  * POST /admin/recovery/:id/confirm, after the administrator's password. confirmAdminPassword binds
  * it to the administrator, session, case, account and email; everything else is checked again here.
@@ -224,31 +267,7 @@ export async function confirmRecovery(req, res) {
           .lean());
       if (flag && !note) throw refuse("note_required", "Add a resolution note", 400);
 
-      await User.updateOne(
-        { _id: user._id },
-        {
-          // Verified at once: emailVerifiedAt stays the day the parent first joined
-          $set: { email, passwordHash },
-          // Signs out every device, and the children's logins that hang on this account
-          $inc: { tokenVersion: 1 },
-          // Whatever still opens the account through the old mailbox
-          $unset: {
-            googleId: "",
-            verificationCodeHash: "",
-            verificationCodeExpiresAt: "",
-            verificationAttempts: "",
-            passwordResetHash: "",
-            passwordResetExpiresAt: "",
-            passwordResetAttempts: "",
-            passwordResetSentAt: "",
-            emailChangeTo: "",
-            emailChangeHash: "",
-            emailChangeExpiresAt: "",
-            emailChangeAttempts: "",
-          },
-        },
-        { session, runValidators: true },
-      );
+      await giveAccountBack(user._id, { email, passwordHash }, session);
       if (flag)
         await applyFlagChange(
           req,
@@ -272,19 +291,7 @@ export async function confirmRecovery(req, res) {
     throw error;
   }
 
-  // The account is already recovered, so a failed email does not undo it
-  let reset = "failed";
-  try {
-    if (await sendResetCode(email, { recovered: true })) reset = "sent";
-  } catch (error) {
-    console.error("Failed to send a password reset code:", error.message);
-  }
-  // So the owner of the old address finds out when it was not them
-  try {
-    await mailer.sendEmailChangedNotice({ to: oldEmail });
-  } catch (error) {
-    console.error("Failed to send the email change notice:", error.message);
-  }
+  const reset = await mailAfterRecovery(email, oldEmail);
   await RecoveryCase.updateOne({ _id: found._id }, { $set: { "result.reset": reset } });
   found.result.reset = reset;
   res.json({

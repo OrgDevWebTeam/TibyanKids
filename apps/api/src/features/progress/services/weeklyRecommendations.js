@@ -10,11 +10,7 @@ export async function selectWeeklyRecommendation(child, { now = new Date() } = {
     return [];
   }
 
-  const scope = {
-    childId: child._id,
-    familyId: child.familyId,
-  };
-
+  const scope = { childId: child._id, familyId: child.familyId };
   const tasks = await Content.find({
     type: "task",
     status: "published",
@@ -30,26 +26,15 @@ export async function selectWeeklyRecommendation(child, { now = new Date() } = {
   const competencyIds = [...new Set(tasks.flatMap((task) => task.competencies.map(String)))];
 
   const [competencies, recent, pending] = await Promise.all([
-    Competency.find({
-      _id: { $in: competencyIds },
-    })
+    Competency.find({ _id: { $in: competencyIds } })
       .select("code")
       .lean(),
-
-    TaskAssignment.find({
-      ...scope,
-      assignedAt: { $lte: now },
-    })
+    TaskAssignment.find({ ...scope, assignedAt: { $lte: now } })
       .sort({ assignedAt: -1 })
       .limit(20)
       .select("taskId")
       .lean(),
-
-    TaskAssignment.find({
-      ...scope,
-      completedAt: null,
-      expiresAt: { $gt: now },
-    })
+    TaskAssignment.find({ ...scope, completedAt: null, expiresAt: { $gt: now } })
       .select("taskId")
       .lean(),
   ]);

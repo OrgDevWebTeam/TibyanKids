@@ -1,3 +1,4 @@
+import { inTransaction } from "../../../shared/database/inTransaction.js";
 import mongoose from "mongoose";
 import AuditEvent from "../../../shared/models/AuditEvent.js";
 import Content from "../models/Content.js";
@@ -7,13 +8,43 @@ import { invalidInput } from "../../../shared/middleware/validate.js";
 import AppError from "../../../shared/AppError.js";
 import { recordAudit } from "../../../shared/security/audit.js";
 import { contentHistoryQuery } from "../validation/contentListValidation.js";
-import {
-  inTransaction,
-  lineageFilter,
-  teamView,
-  teamViewOne,
-  withdrawn,
-} from "../services/contentHelpers.js";
+import { lineageFilter, teamView, teamViewOne, withdrawn } from "../services/contentHelpers.js";
+
+/** What a new version takes from its source. */
+const COPIED_FIELDS = [
+  "title",
+  "code",
+  "type",
+  "description",
+  "material",
+  "ageBand",
+  "ageBands",
+  "language",
+  "domain",
+  "level",
+  "levels",
+  "estimatedMinutes",
+  "competencies",
+  "pillars",
+  "outcomes",
+  "challenge",
+  "taskText",
+  "taskDate",
+  "daily",
+  "taskDates",
+  "starter",
+  "link",
+  "arabic",
+  "faith",
+  "manners",
+  "video",
+];
+
+/** The fields of a new version; a story's mission was dropped, its outcomes speak to the parents. */
+function copyOf(source) {
+  const copy = Object.fromEntries(COPIED_FIELDS.map((field) => [field, source[field]]));
+  return { ...copy, mission: source.type === "story" ? undefined : source.mission };
+}
 
 // Published content is never edited. A new draft version is made from it instead (FR-CMS-001).
 export async function createContentVersion(req, res) {
@@ -57,34 +88,7 @@ export async function createContentVersion(req, res) {
     const [created] = await Content.create(
       [
         {
-          title: source.title,
-          code: source.code,
-          type: source.type,
-          description: source.description,
-          material: source.material,
-          ageBand: source.ageBand,
-          ageBands: source.ageBands,
-          language: source.language,
-          domain: source.domain,
-          level: source.level,
-          levels: source.levels,
-          estimatedMinutes: source.estimatedMinutes,
-          competencies: source.competencies,
-          pillars: source.pillars,
-          outcomes: source.outcomes,
-          challenge: source.challenge,
-          taskText: source.taskText,
-          taskDate: source.taskDate,
-          daily: source.daily,
-          taskDates: source.taskDates,
-          starter: source.starter,
-          link: source.link,
-          arabic: source.arabic,
-          faith: source.faith,
-          manners: source.manners,
-          // A story's was dropped (its outcomes speak to the parents instead)
-          mission: source.type === "story" ? undefined : source.mission,
-          video: source.video,
+          ...copyOf(source),
           reviewRequired: Boolean(correction) || source.reviewRequired,
           status: "draft",
           version: latest.version + 1,

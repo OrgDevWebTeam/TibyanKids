@@ -99,6 +99,61 @@ async function seatMonths(childId, timeZone, dbSession = null) {
   return sessions.map((session) => monthOf(session.startsAt, timeZone));
 }
 
+/** Refuses a seat over the plan's group sessions of that month, with the family held. */
+async function assertSeatInPlan(found, child, family, dbSession) {
+  const { groupSessions: most } = await limitsOfFamily(child.familyId);
+  if (most === null) return;
+  await holdFamily(child.familyId, dbSession);
+  const zone = familyZone(family);
+  const month = monthOf(found.startsAt, zone);
+  const months = await seatMonths(child._id, zone, dbSession);
+  if (months.filter((other) => other === month).length >= most) {
+    throw overLimit("The plan has no group session left that month");
+  }
+}
+
+/** Gives the child a seat while there is one left; gives back the seat and how many are taken. */
+async function takeSeat(found, child, req) {
+  try {
+    return await inTransaction(async (dbSession) => {
+      await assertSeatInPlan(found, child, req.family, dbSession);
+      // Touching the session makes two enrolments at the same moment wait for each other, so the
+      // seats counted here are right and the last one is given once
+      const session = await GroupSession.findOneAndUpdate(
+        { _id: found._id, status: "active", startsAt: { $gt: new Date() } },
+        { $inc: { changes: 1 } },
+        { returnDocument: "after", session: dbSession },
+      );
+      if (!session) throw notFound();
+      const assignment = await TeacherAssignment.findOne({
+        teacherId: found.teacherId,
+        childId: child._id,
+        status: "active",
+      })
+        .select("_id")
+        .session(dbSession)
+        .lean();
+      const taken = { sessionId: session._id, status: "active" };
+      const count = await GroupEnrollment.countDocuments(taken).session(dbSession);
+      if (count >= session.seats) throw new AppError(409, "This session is full");
+
+      const seat = {
+        sessionId: found._id,
+        childId: child._id,
+        familyId: child.familyId,
+        // Null for a teacher the child does not have
+        assignmentId: assignment?._id ?? null,
+        enrolledBy: req.user._id,
+      };
+      const [given] = await GroupEnrollment.create([seat], { session: dbSession });
+      return { count: count + 1, seat: given };
+    });
+  } catch (error) {
+    if (error.code === 11000) throw new AppError(409, "This child already has a seat");
+    throw error;
+  }
+}
+
 /** POST /children/:id/group-sessions/:sessionId/enroll: the parent takes a seat for this child. */
 export async function enrollChild(req, res) {
   const child = await myActiveChild(req);
@@ -119,59 +174,7 @@ export async function enrollChild(req, res) {
     throw new AppError(409, "This child already has a lesson at this time");
   }
 
-  const { groupSessions: most } = await limitsOfFamily(child.familyId);
-  let taken;
-  try {
-    taken = await inTransaction(async (dbSession) => {
-      if (most !== null) {
-        await holdFamily(child.familyId, dbSession);
-        const zone = familyZone(req.family);
-        const month = monthOf(found.startsAt, zone);
-        const taken = await seatMonths(child._id, zone, dbSession);
-        if (taken.filter((other) => other === month).length >= most)
-          throw overLimit("The plan has no group session left that month");
-      }
-      // Touching the session makes two enrolments at the same moment wait for each other, so the
-      // seats counted here are right and the last one is given once
-      const session = await GroupSession.findOneAndUpdate(
-        { _id: found._id, status: "active", startsAt: { $gt: new Date() } },
-        { $inc: { changes: 1 } },
-        { returnDocument: "after", session: dbSession },
-      );
-      if (!session) throw notFound();
-      // Null for a teacher the child does not have
-      const assignment = await TeacherAssignment.findOne({
-        teacherId: found.teacherId,
-        childId: child._id,
-        status: "active",
-      })
-        .select("_id")
-        .session(dbSession)
-        .lean();
-
-      const count = await GroupEnrollment.countDocuments({
-        sessionId: session._id,
-        status: "active",
-      }).session(dbSession);
-      if (count >= session.seats) throw new AppError(409, "This session is full");
-
-      const [given] = await GroupEnrollment.create(
-        [
-          {
-            ...seat,
-            familyId: child.familyId,
-            assignmentId: assignment?._id ?? null,
-            enrolledBy: req.user._id,
-          },
-        ],
-        { session: dbSession },
-      );
-      return { count: count + 1, seat: given };
-    });
-  } catch (error) {
-    if (error.code === 11000) throw new AppError(409, "This child already has a seat");
-    throw error;
-  }
+  const taken = await takeSeat(found, child, req);
   res
     .status(201)
     .json({ status: "success", session: { ...view(found, taken.count), enrolled: true } });

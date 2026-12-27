@@ -1,4 +1,3 @@
-import mongoose from "mongoose";
 import { mappingsFor, matchesMapping } from "./publication.js";
 import Content from "../models/Content.js";
 import ContentReport from "../models/ContentReport.js";
@@ -19,21 +18,6 @@ export async function assertCompetenciesUsable(item) {
   }
 }
 
-// Runs the work in a transaction, so a change and its audit event are saved together or not at all.
-export async function inTransaction(work) {
-  const session = await mongoose.startSession();
-  try {
-    let result;
-    await session.withTransaction(async () => {
-      result = await work(session);
-    });
-    return result;
-  } finally {
-    await session.endSession();
-  }
-}
-
-// Every version of a piece of content: the root itself and everything pointing to it
 export const lineageFilter = (rootId) => ({ $or: [{ rootId }, { _id: rootId }] });
 
 // What the content team gets: the content, with the names of who edited it last, who should

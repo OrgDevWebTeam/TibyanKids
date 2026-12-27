@@ -127,6 +127,14 @@ describe("the content team's list", () => {
     assert.equal((await list({ pillar: "sports" })).status, 400);
   });
 
+  it("filters by language", async () => {
+    await create({ title: "In Arabic", language: "ar" });
+    const arabic = await list({ language: "ar" });
+    assert.deepEqual(titles(arabic), ["In Arabic"]);
+    const english = await list({ language: "en", search: "In Arabic" });
+    assert.deepEqual(titles(english), []);
+  });
+
   it("lists the newest edit first, and only what was edited in the last days", async () => {
     const old = await create({ title: "Edited long ago" });
     const recent = await create({ title: "Edited now" });

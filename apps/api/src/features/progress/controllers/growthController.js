@@ -44,6 +44,40 @@ async function evidenceBySource(childId, practice) {
     );
 }
 
+/** One competency, and how far the child is with it. */
+function showCompetency({ _id, code, name }, state) {
+  return {
+    id: _id,
+    code,
+    name,
+    status: state?.status ?? "not_assessed",
+    level: state?.level ?? null,
+    confidence: state?.confidence ?? null,
+    evidenceCount: state?.evidenceCount ?? 0,
+  };
+}
+
+/** One planet: how far the child is, the next goal and every competency. */
+function showDomain(domain, { competencies, stateById, practice, cards }) {
+  const stateOf = (competency) => stateById.get(String(competency._id));
+  const inDomain = competencies.filter((c) => c.domain === domain);
+  const goalId = inDomain.length > 0 ? chooseNextGoal(inDomain, stateById) : null;
+  const goal = goalId ? inDomain.find((c) => String(c._id) === String(goalId)) : null;
+  const state = summarizeWithPractice(
+    inDomain,
+    inDomain.map(stateOf).filter(Boolean),
+    practice.filter((item) => item.domain === domain),
+  );
+  return {
+    domain,
+    ...state,
+    summary: cards.summary(domain, state.level) ?? domainSummary(state),
+    counts: cards.counts(domain),
+    nextGoal: goal ? { id: goal._id, code: goal.code, name: goal.name } : null,
+    competencies: inDomain.map((c) => showCompetency(c, stateOf(c))),
+  };
+}
+
 export async function getGrowth(req, res) {
   const parsed = growthQuerySchema.safeParse(req.query);
 
@@ -82,40 +116,10 @@ export async function getGrowth(req, res) {
   ]);
 
   const stateById = new Map(states.map((s) => [String(s.competencyId), s]));
-
-  const domains = DOMAINS.map((domain) => {
-    const inDomain = competencies.filter((c) => c.domain === domain);
-    const domainStates = inDomain.map((c) => stateById.get(String(c._id))).filter(Boolean);
-
-    const goalId = inDomain.length > 0 ? chooseNextGoal(inDomain, stateById) : null;
-    const goal = goalId ? inDomain.find((c) => String(c._id) === String(goalId)) : null;
-
-    const state = summarizeWithPractice(
-      inDomain,
-      domainStates,
-      practice.filter((item) => item.domain === domain),
-    );
-    return {
-      domain,
-      ...state,
-      summary: cards.summary(domain, state.level) ?? domainSummary(state),
-      counts: cards.counts(domain),
-      evidenceBySource: sourcesOf(domain),
-      nextGoal: goal ? { id: goal._id, code: goal.code, name: goal.name } : null,
-      competencies: inDomain.map((c) => {
-        const state = stateById.get(String(c._id));
-        return {
-          id: c._id,
-          code: c.code,
-          name: c.name,
-          status: state?.status ?? "not_assessed",
-          level: state?.level ?? null,
-          confidence: state?.confidence ?? null,
-          evidenceCount: state?.evidenceCount ?? 0,
-        };
-      }),
-    };
-  });
+  const domains = DOMAINS.map((domain) => ({
+    ...showDomain(domain, { competencies, stateById, practice, cards }),
+    evidenceBySource: sourcesOf(domain),
+  }));
 
   const [{ createdOn, step, history }, stories] = await Promise.all([
     getGrowthHistory(child, competencies, practice, minutes, now, options),

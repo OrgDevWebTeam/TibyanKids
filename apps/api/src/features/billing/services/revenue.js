@@ -94,6 +94,50 @@ export async function moneyByDay(session, range, timeZone) {
   ];
 }
 
+/** The parents' names, by family; a family that deleted its account has none. */
+async function payersOf(rows, session) {
+  const families = await Family.find({ _id: { $in: rows.map((row) => row.familyId) } })
+    .select("parentId")
+    .session(session)
+    .lean();
+  const parents = await User.find({ _id: { $in: families.map((family) => family.parentId) } })
+    .select("name")
+    .session(session)
+    .lean();
+  const names = new Map(parents.map((user) => [String(user._id), user.name]));
+  return new Map(
+    families.map((family) => [String(family._id), names.get(String(family.parentId))]),
+  );
+}
+
+/** One payment or refund, as the admin sees it. */
+function showRecord(row, payers) {
+  const { _id, plan, record } = row;
+  return {
+    id: _id + "-" + record.at.getTime() + (record.refund ? "-refund" : ""),
+    at: record.at,
+    type: record.refund ? "refund" : row.kind,
+    amount: record.amountCents,
+    plan,
+    planName: row.name ?? nameOf(plan),
+    receipt: row.receiptNumber ?? null,
+    // Already shortened when it was saved: "Visa •••• 1234"
+    paidWith: row.paidWith ?? null,
+    // What it took off is not in the amount
+    coupon: record.refund ? null : (row.coupon ?? null),
+    customer: payers.get(String(row.familyId)) ?? null,
+    // What an admin can give back. `waiting`: a refund PayPal has not finished
+    refund: record.refund
+      ? null
+      : {
+          paymentId: String(_id),
+          left: refundableCents(row),
+          refunded: row.refundedCents ?? 0,
+          waiting: row.refundTry?.amountCents ?? null,
+        },
+  };
+}
+
 /**
  * One page of the records behind the revenue of a range, the last first: each payment on the day it
  * was received, and each refund, below zero, on the day it was made. So they add up to the revenue.
@@ -146,46 +190,10 @@ export async function moneyRecords(session, { range, timeZone, currency, page, l
       },
     },
   ]).session(session);
-  const families = await Family.find({ _id: { $in: found.rows.map((row) => row.familyId) } })
-    .select("parentId")
-    .session(session)
-    .lean();
-  const parents = await User.find({ _id: { $in: families.map((family) => family.parentId) } })
-    .select("name")
-    .session(session)
-    .lean();
-  const names = new Map(parents.map((user) => [String(user._id), user.name]));
-  const payers = new Map(
-    families.map((family) => [String(family._id), names.get(String(family.parentId))]),
-  );
+  const payers = await payersOf(found.rows, session);
   return {
     total: found.count[0]?.total ?? 0,
-    items: found.rows.map(
-      ({ _id, familyId, kind, plan, name, receiptNumber, paidWith, coupon, record, ...money }) => ({
-        id: _id + "-" + record.at.getTime() + (record.refund ? "-refund" : ""),
-        at: record.at,
-        type: record.refund ? "refund" : kind,
-        amount: record.amountCents,
-        plan,
-        planName: name ?? nameOf(plan),
-        receipt: receiptNumber ?? null,
-        // Already shortened when it was saved: "Visa •••• 1234"
-        paidWith: paidWith ?? null,
-        // What it took off is not in the amount
-        coupon: record.refund ? null : (coupon ?? null),
-        // null: the family deleted its account
-        customer: payers.get(String(familyId)) ?? null,
-        // What an admin can give back. `waiting`: a refund PayPal has not finished
-        refund: record.refund
-          ? null
-          : {
-              paymentId: String(_id),
-              left: refundableCents(money),
-              refunded: money.refundedCents ?? 0,
-              waiting: money.refundTry?.amountCents ?? null,
-            },
-      }),
-    ),
+    items: found.rows.map((row) => showRecord(row, payers)),
   };
 }
 

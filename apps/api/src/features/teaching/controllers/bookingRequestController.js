@@ -35,6 +35,46 @@ async function myRequest(req) {
   return { booking, child: found.child };
 }
 
+/** Tells the parent in the app; the lesson stays accepted also when that fails. */
+async function tellAccepted(booking, { child, family, startsAt, note }) {
+  const when = shortDayAndTime(startsAt, familyZone(family));
+  const en = `${child.name}: the teacher accepted the lesson "${booking.title}", from ${when.en}.`;
+  const ar = `${child.name}: قبل المعلم درس "${booking.title}"، ابتداءً من ${when.ar}.`;
+  try {
+    await Notification.create({
+      userId: family.parentId,
+      familyId: booking.familyId,
+      childId: booking.childId,
+      bookingId: booking._id,
+      type: "lesson_accepted",
+      title: { en: en.slice(0, 200), ar: ar.slice(0, 200) },
+      ...(note && { details: { en: note.slice(0, 300), ar: note.slice(0, 300) } }),
+    });
+  } catch (error) {
+    console.error(`Notice for accepted booking ${booking._id} failed: ${error.message}`);
+  }
+}
+
+/** Emails the parent who booked. The log has the id only: an address is personal data. */
+async function mailParent(booking, startsAt, timeZone) {
+  try {
+    const parent = await User.findById(booking.bookedBy).select("email").lean();
+    const teacher = await User.findById(booking.teacherId).select("name").lean();
+    await mailer.sendLessonBookedEmail({
+      to: parent.email,
+      bookingId: booking._id,
+      teacherName: teacher?.name,
+      startsAt,
+      minutes: booking.minutes,
+      topic: booking.title,
+      timeZone,
+      cancelMinutes: CANCEL_CLOSES_MINUTES,
+    });
+  } catch (error) {
+    console.error(`Email for booking ${booking._id} failed: ${error.message}`);
+  }
+}
+
 /**
  * PATCH /teacher/bookings/:bookingId/accept: the session's title and Google Meet link (both
  * needed), and a note for the parent if the teacher writes one.
@@ -67,29 +107,7 @@ export async function acceptBooking(req, res) {
 
   const family = await Family.findById(accepted.familyId).select("parentId timeZone").lean();
   const { startsAt } = lessonWindow(accepted);
-  const when = shortDayAndTime(startsAt, familyZone(family));
-  try {
-    await Notification.create({
-      userId: family.parentId,
-      familyId: accepted.familyId,
-      childId: accepted.childId,
-      bookingId: accepted._id,
-      type: "lesson_accepted",
-      title: {
-        en: `${child.name}: the teacher accepted the lesson "${accepted.title}", from ${when.en}.`.slice(
-          0,
-          200,
-        ),
-        ar: `${child.name}: قبل المعلم درس "${accepted.title}"، ابتداءً من ${when.ar}.`.slice(
-          0,
-          200,
-        ),
-      },
-      ...(note && { details: { en: note.slice(0, 300), ar: note.slice(0, 300) } }),
-    });
-  } catch (error) {
-    console.error(`Notice for accepted booking ${accepted._id} failed: ${error.message}`);
-  }
+  await tellAccepted(accepted, { child, family, startsAt, note });
 
   const shown = showToTeacher(accepted, await teacherZone(accepted.teacherId));
   res.status(200).json({
@@ -98,23 +116,7 @@ export async function acceptBooking(req, res) {
   });
 
   // After the answer: the lesson is on whatever happens to the email
-  try {
-    const parent = await User.findById(accepted.bookedBy).select("email").lean();
-    const teacher = await User.findById(accepted.teacherId).select("name").lean();
-    await mailer.sendLessonBookedEmail({
-      to: parent.email,
-      bookingId: accepted._id,
-      teacherName: teacher?.name,
-      startsAt,
-      minutes: accepted.minutes,
-      topic: accepted.title,
-      timeZone: familyZone(family),
-      cancelMinutes: CANCEL_CLOSES_MINUTES,
-    });
-  } catch (error) {
-    // The id only: an address is personal data
-    console.error(`Email for booking ${accepted._id} failed: ${error.message}`);
-  }
+  await mailParent(accepted, startsAt, familyZone(family));
   await mailAccepted(accepted);
 }
 

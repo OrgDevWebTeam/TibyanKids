@@ -76,7 +76,20 @@ export function nextPaymentOf(subscription) {
   };
 }
 
+/** A trial: nothing to pay today, the plan's price when it ends. */
+function trial(plan, now, period) {
+  return {
+    kind: "trial",
+    todayCents: 0,
+    startsAt: now,
+    nextPaymentAt: period.periodEnd,
+    nextPaymentCents: plan.priceCents,
+    change: { status: "trialing", plan, ...period },
+  };
+}
+
 /**
+ * What a family pays today and next for `plan`.
  * @param {object|null} current  the family's subscription
  * @param {object} plan          from planFrom()
  * @param {{ now: Date, trialDays: number }} options  trialDays is 0 for a family that had its trial
@@ -88,20 +101,7 @@ export function quoteFor(current, plan, { now, trialDays }) {
   if (!isLive(current, now)) {
     if (trialDays > 0) {
       const periodEnd = addDaysTo(now, trialDays);
-      return {
-        kind: "trial",
-        todayCents: 0,
-        startsAt: now,
-        nextPaymentAt: periodEnd,
-        nextPaymentCents: plan.priceCents,
-        change: {
-          status: "trialing",
-          plan,
-          periodStart: now,
-          periodEnd,
-          anchorDay: periodEnd.getUTCDate(),
-        },
-      };
+      return trial(plan, now, { periodStart: now, periodEnd, anchorDay: periodEnd.getUTCDate() });
     }
     return full("start", plan, now);
   }
@@ -125,16 +125,13 @@ export function quoteFor(current, plan, { now, trialDays }) {
 
   if (current.status === "trialing") {
     const { periodStart, periodEnd, anchorDay } = current;
-    return {
-      kind: "trial",
-      todayCents: 0,
-      startsAt: now,
-      nextPaymentAt: periodEnd,
-      nextPaymentCents: plan.priceCents,
-      change: { status: "trialing", plan, periodStart, periodEnd, anchorDay },
-    };
+    return trial(plan, now, { periodStart, periodEnd, anchorDay });
   }
+  return changePaidPlan(current, plan, now);
+}
 
+/** Changes a plan whose time is paid: now for more, at the end of the paid time for less. */
+function changePaidPlan(current, plan, now) {
   const before = current.plan;
   const unusedDays = daysBetween(now, current.periodEnd);
   const totalDays = Math.max(1, daysBetween(current.periodStart, current.periodEnd));

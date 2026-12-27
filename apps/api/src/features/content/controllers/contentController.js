@@ -1,3 +1,4 @@
+import { inTransaction } from "../../../shared/database/inTransaction.js";
 import { arrange, orderOf } from "../services/planetOrder.js";
 import { settings } from "../../../shared/settings/platformSettings.js";
 import { today } from "./reviewOperations.js";
@@ -21,7 +22,6 @@ import { publishedContentCache } from "../../../shared/database/readCaches.js";
 import {
   CAN_SEE_ALL,
   assertCompetenciesUsable,
-  inTransaction,
   teamView,
   teamViewOne,
   withStories,
@@ -51,28 +51,35 @@ function readContent(user, keyParts, load) {
 const HIDDEN_FROM_READERS =
   "-material.questions.answer -updatedBy -assignedReviewer -rejection -taskText -mission -taskDate -taskDates -starter -link -daily -arabic.taskText -video.storageKey -publishDate -publishedBy -publishedAt";
 
-export async function listContent(req, res) {
-  const {
-    page,
-    limit,
-    status,
-    childId,
-    search,
-    pillar,
-    editedWithinDays,
-    sort,
-    domains,
-    statuses,
-    mine,
-    family,
-    ...filters
-  } = listContentQuery.parse(req.query);
-  const child = await childForRequest(req, childId);
-  if (domains && filters.domain) throw new AppError(400, "Ask for domain or domains, not both");
-  if (statuses && status) throw new AppError(400, "Ask for status or statuses, not both");
-  const asked = domains ?? (filters.domain ? [filters.domain] : []);
+/** Adds a condition that the ones already there cannot undo. */
+function addCondition(filter, condition) {
+  filter.$and = [...(filter.$and ?? []), condition];
+}
 
-  const filter = { ...filters };
+/** What the team may filter by; everyone else gets only what is published and approved. */
+function limitToReader(filter, user, { status, statuses, mine }) {
+  if (CAN_SEE_ALL.includes(user.role)) {
+    if (status) filter.status = status;
+    if (statuses) filter.status = { $in: statuses.map(String) };
+    if (mine) filter.createdBy = user._id;
+    return;
+  }
+  filter.status = "published";
+  // Deactivated on Taxonomy: only the team sees it
+  filter.hidden = { $ne: true };
+  filter.$or = [
+    { "material.format": { $ne: "faith" } },
+    { reviewedBy: { $ne: null }, approvedAt: { $ne: null } },
+  ];
+}
+
+/** The database filter of a list, from the query (without the child's own limits). */
+function contentFilter(query, user) {
+  const { status, statuses, mine, search, pillar, editedWithinDays, domains, family } = query;
+  const filter = {};
+  for (const field of ["type", "domain", "level", "ageBand", "language"]) {
+    if (query[field] !== undefined) filter[field] = query[field];
+  }
   if (domains) filter.domain = { $in: domains.map(String) };
   if (pillar) filter.pillars = pillar;
   if (editedWithinDays) {
@@ -81,49 +88,56 @@ export async function listContent(req, res) {
   // A title that has the words, or the code itself (CW-0124, any case)
   if (search) {
     const letters = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    filter.$and = [
-      { $or: [{ title: { $regex: letters, $options: "i" } }, { code: search.toUpperCase() }] },
-    ];
+    const title = { title: { $regex: letters, $options: "i" } };
+    addCondition(filter, { $or: [title, { code: search.toUpperCase() }] });
   }
-  if (family) filter.$and = [...(filter.$and ?? []), familyOnly(family === "true")];
+  if (family) addCondition(filter, familyOnly(family === "true"));
+  limitToReader(filter, user, { status, statuses, mine });
+  return filter;
+}
+
+/** Keeps to the child's level on the planets' lessons and the stories. */
+async function limitToLevel(filter, child, domains) {
+  const levelled = domains.length > 0 && domains.every((name) => LEVEL_DOMAINS.includes(name));
+  if (filter.type === "story" || levelled) filter.level = (await childLevel(child)).name;
+}
+
+/** A task or a story can be for several age bands, and a story for several levels. */
+function matchBandsAndLevels(filter) {
+  const { ageBand, level } = filter;
+  delete filter.ageBand;
+  delete filter.level;
+  if (ageBand) addCondition(filter, forAge(ageBand));
+  if (level) addCondition(filter, atLevel(level));
+}
+
+/** The items as the child sees them: their own progress, and the Story planet in its order. */
+async function forChild(child, items, filter) {
+  const finished = await finishedRoots({ childId: child._id, familyId: child.familyId });
+  const storyPlanet = filter.type === "story" && filter.domain === "future_skills";
+  const ordered = storyPlanet ? arrange(items, await orderOf("story"), rootOf) : items;
+  return ordered.map((item) => ({ ...item.toJSON(), done: finished.has(rootOf(item)) }));
+}
+
+/** The content list: all of it for the team, what is live for the others, or what fits a child. */
+export async function listContent(req, res) {
+  const query = listContentQuery.parse(req.query);
+  const { page, limit, domains, statuses, sort } = query;
+  const child = await childForRequest(req, query.childId);
+  if (domains && query.domain) throw new AppError(400, "Ask for domain or domains, not both");
+  if (statuses && query.status) throw new AppError(400, "Ask for status or statuses, not both");
+
   const isTeam = CAN_SEE_ALL.includes(req.user.role);
-
-  if (isTeam) {
-    if (status) filter.status = status;
-    if (statuses) filter.status = { $in: statuses.map(String) };
-    if (mine) filter.createdBy = req.user._id;
-  } else {
-    filter.status = "published";
-    // Deactivated on Taxonomy: only the team sees it
-    filter.hidden = { $ne: true };
-    filter.$or = [
-      { "material.format": { $ne: "faith" } },
-      { reviewedBy: { $ne: null }, approvedAt: { $ne: null } },
-    ];
-  }
-
+  const filter = contentFilter(query, req.user);
   if (child) {
     // Only the child's age band. Asking for another band as well leaves nothing to show.
     if (filter.ageBand && filter.ageBand !== child.ageBand) {
       return res.json({ status: "success", total: 0, page, pages: 0, items: [] });
     }
     filter.ageBand = child.ageBand;
-    // The planets' lessons and stories: only the child's level (src/features/progress/services/childLevel.js)
-    const levelled = asked.length > 0 && asked.every((domain) => LEVEL_DOMAINS.includes(domain));
-    if (filter.type === "story" || levelled) {
-      filter.level = (await childLevel(child)).name;
-    }
+    await limitToLevel(filter, child, domains ?? (query.domain ? [query.domain] : []));
   }
-
-  // A task or a story can be for several age bands, and a story for several levels
-  if (filter.ageBand) {
-    filter.$and = [...(filter.$and ?? []), forAge(filter.ageBand)];
-    delete filter.ageBand;
-  }
-  if (filter.level) {
-    filter.$and = [...(filter.$and ?? []), atLevel(filter.level)];
-    delete filter.level;
-  }
+  matchBandsAndLevels(filter);
 
   const { items, total } = await readContent(req.user, ["list", filter, page, limit], async () => {
     const [found, count] = await Promise.all([
@@ -138,13 +152,7 @@ export async function listContent(req, res) {
   });
 
   // After the cache, which every family shares: only this child's own progress is added
-  const finished = child && (await finishedRoots({ childId: child._id, familyId: child.familyId }));
-  // The Story planet opens the first story not done, in the content admin's order
-  const storyPlanet = child && filter.type === "story" && filter.domain === "future_skills";
-  const ordered = storyPlanet ? arrange(items, await orderOf("story"), rootOf) : items;
-  const shown = finished
-    ? ordered.map((item) => ({ ...item.toJSON(), done: finished.has(rootOf(item)) }))
-    : items;
+  const shown = child ? await forChild(child, items, filter) : items;
 
   res.json({
     status: "success",

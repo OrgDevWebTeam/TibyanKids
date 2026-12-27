@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import { inTransaction } from "../../../shared/database/inTransaction.js";
 import { byHand, mappingsFor, publicationBlock } from "../services/publication.js";
 import Content from "../models/Content.js";
 import StoryTask from "../../tasks/models/StoryTask.js";
@@ -12,7 +12,6 @@ import { recordAudit } from "../../../shared/security/audit.js";
 import { publishedContentCache } from "../../../shared/database/readCaches.js";
 import {
   assertCompetenciesUsable,
-  inTransaction,
   lineageFilter,
   teamViewOne,
   EDITABLE,
@@ -231,107 +230,103 @@ export async function rejectContent(req, res) {
   res.json({ status: "success", content: await teamViewOne(content) });
 }
 
+/** Refuses content whose status, review or competencies do not allow publishing. */
+async function assertPublishable(content, user, session) {
+  if (content.status === "approved" || user.role === "reviewer" || content.publishDate) {
+    const found = publicationBlock(content, await mappingsFor([content], session));
+    const block = user.role === "reviewer" ? byHand(found) : found;
+    if (block) throw new AppError(409, "Publication blocked: " + block);
+    return;
+  }
+  if (content.status === "in_review" && !content.approvedAt) {
+    throw new AppError(409, "Review is pending");
+  }
+  // Also protects a draft already in progress when its source was withdrawn
+  if (content.previousVersion && (await withdrawn(content.previousVersion, session))) {
+    throw new AppError(409, "Withdrawn content requires a fresh approval");
+  }
+  await assertCompetenciesUsable(content);
+}
+
+/** Only one version is live: archives the older published ones, and gives them back. */
+async function archiveOlderVersions(content, user, session) {
+  const older = await Content.find({
+    ...lineageFilter(content.rootId ?? content._id),
+    _id: { $ne: content._id },
+    status: "published",
+  }).session(session);
+  for (const previous of older) {
+    previous.status = "archived";
+    await previous.save({ session });
+    await recordAudit({
+      actor: user,
+      action: "content.archived",
+      target: { type: "Content", id: previous._id },
+      session,
+    });
+  }
+  return older;
+}
+
+/** Makes the content live and tells its author; gives back what is still missing, if anything. */
+async function publishNow(content, user, session) {
+  if (content.status === "rejected") {
+    throw new AppError(409, "Rejected content must be fixed and approved before publishing");
+  }
+  // "in_review" is for content approved before the "approved" status existed
+  if (!["draft", "in_review", "approved"].includes(content.status)) {
+    throw new AppError(409, "Only draft or approved content can be published");
+  }
+  const audit = {
+    actor: user,
+    action: "content.published",
+    target: { type: "Content", id: content._id },
+    session,
+  };
+  const problems = contentProblems(content, "publish");
+  if (problems.length > 0) {
+    await recordAudit({ ...audit, result: "failure" });
+    return problems;
+  }
+  await assertPublishable(content, user, session);
+  const older = await archiveOlderVersions(content, user, session);
+
+  if (older.some((previous) => previous.hidden)) content.hidden = true;
+  content.status = "published";
+  content.publishedAt = new Date();
+  content.publishedBy = user._id;
+  await content.save({ session });
+  await recordAudit(audit);
+  await publishReadyPackages({ content, user, session });
+  await tellAuthor({ content, type: "content_published", actorId: user._id, session });
+  return [];
+}
+
+/** Publishes a version, or answers what is missing from it. */
 export async function publishContent(req, res) {
-  const session = await mongoose.startSession();
   let content;
-  let problems = [];
-
+  let problems;
   try {
-    await session.withTransaction(async () => {
+    problems = await inTransaction(async (session) => {
       content = await Content.findById(req.params.id).session(session);
-
-      if (!content) {
-        throw new AppError(404, "Content not found");
-      }
-
-      if (content.status === "rejected") {
-        throw new AppError(409, "Rejected content must be fixed and approved before publishing");
-      }
-      // "in_review" is here for content approved before the "approved" status existed. Without an
-      // approval it is refused below.
-      if (!["draft", "in_review", "approved"].includes(content.status)) {
-        throw new AppError(409, "Only draft or approved content can be published");
-      }
-
-      problems = contentProblems(content, "publish");
-      if (problems.length > 0) {
-        await recordAudit({
-          actor: req.user,
-          action: "content.published",
-          target: { type: "Content", id: content._id },
-          result: "failure",
-          session,
-        });
-        return;
-      }
-      if (content.status === "approved" || req.user.role === "reviewer" || content.publishDate) {
-        const found = publicationBlock(content, await mappingsFor([content], session));
-        const block = req.user.role === "reviewer" ? byHand(found) : found;
-        if (block) throw new AppError(409, "Publication blocked: " + block);
-      } else if (content.status === "in_review" && !content.approvedAt)
-        throw new AppError(409, "Review is pending");
-      else {
-        // Also protect a draft already in progress when its source was withdrawn.
-        if (content.previousVersion && (await withdrawn(content.previousVersion, session)))
-          throw new AppError(409, "Withdrawn content requires a fresh approval");
-        await assertCompetenciesUsable(content);
-      }
-      // Only one version is live: older published versions of the same content are archived
-      const older = await Content.find({
-        ...lineageFilter(content.rootId ?? content._id),
-        _id: { $ne: content._id },
-        status: "published",
-      }).session(session);
-
-      for (const previous of older) {
-        previous.status = "archived";
-        await previous.save({ session });
-        await recordAudit({
-          actor: req.user,
-          action: "content.archived",
-          target: { type: "Content", id: previous._id },
-          session,
-        });
-      }
-
-      if (older.some((previous) => previous.hidden)) content.hidden = true;
-      content.status = "published";
-      content.publishedAt = new Date();
-      content.publishedBy = req.user._id;
-      await content.save({ session });
-
-      await recordAudit({
-        actor: req.user,
-        action: "content.published",
-        target: { type: "Content", id: content._id },
-        session,
-      });
-      await publishReadyPackages({ content, user: req.user, session });
-      await tellAuthor({
-        content,
-        type: "content_published",
-        actorId: req.user._id,
-        session,
-      });
+      if (!content) throw new AppError(404, "Content not found");
+      return publishNow(content, req.user, session);
     });
   } catch (error) {
-    if (content)
+    if (content) {
       await recordAudit({
         actor: req.user,
         action: "content.published",
         result: "failure",
         target: { type: "Content", id: content._id },
       });
+    }
     throw error;
-  } finally {
-    await session.endSession();
   }
-
   if (problems.length > 0) return notReady(res, problems);
 
   // After the transaction: what readers may see has changed
   publishedContentCache.clear();
-
   res.json({ status: "success", content: await teamViewOne(content) });
 }
 

@@ -91,126 +91,137 @@ async function assertSessionsLeft(child, limits, dbSession) {
     throw overLimit("The plan has no one-to-one session left");
 }
 
-export async function createBooking(req, res) {
-  const child = await myActiveChild(req);
-  const limits = await limitsOfFamily(child.familyId);
-  await assertSessionsLeft(child, limits);
-  const teacherId = String(req.body.teacherId);
-  const slot = {
-    weekday: Number(req.body.weekday),
-    start: toMinute(req.body.start),
-    minutes: config.bookingMinutes,
-  };
+const TAKEN = "This time is already taken";
 
-  const match = (await bookableTeachers(child._id)).find(
-    ({ teacher }) => String(teacher._id) === teacherId,
-  );
-  if (!match) throw new AppError(404, "This child has no such teacher");
-
-  // Book offers the teacher's free hours; Pick another time takes any time the parent types, every
-  // 5 minutes. Either way the lesson takes the teacher's whole slot (an hour) from its start.
-  if (slot.start % START_STEP_MINUTES !== 0) {
-    throw new AppError(400, `Lessons start on a multiple of ${START_STEP_MINUTES} minutes`);
-  }
-  const availability = await TeacherAvailability.findOne({ teacherId: match.teacher._id }).lean();
-  const timeZone = availability?.timeZone ?? settings.timeZone;
-  // The teacher moved since the parent read the times: this hour is another moment now
-  if (req.body.timeZone && req.body.timeZone !== timeZone) {
-    throw new AppError(409, "The teacher's times have changed. Read them again");
-  }
-  const clashes = async (except) =>
-    (
-      await Booking.find({
-        status: "active",
-        _id: { $ne: except },
-        $or: [{ teacherId: match.teacher._id }, { childId: child._id }],
-      })
-        .select("weekday start timeZone")
-        .lean()
-    ).some((lesson) => weeklyClash(inZone(lesson, timeZone), slot, slot.minutes));
-  if (await clashes(null)) throw new AppError(409, "This time is already taken");
-  // A time outside the teacher's weekly hours is allowed: it is a request the teacher accepts or
-  // declines, as every booking is. The times they are taken stay refused, below.
-  const outsideHours = !fitsIn(availability?.windows ?? [], slot);
-  // The first lesson: the date the parent picked, else the next one. On the weekday, still to come,
-  // and not too far ahead
-  const startsOn = firstLessonDate(slot, timeZone, req.body.startsOn);
-  // It must not fall during one of the teacher's group sessions
-  const firstStart = instantAt(startsOn, slot.start, timeZone);
-  const clash = await GroupSession.exists({
-    teacherId: match.teacher._id,
+/** Whether the time crosses another weekly lesson of the teacher or the child. */
+async function crossesALesson({ teacherId, childId, slot, timeZone, except = null }) {
+  const lessons = await Booking.find({
     status: "active",
-    startsAt: { $lt: new Date(firstStart.getTime() + slot.minutes * MINUTE_MS) },
-    endsAt: { $gt: firstStart },
-  });
-  if (clash) throw new AppError(409, "This time is already taken");
+    _id: { $ne: except },
+    $or: [{ teacherId }, { childId }],
+  })
+    .select("weekday start timeZone")
+    .lean();
+  return lessons.some((lesson) => weeklyClash(inZone(lesson, timeZone), slot, slot.minutes));
+}
 
-  // The subject has to be one the teacher gives
-  const { subjects } = (await profileSummaries([match.teacher._id]))(match.teacher._id);
-  if (req.body.subject && subjects.length > 0 && !subjects.includes(req.body.subject)) {
+/** Refuses a first lesson that falls during one of the teacher's group sessions. */
+async function assertNoGroupSession(teacherId, startsOn, slot, timeZone) {
+  const start = instantAt(startsOn, slot.start, timeZone);
+  const clash = await GroupSession.exists({
+    teacherId,
+    status: "active",
+    startsAt: { $lt: new Date(start.getTime() + slot.minutes * MINUTE_MS) },
+    endsAt: { $gt: start },
+  });
+  if (clash) throw new AppError(409, TAKEN);
+}
+
+/** The lesson's subject: one the teacher gives, or the only one they give, or null. */
+async function subjectOf(wanted, teacherId) {
+  const { subjects } = (await profileSummaries([teacherId]))(teacherId);
+  if (wanted && subjects.length > 0 && !subjects.includes(wanted)) {
     throw new AppError(409, "The teacher does not teach this subject");
   }
-  const subject = req.body.subject ?? (subjects.length === 1 ? subjects[0] : null);
+  return wanted ?? (subjects.length === 1 ? subjects[0] : null);
+}
 
-  let booking;
+/** Saves the request, with the family held so two at the same moment cannot share the last session. */
+async function saveBooking(request, child, limits) {
   try {
-    const request = {
-      familyId: child.familyId,
-      childId: child._id,
-      teacherId: match.teacher._id,
-      // Null for a teacher the child does not have yet: assigned when the first session starts
-      assignmentId: match.assignment?._id ?? null,
-      ...slot,
-      // Only the date the parent picked: left out, the lessons start from the booking on
-      startsOn: req.body.startsOn ?? null,
-      // The live lesson; its slot (`slot.minutes`) stays the teacher's, as the start grid shows
-      minutes: settings.lessonMinutes,
-      timeZone,
-      outsideHours,
-      // A request until the teacher accepts it (acceptBooking), holding the time meanwhile
-      approval: "pending",
-      subject,
-      topic: req.body.topic === null ? null : String(req.body.topic),
-      parentNote: req.body.parentNote === null ? null : String(req.body.parentNote),
-      bookedBy: req.user._id,
-    };
-    // Counted again with the family held, so two requests at the same moment cannot both have the
-    // plan's last session
-    booking = await inTransaction(async (dbSession) => {
+    return await inTransaction(async (dbSession) => {
       await holdFamily(child.familyId, dbSession);
       await assertSessionsLeft(child, limits, dbSession);
       const [made] = await Booking.create([request], { session: dbSession });
       return made;
     });
   } catch (error) {
-    if (error.code === 11000) throw new AppError(409, "This time is already taken");
+    if (error.code === 11000) throw new AppError(409, TAKEN);
     throw error;
   }
+}
 
-  // Two requests for times that overlap at the same moment: neither stays, each parent tries again
-  if (await clashes(booking._id)) {
-    await Booking.deleteOne({ _id: booking._id });
-    throw new AppError(409, "This time is already taken");
-  }
+/** Takes the booking back when the assignment ended while it was being made. */
+async function assertStillAssigned(booking, assignment) {
+  if (!assignment) return;
+  if (await TeacherAssignment.exists({ _id: assignment._id, status: "active" })) return;
+  await Booking.updateOne(
+    { _id: booking._id, status: "active" },
+    { $set: { status: "cancelled", cancelledAt: new Date(), cancelReason: "assignment_ended" } },
+  );
+  throw new AppError(404, "This child has no such teacher");
+}
 
-  // The assignment may have ended while this was being booked: then the booking goes too
-  if (
-    match.assignment &&
-    !(await TeacherAssignment.exists({ _id: match.assignment._id, status: "active" }))
-  ) {
-    await Booking.updateOne(
-      { _id: booking._id, status: "active" },
-      { $set: { status: "cancelled", cancelledAt: new Date(), cancelReason: "assignment_ended" } },
-    );
-    throw new AppError(404, "This child has no such teacher");
-  }
-
+/** Tells the teacher; the lesson is booked also when that fails. */
+async function tellTeacher(booking, child) {
   try {
     await tellNewBooking(booking, child);
   } catch (error) {
-    // The lesson is booked all the same
     console.error(`Notice for booking ${booking._id} failed: ${error.message}`);
   }
+}
+
+/** A parent asks for a weekly lesson: it holds the time until the teacher accepts or declines it. */
+export async function createBooking(req, res) {
+  const { body } = req;
+  const child = await myActiveChild(req);
+  const limits = await limitsOfFamily(child.familyId);
+  await assertSessionsLeft(child, limits);
+
+  const slot = {
+    weekday: Number(body.weekday),
+    start: toMinute(body.start),
+    minutes: config.bookingMinutes,
+  };
+  const match = (await bookableTeachers(child._id)).find(
+    ({ teacher }) => String(teacher._id) === String(body.teacherId),
+  );
+  if (!match) throw new AppError(404, "This child has no such teacher");
+  const teacherId = match.teacher._id;
+  if (slot.start % START_STEP_MINUTES !== 0) {
+    throw new AppError(400, `Lessons start on a multiple of ${START_STEP_MINUTES} minutes`);
+  }
+
+  const availability = await TeacherAvailability.findOne({ teacherId }).lean();
+  const timeZone = availability?.timeZone ?? settings.timeZone;
+  // The teacher moved since the parent read the times: this hour is another moment now
+  if (body.timeZone && body.timeZone !== timeZone) {
+    throw new AppError(409, "The teacher's times have changed. Read them again");
+  }
+  const time = { teacherId, childId: child._id, slot, timeZone };
+  if (await crossesALesson(time)) throw new AppError(409, TAKEN);
+  const firstDate = firstLessonDate(slot, timeZone, body.startsOn);
+  await assertNoGroupSession(teacherId, firstDate, slot, timeZone);
+
+  const request = {
+    familyId: child.familyId,
+    childId: child._id,
+    teacherId,
+    // Null for a teacher the child does not have yet: assigned when the first session starts
+    assignmentId: match.assignment?._id ?? null,
+    ...slot,
+    // Only the date the parent picked: left out, the lessons start from the booking on
+    startsOn: body.startsOn ?? null,
+    // The live lesson; its slot (`slot.minutes`) stays the teacher's, as the start grid shows
+    minutes: settings.lessonMinutes,
+    timeZone,
+    // Allowed: the teacher accepts or declines the time, as every booking
+    outsideHours: !fitsIn(availability?.windows ?? [], slot),
+    approval: "pending",
+    subject: await subjectOf(body.subject, teacherId),
+    topic: body.topic === null ? null : String(body.topic),
+    parentNote: body.parentNote === null ? null : String(body.parentNote),
+    bookedBy: req.user._id,
+  };
+  const booking = await saveBooking(request, child, limits);
+
+  // Two requests for times that overlap at the same moment: neither stays, each parent tries again
+  if (await crossesALesson({ ...time, except: booking._id })) {
+    await Booking.deleteOne({ _id: booking._id });
+    throw new AppError(409, TAKEN);
+  }
+  await assertStillAssigned(booking, match.assignment);
+  await tellTeacher(booking, child);
 
   // The parent is emailed when the teacher answers (bookingRequestController.js)
   res.status(201).json({ status: "success", booking: showBooking(booking) });

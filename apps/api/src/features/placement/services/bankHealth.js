@@ -21,28 +21,47 @@ export const BANK_NEEDS = Object.freeze([
 const describe = ({ track, step, kind, difficulty }) =>
   [track, step, kind, difficulty].filter(Boolean).join(" ");
 
+/** What is wrong with one item on its own, as when it was saved. */
+function itemProblems(type, { code, ...body }) {
+  return itemIssues(type, code, body).map((issue) => ({
+    code: "item_invalid",
+    field: ["body", ...issue.path].join("."),
+    itemCode: code,
+    message: `${code}: ${issue.message}`,
+  }));
+}
+
+/** The kinds of question an age band has too few of. */
+function missingFor(ageBand, items) {
+  const problems = [];
+  for (const { need, ...rule } of BANK_NEEDS) {
+    const fits = (item) =>
+      item.ageBands?.includes(ageBand) &&
+      Object.entries(rule).every(([key, value]) => item[key] === value);
+    const have = items.filter(fits).length;
+    if (have >= need) continue;
+    problems.push({
+      code: "too_few",
+      field: null,
+      ...rule,
+      ageBand,
+      need,
+      have,
+      message: `Ages ${ageBand} need at least ${need} ${describe(rule)} item(s), and have ${have}`,
+    });
+  }
+  return problems;
+}
+
 /**
  * Everything that stops a bank from being given to children; an empty list means it can be.
  * bank: { readingPrompts: [words], items: [question], passages: [passage] }, each item with its code.
  */
 export function bankProblems({ readingPrompts, items, passages }) {
-  const problems = [];
-
-  // Each item on its own, as when it was saved
-  const check = (type, item) => {
-    const { code, ...body } = item;
-    for (const issue of itemIssues(type, code, body)) {
-      problems.push({
-        code: "item_invalid",
-        field: ["body", ...issue.path].join("."),
-        itemCode: code,
-        message: `${code}: ${issue.message}`,
-      });
-    }
-  };
-  items.forEach((item) => check("question", item));
-  passages.forEach((passage) => check("passage", passage));
-
+  const problems = [
+    ...items.flatMap((item) => itemProblems("question", item)),
+    ...passages.flatMap((passage) => itemProblems("passage", passage)),
+  ];
   if (readingPrompts.length !== 1) {
     problems.push({
       code: "reading_prompt",
@@ -51,7 +70,6 @@ export function bankProblems({ readingPrompts, items, passages }) {
       message: `The bank needs exactly one reading prompt, not ${readingPrompts.length}`,
     });
   }
-
   for (const itemCode of sameCodes(items, passages)) {
     problems.push({
       code: "duplicate_code",
@@ -60,7 +78,6 @@ export function bankProblems({ readingPrompts, items, passages }) {
       message: `Two items have the code ${itemCode}`,
     });
   }
-
   for (const { question, passage, surah, ayah } of sharedAyat(items, passages)) {
     problems.push({
       code: "shared_ayah",
@@ -72,7 +89,6 @@ export function bankProblems({ readingPrompts, items, passages }) {
       message: `${question} and the passage ${passage} both use ayah ${surah}:${ayah}`,
     });
   }
-
   if (!passages.length) {
     problems.push({
       code: "too_few",
@@ -83,26 +99,5 @@ export function bankProblems({ readingPrompts, items, passages }) {
       message: "The bank needs at least one passage",
     });
   }
-
-  for (const ageBand of AGE_BANDS) {
-    for (const { need, ...rule } of BANK_NEEDS) {
-      const have = items.filter(
-        (item) =>
-          item.ageBands?.includes(ageBand) &&
-          Object.entries(rule).every(([key, value]) => item[key] === value),
-      ).length;
-      if (have < need) {
-        problems.push({
-          code: "too_few",
-          field: null,
-          ...rule,
-          ageBand,
-          need,
-          have,
-          message: `Ages ${ageBand} need at least ${need} ${describe(rule)} item(s), and have ${have}`,
-        });
-      }
-    }
-  }
-  return problems;
+  return [...problems, ...AGE_BANDS.flatMap((ageBand) => missingFor(ageBand, items))];
 }

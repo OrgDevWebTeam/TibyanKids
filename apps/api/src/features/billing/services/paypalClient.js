@@ -37,6 +37,51 @@ const EVENTS = [
 
 const LOCALES = { en: "en-US", ar: "ar-EG" };
 
+/** What PayPal needs to charge a saved card or account. A bank treats our own renewals differently. */
+function savedMethod({ provider, vaultId, renewal }) {
+  if (provider === "card") {
+    const initiator = renewal
+      ? { payment_initiator: "MERCHANT", usage: "SUBSEQUENT" }
+      : { payment_initiator: "CUSTOMER" };
+    return {
+      card: {
+        vault_id: vaultId,
+        stored_credential: { payment_type: "RECURRING", ...initiator },
+      },
+    };
+  }
+  return {
+    paypal: {
+      vault_id: vaultId,
+      stored_credential: {
+        payment_initiator: "MERCHANT",
+        usage: "SUBSEQUENT",
+        usage_pattern: "SUBSCRIPTION_PREPAID",
+      },
+    },
+  };
+}
+
+/** The request that starts saving a PayPal account. */
+function accountSetup({ returnUrl, cancelUrl, language }) {
+  return {
+    payment_source: {
+      paypal: {
+        description: "Tibyan Kids",
+        usage_type: "MERCHANT",
+        usage_pattern: "SUBSCRIPTION_PREPAID",
+        experience_context: {
+          return_url: returnUrl,
+          cancel_url: cancelUrl,
+          brand_name: "Tibyan Kids",
+          locale: LOCALES[language],
+          shipping_preference: "NO_SHIPPING",
+        },
+      },
+    },
+  };
+}
+
 export function createPayPalClient({
   mode,
   clientId,
@@ -131,25 +176,10 @@ export function createPayPalClient({
     },
 
     /** Starts saving a PayPal account. The parent approves it at `approveUrl`, on PayPal's own page. */
-    async startSetup({ returnUrl, cancelUrl, language }) {
+    async startSetup(pages) {
       const body = await must("POST", "/v3/vault/setup-tokens", {
         requestId: randomUUID(),
-        body: {
-          payment_source: {
-            paypal: {
-              description: "Tibyan Kids",
-              usage_type: "MERCHANT",
-              usage_pattern: "SUBSCRIPTION_PREPAID",
-              experience_context: {
-                return_url: returnUrl,
-                cancel_url: cancelUrl,
-                brand_name: "Tibyan Kids",
-                locale: LOCALES[language],
-                shipping_preference: "NO_SHIPPING",
-              },
-            },
-          },
-        },
+        body: accountSetup(pages),
       });
       const approveUrl = body.links?.find((link) => link.rel === "approve")?.href;
       if (!approveUrl) throw new PayPalRefused("PayPal sent no page to approve on", 502);
@@ -209,29 +239,7 @@ export function createPayPalClient({
               amount: { currency_code: currency, value: toValue(amountCents) },
             },
           ],
-          payment_source:
-            provider === "card"
-              ? {
-                  card: {
-                    vault_id: vaultId,
-                    stored_credential: {
-                      payment_type: "RECURRING",
-                      ...(renewal
-                        ? { payment_initiator: "MERCHANT", usage: "SUBSEQUENT" }
-                        : { payment_initiator: "CUSTOMER" }),
-                    },
-                  },
-                }
-              : {
-                  paypal: {
-                    vault_id: vaultId,
-                    stored_credential: {
-                      payment_initiator: "MERCHANT",
-                      usage: "SUBSEQUENT",
-                      usage_pattern: "SUBSCRIPTION_PREPAID",
-                    },
-                  },
-                },
+          payment_source: savedMethod({ provider, vaultId, renewal }),
         },
       });
       if (good(answer)) return outcomeOf(answer.body);

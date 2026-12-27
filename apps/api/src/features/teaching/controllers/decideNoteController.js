@@ -11,105 +11,94 @@ import { dropVoiceFile, keepVoice } from "../../../shared/storage/voiceFiles.js"
 import Child from "../../children/models/Child.js";
 import { show, findMyNote } from "./teacherNoteController.js";
 
-/**
- * The teacher decides and closes the note, once. For an ayah, the decision replaces the model's
- * on the attempt, and the learner profile follows (Architecture §7.2). What they tell the parent is
- * text, a voice (multipart, the sound in "audio"), both or nothing.
- */
-export async function decideNote(req, res) {
-  const { note, child, shown } = await findMyNote(req);
-  const decision = String(req.body.decision);
-  if (!decisionsFor(note.source).includes(decision)) {
-    return invalidInput(res, [
-      { path: ["decision"], message: `Must be one of: ${decisionsFor(note.source).join(", ")}` },
-    ]);
+/** What is wrong with a decision for this note, as { field, message }, or null. */
+function problemOf({ body, file }, note, errors) {
+  const decisions = decisionsFor(note.source);
+  if (!decisions.includes(String(body.decision))) {
+    return { field: "decision", message: `Must be one of: ${decisions.join(", ")}` };
   }
-  // Mistakes are named only for "needs_practice"; one per word and code
-  const errors = (req.body.errors ?? []).map(({ wordIndex, code }) => ({
-    wordIndex: Number(wordIndex),
-    code: String(code),
-  }));
-  if (errors.length > 0 && decision !== "needs_practice") {
-    return invalidInput(res, [{ path: ["errors"], message: "Only with needs_practice" }]);
+  if (errors.length > 0 && String(body.decision) !== "needs_practice") {
+    return { field: "errors", message: "Only with needs_practice" };
   }
-  const arabic = subjectOf(note.source) === "arabic";
   // The codes are the recitation's
-  if (errors.length > 0 && arabic) {
-    return invalidInput(res, [{ path: ["errors"], message: "Only for a recitation" }]);
+  if (errors.length > 0 && subjectOf(note.source) === "arabic") {
+    return { field: "errors", message: "Only for a recitation" };
   }
-  const unique = [...new Map(errors.map((e) => [`${e.wordIndex}:${e.code}`, e])).values()];
-
-  const comment = req.body.comment ? String(req.body.comment) : null;
   // The parent sees the reviews of recitations only, so nobody would read it
-  if (comment && !note.attemptId) {
-    return invalidInput(res, [
-      { path: ["comment"], message: "Only for the review of a recitation" },
-    ]);
+  const forNobody = body.comment ? "comment" : file ? "audio" : null;
+  if (forNobody && !note.attemptId) {
+    return { field: forNobody, message: "Only for the review of a recitation" };
   }
+  return null;
+}
 
-  if (req.file && !note.attemptId) {
-    return invalidInput(res, [{ path: ["audio"], message: "Only for the review of a recitation" }]);
-  }
-  if (note.status !== "open") throw new AppError(409, "This note is already closed");
-
-  const voice = req.file ? await keepVoice(req.file) : undefined;
-  const now = new Date();
-  let closed;
+/** Closes the note while it is still open; null when another teacher or tab was first. */
+async function closeNote(note, changes, voice) {
   try {
-    closed = await TeacherNote.findOneAndUpdate(
+    const closed = await TeacherNote.findOneAndUpdate(
       { _id: note._id, status: "open" },
-      {
-        $set: {
-          status: "closed",
-          decision,
-          errors: unique,
-          comment,
-          ...(voice && { voice }),
-          decidedBy: req.user._id,
-          decidedAt: now,
-        },
-      },
+      { $set: { status: "closed", ...changes, ...(voice && { voice }) } },
       { returnDocument: "after" },
     );
+    if (!closed && voice) await dropVoiceFile(voice);
+    return closed;
   } catch (error) {
     if (voice) await dropVoiceFile(voice);
     throw error;
   }
-  if (!closed) {
-    // Another teacher, or another tab, was first
-    if (voice) await dropVoiceFile(voice);
-    throw new AppError(409, "This note is already closed");
+}
+
+/** Puts the teacher's decision on the attempt, in place of the model's. */
+async function decideAttempt(note, childId, { decision, errors, decidedAt }) {
+  const teacherDecision = attemptDecisionFor(decision);
+  const attempt = { _id: note.attemptId };
+  if (subjectOf(note.source) === "arabic") {
+    await ArabicAttempt.updateOne(attempt, {
+      $set: { teacherDecision, teacherDecidedAt: decidedAt },
+    });
+    return;
   }
+  if (!note.attemptId || !teacherDecision) return;
+  const teacherFindings = errors.map((e) => ({ ...e, category: categoryOf(e.code) }));
+  await QuranAttempt.updateOne(attempt, {
+    $set: { teacherDecision, teacherDecidedAt: decidedAt, teacherFindings },
+  });
+  await refreshLearnerProfile(childId);
+}
+
+/** The teacher decides and closes the note, once, with a text or a voice for the parent or nothing. */
+export async function decideNote(req, res) {
+  const { note, child, shown } = await findMyNote(req);
+  const errors = (req.body.errors ?? []).map(({ wordIndex, code }) => ({
+    wordIndex: Number(wordIndex),
+    code: String(code),
+  }));
+  const problem = problemOf(req, note, errors);
+  if (problem) return invalidInput(res, [{ path: [problem.field], message: problem.message }]);
+  if (note.status !== "open") throw new AppError(409, "This note is already closed");
+
+  const changes = {
+    decision: String(req.body.decision),
+    // One per word and code
+    errors: [...new Map(errors.map((e) => [`${e.wordIndex}:${e.code}`, e])).values()],
+    comment: req.body.comment ? String(req.body.comment) : null,
+    decidedBy: req.user._id,
+    decidedAt: new Date(),
+  };
+  const voice = req.file ? await keepVoice(req.file) : undefined;
+  const closed = await closeNote(note, changes, voice);
+  if (!closed) throw new AppError(409, "This note is already closed");
   // Consent may have been withdrawn, or the child archived, while the voice was being saved
   if (voice && !(await Child.exists({ _id: child._id, status: "active" }))) {
     await discardVoice(TeacherNote, closed._id);
   }
 
-  const attemptDecision = attemptDecisionFor(decision);
-  if (arabic) {
-    await ArabicAttempt.updateOne(
-      { _id: note.attemptId },
-      { $set: { teacherDecision: attemptDecision, teacherDecidedAt: now } },
-    );
-  } else if (note.attemptId && attemptDecision) {
-    await QuranAttempt.updateOne(
-      { _id: note.attemptId },
-      {
-        $set: {
-          teacherDecision: attemptDecision,
-          teacherDecidedAt: now,
-          teacherFindings: unique.map((e) => ({ ...e, category: categoryOf(e.code) })),
-        },
-      },
-    );
-    await refreshLearnerProfile(child._id);
-  }
+  await decideAttempt(note, child._id, changes);
   await recordAudit({
     actor: req.user,
     action: "note.decided",
     target: { type: "Child", id: child._id },
-    meta: { reason: `${note.source} ${decision}` },
+    meta: { reason: `${note.source} ${changes.decision}` },
   });
-
   res.status(200).json({ status: "success", note: show(closed, shown) });
 }
