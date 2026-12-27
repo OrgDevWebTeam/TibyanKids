@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { playSessionRecording } from "../controllers/sessionRecordingController.js";
+import { playSessionRecording } from "../controllers/sessionVideoController.js";
 import { apiLimiter } from "../../../shared/middleware/rateLimiter.js";
 
 const router = Router();

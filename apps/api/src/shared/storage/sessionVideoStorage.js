@@ -15,7 +15,7 @@ const MAGIC = Buffer.from("TKV1");
 const NONCE = 8;
 const HEADER = MAGIC.length + NONCE + 4 + 8;
 const TAG = 16;
-export const PIECE = 1024 * 1024;
+const PIECE = 1024 * 1024;
 
 // Exactly the names that save() makes. Anything else, such as "../.env", is refused.
 const KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.video$/;

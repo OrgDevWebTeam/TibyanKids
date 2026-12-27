@@ -4,7 +4,8 @@
 // Like the big memberships (Amazon Prime and others): going up starts today and only the difference
 // for the days left is paid; going down starts when the paid time ends, and nothing is paid today.
 import AppError from "../../../shared/AppError.js";
-import { CYCLES, FREE_KEY, planToday, samePlan } from "./plans.js";
+import { planToday, samePlan } from "./plans.js";
+import { CYCLES, FREE_KEY } from "./planLines.js";
 import { addDaysTo, addMonths, daysBetween } from "./periods.js";
 
 const months = (plan) => CYCLES[plan.cycle].months;

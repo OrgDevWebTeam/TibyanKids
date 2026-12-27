@@ -7,11 +7,10 @@ import { rewardJustNow } from "../../progress/services/rewardService.js";
 import {
   addTaskNote,
   finishSuggestion,
-  listTasks,
   observeTask,
   reflectOnTask,
-  taskAfterPlanet,
 } from "../services/taskService.js";
+import { listTasks, taskAfterPlanet } from "../services/listTasks.js";
 import AppError from "../../../shared/AppError.js";
 import { auditIfOtherFamily } from "../../../shared/security/auditCrossFamily.js";
 import { mealsFor } from "../services/taskMeals.js";

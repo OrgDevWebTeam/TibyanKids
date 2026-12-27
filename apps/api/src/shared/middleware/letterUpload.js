@@ -1,7 +1,7 @@
 import multer from "multer";
 
 // A letter's name or sound: a second or two of audio
-export const MAX_LETTER_BYTES = 1024 * 1024;
+const MAX_LETTER_BYTES = 1024 * 1024;
 
 const upload = multer({
   storage: multer.memoryStorage(),

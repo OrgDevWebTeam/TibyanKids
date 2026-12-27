@@ -1,13 +1,13 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { createPayPalClient } from "../../../src/features/billing/services/paypalClient.js";
 import {
   PayPalRefused,
   PayPalUnclear,
-  createPayPalClient,
   hideEmail,
   outcomeOf,
   showCard,
-} from "../../../src/features/billing/services/paypalClient.js";
+} from "../../../src/features/billing/services/paypalAnswers.js";
 import { paypalSettingProblems } from "../../../src/shared/settings/paypalRules.js";
 
 const CHARGE = {

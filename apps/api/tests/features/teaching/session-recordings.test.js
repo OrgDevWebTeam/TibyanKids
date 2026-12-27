@@ -26,8 +26,10 @@ const { default: SessionRecording } =
   await import("../../../src/features/teaching/models/SessionRecording.js");
 const { default: TeacherAvailability } =
   await import("../../../src/features/teaching/models/TeacherAvailability.js");
-const { deleteExpiredRecordings, sessionVideos } =
+const { sessionVideos } =
   await import("../../../src/features/teaching/controllers/sessionRecordingController.js");
+const { deleteExpiredRecordings } =
+  await import("../../../src/features/teaching/services/recordingExpiry.js");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const isoDay = (date) => date.toISOString().slice(0, 10);

@@ -7,7 +7,8 @@ import mongoose from "mongoose";
 import BillingAccount from "../models/BillingAccount.js";
 import Family from "../../accounts/models/Family.js";
 import User from "../../accounts/models/User.js";
-import { CUSTOM_KEY, FREE_KEY, plainName, planValues } from "./plans.js";
+import { plainName, planValues } from "./plans.js";
+import { CUSTOM_KEY, FREE_KEY } from "./planLines.js";
 
 export const FREE = FREE_KEY;
 /** Free and the plans there are now. A deleted plan is only listed while somebody has it. */

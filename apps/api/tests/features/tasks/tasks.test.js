@@ -7,7 +7,7 @@ import Child from "../../../src/features/children/models/Child.js";
 import Competency from "../../../src/features/progress/models/Competency.js";
 import Content from "../../../src/features/content/models/Content.js";
 import EvidenceEvent from "../../../src/features/progress/models/EvidenceEvent.js";
-import { assignTask } from "../../../src/features/tasks/services/taskService.js";
+import { assignTask } from "../../../src/features/tasks/services/assignTask.js";
 import {
   startTestApp,
   stopTestApp,

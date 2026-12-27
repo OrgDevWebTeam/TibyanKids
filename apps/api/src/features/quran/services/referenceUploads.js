@@ -8,7 +8,7 @@ import { isBundled, quranSurah, setUploadedAyat, uploadedAyat } from "./referenc
 const REFRESH_MS = 60 * 1000;
 
 /** The uploaded recitations, by surah: only the surahs whose every ayah has one. */
-export function completeSurahs(recitations) {
+function completeSurahs(recitations) {
   const bySurah = new Map();
   for (const recitation of recitations) {
     bySurah.set(recitation.surah, [...(bySurah.get(recitation.surah) ?? []), recitation]);

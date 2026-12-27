@@ -15,7 +15,7 @@ export const STAFF_ROLES = Object.freeze([
 
 // Everyone with an account the platform admin manages: the customers (parents) and the staff
 export const ACCOUNT_ROLES = Object.freeze(["parent", ...STAFF_ROLES]);
-export const ACCOUNT_STATES = Object.freeze(["active", "pending", "suspended", "deactivated"]);
+const ACCOUNT_STATES = Object.freeze(["active", "pending", "suspended", "deactivated"]);
 
 // Why an account is suspended or deactivated. A fixed list and no free text: the reason goes to the audit log, which
 // is never changed or deleted and holds no personal data.
@@ -83,8 +83,8 @@ export const checkEmailSchema = z.object({ email }).strict();
 export const reactivateSchema = z.object({ password }).strict();
 
 // What a downloaded file is about: who the accounts are, or what was done by and to them
-export const EXPORT_CONTENTS = Object.freeze(["details", "activity"]);
-export const MAX_EXPORT_ACCOUNTS = 100;
+const EXPORT_CONTENTS = Object.freeze(["details", "activity"]);
+const MAX_EXPORT_ACCOUNTS = 100;
 
 export const exportUsersSchema = z
   .object({

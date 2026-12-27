@@ -1,7 +1,7 @@
 import Content from "../models/Content.js";
-import { teamView, withStories } from "./contentController.js";
+import { teamView, withStories } from "../services/contentHelpers.js";
 import { familyOnly } from "../../tasks/services/contentLinking.js";
-import { sentContentQuery } from "../validation/contentValidation.js";
+import { sentContentQuery } from "../validation/contentListValidation.js";
 
 // In review (tibyan v2, "content admin" · In review, 434-166809): "Everything you sent to the
 // Review admin · they approve or reject each item". Only what the signed-in person made and sent:

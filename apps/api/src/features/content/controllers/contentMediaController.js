@@ -7,7 +7,7 @@ import { inTransaction } from "../../../shared/database/inTransaction.js";
 import { recordAudit } from "../../../shared/security/audit.js";
 import { findChildInFamily } from "../../../shared/security/findChildInFamily.js";
 import { eligibleForChild } from "../../tasks/services/contentLinking.js";
-import { contentChildQuery } from "../validation/contentValidation.js";
+import { contentChildQuery } from "../validation/contentListValidation.js";
 import { pipeline } from "node:stream/promises";
 
 const STAFF = ["content_admin", "platform_admin", "reviewer"];

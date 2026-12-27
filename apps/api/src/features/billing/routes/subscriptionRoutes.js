@@ -16,21 +16,23 @@ import {
   addCoupon,
   cancelPlan,
   changePlan,
-  checkPayment,
-  finishMethod,
   getPayments,
   getPlans,
   getQuote,
   getSubscription,
   keepPlan,
-  makeDefault,
   pausePlan,
   removeCoupon,
-  removeMethod,
   resumePlan,
+} from "../controllers/subscriptionController.js";
+import {
+  checkPayment,
+  finishMethod,
+  makeDefault,
+  removeMethod,
   saveDetails,
   startMethod,
-} from "../controllers/subscriptionController.js";
+} from "../controllers/paymentMethodController.js";
 
 // Under /families/me/subscription: familyRoutes already checked the parent and their family
 import audited from "../../../shared/middleware/audited.js";

@@ -12,7 +12,7 @@ import { bandsOf } from "./contentLinking.js";
 export const RULES_VERSION = "1.0";
 
 // ADR-0008 §2 (values proposed, to confirm with Ola and Mohammad)
-export const AGE_BAND_RULES = Object.freeze({
+const AGE_BAND_RULES = Object.freeze({
   "6-8": Object.freeze({ maxMinutes: 10 }),
   "9-11": Object.freeze({ maxMinutes: 15 }),
   "12-14": Object.freeze({ maxMinutes: 20 }),

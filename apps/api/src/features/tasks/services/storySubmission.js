@@ -23,7 +23,7 @@ const problem = (part, code, field, message) => ({ part, code, field, message })
  * fix it: "story", "mission", "second" or "package". The story mission is given out after the story,
  * so it needs no day of its own; the second mission does.
  */
-export function storyProblems({ story, mission, second, pkg }) {
+function storyProblems({ story, mission, second, pkg }) {
   const problems = [];
 
   if (!filled(story.arabic?.title)) {

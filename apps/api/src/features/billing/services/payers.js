@@ -6,7 +6,7 @@ import { isTest } from "./revenue.js";
 
 const TEST = ["mock", "sandbox"];
 /** Payments that count here: test payments never count beside real ones. */
-export const countedMode = () => (isTest() ? { $in: TEST } : { $nin: TEST });
+const countedMode = () => (isTest() ? { $in: TEST } : { $nin: TEST });
 
 /** Money that came in, also when it was given back later. A coupon can make a payment of 0. */
 const isMoney = ({ amountCents }) => amountCents !== 0;

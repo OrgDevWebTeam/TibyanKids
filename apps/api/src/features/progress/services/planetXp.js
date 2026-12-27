@@ -8,7 +8,7 @@ import { DOMAINS } from "../../../shared/constants.js";
 import { addDays } from "../../../shared/days.js";
 
 /** The XP on one planet in seven days that fills its bar. */
-export const WEEKLY_PLANET_XP = 100;
+const WEEKLY_PLANET_XP = 100;
 
 // The rewards that are always of one planet. A placement test is not on a planet: it is left out.
 const SOURCE_DOMAIN = {

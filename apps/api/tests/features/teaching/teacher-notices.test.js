@@ -23,7 +23,7 @@ import TeacherAvailability from "../../../src/features/teaching/models/TeacherAv
 import TeacherNote from "../../../src/features/teaching/models/TeacherNote.js";
 import User from "../../../src/features/accounts/models/User.js";
 import { makeSessionNotes } from "../../../src/features/teaching/services/sessionNotes.js";
-import { tellTomorrowsLessons } from "../../../src/features/teaching/services/teacherNotices.js";
+import { tellTomorrowsLessons } from "../../../src/features/teaching/services/tomorrowNotices.js";
 
 const LINK = "https://meet.google.com/abc-defg-hij";
 const HOUR = 60 * 60 * 1000;

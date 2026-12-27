@@ -127,20 +127,19 @@ import {
   readSentence,
   answerMeaning,
   getArabicProgress,
-  getArabicToday,
   answerQuestion,
 } from "../../arabic/controllers/arabicController.js";
+import { getArabicToday } from "../../arabic/controllers/arabicTodayController.js";
 import {
   arabicStepSchema,
   arabicMeaningSchema,
   arabicQuestionSchema,
 } from "../../arabic/validation/arabicValidation.js";
+import { listChildBookings, createBooking } from "../../teaching/controllers/bookingController.js";
 import {
   listChildTeachers,
   getChildTeacherProfile,
-  listChildBookings,
-  createBooking,
-} from "../../teaching/controllers/bookingController.js";
+} from "../../teaching/controllers/teacherListController.js";
 import { cancelBooking, cancelLesson } from "../../teaching/controllers/lessonCancelController.js";
 import {
   createBookingSchema,
@@ -153,14 +152,14 @@ import {
   enrollChild,
   leaveGroupSession,
   childGroupRoom,
-} from "../../teaching/controllers/groupSessionController.js";
+} from "../../teaching/controllers/familyGroupSessionController.js";
 import {
   readSessionNotes,
   replyToSessionNote,
 } from "../../teaching/controllers/sessionNoteController.js";
 import { listPastSessions } from "../controllers/childHistoryController.js";
 import { createGroupRecordingLink } from "../../teaching/controllers/groupRecordingController.js";
-import { createLessonRecordingLink } from "../../teaching/controllers/sessionRecordingController.js";
+import { createLessonRecordingLink } from "../../teaching/controllers/sessionVideoController.js";
 import {
   listParentMessages,
   sendParentMessage,

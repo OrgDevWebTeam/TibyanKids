@@ -11,7 +11,7 @@ import config from "../../../shared/settings/env.js";
 const MINUTE_MS = 60 * 1000;
 
 /** True when a lesson of this weekly booking shares at least one minute with [startsAt, endsAt). */
-export function lessonOverlaps(booking, { startsAt, endsAt }) {
+function lessonOverlaps(booking, { startsAt, endsAt }) {
   // A lesson ends by midnight, so only the days the time itself touches matter
   const last = dayOf(endsAt, booking.timeZone);
   for (let day = dayOf(startsAt, booking.timeZone); day <= last; day = addDays(day, 1)) {

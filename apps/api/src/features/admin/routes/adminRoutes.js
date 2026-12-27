@@ -1,10 +1,10 @@
+import { listSessions } from "../controllers/adminSessionsController.js";
 import {
-  listSessions,
   sessionDetails,
   sessionParents,
   sessionRoom,
   historicalLink,
-} from "../controllers/adminSessionsController.js";
+} from "../controllers/adminSessionDetailsController.js";
 import { Router } from "express";
 import authenticate from "../../../shared/middleware/authenticate.js";
 import authorize from "../../../shared/middleware/authorize.js";
@@ -26,18 +26,19 @@ import {
 } from "../../teaching/controllers/teacherAssignmentController.js";
 import { getDashboard, getShellCounts } from "../controllers/adminDashboardController.js";
 import { createAssignmentSchema } from "../../teaching/validation/teacherValidation.js";
+import { getUser, listUsers } from "../controllers/adminUserController.js";
 import {
   changeRole,
   createUser,
-  deactivateUser,
   resendInvite,
-  getUser,
-  listUsers,
   checkEmail,
+} from "../controllers/adminStaffController.js";
+import {
+  deactivateUser,
   deleteUser,
   reactivateUser,
   suspendUser,
-} from "../controllers/adminUserController.js";
+} from "../controllers/adminAccountStatusController.js";
 import { exportUsers } from "../controllers/adminUserExportController.js";
 import {
   changeRoleSchema,
@@ -71,6 +72,7 @@ import { checkPaymentsSchema, savePaymentsSchema } from "../validation/adminPaym
 import { getPlanValues, savePlanValues } from "../controllers/adminPlansController.js";
 import * as coupons from "../controllers/adminCouponsController.js";
 import * as subscriptions from "../controllers/adminSubscriptionsController.js";
+import * as parentPlans from "../controllers/adminParentPlanController.js";
 import * as couponInput from "../validation/adminCouponsValidation.js";
 import * as subscriptionInput from "../validation/adminSubscriptionsValidation.js";
 import {
@@ -180,25 +182,25 @@ router.post(
   validate(subscriptionInput.searchSubscriptionsSchema),
   subscriptions.searchSubscriptions,
 );
-router.get("/subscriptions/:id", subscriptions.getParentPlan);
+router.get("/subscriptions/:id", parentPlans.getParentPlan);
 router.post(
   "/subscriptions/:id/preview",
   validate(subscriptionInput.previewPlanSchema),
-  subscriptions.previewParentPlan,
+  parentPlans.previewParentPlan,
 );
 router.post(
   "/subscriptions/:id/plan",
   reauthLimiter,
   validate(subscriptionInput.setPlanSchema),
   confirmAdminPassword,
-  subscriptions.setParentPlan,
+  parentPlans.setParentPlan,
 );
 router.post(
   "/subscriptions/:id/cancel",
   reauthLimiter,
   validate(subscriptionInput.cancelPlanSchema),
   confirmAdminPassword,
-  subscriptions.cancelParentPlan,
+  parentPlans.cancelParentPlan,
 );
 
 // What the plans cost and give

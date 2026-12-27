@@ -10,7 +10,7 @@ import { removeChildPhoto } from "../../../shared/storage/childPhotos.js";
 import { removeNameClips } from "../../../shared/storage/childNameClips.js";
 import { discardChildRecordings } from "../../../shared/storage/recordingRemoval.js";
 import { CHILD_DATA } from "./childData.js";
-import { removeChildSessionVideos } from "../../teaching/controllers/sessionRecordingController.js";
+import { removeChildSessionVideos } from "../../teaching/services/recordingExpiry.js";
 
 /**
  * Removes a child's photo, name clip, recording, voice message and session video files. Files cannot be part of a transaction, so call this

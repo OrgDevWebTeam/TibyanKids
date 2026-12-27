@@ -2,11 +2,9 @@
 // and a gap that its word fills.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import {
-  ARABIC,
-  arabicFileSchema,
-  gapSentence,
-} from "../../../src/features/arabic/services/arabicItems.js";
+import { ARABIC } from "../../../src/features/arabic/services/arabicItems.js";
+import { arabicFileSchema } from "../../../src/features/arabic/services/arabicFile.js";
+import { gapSentence } from "../../../src/features/arabic/services/arabicQuestions.js";
 
 /** The real file with its first sentence changed. */
 function withSentence(changes) {

@@ -4,7 +4,7 @@
 import { z } from "zod";
 import { AGE_BANDS } from "../../../shared/constants.js";
 import { CONTENT_STATUSES, REVIEW_NOTE_MAX_LENGTH } from "../../content/services/reviewRules.js";
-import { PLACEMENT_CODE, PLACEMENT_ITEM_TYPES } from "../services/placementItems.js";
+import { PLACEMENT_CODE, PLACEMENT_ITEM_TYPES } from "../services/placementFile.js";
 import { oneOf, text } from "../../../shared/validationHelpers.js";
 
 export { rejectContentSchema as rejectPlacementItemSchema } from "../../content/validation/contentValidation.js";

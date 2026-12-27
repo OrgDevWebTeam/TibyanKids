@@ -11,11 +11,11 @@ import { readingText } from "../../arabic/services/arabicItems.js";
 import { subjectOf } from "../../teaching/services/noteRules.js";
 import { surahName } from "../../quran/services/quranProgress.js";
 import { refreshTasks } from "../../tasks/services/scheduledTasks.js";
-import { listTasks } from "../../tasks/services/taskService.js";
+import { listTasks } from "../../tasks/services/listTasks.js";
 import { SUBMITTED } from "../../teaching/services/sessionDrafts.js";
 import { dayOf } from "../../../shared/days.js";
 import { weeklyPlanetXp } from "./planetXp.js";
-import { collectWeeklyEvidence } from "./weeklyInsights.js";
+import { collectWeeklyEvidence } from "./weeklyEvidence.js";
 import { weekOf, weekRange } from "../../../shared/weeks.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;

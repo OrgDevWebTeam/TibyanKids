@@ -115,7 +115,7 @@ export async function syncPlanLessonsSafely(familyId) {
   }
 }
 
-export async function syncAllPlanLessons() {
+async function syncAllPlanLessons() {
   const families = await Booking.distinct("familyId", { status: "active" });
   for (const familyId of families) await syncPlanLessonsSafely(familyId);
 }

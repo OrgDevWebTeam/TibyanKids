@@ -10,7 +10,8 @@ import Family from "../../accounts/models/Family.js";
 import AppError from "../../../shared/AppError.js";
 import { FREE, accountType } from "./accountTypes.js";
 import { refreshPlans } from "./planSettings.js";
-import { CUSTOM_KEY, limitsOfPlan } from "./plans.js";
+import { limitsOfPlan } from "./plans.js";
+import { CUSTOM_KEY } from "./planLines.js";
 
 /** The answer of everything a plan refuses. The app reads the code and offers the plans. */
 export const overLimit = (message) => new AppError(409, message, "plan_limit");

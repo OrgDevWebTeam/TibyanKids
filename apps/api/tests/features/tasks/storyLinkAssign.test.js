@@ -9,7 +9,8 @@ import TaskAssignment from "../../../src/features/tasks/models/TaskAssignment.js
 import Progress from "../../../src/features/progress/models/Progress.js";
 import StoryTask from "../../../src/features/tasks/models/StoryTask.js";
 import { assignmentStatus } from "../../../src/features/tasks/services/familyLoopRules.js";
-import { STORY_LINK_REASON, listTasks } from "../../../src/features/tasks/services/taskService.js";
+import { STORY_LINK_REASON } from "../../../src/features/tasks/services/assignTask.js";
+import { listTasks } from "../../../src/features/tasks/services/listTasks.js";
 import { connectTestDb, clearTestDb, disconnectTestDb } from "../../helpers/db.js";
 
 const newId = () => new mongoose.Types.ObjectId();

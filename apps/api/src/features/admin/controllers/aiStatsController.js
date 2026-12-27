@@ -2,7 +2,8 @@ import { aiStatsQuerySchema, aiStatsSchema } from "@tibyan/contracts";
 
 import { invalidInput } from "../../../shared/middleware/validate.js";
 
-import { resolveDateRange, buildAiStats } from "../services/aiStatsService.js";
+import { buildAiStats } from "../services/aiStatsService.js";
+import { resolveDateRange } from "../services/aiStatsDays.js";
 
 // Return aggregated AI statistics for platform administrators.
 export async function getAiStats(req, res) {

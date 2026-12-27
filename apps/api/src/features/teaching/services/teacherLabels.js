@@ -31,8 +31,8 @@ export const LABEL_FIELDS = [
 ];
 
 // The teacher decisions a row can have; "noted" (a session that ran out of time) is not a label
-export const LABEL_DECISIONS = ["correct", "needs_practice", "poor_audio"];
-export const AI_NOTE_DECISIONS = ["accepted", "uncertain", "error"];
+const LABEL_DECISIONS = ["correct", "needs_practice", "poor_audio"];
+const AI_NOTE_DECISIONS = ["accepted", "uncertain", "error"];
 
 const KNOWN_CODES = new Set(TEACHER_ERROR_CODES);
 

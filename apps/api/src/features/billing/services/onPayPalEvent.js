@@ -6,7 +6,7 @@ import AppError from "../../../shared/AppError.js";
 import { noteAudit } from "../../../shared/security/audit.js";
 import { withAccount } from "./billingLock.js";
 import { settle } from "./payments.js";
-import { toCents } from "./paypalClient.js";
+import { toCents } from "./paypalAnswers.js";
 import { recordRefund } from "./refunds.js";
 
 const ID = /^[0-9a-f]{24}$/;

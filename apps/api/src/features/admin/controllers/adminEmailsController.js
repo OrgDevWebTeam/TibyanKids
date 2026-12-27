@@ -27,7 +27,7 @@ import { emailTotals } from "../../../shared/email/emailTally.js";
 import { mailer } from "../../../shared/email/mailer.js";
 import { peopleQuery } from "../validation/adminEmailsValidation.js";
 import { holdersNow } from "./adminCouponsController.js";
-import { asActiveAdmin, searchFilter } from "./adminUserController.js";
+import { asActiveAdmin, searchFilter } from "../services/adminUsers.js";
 
 const SHOWN = 20;
 const FOUND = 10;

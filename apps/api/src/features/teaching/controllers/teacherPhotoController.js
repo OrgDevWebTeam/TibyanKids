@@ -4,7 +4,7 @@ import TeacherProfile from "../models/TeacherProfile.js";
 import AppError from "../../../shared/AppError.js";
 import { processPhoto } from "../../../shared/storage/processPhoto.js";
 import { profilePhotos } from "../../../shared/storage/profilePhotos.js";
-import { bookableTeachers, myActiveChild } from "./bookingController.js";
+import { bookableTeachers, myActiveChild } from "../services/bookableTeachers.js";
 
 // The teacher has a new picture (or none) already: an old file that stays is logged, not an error
 async function discard(key, teacherId) {

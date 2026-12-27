@@ -6,7 +6,7 @@ import mongoose from "mongoose";
 import Content from "../../content/models/Content.js";
 import { LINK_RULES } from "../services/contentLinking.js";
 
-export const STORY_TASK_STATUSES = ["draft", "published", "archived"];
+const STORY_TASK_STATUSES = ["draft", "published", "archived"];
 
 // What each learning outcome counts toward (Ola's Building a Story, step 4 · Outcomes: Arabic, Quran,
 // Faith or Manners). These are the planets' pillar names, so "character" is Manners.

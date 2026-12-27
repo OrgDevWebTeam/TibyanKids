@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ARABIC_STAGES } from "../services/arabicItems.js";
+import { ARABIC_STAGES } from "../services/arabicFile.js";
 import { oneOf, text } from "../../../shared/validationHelpers.js";
 
 const clientAttemptId = text("clientAttemptId")

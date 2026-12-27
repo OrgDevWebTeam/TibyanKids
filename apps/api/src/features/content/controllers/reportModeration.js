@@ -8,7 +8,7 @@ import AppError from "../../../shared/AppError.js";
 import { recordAudit } from "../../../shared/security/audit.js";
 import { inTransaction } from "../../../shared/database/inTransaction.js";
 import { publishedContentCache } from "../../../shared/database/readCaches.js";
-import { archiveVersion } from "./contentController.js";
+import { archiveVersion } from "./contentReviewController.js";
 import { invalidInput } from "../../../shared/middleware/validate.js";
 import { objectId } from "../../../shared/validationHelpers.js";
 import { pageQuery } from "./moderation.js";

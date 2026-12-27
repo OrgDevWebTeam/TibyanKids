@@ -25,8 +25,9 @@ const { default: QuranSession } =
   await import("../../../src/features/quran/models/QuranSession.js");
 const { default: TeacherNote } =
   await import("../../../src/features/teaching/models/TeacherNote.js");
-const { DEFAULT_PLAN_VALUES, completeValues, onEachPlanet, planFrom } =
-  await import("../../../src/features/billing/services/plans.js");
+const { planFrom } = await import("../../../src/features/billing/services/plans.js");
+const { DEFAULT_PLAN_VALUES, completeValues, onEachPlanet } =
+  await import("../../../src/features/billing/services/planLines.js");
 // Before startTestApp takes the free plan's limits away for the other tests
 const FREE_AT_FIRST = completeValues().free.limits;
 const { limitsOfFamily } = await import("../../../src/features/billing/services/planLimits.js");

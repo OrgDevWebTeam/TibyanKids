@@ -3,124 +3,12 @@ import Notification from "../../accounts/models/Notification.js";
 import { inTransaction } from "../../../shared/database/inTransaction.js";
 import { settings } from "../../../shared/settings/platformSettings.js";
 import Child from "../../children/models/Child.js";
-import EvidenceEvent from "../models/EvidenceEvent.js";
-import Progress from "../models/Progress.js";
-import QuranAttempt from "../../quran/models/QuranAttempt.js";
 import User from "../../accounts/models/User.js";
 import WeeklyInsight from "../models/WeeklyInsight.js";
-import { DOMAINS } from "../../../shared/constants.js";
-import { addDays, dayOf } from "../../../shared/days.js";
-import { planetActivity } from "./planetActivity.js";
-import { weekOf, weekRange, previousWeek } from "../../../shared/weeks.js";
+import { weekOf, previousWeek } from "../../../shared/weeks.js";
 import { selectWeeklyRecommendation } from "./weeklyRecommendations.js";
 import { getWeeklyPercentages } from "./weeklyPercentages.js";
-
-export const EVIDENCE_THRESHOLD = {
-  minItems: 3,
-  minDays: 2,
-};
-
-export async function collectWeeklyEvidence(child, from, timeZone = settings.timeZone) {
-  const range = weekRange(from, timeZone);
-
-  const when = {
-    $gte: range.from,
-    $lt: range.to,
-  };
-
-  const scope = {
-    childId: child._id,
-    familyId: child.familyId,
-  };
-
-  const [events, activities, attempts, onPlanets] = await Promise.all([
-    EvidenceEvent.find({
-      ...scope,
-      occurredAt: when,
-    })
-      .select("domain result occurredAt sourceType sourceId weight")
-      .lean(),
-
-    Progress.find({
-      ...scope,
-      status: "completed",
-      completedAt: when,
-    })
-      .select("completedAt")
-      .lean(),
-
-    QuranAttempt.find({
-      ...scope,
-      createdAt: when,
-    })
-      .select("surah ayah createdAt result.decision teacherDecision")
-      .lean(),
-
-    planetActivity(scope, when),
-  ]);
-
-  const validAttempts = attempts.filter((attempt) => attempt.teacherDecision !== "poor_audio");
-
-  const activeDays = new Set([
-    ...events.map((event) => dayOf(event.occurredAt, timeZone)),
-    ...activities.map((activity) => dayOf(activity.completedAt, timeZone)),
-    ...validAttempts.map((attempt) => dayOf(attempt.createdAt, timeZone)),
-    ...onPlanets.map((at) => dayOf(at, timeZone)),
-  ]);
-
-  const dailyActivity = Array.from({ length: 7 }, (_, index) => {
-    const date = addDays(from, index);
-
-    return {
-      date,
-      active: activeDays.has(date),
-    };
-  });
-
-  const evidenceByDomain = Object.fromEntries(
-    DOMAINS.map((domain) => {
-      const items = events.filter((event) => event.domain === domain && event.weight > 0);
-
-      const sources = new Map();
-
-      for (const item of items) {
-        const key = item.sourceId ? `${item.sourceType}:${item.sourceId}` : String(item._id);
-
-        if (!sources.has(key)) {
-          sources.set(key, item);
-        }
-      }
-
-      const distinctItems = [...sources.values()];
-
-      const days = new Set(distinctItems.map((item) => dayOf(item.occurredAt, timeZone)));
-
-      return [
-        domain,
-        {
-          evidenceCount: distinctItems.length,
-          activeDays: days.size,
-          sufficient:
-            distinctItems.length >= EVIDENCE_THRESHOLD.minItems &&
-            days.size >= EVIDENCE_THRESHOLD.minDays,
-        },
-      ];
-    }),
-  );
-
-  return {
-    completedActivities: activities.length,
-    activeDays: activeDays.size,
-    dailyActivity,
-    evidenceByDomain,
-    quran: {
-      attempts: validAttempts.length,
-      uncertain: validAttempts.filter(
-        (attempt) => !attempt.teacherDecision && attempt.result?.decision === "uncertain",
-      ).length,
-    },
-  };
-}
+import { collectWeeklyEvidence } from "./weeklyEvidence.js";
 
 export function buildWeeklyInsight(evidence) {
   const sufficient = Object.values(evidence.evidenceByDomain).some((domain) => domain.sufficient);
@@ -291,7 +179,7 @@ export async function generateWeeklyInsight(
   }
 }
 
-export async function makeWeeklyInsights({ now = new Date(), timeZone = settings.timeZone } = {}) {
+async function makeWeeklyInsights({ now = new Date(), timeZone = settings.timeZone } = {}) {
   const period = previousWeek(now, timeZone);
 
   const children = await Child.find({

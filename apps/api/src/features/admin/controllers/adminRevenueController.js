@@ -3,7 +3,7 @@
 import { z } from "zod";
 import Payment from "../../billing/models/Payment.js";
 import { atOneMoment } from "../../billing/services/accountTypes.js";
-import { CURRENCY } from "../../billing/services/plans.js";
+import { CURRENCY } from "../../billing/services/planLines.js";
 import {
   couponsIn,
   isTest,

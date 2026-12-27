@@ -13,7 +13,7 @@ export const resolutionOutcomes = [
 ];
 export const priorities = ["low", "medium", "high"];
 // Flags the platform raises itself. They have no creator.
-export const AUTOMATIC = ["shared_login"];
+const AUTOMATIC = ["shared_login"];
 export const statuses = ["open", "in_progress", "resolved"];
 const id = mongoose.Schema.Types.ObjectId;
 const flag = new mongoose.Schema(

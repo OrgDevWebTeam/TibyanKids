@@ -3,7 +3,7 @@
 // by every version of it, so the content team can name a piece of content in a message.
 import Counter from "../../../shared/models/Counter.js";
 
-export const CODE_PREFIX = "CW-";
+const CODE_PREFIX = "CW-";
 export const CODE_PATTERN = /^CW-\d{4,}$/;
 
 /** The code for a number: CW- and at least 4 digits. */

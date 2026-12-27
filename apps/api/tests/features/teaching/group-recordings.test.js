@@ -29,7 +29,7 @@ const { default: GroupSession } =
 const { default: AuditEvent } = await import("../../../src/shared/models/AuditEvent.js");
 const { default: User } = await import("../../../src/features/accounts/models/User.js");
 const { deleteExpiredRecordings } =
-  await import("../../../src/features/teaching/controllers/sessionRecordingController.js");
+  await import("../../../src/features/teaching/services/recordingExpiry.js");
 const { removeChildFiles } =
   await import("../../../src/features/accounts/services/deleteChildData.js");
 

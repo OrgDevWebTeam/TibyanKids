@@ -8,7 +8,7 @@ import Content from "../../content/models/Content.js";
 import { activeChild } from "../../../shared/security/findMyChild.js";
 import { findAyah } from "../../quran/services/referenceAyat.js";
 import { planFor } from "../services/dailyPlans.js";
-import { arabicItemsToday } from "../../arabic/controllers/arabicController.js";
+import { arabicItemsToday } from "../../arabic/controllers/arabicTodayController.js";
 import { arabicStage } from "../../progress/services/arabicStage.js";
 
 /**

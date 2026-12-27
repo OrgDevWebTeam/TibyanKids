@@ -9,7 +9,7 @@ import {
   ROUTINE_ACTIONS,
   actionsOf,
 } from "../../../shared/security/auditCatalog.js";
-import { STATE_FILTERS, attentionCounts } from "./adminUserController.js";
+import { STATE_FILTERS, attentionCounts } from "../services/adminUsers.js";
 import { z } from "zod";
 import mongoose from "mongoose";
 import ArabicAttempt from "../../arabic/models/ArabicAttempt.js";

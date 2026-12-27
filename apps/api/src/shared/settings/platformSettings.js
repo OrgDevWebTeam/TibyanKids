@@ -243,7 +243,7 @@ export const SETTINGS = Object.freeze(
   ),
 );
 
-export const DEFAULT_SETTINGS = Object.freeze(
+const DEFAULT_SETTINGS = Object.freeze(
   Object.fromEntries(Object.entries(SETTINGS).map(([key, setting]) => [key, setting.default])),
 );
 

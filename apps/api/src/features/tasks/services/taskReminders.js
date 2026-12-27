@@ -16,8 +16,8 @@ import { storiesOf, storyIsOver } from "./storyTasks.js";
 
 const MINUTE_MS = 60 * 1000;
 // The design's time. A run missed by a restart is made up until noon, never in the evening.
-export const REMIND_FROM = "07:30";
-export const REMIND_UNTIL = "12:00";
+const REMIND_FROM = "07:30";
+const REMIND_UNTIL = "12:00";
 
 const localTime = (now, timeZone) =>
   new Intl.DateTimeFormat("en-GB", {

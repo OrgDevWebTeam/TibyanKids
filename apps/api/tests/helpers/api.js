@@ -30,7 +30,7 @@ export async function startTestApp() {
   // Most tests are about families that can use everything. The free plan's own limits are tested in
   // tests/features/billing/plan-limits.test.js.
   const { DEFAULT_PLAN_VALUES, onEachPlanet } =
-    await import("../../src/features/billing/services/plans.js");
+    await import("../../src/features/billing/services/planLines.js");
   DEFAULT_PLAN_VALUES.free.limits = {
     children: null,
     oneToOne: null,

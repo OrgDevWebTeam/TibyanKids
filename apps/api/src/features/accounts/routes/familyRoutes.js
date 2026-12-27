@@ -23,8 +23,8 @@ import subscriptionRoutes from "../../billing/routes/subscriptionRoutes.js";
 import {
   getFamilyTeacherProfile,
   listFamilyTeachers,
-} from "../../teaching/controllers/bookingController.js";
-import { listFamilyGroupSessions } from "../../teaching/controllers/groupSessionController.js";
+} from "../../teaching/controllers/teacherListController.js";
+import { listFamilyGroupSessions } from "../../teaching/controllers/familyGroupSessionController.js";
 import { getFamilyPlan } from "../controllers/familyPlanController.js";
 import { exportFamilyData, deleteFamily } from "../controllers/familyDataController.js";
 import {

@@ -10,7 +10,7 @@ const MINUTE_MS = 60 * 1000;
 
 // A teacher may still add the link after the first reminder. The email waits for it until this long
 // before the start, and then goes without it.
-export const LINK_WAIT_MINUTES = 5;
+const LINK_WAIT_MINUTES = 5;
 
 // The job runs every minute, so one run stops here and the next one sends the rest
 const RUN_MS = 50 * 1000;

@@ -45,15 +45,9 @@ import {
   playVoiceTake,
 } from "../../arabic/controllers/arabicVoiceController.js";
 
-import {
-  publicationQueue,
-  schedule,
-  missions,
-  setVisibility,
-  setTags,
-  taskAnswers,
-  taxonomy,
-} from "../controllers/reviewOperations.js";
+import { publicationQueue, schedule, setVisibility } from "../controllers/reviewOperations.js";
+import { missions, taskAnswers } from "../controllers/reviewStatistics.js";
+import { setTags, taxonomy } from "../controllers/taxonomyController.js";
 import {
   approval,
   commentSchema,
@@ -81,18 +75,22 @@ import {
   getContent,
   createContent,
   updateContent,
+} from "../controllers/contentController.js";
+import {
   submitForReview,
   approveContent,
   rejectContent,
   assignReviewer,
   listReviewers,
   getContentProblems,
-  listContentHistory,
   publishContent,
+  archiveContent,
+} from "../controllers/contentReviewController.js";
+import {
+  listContentHistory,
   createContentVersion,
   listContentVersions,
-  archiveContent,
-} from "../controllers/contentController.js";
+} from "../controllers/contentVersionController.js";
 import { reportContentSchema, decideReportSchema } from "../validation/reportValidation.js";
 import {
   reportContent,

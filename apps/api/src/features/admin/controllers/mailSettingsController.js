@@ -8,7 +8,7 @@ import { refreshSettings, settings } from "../../../shared/settings/platformSett
 import AppError from "../../../shared/AppError.js";
 import { recordAudit } from "../../../shared/security/audit.js";
 import { mailer } from "../../../shared/email/mailer.js";
-import { asActiveAdmin } from "./adminUserController.js";
+import { asActiveAdmin } from "../services/adminUsers.js";
 
 const show = (saved) => {
   const { apiKey, from, source } = readMailAccount(saved?.mail);

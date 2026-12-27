@@ -9,7 +9,7 @@ import QuranAttempt from "../../../src/features/quran/models/QuranAttempt.js";
 import QuranLesson from "../../../src/features/quran/models/QuranLesson.js";
 import QuranPlan from "../../../src/features/quran/models/QuranPlan.js";
 import QuranSession from "../../../src/features/quran/models/QuranSession.js";
-import { DEFAULT_PLAN_VALUES } from "../../../src/features/billing/services/plans.js";
+import { DEFAULT_PLAN_VALUES } from "../../../src/features/billing/services/planLines.js";
 import { endTimedOutSessions } from "../../../src/features/quran/services/quranSessions.js";
 import { RECITATION_LEVELS } from "../../../src/features/quran/services/quranPlan.js";
 import { ayatInSurah } from "../../../src/features/quran/services/sessionRules.js";

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { FREE } from "../../billing/services/accountTypes.js";
-import { LINE_RULES, PLANETS, PLAN_KEY, PLAN_LIMITS } from "../../billing/services/plans.js";
+import { LINE_RULES, PLANETS, PLAN_KEY, PLAN_LIMITS } from "../../billing/services/planLines.js";
 import { whole } from "../../../shared/validationHelpers.js";
 import { planChoice } from "../../billing/validation/subscriptionValidation.js";
 

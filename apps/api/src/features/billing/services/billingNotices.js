@@ -62,7 +62,7 @@ async function parentOf(familyId) {
 }
 
 /** Puts a notice in the parent's inbox, once for each `key`. @returns true when it is there. */
-export const tellInApp = (account, type, key) =>
+const tellInApp = (account, type, key) =>
   safely(async () => {
     const parent = await parentOf(account.familyId);
     if (!parent) return false;

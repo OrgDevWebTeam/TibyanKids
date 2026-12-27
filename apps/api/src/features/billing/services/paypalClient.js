@@ -5,12 +5,26 @@
 //
 // An error here never repeats an address, a key or a whole answer: callers write its message to the log.
 import { randomUUID } from "node:crypto";
+import {
+  PayPalUnclear,
+  PayPalRefused,
+  toValue,
+  hideEmail,
+  showCard,
+  notProven,
+  reasonIn,
+  outcomeOf,
+  refundOf,
+} from "./paypalAnswers.js";
+import { createMockClient } from "./paypalMock.js";
 
 const HOSTS = {
   sandbox: "https://api-m.sandbox.paypal.com",
   live: "https://api-m.paypal.com",
 };
+
 const TIMEOUT_MS = 20_000;
+
 // What onPayPalEvent.js understands
 const EVENTS = [
   "PAYMENT.CAPTURE.COMPLETED",
@@ -20,89 +34,8 @@ const EVENTS = [
   "PAYMENT.CAPTURE.REVERSED",
   "VAULT.PAYMENT-TOKEN.DELETED",
 ];
+
 const LOCALES = { en: "en-US", ar: "ar-EG" };
-
-/** PayPal gave no clear answer: the money may or may not have been taken. */
-export class PayPalUnclear extends Error {}
-/** PayPal said no to something that is not a charge. */
-export class PayPalRefused extends Error {
-  constructor(message, status) {
-    super(message);
-    this.status = status;
-  }
-}
-
-export const toValue = (cents) => (cents / 100).toFixed(2);
-export const toCents = (value) => Math.round(Number(value) * 100);
-
-/** "sa•••@example.com": enough for the parent to know the account. */
-export function hideEmail(email) {
-  const [name, host] = String(email ?? "").split("@");
-  if (!name || !host) return "PayPal";
-  return `${name.slice(0, name.length > 2 ? 2 : 1)}•••@${host}`.slice(0, 120);
-}
-
-// PayPal's names for the cards, as a parent knows them. Another brand is just "Card".
-const BRANDS = {
-  VISA: "Visa",
-  MASTERCARD: "Mastercard",
-  AMEX: "American Express",
-  DISCOVER: "Discover",
-};
-
-/** What we keep of a card: "Visa •••• 1234", its brand and when it ends. */
-export function showCard({ brand, last_digits: digits, expiry } = {}) {
-  const known = Object.hasOwn(BRANDS, brand ?? "") ? brand : null;
-  const last = /^\d{2,4}$/.test(digits ?? "") ? digits : null;
-  return {
-    provider: "card",
-    label: [known ? BRANDS[known] : "Card", last && `•••• ${last}`].filter(Boolean).join(" "),
-    brand: known,
-    expiry: /^\d{4}-(0[1-9]|1[0-2])$/.test(expiry ?? "") ? expiry : null,
-  };
-}
-
-/** The bank asked the card's owner to prove who they are (3-D Secure), and they did not. */
-function notProven(card) {
-  const check = card.authentication_result?.three_d_secure;
-  const asked = check?.enrollment_status === "Y";
-  return (
-    card.verification_status === "FAILED" ||
-    (asked && !["Y", "A"].includes(check.authentication_status))
-  );
-}
-
-// PayPal's own word for the reason, such as "INSTRUMENT_DECLINED"
-const reasonIn = (body) =>
-  /^[A-Z_]{1,80}$/.exec(body?.details?.[0]?.issue ?? body?.name ?? "")?.[0] ?? "UNKNOWN";
-
-/** What an order says about the money: paid, failed, or not known yet. */
-export function outcomeOf(order) {
-  const capture = order?.purchase_units?.[0]?.payments?.captures?.[0];
-  const orderId = order?.id;
-  if (capture?.status === "COMPLETED") return { status: "paid", orderId, captureId: capture.id };
-  if (capture?.status === "DECLINED" || capture?.status === "FAILED") {
-    return { status: "failed", orderId, reason: `CAPTURE_${capture.status}` };
-  }
-  if (capture?.status === "PENDING") return { status: "pending", orderId, captureId: capture.id };
-  if (order?.status === "VOIDED") return { status: "failed", orderId, reason: "ORDER_VOIDED" };
-  // The account's owner must approve again at PayPal: nothing was taken
-  if (order?.status === "PAYER_ACTION_REQUIRED" || order?.status === "CREATED") {
-    return { status: "failed", orderId, reason: "PAYER_ACTION_REQUIRED" };
-  }
-  return { status: "pending", orderId };
-}
-
-/** What a refund says: done, still waiting (such as for a bank), or failed. */
-function refundOf(refund) {
-  const total = toCents(refund?.seller_payable_breakdown?.total_refunded_amount?.value);
-  return {
-    status: { COMPLETED: "done", PENDING: "waiting" }[refund?.status] ?? "failed",
-    refundId: refund?.id,
-    totalCents: Number.isFinite(total) ? total : null,
-    reason: `REFUND_${refund?.status}`,
-  };
-}
 
 export function createPayPalClient({
   mode,
@@ -377,41 +310,6 @@ export function createPayPalClient({
     },
   };
 }
-
-// What a pretend setup was for, kept in its own id because the mock remembers nothing
-const MOCK_SETUP = /^MOCK-card-([A-Z]+)-(\d{4})-(\d{4}-\d{2})-/;
-const MOCK_CARD = { brand: "VISA", last_digits: "1111", expiry: "2030-12" };
-/** The pretend card that is always declined: 4000 0000 0000 0002. */
-const MOCK_DECLINED = "0002";
-
-/**
- * PayPal without PayPal, for development: every setup is approved and every payment is paid, except
- * with the card that ends in 0002.
- */
-export const createMockClient = () => ({
-  isMock: true,
-  startSetup: async ({ returnUrl }) => ({ id: `MOCK-${randomUUID()}`, approveUrl: returnUrl }),
-  startCardSetup: async ({ testCard = {} } = {}) => {
-    const { brand, last_digits: digits, expiry } = { ...MOCK_CARD, ...testCard };
-    return { id: ["MOCK", "card", brand, digits, expiry, randomUUID()].join("-") };
-  },
-  finishSetup: async (setupId) => {
-    const vaultId = `mock-${setupId}`;
-    const [, brand, digits, expiry] = MOCK_SETUP.exec(setupId) ?? [];
-    if (!brand) return { vaultId, provider: "paypal", label: "pa•••@example.com" };
-    return { vaultId, ...showCard({ brand, last_digits: digits, expiry }) };
-  },
-  charge: async ({ paymentId, vaultId }) =>
-    MOCK_SETUP.exec(vaultId?.replace(/^mock-/, ""))?.[2] === MOCK_DECLINED
-      ? { status: "failed", reason: "INSTRUMENT_DECLINED" }
-      : { status: "paid", orderId: `MOCK-O-${paymentId}`, captureId: `MOCK-C-${paymentId}` },
-  readOrder: async (orderId) => ({ status: "paid", orderId, captureId: orderId }),
-  refund: async ({ key }) => ({ status: "done", refundId: `MOCK-R-${key}`, totalCents: null }),
-  readRefund: async (refundId) => ({ status: "done", refundId, totalCents: null }),
-  isUntouched: async () => true,
-  removeMethod: async () => {},
-  isFromPayPal: async () => false,
-});
 
 /** The client the settings ask for, or null when payments are off. */
 export function paypalClientFrom({ mode, ...keys }) {

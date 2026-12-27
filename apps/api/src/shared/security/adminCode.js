@@ -4,9 +4,9 @@ import config from "../settings/env.js";
 import AdminCode from "../../features/admin/models/AdminCode.js";
 
 export const ADMIN_CODE_MINUTES = 10;
-export const MAX_ADMIN_CODE_ATTEMPTS = 5;
+const MAX_ADMIN_CODE_ATTEMPTS = 5;
 // Codes one account can get in 15 minutes. With the attempts: 25 guesses out of a million
-export const MAX_ADMIN_CODES = 5;
+const MAX_ADMIN_CODES = 5;
 const CHALLENGE_MINUTES = 30;
 const WINDOW_MINUTES = 15;
 const MINUTE_MS = 60 * 1000;

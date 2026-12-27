@@ -3,7 +3,7 @@
 // passage, and enough items in each track, step, difficulty and age band for placementFlow.js to run.
 // Pure: no database. placementBank.js checks a release with it before it is made.
 import { AGE_BANDS } from "../../../shared/constants.js";
-import { sameCodes, sharedAyat, itemIssues } from "./placementItems.js";
+import { sameCodes, sharedAyat, itemIssues } from "./placementFile.js";
 
 /**
  * What placementFlow.js draws, for each age band. Letters: two questions that need no recording, so

@@ -6,7 +6,7 @@ import StoryTask from "../../tasks/models/StoryTask.js";
 import AppError from "../../../shared/AppError.js";
 import { recordAudit } from "../../../shared/security/audit.js";
 import { inTransaction } from "../../../shared/database/inTransaction.js";
-import { teamView } from "./contentController.js";
+import { teamView } from "../services/contentHelpers.js";
 
 const WAITING = ["in_review", "approved"];
 

@@ -16,7 +16,7 @@ import TaskAssignment from "../../tasks/models/TaskAssignment.js";
 import { OBSERVATION_RESULT } from "../../tasks/services/familyLoopRules.js";
 import { GROWTH_RULES, resultForActivityScore, resultForAssessmentLevel } from "./growthRules.js";
 
-export const PRACTICE_DOMAINS = ["faith", "arabic", "character", "future_skills"];
+const PRACTICE_DOMAINS = ["faith", "arabic", "character", "future_skills"];
 
 /** The result of one Arabic step, or null when it says nothing about the child. */
 export function arabicResult(attempt) {

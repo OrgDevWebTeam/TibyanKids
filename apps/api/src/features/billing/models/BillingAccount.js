@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { CYCLES, PLANETS, PLAN_KEY, TRACKS } from "../services/plans.js";
+import { CYCLES, PLANETS, PLAN_KEY, TRACKS } from "../services/planLines.js";
 
 const id = mongoose.Schema.Types.ObjectId;
 

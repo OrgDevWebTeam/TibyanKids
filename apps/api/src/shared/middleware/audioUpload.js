@@ -1,7 +1,7 @@
 import multer from "multer";
 
 // Same limit as the AI service (VAL-016)
-export const MAX_AUDIO_BYTES = 5 * 1024 * 1024;
+const MAX_AUDIO_BYTES = 5 * 1024 * 1024;
 
 // The audio stays in memory. It is stored only by keepRecording, encrypted, when that is turned on.
 const upload = multer({

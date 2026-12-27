@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { COUPON_UNITS, HOLDER } from "../../billing/models/Coupon.js";
-import { PLAN_KEY, PLAN_LIMITS } from "../../billing/services/plans.js";
+import { PLAN_KEY, PLAN_LIMITS } from "../../billing/services/planLines.js";
 import { whole } from "../../../shared/validationHelpers.js";
 import { couponCode } from "../../billing/validation/subscriptionValidation.js";
 

@@ -11,7 +11,8 @@ import {
   staffInviteEmail,
   verificationEmail,
 } from "./codeEmails.js";
-import { paymentFailedEmail, planNoticeEmail, receiptEmail, refundEmail } from "./billingEmails.js";
+import { paymentFailedEmail, receiptEmail, refundEmail } from "./billingEmails.js";
+import { planNoticeEmail } from "./planEmails.js";
 import { lessonBookedEmail, lessonNoticeEmail, lessonStartingEmail } from "./lessonEmails.js";
 import { newsEmail } from "./newsEmails.js";
 import { ADMIN_CODE_MINUTES } from "../security/adminCode.js";

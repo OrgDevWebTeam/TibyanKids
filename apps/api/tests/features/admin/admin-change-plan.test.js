@@ -20,8 +20,9 @@ const { default: Payment } = await import("../../../src/features/billing/models/
 const { default: PlanSettings } =
   await import("../../../src/features/billing/models/PlanSettings.js");
 const { default: User } = await import("../../../src/features/accounts/models/User.js");
-const { KINDS, completeValues, onEachPlanet, planFrom } =
-  await import("../../../src/features/billing/services/plans.js");
+const { planFrom } = await import("../../../src/features/billing/services/plans.js");
+const { KINDS, completeValues, onEachPlanet } =
+  await import("../../../src/features/billing/services/planLines.js");
 const { received } = await import("../../../src/features/billing/services/revenue.js");
 const { quoteFor } = await import("../../../src/features/billing/services/quote.js");
 const { holdCoupon, withCoupon } =

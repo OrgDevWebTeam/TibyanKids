@@ -13,14 +13,12 @@ import {
   resetPasswordSchema,
   childLoginSchema,
 } from "../validation/authValidation.js";
+import { registerParent, login, changePassword } from "../controllers/authController.js";
 import {
-  registerParent,
-  login,
   verifyEmailCode,
   resendVerification,
   changeEmail,
-  changePassword,
-} from "../controllers/authController.js";
+} from "../controllers/emailVerificationController.js";
 import { forgotPassword, resetPassword } from "../controllers/passwordResetController.js";
 import {
   resendLoginCode,

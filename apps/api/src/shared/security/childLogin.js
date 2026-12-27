@@ -2,7 +2,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { secretBox } from "./secretBox.js";
 
-export const CHILD_LOGIN_MINUTES = 60;
+const CHILD_LOGIN_MINUTES = 60;
 
 // A plain hash is enough: the code is 32 random bytes, so it cannot be found by trying
 export const hashLoginCode = (code) => createHash("sha256").update(String(code)).digest("hex");

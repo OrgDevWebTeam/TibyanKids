@@ -5,7 +5,7 @@ import Payment from "../models/Payment.js";
 import AppError from "../../../shared/AppError.js";
 import { tellRefunded } from "./billingNotices.js";
 import { paymentMode } from "./paymentAccount.js";
-import { PayPalRefused } from "./paypalClient.js";
+import { PayPalRefused } from "./paypalAnswers.js";
 
 // After this we do not count on PayPal still knowing the key of a refund with no answer
 const REPLAY_MS = 3 * 60 * 60 * 1000;

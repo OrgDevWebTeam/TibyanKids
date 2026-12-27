@@ -1,0 +1,73 @@
+apps/api/src/features/content/controllers/contentController.js
+  ../services/contentHelpers.js: CAN_SEE_ALL assertCompetenciesUsable inTransaction lineageFilter teamView teamViewOne withStories EDITABLE withdrawn findForChange notReady
+  contentVersionController.js: createContentVersion listContentVersions listContentHistory
+  contentReviewController.js: getContentProblems submitForReview listReviewers assignReviewer approveContent rejectContent publishContent archiveContent archiveVersion
+apps/api/src/features/placement/controllers/placementItemController.js
+  ../services/placementItemHelpers.js: TARGET DONE EDITABLE audit viewsOf viewOne findVersion plain notReady sameMoment APPROVAL_MISSING itemProblems withVersion withoutVersion nextRelease retire
+  placementItemListController.js: listPlacementItems getPlacementHealth listPlacementAyat listPlacementLetters getPlacementItem listPlacementItemVersions listPlacementItemHistory previewPlacementItem getPlacementItemProblems
+  placementItemPublishController.js: submitPlacementItem withdrawPlacementItem approvePlacementItem rejectPlacementItem publishPlacementItem archivePlacementItem savePlacementOrder setPlacementItemActive
+apps/api/src/features/tasks/services/taskService.js
+  assignTask.js: STORY_LINK_REASON LESSON_MISSION_REASON LESSON_MISSION inSession assignTask assignTaskForProgress waitingTask
+  listTasks.js: listTasks taskAfterPlanet
+apps/api/src/features/admin/controllers/adminUserController.js
+  ../services/adminUsers.js: TERMS FIELDS stateOf STATE_FILTERS view searchFilter attentionCounts childrenOf teachersChildren comingSessions userId otherUserId asActiveAdmin refuseBusyTeacher
+  adminAccountStatusController.js: suspendUser deactivateUser reactivateUser deleteUser
+  adminStaffController.js: checkEmail createUser resendInvite changeRole
+apps/api/src/features/billing/services/plans.js
+  planLines.js: CURRENCY PLANETS TRACKS MINUTES_STEP CYCLES CUSTOM_KEY FREE_KEY PLAN_KEY PLAN_LIMITS onEachPlanet NO_LIMITS LINE_RULES KINDS kindOf line DEFAULT_PLAN_VALUES linesWith switchLines linesOfPlan completeValues
+apps/api/src/features/arabic/controllers/arabicController.js
+  arabicTodayController.js: letterAudioUrl playLetterAudio todayStarts getArabicToday arabicItemsToday
+apps/api/src/features/teaching/controllers/groupSessionController.js
+  familyGroupSessionController.js: listFamilyGroupSessions listChildGroupSessions enrollChild leaveGroupSession childGroupRoom
+apps/api/src/features/billing/controllers/subscriptionController.js
+  paymentMethodController.js: startMethod finishMethod makeDefault removeMethod saveDetails checkPayment
+apps/api/src/features/placement/controllers/placementController.js
+  ../services/placementSteps.js: TRACKS LABELS askedOf drawNext childItem openView inPlan assertInPlan isConfirmed partsLeft openPlacement placeOf sendCurrent goOn
+apps/api/src/features/content/controllers/reviewOperations.js
+  taxonomyController.js: setTags taxonomy
+  reviewStatistics.js: taskAnswers missions
+apps/api/src/features/admin/services/aiStatsService.js
+  aiStatsDays.js: DAY_MS resolveDateRange summarizeDays
+  aiStatsSummary.js: summarizeAyat summarizeWords summarizeEscalations summarizeTeacherAgreement
+apps/api/src/features/teaching/controllers/sessionRecordingController.js
+  sessionVideoController.js: sendVideoLink sendAdminVideoLink createLessonRecordingLink playSessionRecording
+  ../services/recordingExpiry.js: removeChildSessionVideos deleteExpiredRecordings startRecordingExpiry
+apps/api/src/features/admin/controllers/recoveryController.js
+  ../services/recoveryCases.js: eligible refuse stampOf statusOf close audited recordsOf identityOf show caseId latestCase save run answer needIdentity
+apps/api/src/features/arabic/services/arabicItems.js
+  arabicFile.js: ARABIC_STAGES QUESTIONS ATTEMPT_STAGES isArabicWord text code audioUrl choices letterQuestion arabicFileSchema
+  arabicQuestions.js: questionLetter hearQuestion gapSentence gapQuestion filledSentence
+apps/api/src/features/billing/services/paypalClient.js
+  paypalAnswers.js: PayPalUnclear PayPalRefused toValue toCents hideEmail showCard notProven reasonIn outcomeOf refundOf
+  paypalMock.js: createMockClient
+apps/api/src/features/teaching/controllers/teacherController.js
+  teacherSettingsController.js: getMyProfile saveMyProfile getMySettings saveMySettings
+  ../services/showBooking.js: showBooking showToTeacher
+apps/api/src/features/teaching/controllers/bookingController.js
+  ../services/bookableTeachers.js: myActiveChild activeTeachers bookableTeachers
+  teacherListController.js: listChildTeachers listFamilyTeachers getChildTeacherProfile getFamilyTeacherProfile
+apps/api/src/shared/email/billingEmails.js
+  planEmails.js: planNoticeEmail
+apps/api/src/features/content/validation/contentValidation.js
+  contentListValidation.js: EDITED_WITHIN_DAYS listContentQuery SENT_TABS sentContentQuery contentHistoryQuery contentChildQuery
+apps/api/src/features/admin/controllers/adminSessionsController.js
+  adminSessionDetailsController.js: sessionDetails sessionParents historicalLink sessionRoom
+apps/api/src/features/admin/controllers/adminSubscriptionsController.js
+  adminParentPlanController.js: getParentPlan previewParentPlan setParentPlan cancelParentPlan
+apps/api/src/features/placement/services/placementItems.js
+  placementFile.js: PLACEMENT_TRACKS PLACEMENT_ITEM_TYPES PLACEMENT_CODE READING_PROMPT_CODE sameCodes sharedAyat placementFileSchema itemIssues itemFacts code words
+apps/api/src/features/accounts/controllers/authController.js
+  emailVerificationController.js: verifyEmailCode resendVerification changeEmail
+apps/api/src/features/admin/controllers/adminController.js
+  ../services/auditEvents.js: EVENT_FIELDS safeEvent
+apps/api/src/features/progress/services/weeklyInsights.js
+  weeklyEvidence.js: EVIDENCE_THRESHOLD collectWeeklyEvidence
+apps/api/src/features/teaching/controllers/teacherNoteController.js
+  decideNoteController.js: decideNote
+apps/api/src/features/teaching/services/lessonReminders.js
+  remindLesson.js: remindBooking remindGroup startBooking startGroup
+apps/api/src/features/teaching/services/teacherNotices.js
+  tomorrowNotices.js: tellTomorrowsLessons startTomorrowNotices
+apps/api/src/features/teaching/validation/teacherValidation.js
+  teacherProfileValidation.js: teacherProfileSchema
+  groupSessionValidation.js: groupSessionSchema groupMeetingLinkSchema

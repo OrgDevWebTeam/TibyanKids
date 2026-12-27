@@ -6,11 +6,12 @@ import AppError from "../../../shared/AppError.js";
 import { noteAudit } from "../../../shared/security/audit.js";
 import { tellPaid } from "./billingNotices.js";
 import { giveBackCoupon, giveBackKept, holdCoupon, keepCoupon } from "./coupons.js";
-import { PayPalUnclear } from "./paypalClient.js";
+import { PayPalUnclear } from "./paypalAnswers.js";
 import { planLine } from "./accountTypes.js";
 import Coupon from "../models/Coupon.js";
 import Family from "../../accounts/models/Family.js";
-import { CURRENCY, plainName } from "./plans.js";
+import { plainName } from "./plans.js";
+import { CURRENCY } from "./planLines.js";
 
 // PayPal remembers a request's id for some hours. After this, asking again could take the money
 // twice, so a payment with no answer is closed instead. If PayPal later says it was paid after all,

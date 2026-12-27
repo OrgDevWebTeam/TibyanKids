@@ -3,7 +3,7 @@
 // (AudioRecording), and only when a teacher reviews the reading.
 import mongoose from "mongoose";
 import { AI_DECISIONS, AI_QUALITIES } from "@tibyan/contracts";
-import { ATTEMPT_STAGES } from "../services/arabicItems.js";
+import { ATTEMPT_STAGES } from "../services/arabicFile.js";
 import { AI_FAILURES } from "../../quran/models/QuranAttempt.js";
 import { assertChildInFamily } from "../../../shared/security/assertChildInFamily.js";
 

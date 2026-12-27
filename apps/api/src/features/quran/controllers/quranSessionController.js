@@ -36,7 +36,7 @@ const PROBLEMS = {
 };
 
 /** The time left is not here: it is the planet's (GET /children/:id/planet-time/quran). */
-export async function showSession(session) {
+async function showSession(session) {
   const { teacherReview } = await limitsOfFamily(session.familyId);
   return {
     id: session._id,

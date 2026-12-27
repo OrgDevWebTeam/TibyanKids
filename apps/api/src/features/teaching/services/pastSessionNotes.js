@@ -3,7 +3,7 @@ import SessionNote from "../models/SessionNote.js";
 
 const key = ({ childId, sessionId, date }) => `${childId} ${sessionId} ${date ?? ""}`;
 
-export const showSessionNote = (note) => ({
+const showSessionNote = (note) => ({
   id: note._id,
   text: note.text,
   createdAt: note.sentAt ?? note.createdAt,

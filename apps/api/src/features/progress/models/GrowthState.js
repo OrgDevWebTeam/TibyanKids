@@ -9,8 +9,8 @@ import { assertChildInFamily } from "../../../shared/security/assertChildInFamil
 import { applyCompetency } from "../services/applyCompetency.js";
 import { DOMAINS } from "../../../shared/constants.js";
 
-export const GROWTH_STATUSES = ["not_assessed", "assessed"];
-export const GROWTH_CONFIDENCE = ["low", "medium", "high"];
+const GROWTH_STATUSES = ["not_assessed", "assessed"];
+const GROWTH_CONFIDENCE = ["low", "medium", "high"];
 
 const growthStateSchema = new mongoose.Schema(
   {

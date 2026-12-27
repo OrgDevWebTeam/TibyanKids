@@ -5,19 +5,13 @@ import Coupon from "../../billing/models/Coupon.js";
 import { stateOf } from "../../billing/services/coupons.js";
 import { addDaysTo, addMonths } from "../../billing/services/periods.js";
 import { moneyByCoupon } from "../../billing/services/revenue.js";
-import {
-  CURRENCY,
-  CUSTOM_KEY,
-  FREE_KEY,
-  PLAN_LIMITS,
-  nameOf,
-  planValues,
-} from "../../billing/services/plans.js";
+import { nameOf, planValues } from "../../billing/services/plans.js";
+import { CURRENCY, CUSTOM_KEY, FREE_KEY, PLAN_LIMITS } from "../../billing/services/planLines.js";
 import { settings } from "../../../shared/settings/platformSettings.js";
 import { dayOf, startOfDay } from "../../../shared/days.js";
 import AppError from "../../../shared/AppError.js";
 import { recordAudit } from "../../../shared/security/audit.js";
-import { asActiveAdmin } from "./adminUserController.js";
+import { asActiveAdmin } from "../services/adminUsers.js";
 
 const named = (keys) => keys.map((key) => ({ key, name: nameOf(key) }));
 /** What a coupon can be for, and who can have it: the last also without a plan. */

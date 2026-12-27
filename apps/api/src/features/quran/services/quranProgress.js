@@ -59,7 +59,7 @@ const MAX_WAITING = 20;
  * waits, but not which mistakes the AI suspects: nobody has confirmed them. `recorded` has the ids of
  * the attempts whose recording can still be played.
  */
-export function waitingView(waitingNotes, attempts, recorded = new Set()) {
+function waitingView(waitingNotes, attempts, recorded = new Set()) {
   const byId = new Map(attempts.map((attempt) => [String(attempt._id), attempt]));
   return waitingNotes
     .map((note) => {
@@ -101,7 +101,7 @@ export function currentPlace(session, attempt) {
 }
 
 /** What teachers decided about each recording, who they are and what they told the parent. */
-export function reviewsView(reviews, teachers, recorded = new Set()) {
+function reviewsView(reviews, teachers, recorded = new Set()) {
   const byId = new Map(teachers.map((teacher) => [String(teacher._id), teacher]));
   return reviews.map((note) => {
     const teacher = byId.get(String(note.decidedBy));

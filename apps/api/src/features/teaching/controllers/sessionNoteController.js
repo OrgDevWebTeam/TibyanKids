@@ -9,7 +9,7 @@ import { findAssignedChild, findBookedChild } from "../services/assignedChild.js
 import { seatedIn } from "../services/groupSeats.js";
 import { DRAFT, SUBMITTED, alreadySubmitted } from "../services/sessionDrafts.js";
 import { showParentNote, showTeacherNote } from "../services/pastSessionNotes.js";
-import { myActiveChild } from "./bookingController.js";
+import { myActiveChild } from "../services/bookableTeachers.js";
 import { myPastLesson } from "./sessionRecordingController.js";
 
 const idOf = (value, what) => {

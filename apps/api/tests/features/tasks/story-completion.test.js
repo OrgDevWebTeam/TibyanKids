@@ -8,7 +8,7 @@ import EvidenceEvent from "../../../src/features/progress/models/EvidenceEvent.j
 import TaskAssignment from "../../../src/features/tasks/models/TaskAssignment.js";
 import Progress from "../../../src/features/progress/models/Progress.js";
 import StoryTask from "../../../src/features/tasks/models/StoryTask.js";
-import { STORY_LINK_REASON } from "../../../src/features/tasks/services/taskService.js";
+import { STORY_LINK_REASON } from "../../../src/features/tasks/services/assignTask.js";
 import {
   startTestApp,
   stopTestApp,

@@ -8,7 +8,7 @@ import QuranAttempt from "../../quran/models/QuranAttempt.js";
 // A mistake counts as repeated from its second time
 export const REPEATED_AFTER = 2;
 // Kept small: the planner only needs the most frequent ones
-export const MAX_REPEATED_ERRORS = 50;
+const MAX_REPEATED_ERRORS = 50;
 
 // A teacher's decision wins over the model's (BE-10, Architecture §7.2)
 export const decisionOf = (attempt) => attempt.teacherDecision ?? attempt.result.decision;

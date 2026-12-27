@@ -2,7 +2,7 @@
 // (src/features/progress/services/planetTime.js) and for Child growth (src/features/progress/services/planetMinutes.js), which shows it from
 // the child's first day. It is kept until the child or the family is deleted.
 import mongoose from "mongoose";
-import { PLANETS } from "../../billing/services/plans.js";
+import { PLANETS } from "../../billing/services/planLines.js";
 
 /** The planets, as a plan names them. */
 export const TIMED_PLANETS = PLANETS;

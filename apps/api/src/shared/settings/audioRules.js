@@ -45,7 +45,7 @@ export function audioSettingProblems(env) {
 }
 
 // Decided by Mohammad on 2026-12-19 (docs/audio-retention.md). The web app's terms say it too.
-export const DECIDED_RETENTION_DAYS = 14;
+const DECIDED_RETENTION_DAYS = 14;
 
 /**
  * The decision, for a server that does not set it: once it has the key that encrypts recordings,

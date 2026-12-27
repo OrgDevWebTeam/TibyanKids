@@ -8,7 +8,7 @@ import { invalidInput } from "../../../shared/middleware/validate.js";
 import { flagQuery } from "../validation/supportFlagValidation.js";
 import { ACCOUNT_ROLES } from "../../admin/validation/adminUserValidation.js";
 import { eligible, checkOwner, showFlags } from "../services/supportFlags.js";
-import { asActiveAdmin } from "../../admin/controllers/adminUserController.js";
+import { asActiveAdmin } from "../../admin/services/adminUsers.js";
 
 function key(req) {
   if (!/^[a-f0-9]{24}$/i.test(req.params.id)) throw new AppError(404, "Flag not found");

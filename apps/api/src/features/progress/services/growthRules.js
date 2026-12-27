@@ -160,7 +160,7 @@ export function summarizeWithPractice(competencies, states, practice) {
   };
 }
 
-export function calculateCompetencyPercentage(events) {
+function calculateCompetencyPercentage(events) {
   if (events.length === 0) return null;
 
   const recent = [...events]

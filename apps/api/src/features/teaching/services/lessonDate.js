@@ -6,7 +6,7 @@ import { lessonDateSchema } from "../validation/teacherValidation.js";
 import { isSkipped, lessonTimes } from "./lessonRoom.js";
 
 // How far ahead one lesson can be changed
-export const MAX_DAYS_AHEAD = 56;
+const MAX_DAYS_AHEAD = 56;
 
 /** The date and start of this booking's lesson on that day. Refuses a day without one. */
 export function lessonOn(value, booking, now) {

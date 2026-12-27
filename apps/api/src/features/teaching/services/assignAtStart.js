@@ -26,7 +26,7 @@ function hasStarted(booking, now) {
  * Assigns the child of one booking to its teacher, or links the booking to the assignment the
  * child already has with them. Gives back true when the booking was linked.
  */
-export async function assignStudent(booking) {
+async function assignStudent(booking) {
   const found = await bookedChildFor(booking.teacherId, booking);
   if (!found) return false;
   if (!(await User.exists({ _id: booking.teacherId, role: "teacher", status: "active" }))) {

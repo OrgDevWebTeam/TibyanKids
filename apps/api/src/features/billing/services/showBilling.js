@@ -1,5 +1,6 @@
 // What the parent's app gets about its plan. PayPal's keys and ids never leave the server.
-import { CUSTOM_KEY, givesNow, kindOf, nameOf } from "./plans.js";
+import { givesNow, nameOf } from "./plans.js";
+import { CUSTOM_KEY, kindOf } from "./planLines.js";
 import { methodOf, shownMethod } from "./payments.js";
 import { isLive, nextPaymentOf } from "./quote.js";
 import { addMonths } from "./periods.js";
@@ -36,7 +37,7 @@ export const showPlan = (plan, { asBought = false } = {}) =>
     ...(asBought ? null : givesNow(plan.key)),
   };
 
-export const showMethod = (account, method) => ({
+const showMethod = (account, method) => ({
   id: String(method._id),
   ...shownMethod(method),
   brand: method.brand ?? null,

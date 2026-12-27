@@ -7,7 +7,7 @@ import { applyCompetency } from "../services/applyCompetency.js";
 import { DOMAINS } from "../../../shared/constants.js";
 
 export const EVIDENCE_SOURCES = ["assessment", "activity", "observation"];
-export const EVIDENCE_RESULTS = ["met", "partly_met", "not_met"];
+const EVIDENCE_RESULTS = ["met", "partly_met", "not_met"];
 
 const evidenceEventSchema = new mongoose.Schema(
   {

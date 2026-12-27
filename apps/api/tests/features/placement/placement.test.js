@@ -19,10 +19,8 @@ import EvidenceEvent from "../../../src/features/progress/models/EvidenceEvent.j
 import QuranAttempt from "../../../src/features/quran/models/QuranAttempt.js";
 import PlacementBank from "../../../src/features/placement/models/PlacementBank.js";
 import PlacementItem from "../../../src/features/placement/models/PlacementItem.js";
-import {
-  PLACEMENT,
-  placementFileSchema,
-} from "../../../src/features/placement/services/placementItems.js";
+import { PLACEMENT } from "../../../src/features/placement/services/placementItems.js";
+import { placementFileSchema } from "../../../src/features/placement/services/placementFile.js";
 
 // Many children read aloud here, all from one address
 process.env.UPLOAD_RATE_LIMIT = "1000";

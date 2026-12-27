@@ -1,11 +1,8 @@
 // The optional sound and questions of a letter, and what the app gets of the question files
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import {
-  ARABIC,
-  arabicFileSchema,
-  itemsForApp,
-} from "../../../src/features/arabic/services/arabicItems.js";
+import { ARABIC, itemsForApp } from "../../../src/features/arabic/services/arabicItems.js";
+import { arabicFileSchema } from "../../../src/features/arabic/services/arabicFile.js";
 import { PLACEMENT, forChild } from "../../../src/features/placement/services/placementItems.js";
 import { contentProblems } from "../../../src/features/content/services/contentProblems.js";
 

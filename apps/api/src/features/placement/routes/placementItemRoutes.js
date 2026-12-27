@@ -7,10 +7,21 @@ import validate from "../../../shared/middleware/validate.js";
 import { apiLimiter } from "../../../shared/middleware/rateLimiter.js";
 import { REVIEWER_ROLES } from "../../content/services/reviewRules.js";
 import {
-  approvePlacementItem,
-  archivePlacementItem,
   createPlacementItem,
   createPlacementItemVersion,
+  updatePlacementItem,
+} from "../controllers/placementItemController.js";
+import {
+  approvePlacementItem,
+  archivePlacementItem,
+  publishPlacementItem,
+  rejectPlacementItem,
+  savePlacementOrder,
+  setPlacementItemActive,
+  submitPlacementItem,
+  withdrawPlacementItem,
+} from "../controllers/placementItemPublishController.js";
+import {
   getPlacementHealth,
   getPlacementItem,
   getPlacementItemProblems,
@@ -20,14 +31,7 @@ import {
   listPlacementItems,
   listPlacementLetters,
   previewPlacementItem,
-  publishPlacementItem,
-  rejectPlacementItem,
-  savePlacementOrder,
-  setPlacementItemActive,
-  submitPlacementItem,
-  updatePlacementItem,
-  withdrawPlacementItem,
-} from "../controllers/placementItemController.js";
+} from "../controllers/placementItemListController.js";
 import {
   approvePlacementItemSchema,
   createPlacementItemSchema,

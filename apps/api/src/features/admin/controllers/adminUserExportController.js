@@ -9,8 +9,9 @@ import { nameOf } from "../../billing/services/plans.js";
 import { recordAudit } from "../../../shared/security/audit.js";
 import { asCsv } from "../../../shared/csv.js";
 import { ACCOUNT_ROLES } from "../validation/adminUserValidation.js";
-import { EVENT_FIELDS, MAX_EXPORT_ROWS, safeEvent } from "./adminController.js";
-import { asActiveAdmin, childrenOf, stateOf } from "./adminUserController.js";
+import { MAX_EXPORT_ROWS } from "./adminController.js";
+import { EVENT_FIELDS, safeEvent } from "../services/auditEvents.js";
+import { asActiveAdmin, childrenOf, stateOf } from "../services/adminUsers.js";
 
 const DETAILS = [
   "User ID",

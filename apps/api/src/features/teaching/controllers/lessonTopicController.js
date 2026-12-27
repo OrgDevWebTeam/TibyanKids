@@ -10,7 +10,7 @@ import { lessonOn } from "../services/lessonDate.js";
 import { topicOf } from "../services/lessonRoom.js";
 import { teacherZone } from "../services/teacherZone.js";
 import { inTransaction } from "../../../shared/database/inTransaction.js";
-import { showToTeacher } from "./teacherController.js";
+import { showToTeacher } from "../services/showBooking.js";
 
 // A topic can also be written after the lesson, as far back as the past lessons list goes by default
 const MAX_DAYS_BACK = 28;

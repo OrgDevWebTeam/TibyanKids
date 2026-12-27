@@ -20,22 +20,24 @@ import {
   assignLevelSchema,
   memorizedSurahSchema,
   levelUpConfirmationSchema,
-  teacherProfileSchema,
   teacherSettingsSchema,
   meetingLinkSchema,
   acceptBookingSchema,
   lessonTopicSchema,
-  groupSessionSchema,
-  groupMeetingLinkSchema,
   sessionNoteSchema,
 } from "../validation/teacherValidation.js";
+import { teacherProfileSchema } from "../validation/teacherProfileValidation.js";
+import {
+  groupSessionSchema,
+  groupMeetingLinkSchema,
+} from "../validation/groupSessionValidation.js";
 import {
   listMyNotes,
   getMyNote,
-  decideNote,
   noteRecordingLink,
   playNoteVoice,
 } from "../controllers/teacherNoteController.js";
+import { decideNote } from "../controllers/decideNoteController.js";
 import {
   getAvailability,
   setAvailability,
@@ -43,12 +45,14 @@ import {
   getMyChild,
   listMyBookings,
   listPastLessons,
+  saveMeetingLink,
+} from "../controllers/teacherController.js";
+import {
   getMyProfile,
   saveMyProfile,
   getMySettings,
   saveMySettings,
-  saveMeetingLink,
-} from "../controllers/teacherController.js";
+} from "../controllers/teacherSettingsController.js";
 import {
   listMyGroupSessions,
   listMyPastGroupSessions,

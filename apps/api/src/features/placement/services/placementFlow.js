@@ -9,7 +9,7 @@
 // its unclear recordings: { unclear, timeouts, aiFailures, lastReason }, codes and counts only.
 
 /** The track levels a placement gives, as Child.arabicLevel and Child.quranLevel keep them. */
-export const PLACED = Object.freeze({ beginner: 0, intermediate: 2, advanced: 4 });
+const PLACED = Object.freeze({ beginner: 0, intermediate: 2, advanced: 4 });
 
 /** One item is read aloud this many times at most, counting only the readings that were heard. */
 export const MAX_READS = 2;
@@ -47,7 +47,7 @@ export const UNCLEAR_BEFORE_WITHOUT_MIC = 3;
 export const MAX_TIMEOUTS = 6;
 
 /** This many failures of the AI service on one item close it, so the child never waits for it. */
-export const MAX_AI_FAILURES = 2;
+const MAX_AI_FAILURES = 2;
 
 // The AI service's codes for audio it could not read (src/shared/clients/aiClient.js, AUDIO_ERROR_CODES)
 const AUDIO_ERROR_REASONS = Object.freeze({
@@ -57,7 +57,7 @@ const AUDIO_ERROR_REASONS = Object.freeze({
 });
 
 /** From this share of the words on, word errors mean beginner. */
-export const BEGINNER_ERRORS = 1 / 4;
+const BEGINNER_ERRORS = 1 / 4;
 
 /** A haraka finding this sure is a mistake (the AI service's HARAKA_STOP, policy v4). */
 export const SURE_HARAKA = 0.98;

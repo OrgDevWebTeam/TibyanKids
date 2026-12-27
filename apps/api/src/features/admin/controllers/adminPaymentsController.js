@@ -9,14 +9,14 @@ import {
   readAccount,
   usePayments,
 } from "../../billing/services/paymentAccount.js";
-import { PayPalRefused, PayPalUnclear } from "../../billing/services/paypalClient.js";
+import { PayPalRefused, PayPalUnclear } from "../../billing/services/paypalAnswers.js";
 import { COMPANY_FIELDS } from "../validation/adminPaymentsValidation.js";
 import config from "../../../shared/settings/env.js";
 import { settings } from "../../../shared/settings/platformSettings.js";
 import { modesFor } from "../../../shared/settings/paypalRules.js";
 import AppError from "../../../shared/AppError.js";
 import { recordAudit } from "../../../shared/security/audit.js";
-import { asActiveAdmin } from "./adminUserController.js";
+import { asActiveAdmin } from "../services/adminUsers.js";
 
 const show = async ({
   version,

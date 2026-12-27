@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import EmailTally, { EMAIL_KINDS } from "../models/EmailTally.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-export const TALLY_DAYS = 30;
+const TALLY_DAYS = 30;
 
 const dayOf = (date) => new Date(Math.floor(date.getTime() / DAY_MS) * DAY_MS);
 

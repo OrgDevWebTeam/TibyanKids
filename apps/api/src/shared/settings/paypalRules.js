@@ -1,7 +1,7 @@
 // The settings for payments with PayPal. Returns the problems found. An empty list means the
 // settings are fine. Kept free of imports so it can be tested without the app settings.
 // A message never repeats a value: the secret is a secret.
-export const PAYPAL_SETTINGS = ["PAYPAL_CLIENT_ID", "PAYPAL_CLIENT_SECRET", "PAYPAL_WEBHOOK_ID"];
+const PAYPAL_SETTINGS = ["PAYPAL_CLIENT_ID", "PAYPAL_CLIENT_SECRET", "PAYPAL_WEBHOOK_ID"];
 
 /**
  * The kinds of money a server may use. Never pretend money outside development, and no real money on a

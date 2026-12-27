@@ -102,7 +102,7 @@ const triesUsed = (session, ayah) =>
     .length + (session.unclearTries ?? []).filter((t) => t.ayah === ayah).length;
 
 /** The message of a finding the AI marked for the teacher, not for the child. */
-export const TEACHER_CHECK = "FEEDBACK_TEACHER_REVIEW";
+const TEACHER_CHECK = "FEEDBACK_TEACHER_REVIEW";
 
 /** True when an accepted result still asks the teacher to listen (policy v2). */
 export const needsTeacherCheck = (result) =>

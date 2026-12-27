@@ -12,12 +12,9 @@ import Family from "../../../src/features/accounts/models/Family.js";
 import GrowthState from "../../../src/features/progress/models/GrowthState.js";
 import TaskAssignment from "../../../src/features/tasks/models/TaskAssignment.js";
 import ParentObservation from "../../../src/features/children/models/ParentObservation.js";
-import {
-  assignTask,
-  listTasks,
-  observeTask,
-  reflectOnTask,
-} from "../../../src/features/tasks/services/taskService.js";
+import { observeTask, reflectOnTask } from "../../../src/features/tasks/services/taskService.js";
+import { assignTask } from "../../../src/features/tasks/services/assignTask.js";
+import { listTasks } from "../../../src/features/tasks/services/listTasks.js";
 
 process.env.JWT_SECRET ??= randomBytes(32).toString("hex");
 

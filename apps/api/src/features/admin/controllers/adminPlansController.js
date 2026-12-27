@@ -3,10 +3,16 @@
 import { randomBytes } from "node:crypto";
 import PlanSettings, { PLAN_SETTINGS_ID } from "../../billing/models/PlanSettings.js";
 import { refreshPlans, savedValues } from "../../billing/services/planSettings.js";
-import { CURRENCY, FREE_KEY, KINDS, PLAN_LIMITS, linesWith } from "../../billing/services/plans.js";
+import {
+  CURRENCY,
+  FREE_KEY,
+  KINDS,
+  PLAN_LIMITS,
+  linesWith,
+} from "../../billing/services/planLines.js";
 import AppError from "../../../shared/AppError.js";
 import { recordAudit } from "../../../shared/security/audit.js";
-import { asActiveAdmin } from "./adminUserController.js";
+import { asActiveAdmin } from "../services/adminUsers.js";
 
 const show = (saved) => {
   // The names of deleted plans are the API's own

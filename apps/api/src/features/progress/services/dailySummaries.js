@@ -38,7 +38,7 @@ async function childrenWithActivity(range) {
 }
 
 /** What one child did in the range, as counts. */
-export async function collectFacts(childId, range) {
+async function collectFacts(childId, range) {
   const when = inRange(range);
   const tries = await QuranAttempt.find({ childId, createdAt: when }).select("surah ayah").lean();
 

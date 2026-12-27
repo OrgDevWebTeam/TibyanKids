@@ -13,7 +13,7 @@ import QuranLesson from "../../quran/models/QuranLesson.js";
 import TaskAssignment from "../models/TaskAssignment.js";
 import { tracksOf } from "../../progress/services/tracks.js";
 import { arabicStage } from "../../progress/services/arabicStage.js";
-import { arabicItemsToday, todayStarts } from "../../arabic/controllers/arabicController.js";
+import { arabicItemsToday, todayStarts } from "../../arabic/controllers/arabicTodayController.js";
 import { finishedRoots, rootOf } from "../../content/services/finishedContent.js";
 import { LEVEL_DOMAINS, levelOf } from "../../progress/services/childLevel.js";
 import { dayOf, dayRange, startOfDay } from "../../../shared/days.js";
@@ -23,8 +23,8 @@ import { forAge, levelsOf } from "./contentLinking.js";
 import { STARTER, scheduledFilter } from "./missionSchedule.js";
 import { feedPet } from "./taskMeals.js";
 
-export const SCHEDULED_REASON = "RULE_SCHEDULED";
-export const STARTER_REASON = "RULE_STARTER";
+const SCHEDULED_REASON = "RULE_SCHEDULED";
+const STARTER_REASON = "RULE_STARTER";
 
 /** The time zone the child's family lives in. */
 export async function zoneOf(child) {

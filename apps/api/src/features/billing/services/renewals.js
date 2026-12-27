@@ -9,7 +9,7 @@ import { noteAudit } from "../../../shared/security/audit.js";
 import { tellFailed, tellPlan } from "./billingNotices.js";
 
 // A payment that failed is tried again twice, three days apart. The plan stays open until then.
-export const RETRY_DAYS = 3;
+const RETRY_DAYS = 3;
 const MAX_ATTEMPTS = 3;
 
 /** What a plan becomes when it ends. */

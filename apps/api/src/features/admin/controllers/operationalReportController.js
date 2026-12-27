@@ -17,7 +17,7 @@ import {
 } from "../services/operationalReports.js";
 import { recordAudit } from "../../../shared/security/audit.js";
 import { reportsQuery } from "../validation/operationalReportValidation.js";
-import { asActiveAdmin } from "./adminUserController.js";
+import { asActiveAdmin } from "../services/adminUsers.js";
 import { notifySender } from "../../content/controllers/contentReportController.js";
 
 // What the page calls each type, so that a search for the words on the screen finds them

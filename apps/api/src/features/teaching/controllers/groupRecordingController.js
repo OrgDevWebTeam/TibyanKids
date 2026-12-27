@@ -8,15 +8,15 @@ import GroupSession from "../models/GroupSession.js";
 import AppError from "../../../shared/AppError.js";
 import { seatedIn } from "../services/groupSeats.js";
 import { SUBMITTED } from "../services/sessionDrafts.js";
-import { myActiveChild } from "./bookingController.js";
+import { myActiveChild } from "../services/bookableTeachers.js";
 import {
   refuseSubmitted,
   removeVideo,
   replaceVideo,
-  sendVideoLink,
   sessionVideos,
   showRecording,
 } from "./sessionRecordingController.js";
+import { sendVideoLink } from "./sessionVideoController.js";
 
 const sessionId = (req) => {
   if (!mongoose.isValidObjectId(req.params.sessionId)) throw new AppError(404, "Session not found");

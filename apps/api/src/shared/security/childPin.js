@@ -4,11 +4,11 @@ import Child from "../../features/children/models/Child.js";
 import { secretBox } from "./secretBox.js";
 
 export const MAX_PIN_ATTEMPTS = 5;
-export const PIN_LOCK_MINUTES = 15;
+const PIN_LOCK_MINUTES = 15;
 
 // bcrypt, like passwords: a PIN is kept for months, so its hash must stay hard to reverse even
 // though only 10,000 PINs exist, and it must not depend on a key that may be rotated.
-export const hashPin = (pin) => bcrypt.hash(pin, 10);
+const hashPin = (pin) => bcrypt.hash(pin, 10);
 
 const box = secretBox("child PIN");
 /** What is kept of a PIN: the hash that checks it, and the encrypted PIN that its parent can read. */

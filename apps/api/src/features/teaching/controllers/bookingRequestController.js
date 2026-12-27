@@ -18,7 +18,7 @@ import { teacherZone } from "../services/teacherZone.js";
 import { inTransaction } from "../../../shared/database/inTransaction.js";
 import { mailer } from "../../../shared/email/mailer.js";
 import { CANCEL_CLOSES_MINUTES } from "./lessonCancelController.js";
-import { showToTeacher } from "./teacherController.js";
+import { showToTeacher } from "../services/showBooking.js";
 
 /** The teacher's pending request, with the child they may see, or a 404. */
 async function myRequest(req) {

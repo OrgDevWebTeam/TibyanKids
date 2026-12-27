@@ -7,13 +7,14 @@ import PlacementItem from "../models/PlacementItem.js";
 import { inTransaction } from "../../../shared/database/inTransaction.js";
 import { placementBankCache } from "../../../shared/database/readCaches.js";
 import { bankProblems } from "./bankHealth.js";
-import { PLACEMENT, READING_PROMPT_CODE, buildBank } from "./placementItems.js";
+import { PLACEMENT, buildBank } from "./placementItems.js";
+import { READING_PROMPT_CODE } from "./placementFile.js";
 
 /**
  * The bank's parts from its versions, in the order given: the order of a release, which the test
  * keeps (the first reading word before the second).
  */
-export function bankParts(versions) {
+function bankParts(versions) {
   const of = (type) => versions.filter((version) => version.type === type);
   return {
     readingPrompts: of("reading_prompt").map(({ body }) => body),

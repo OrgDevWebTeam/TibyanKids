@@ -19,7 +19,7 @@ export const EXPORT_REASONS = Object.freeze([
   "other",
 ]);
 
-export const EXPORT_FORMATS = Object.freeze(["csv", "json"]);
+const EXPORT_FORMATS = Object.freeze(["csv", "json"]);
 
 // Filters shared by the admin audit view and its export (FR-ADM-002)
 const instant = z

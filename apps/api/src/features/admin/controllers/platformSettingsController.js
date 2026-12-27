@@ -11,7 +11,7 @@ import { invalidInput } from "../../../shared/middleware/validate.js";
 import AppError from "../../../shared/AppError.js";
 import { recordAudit } from "../../../shared/security/audit.js";
 import { codesReach } from "./adminTwoStepController.js";
-import { asActiveAdmin } from "./adminUserController.js";
+import { asActiveAdmin } from "../services/adminUsers.js";
 
 const describe = (key, value) => {
   const { section, state, risk, options, min, max } = SETTINGS[key];

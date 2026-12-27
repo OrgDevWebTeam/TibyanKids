@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-export const ALLOWED_META_KEYS = [
+const ALLOWED_META_KEYS = [
   "fromRole",
   "toRole",
   "reason",

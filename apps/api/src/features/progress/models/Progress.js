@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import { assertChildInFamily } from "../../../shared/security/assertChildInFamily.js";
 import { recordProgressEvidence } from "../services/growthService.js";
-import { assignTaskForProgress } from "../../tasks/services/taskService.js";
+import { assignTaskForProgress } from "../../tasks/services/assignTask.js";
 
 const progressSchema = new mongoose.Schema(
   {

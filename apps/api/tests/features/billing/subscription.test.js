@@ -131,8 +131,8 @@ before(async () => {
   ({ default: Notification } =
     await import("../../../src/features/accounts/models/Notification.js"));
   ({ runBilling } = await import("../../../src/features/billing/services/billingJob.js"));
-  ({ PayPalUnclear, paypalClientFrom } =
-    await import("../../../src/features/billing/services/paypalClient.js"));
+  ({ PayPalUnclear } = await import("../../../src/features/billing/services/paypalAnswers.js"));
+  ({ paypalClientFrom } = await import("../../../src/features/billing/services/paypalClient.js"));
   ({ outbox } = await import("../../../src/shared/email/mailer.js"));
   await Promise.all([BillingAccount.init(), Payment.init()]);
 });

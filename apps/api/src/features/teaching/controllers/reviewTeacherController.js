@@ -5,7 +5,7 @@ import AppError from "../../../shared/AppError.js";
 import { recordAudit } from "../../../shared/security/audit.js";
 import { SUBJECTS } from "../models/TeacherProfile.js";
 import { reviewTeachers, teachersOf } from "../services/reviewTeacher.js";
-import { activeTeachers, myActiveChild } from "./bookingController.js";
+import { activeTeachers, myActiveChild } from "../services/bookableTeachers.js";
 
 async function choiceFor(subject, childId, teachers) {
   const able = await teachersOf(

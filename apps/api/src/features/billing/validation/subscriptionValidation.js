@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { BILLING_LIMITS, CANCEL_REASONS } from "../models/BillingAccount.js";
-import { CYCLES, MINUTES_STEP, PLANETS, PLAN_KEY, PLAN_LIMITS } from "../services/plans.js";
+import { CYCLES, MINUTES_STEP, PLANETS, PLAN_KEY, PLAN_LIMITS } from "../services/planLines.js";
 import { LANGUAGES } from "../../../shared/constants.js";
 import { countryCode, oneOf, text, whole } from "../../../shared/validationHelpers.js";
 

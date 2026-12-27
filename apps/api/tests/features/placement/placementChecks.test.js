@@ -9,9 +9,8 @@ import {
   SEED,
   bankFor,
   buildBank,
-  itemFacts,
-  itemIssues,
 } from "../../../src/features/placement/services/placementItems.js";
+import { itemFacts, itemIssues } from "../../../src/features/placement/services/placementFile.js";
 
 const seedItem = (code) => structuredClone(PLACEMENT.items.find((item) => item.code === code));
 const bodyOf = (item) => {

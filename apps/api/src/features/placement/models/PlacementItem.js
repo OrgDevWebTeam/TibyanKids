@@ -10,7 +10,7 @@ import {
   PLACEMENT_ITEM_TYPES,
   itemFacts,
   itemIssues,
-} from "../services/placementItems.js";
+} from "../services/placementFile.js";
 
 // One version of an item of the placement test's bank (docs/contracts/placement-items.md): a
 // question, a passage, or the reading prompt. Written and reviewed by the content team as content is

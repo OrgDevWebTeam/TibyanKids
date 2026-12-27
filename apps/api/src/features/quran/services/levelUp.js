@@ -15,7 +15,7 @@ import { planAyat, recitationLevelFor } from "./quranPlan.js";
 import { teacherAyat } from "./sessionRules.js";
 
 /** The first level of the next checker level, or null after advanced. */
-export function nextQuranLevel(level) {
+function nextQuranLevel(level) {
   if (level <= 1) return 2;
   if (level <= 3) return 4;
   return null;

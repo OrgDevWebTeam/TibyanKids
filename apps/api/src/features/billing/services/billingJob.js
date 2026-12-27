@@ -35,7 +35,7 @@ async function eachFamily(familyIds, work) {
   }
 }
 
-export async function settlePending(client, now = new Date()) {
+async function settlePending(client, now = new Date()) {
   const open = { $or: [{ status: "pending" }, { status: "paid", appliedAt: null }] };
   const old = { createdAt: { $lt: new Date(now - SETTLE_AFTER_MS) } };
   const familyIds = await Payment.distinct("familyId", {
@@ -55,7 +55,7 @@ export async function settlePending(client, now = new Date()) {
   });
 }
 
-export async function moveDuePlans(client, now = new Date()) {
+async function moveDuePlans(client, now = new Date()) {
   const due = await BillingAccount.find({
     $or: [
       {
@@ -80,7 +80,7 @@ export async function moveDuePlans(client, now = new Date()) {
   });
 }
 
-export async function tellBeforeRenewal(now = new Date()) {
+async function tellBeforeRenewal(now = new Date()) {
   const soon = await BillingAccount.find({
     "subscription.periodEnd": { $gt: now, $lte: addDaysTo(now, NOTICE_DAYS) },
     "subscription.cancelledAt": null,
@@ -113,7 +113,7 @@ export async function tellBeforeRenewal(now = new Date()) {
 }
 
 /** Tells the families whose next payment is higher than what they agreed to. */
-export async function tellPriceRises(now = new Date()) {
+async function tellPriceRises(now = new Date()) {
   const soon = {
     $gte: addDaysTo(now, PRICE_NOTICE_DAYS),
     $lte: addDaysTo(now, PRICE_NOTICE_FROM_DAYS),

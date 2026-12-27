@@ -2,7 +2,7 @@
 // admin has it on (docs/contracts/admin-two-step.md). And the proof, before it is turned on, that these
 // codes reach the admin who does it.
 import User from "../../accounts/models/User.js";
-import { hideEmail } from "../../billing/services/paypalClient.js";
+import { hideEmail } from "../../billing/services/paypalAnswers.js";
 import { settings } from "../../../shared/settings/platformSettings.js";
 import { ADMIN_ROLES } from "../../../shared/security/adminActivity.js";
 import {

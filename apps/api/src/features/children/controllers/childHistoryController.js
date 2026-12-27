@@ -15,7 +15,7 @@ import { SUBMITTED } from "../../teaching/services/sessionDrafts.js";
 import { sessionNotes, showParentNote } from "../../teaching/services/pastSessionNotes.js";
 import { familyZone } from "../../../shared/familyZone.js";
 import { pastLessonsQuerySchema } from "../../teaching/validation/teacherValidation.js";
-import { myActiveChild } from "../../teaching/controllers/bookingController.js";
+import { myActiveChild } from "../../teaching/services/bookableTeachers.js";
 import { groupRecordings } from "../../teaching/controllers/groupRecordingController.js";
 import { recordedLessons } from "../../teaching/controllers/sessionRecordingController.js";
 

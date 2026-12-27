@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import { SUBJECTS } from "../../teaching/models/TeacherProfile.js";
 
-export const NOTIFICATION_TYPES = [
+const NOTIFICATION_TYPES = [
   "daily_summary",
   "quran_session_incomplete",
   "weekly_insight",

@@ -16,7 +16,7 @@ const choices = z
 const question = { choices, answer: z.string().regex(/^[a-z]$/) };
 
 // One letter, or two written as one (لا); not a vowel mark or the line that stretches a word (ـ)
-export const letterContent = z
+const letterContent = z
   .object({
     letter: z
       .string()
@@ -29,7 +29,7 @@ export const letterContent = z
   })
   .strict();
 
-export const wordContent = z
+const wordContent = z
   .object({
     word: z.string().trim().min(1).max(30),
     meaning: text,
@@ -37,7 +37,7 @@ export const wordContent = z
   })
   .strict();
 
-export const sentenceContent = z
+const sentenceContent = z
   .object({
     sentence: z.string().trim().min(1).max(80),
     gap: z.number().int().min(0).max(7),
@@ -46,7 +46,7 @@ export const sentenceContent = z
   })
   .strict();
 
-export const letterQuestionContent = z
+const letterQuestionContent = z
   .object({
     letterCode: z.string().regex(/^L-[A-Z0-9-]{1,40}$/),
     prompt: text,

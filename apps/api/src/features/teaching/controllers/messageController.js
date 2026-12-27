@@ -20,7 +20,7 @@ import {
   sendVoice,
   voiceView,
 } from "../../../shared/storage/voiceFiles.js";
-import { activeTeachers, myActiveChild } from "./bookingController.js";
+import { activeTeachers, myActiveChild } from "../services/bookableTeachers.js";
 
 const PAGE_SIZE = 30;
 const MAX_REPLIES = 20;

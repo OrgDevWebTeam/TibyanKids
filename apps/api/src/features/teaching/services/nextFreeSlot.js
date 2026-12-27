@@ -14,7 +14,7 @@ const MINUTE_MS = 60 * 1000;
  * times the teacher is busy ({ startsAt, endsAt } instants, such as group sessions). `weekday`,
  * `start` and `date` are in the teacher's time zone; `startsAt` is the instant.
  */
-export function weekSlots({ windows, timeZone, taken, blocked = [], minutes, now = new Date() }) {
+function weekSlots({ windows, timeZone, taken, blocked = [], minutes, now = new Date() }) {
   const seen = new Set();
   const today = dayOf(now, timeZone);
   const slots = [];

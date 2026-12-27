@@ -3,7 +3,7 @@
 import mongoose from "mongoose";
 import Coupon, { CouponUse } from "../models/Coupon.js";
 import AppError from "../../../shared/AppError.js";
-import { FREE_KEY } from "./plans.js";
+import { FREE_KEY } from "./planLines.js";
 import { offOf } from "./quote.js";
 
 /** What a coupon is now. Only a live one works. */

@@ -11,7 +11,7 @@ import { planAyat, recitationLevelFor } from "./quranPlan.js";
 import { AYAT } from "./referenceAyat.js";
 
 /** Today in the family's time zone (YYYY-MM-DD). */
-export const lessonDay = (now = new Date()) => dayOf(now, config.familyTimeZone);
+const lessonDay = (now = new Date()) => dayOf(now, config.familyTimeZone);
 
 /**
  * `{ lesson }`, or `{ none }` (PLAN_DONE) when every ayah of the plan is finished.

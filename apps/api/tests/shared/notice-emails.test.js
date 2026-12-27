@@ -5,7 +5,8 @@ import { besidesLogo } from "../helpers/mailLogo.js";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { ACCOUNT_NOTICES, accountStatusEmail } from "../../src/shared/email/accountEmails.js";
-import { planNoticeEmail, receiptEmail } from "../../src/shared/email/billingEmails.js";
+import { receiptEmail } from "../../src/shared/email/billingEmails.js";
+import { planNoticeEmail } from "../../src/shared/email/planEmails.js";
 import { lessonNoticeEmail } from "../../src/shared/email/lessonEmails.js";
 import { LESSON_NOTICES } from "../../src/shared/email/lessonNoticeWords.js";
 

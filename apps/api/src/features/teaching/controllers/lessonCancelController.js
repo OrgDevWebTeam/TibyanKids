@@ -19,7 +19,7 @@ import { lessonOn } from "../services/lessonDate.js";
 import { lessonTimes, lessonWindow } from "../services/lessonRoom.js";
 import { syncPlanLessonsSafely } from "../services/planLessons.js";
 import { teacherZone } from "../services/teacherZone.js";
-import { showBooking, showToTeacher } from "./teacherController.js";
+import { showBooking, showToTeacher } from "../services/showBooking.js";
 
 // A lesson can be cancelled, by the parent or the teacher, until this long before it starts
 // (Mohammad, 2026-12-25)
