@@ -1,9 +1,5 @@
 import type { Planet, PlanetForm, PlanetMissing } from "@/features/content/utils/add-planet";
 
-// The Faith and Manners form of Add content (tibyan v2, "content admin" · Planet content): the
-// details, the Faith or the Manners card and the challenges. The video card is apart
-// (video-card.tsx); lesson-parts.tsx puts it between the card and the challenges, as in the design.
-
 export const CARD = "flex flex-col gap-4 rounded-card bg-surface p-4 md:p-6";
 
 export const SUBTITLE = "text-[13px] leading-5 font-medium text-ink-muted";

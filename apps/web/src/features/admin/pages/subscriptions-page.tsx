@@ -27,6 +27,9 @@ import {
 } from "@/features/admin/components/subscriptions/subscription-look";
 import { Accounts } from "@/features/admin/components/subscriptions/subscription-table";
 
+// Parents and their plans, and a window to change or cancel each. No payment is taken or given back
+// here. The type and the page are in the address. The search is not, because it can be a name or an email.
+
 export function Component() {
   const { t, admin } = useText();
   const session = useSession();

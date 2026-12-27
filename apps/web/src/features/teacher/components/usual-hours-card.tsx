@@ -14,10 +14,6 @@ import {
 import { formatDate } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 
-// Parts of Availability (Figma "Teacher Dashboard", sections 2 and 2b): the "Your usual hours"
-// card, the booked session sheet with its Google Meet link, the cancel question, and the phone's
-// day list that takes the grid's place under the tablet size.
-
 const DASH = "–";
 
 const SELECT = `h-15 w-full rounded-control border-2 border-control bg-surface px-4 leading-6 font-medium text-ink hover:border-control-hover focus:border-primary ${FOCUS_RING}`;

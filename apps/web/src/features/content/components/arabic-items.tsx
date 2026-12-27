@@ -14,6 +14,12 @@ import {
 import { ItemEditor } from "@/features/content/components/arabic/item-editor";
 import { ItemRow, BuiltInItems } from "@/features/content/components/arabic/item-rows";
 
+// The content admin's own Arabic items (no design from Ola yet): letters, words with their meaning
+// question, sentences with their gap, and questions after a letter (docs/contracts/arabic-items.md). The app's own items are listed to read. A letter needs
+// its name and its sound, uploaded here. A word or a sentence needs the pet's voice: the AI makes takes, marks those it hears the text in, and the content
+// admin approves one (docs/contracts/arabic-voice.md). Then children get it, after
+// the others of its level; Planets Content changes the order.
+
 /** The content admin's own letters, words, sentences and letter questions. */
 export function ArabicItems() {
   const { dict } = useI18n();

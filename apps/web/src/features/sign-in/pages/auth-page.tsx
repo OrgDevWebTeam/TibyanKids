@@ -93,6 +93,14 @@ import {
 import { AccountList } from "@/features/sign-in/components/account-list";
 import { ViewFrame } from "@/features/sign-in/components/view-frame";
 
+// G06 and G03: log in and sign up for parents (FR-AUTH-001), from the designer's file. One page
+// for both, so switching slides the two halves of the card instead of loading a new page. Sign up
+// has two steps and then the four-digit code emailed to the parent (G04, Figma "tibyan v2"). The
+// forgotten password (/forgot-password) follows the design's screens with the API's six-digit
+// code in place of its link (docs/contracts/forgot-password.md). A new staff member's first password
+// (/set-password, from the invitation email) has the same screens with its own words, and so does a
+// parent whose account an admin recovered (/recover-account).
+
 /** The email in the link of an invitation or a recovery, "#email=...". The part after "#" never reaches a server. */
 const invitedEmail = (hash: string) =>
   new URLSearchParams(hash.slice(1)).get("email")?.trim() ?? "";

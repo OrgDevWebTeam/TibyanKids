@@ -69,18 +69,6 @@ import {
 import { lessonState } from "@/features/teacher/components/session-parts";
 import { failureOf, BookedHourDialog } from "./booked-hour-dialog";
 
-// Availability (Figma "Teacher Dashboard", section 2: Empty, Selected, Saved, Booked hour
-// warning; section 2b: the booked session sheet). The teacher sets their usual hours, taps or drags
-// across the week's hours, then saves them as their weekly hours (PUT /teacher/availability). The
-// API keeps the same hours every week, so the grid shows this week's dates and the week arrows
-// only change the dates. A group session happens once: its hours are locked in its own week, as the
-// teacher is busy then; tapping one opens its sheet, with its Google Meet link until it ends and its
-// recording after that. An hour with a weekly lesson is locked; tapping it opens the lesson's sheet, with its
-// Google Meet link (PUT /teacher/bookings/:id/meeting-link) and Cancel session
-// (PATCH /teacher/bookings/:id/cancel). When usual hours would leave out a lesson's hour, the
-// page asks first (Remove a booked hour?); removing it cancels the lesson and the hour goes off
-// until the teacher saves.
-
 export type Data = {
   availability: ApiResult<Availability>;
   bookings: ApiResult<TeacherBooking[]>;

@@ -1,12 +1,5 @@
 import { type ComponentType, type ReactNode, useId } from "react";
 
-// Quran progress (SCR-P05): Figma "Parent Dashboard", section 5 "Quran Progress", with its "No
-// memorized surahs yet" and "Not started" frames. From GET /children/:id/quran-progress (#173, #184):
-// how much of all the surahs is memorized and where the child is now, how practice works, the
-// recordings waiting for the teacher, which the parent can play, the surahs the child knows by heart,
-// and what the teacher said about each recording: text, a voice or both, only what was sent. The
-// reviews card shows even before any review, so the parent knows what it is for (Osama, 15/12).
-
 /** The design's cards: card/radius, the surface, Elevation/1, border/subtle. */
 export const CARD =
   "flex flex-col gap-4 rounded-card border border-[#eeebf7] bg-surface p-6 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)] dark:border-line";

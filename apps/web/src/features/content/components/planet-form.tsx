@@ -6,6 +6,10 @@ import { ChipChoice } from "./form-choices";
 import { Sides } from "./form-languages";
 import { CARD, CardHeading, type Props, missingKey } from "./planet-form-look";
 
+// The Faith and Manners form of Add content (tibyan v2, "content admin" · Planet content): the
+// details, the Faith or the Manners card and the challenges. The video card is apart
+// (video-card.tsx); lesson-parts.tsx puts it between the card and the challenges, as in the design.
+
 /** The Faith card (source, reference, what the child learns) or the Manners card. */
 export function PlanetCard({ planet, form, set, shown }: Props) {
   const { dict } = useI18n();

@@ -11,6 +11,9 @@ import type { NoteDetail } from "@/features/teacher/api/notes-api";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { RecordingPlayer } from "./recording-player";
 
+// The cards of the recitation review (Figma "Teacher dashboard", 11 · Recitation review). The
+// flags' times in the child's recording are left out (the AI gives none).
+
 /** The teacher's own time zone, where "Draft saved · 4:15 PM" and the dates are read. */
 export const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 

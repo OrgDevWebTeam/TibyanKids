@@ -11,6 +11,10 @@ import { useList, usePages, Select, field, button, link, chip, sub } from "./con
 import { type Rule, type Live, type Data, Toggle, MappingRules } from "./taxonomy-rules";
 import { Editor, TagsEditor } from "./taxonomy-editor";
 
+// Taxonomy: every piece of live content with its tags, and its switch. Deactivated content stays
+// published but no child gets it (PATCH /content/:id/visibility). Beside the list, the mapping rules
+// of the chosen content's competency: which age bands and levels may carry it.
+
 export function Taxonomy() {
   const { data, reload, t, placeholder, token } = useList<Data>("taxonomy");
   const { locale } = useI18n();

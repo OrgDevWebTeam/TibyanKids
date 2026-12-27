@@ -6,10 +6,6 @@ import { CheckIcon, CloseIcon } from "@/shared/components/dashboard-icons";
 import { FOCUS_RING } from "@/shared/components/frame-look";
 import { panel, link, levels, sub, type Domain, type Entry, type Kind } from "./controls";
 
-// Taxonomy: every piece of live content with its tags, and its switch. Deactivated content stays
-// published but no child gets it (PATCH /content/:id/visibility). Beside the list, the mapping rules
-// of the chosen content's competency: which age bands and levels may carry it.
-
 export type Rule = Entry & {
   domain: Domain;
   active: boolean;

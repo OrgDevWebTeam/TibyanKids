@@ -20,6 +20,9 @@ import { PANEL, type Asking } from "@/features/admin/components/coupons/coupon-l
 import { Ticket } from "@/features/admin/components/coupons/coupon-ticket";
 import { NewCoupon } from "@/features/admin/components/coupons/new-coupon";
 
+// Coupons, each made and saved by itself (docs/contracts/admin-coupons.md): a code, how much it
+// takes off a payment, who can use it, for how long and for how many families.
+
 export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.admin.coupons;

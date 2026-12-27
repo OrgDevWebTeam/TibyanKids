@@ -40,6 +40,18 @@ import {
 import { TaskList, ReviewRow } from "@/features/parent/components/weekly/week-lists";
 import { dayCounts, WeekDays } from "@/features/parent/components/weekly/week-days";
 
+// Weekly report (FE-12, BE-12): Figma "Parent Dashboard", section 4 "Weekly Reports", and section
+// 10 "States · Weekly report not ready". The chosen child's report for one finished week
+// (GET /children/:id/insights/weekly). A week with too little evidence says so in the Summary card and
+// draws no conclusion.
+//
+// The API takes whole weeks only, so "From" picks a day of this week or the last 12
+// (…/weekly/history) and "To" follows its week. The page opens on the last finished week's report, or on
+// this week while there is none. The Summary card is the report's (#163); the other cards are the week's
+// overview (week-overview.ts), so they have this week too (25/12): the XP on
+// each planet, the active days, the family tasks done and not done in place of the design's
+// Recommended actions, and the teachers' reviews in place of Needs reinforcement.
+
 type Period = { from: string; to: string; current?: boolean };
 
 /** A week's report, null while it has none, and what happened in it. */

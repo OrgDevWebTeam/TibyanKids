@@ -18,16 +18,6 @@ import { formatDate, formatNumber, plural } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { weekNumber } from "@/shared/i18n/weeks";
 
-// Child Growth (FE-10, Figma "Parent Dashboard", section 3), as drawn: one card for Manners, Arabic,
-// Stories (the API's Future Skills) and Faith, from the Growth Map (GET /children/:id/growth). The
-// "Growth history" chart and each card's bars are the time the child was on that planet, in minutes a
-// day, from the day they were added to today. The chip is the level the learning shows. Quran has its
-// own tab in the design (Quran progress).
-// Week, Month and Year (#174) ask the API for that period: a point a week or a month since the child
-// was added (Year: the last 12 months), in days while there are few of them. "From" and "To" show the
-// span with the design's "Day one" and "Today", and open its date picker ("Picking dates"): the days
-// picked go to the API as from and to. The green line under the chart is the API's narrative.
-
 const SHADOW = "shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
 export const CARD = `flex flex-col gap-4 rounded-card border border-[#eeebf7] bg-surface p-6 in-data-[theme=dark]:border-line ${SHADOW}`;
 

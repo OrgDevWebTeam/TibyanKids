@@ -18,6 +18,9 @@ import { Steps, Start } from "@/features/admin/components/recovery/recovery-step
 import { Identity, NewEmail } from "@/features/admin/components/recovery/recovery-identity";
 import { Review, Completed, Details } from "@/features/admin/components/recovery/recovery-review";
 
+// Account recovery for a parent (docs/contracts/admin-account-recovery.md). The API decides every
+// step; this only shows the case it sends back.
+
 export function AccountRecovery({
   token,
   userId,

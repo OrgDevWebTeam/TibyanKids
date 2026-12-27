@@ -6,14 +6,6 @@ import { CheckIcon } from "@/shared/components/sign-in-icons";
 import type { SavedAccount } from "@/shared/utils/saved-accounts";
 import type { Dictionary } from "@/shared/i18n/locale-data";
 
-// G06 and G03: log in and sign up for parents (FR-AUTH-001), from the designer's file. One page
-// for both, so switching slides the two halves of the card instead of loading a new page. Sign up
-// has two steps and then the four-digit code emailed to the parent (G04, Figma "tibyan v2"). The
-// forgotten password (/forgot-password) follows the design's screens with the API's six-digit
-// code in place of its link (docs/contracts/forgot-password.md). A new staff member's first password
-// (/set-password, from the invitation email) has the same screens with its own words, and so does a
-// parent whose account an admin recovered (/recover-account).
-
 export type AuthText = Dictionary["auth"];
 export type Group = "login" | "signup" | "forgot" | "setup";
 export type View =

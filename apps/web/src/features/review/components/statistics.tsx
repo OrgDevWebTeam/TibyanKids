@@ -8,6 +8,10 @@ import { type Data, SORTS, type Filters } from "./statistics-types";
 import { TaskRow } from "./statistics-row";
 import { TaskAnswers } from "./statistics-task";
 
+// Task statistics: how parents answered "How did it go?" after each task (on their own, after a
+// reminder, not yet), as each task's share of parents. View opens one task: the donut or the columns,
+// and under each answer the parents' notes with their name and account id.
+
 const initial: Filters = { q: "", level: "", from: "", to: "", sort: "not_observed" };
 
 const query = (filters: Filters) =>

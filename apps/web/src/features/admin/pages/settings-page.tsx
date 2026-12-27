@@ -5,6 +5,9 @@ import { useSession } from "@/shared/session/session-store";
 import { Denied } from "@/features/admin/components/denied";
 import { Settings } from "@/features/admin/components/platform-settings";
 
+// The platform's settings (docs/contracts/admin-settings.md). What may be chosen, what is high risk
+// and what is only saved all come from the API.
+
 export function Component() {
   const { dict } = useI18n();
   const t = dict.admin.settings;

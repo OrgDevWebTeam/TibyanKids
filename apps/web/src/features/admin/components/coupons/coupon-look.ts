@@ -2,9 +2,6 @@ import type { ReactNode } from "react";
 import type { Coupon, CouponState } from "@/features/admin/utils/coupons";
 import { FOCUS_RING } from "@/shared/components/frame-look";
 
-// Coupons, each made and saved by itself (docs/contracts/admin-coupons.md): a code, how much it
-// takes off a payment, who can use it, for how long and for how many families.
-
 export const PERCENT = "%",
   DOT = " · ";
 export const PANEL = "min-w-0 rounded-card border border-line bg-surface p-5 lg:p-6";

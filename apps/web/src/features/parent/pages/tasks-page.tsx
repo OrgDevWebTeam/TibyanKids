@@ -30,6 +30,15 @@ import {
   ValueLoop,
 } from "@/features/parent/components/task-week";
 
+// Family tasks (Figma "Parent Dashboard", section 2), with the parent's observation (P03,
+// FR-FAM-002): how a family task works, then today's timeline (today's progress, observations
+// still open from earlier days, today's tasks) with the rail beside it ("This week" and "How
+// observations help"). Missions are open all day, two a day (Ola). The week switcher goes back a
+// week at a time (#167); another week lists its own missions. This week's value (#178) heads the
+// rail on this week only (Osama, 14/12). Under the child's tasks is "Recommended actions": the
+// family tasks suggested to the parents that day (Mohammad, 25/12), which count in none of the
+// progress, and the last weekly report's ideas.
+
 export function Component() {
   const child = useSelectedChild();
   return <ChildTasks key={child.id} childId={child.id} childName={child.name} />;

@@ -10,10 +10,6 @@ import { type Dictionary, useI18n } from "@/shared/i18n/locale-data";
 import { rememberLocale } from "@/shared/i18n/preferred-locale";
 import type { Theme } from "@/shared/utils/theme";
 
-// G01, the public landing page, from the designer's file "landing page" (27/12). Not built
-// from the file, on purpose: its example prices (the plans come from the API), and the footer's
-// Company column and Help centre (Osama, 27/12). Its contact details are the ones saved in Settings.
-
 export type Text = Dictionary["landing"];
 
 export const prefersReducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;

@@ -20,10 +20,6 @@ import {
   CheckGlyph,
 } from "./task-glyphs";
 
-// The design's family task (Figma "Parent Dashboard"): PD/Family task card on Family Tasks, and
-// the shorter rows of Today's tasks and Pending observations on the dashboard home. Both carry
-// PD/Observation (P03): "How did it go?" with three one-tap answers and an optional note.
-
 export type Text = Dictionary["familyTasks"];
 
 /** The note's counter in the design (PD/Observation, Note=Open: "0 / 200"); the API takes more. */

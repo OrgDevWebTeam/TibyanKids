@@ -26,6 +26,23 @@ import {
   Session,
 } from "@/features/child/components/quran/quran-session";
 
+// C-area Quran session (FE-01, FE-15, BE-02): Figma "Child World · 6–8", section 12, "Quran
+// planet", in the same cockpit as the Manners planet (section 13). The window shows the ayah, the
+// console holds Home and the two Ayah controls (Listen, Record), and the pet in its ship says what
+// is going on in its bubble. The child recites a surah of the prototype ayah by ayah, for as
+// long as the family's plan gives on this planet today; each recording is checked by an AI model that may make mistakes, and the AI
+// notice comes before the first one. The screens and their order are in session-state.ts.
+// "Listen to the Ayah" plays the reference recitation (Sheikh Al-Husary, credited under the ayah)
+// when the API serves it; without it Listen is off and the ayah opens on "Your turn". Each ayah's
+// recitation plays by itself once the pet has said "First, listen to the ayah". While it plays, the
+// word being said lights up. When the checker finds words to practise, the pet names each by its
+// place ("The second word needs practice.") and that word of the recitation plays once, and again
+// each time the child taps it; before the last try, the pet says it is the last. The pet speaks
+// (pet-voice.ts): it welcomes the child, reads the AI notice, and says on each screen what to tap
+// next, in English or in Arabic to a boy or a girl; its bubble shows the same words, and Listen and
+// Record wait while it speaks (muting it ends that). The design's "Send to teacher
+// for review" was dropped (only the checker sends an ayah to the teacher).
+
 export async function loader({ params }: LoaderFunctionArgs): Promise<QuranData | Response> {
   const session = getSession();
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);

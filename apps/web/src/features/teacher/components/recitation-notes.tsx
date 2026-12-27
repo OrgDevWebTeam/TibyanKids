@@ -9,9 +9,6 @@ import { getSession } from "@/shared/session/session-store";
 import { AudioClip } from "@/shared/components/audio-clip";
 import { localZone, CardTitle } from "./recitation-parts";
 
-// The cards of the recitation review (Figma "Teacher dashboard", 11 · Recitation review). The
-// flags' times in the child's recording are left out (the AI gives none).
-
 /** The longest note to the parent the API takes (TEACHER_COMMENT_MAX). */
 export const NOTE_MAX = 500;
 

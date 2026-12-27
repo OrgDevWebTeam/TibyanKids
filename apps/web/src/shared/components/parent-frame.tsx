@@ -24,6 +24,10 @@ import {
   QuietBell,
 } from "./frame-look";
 
+// The frame of every dashboard page (Figma "Parent Dashboard", section 0: PD/Top bar and
+// PD/Sidebar, and "tibyan v2"), in the design's sizes. The design system has no glass tokens yet, so the glass uses
+// surface and sheen.
+
 type TopBarProps = ThemeProps & {
   parentName?: string;
   /** Opens the sidebar on phones. */

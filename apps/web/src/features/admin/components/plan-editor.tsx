@@ -30,6 +30,9 @@ import {
 } from "./plan-fields";
 import { FIRST_MINUTES, LimitRow, LimitAmount } from "./plan-limits";
 
+// A plan's card that is changed where it stands (docs/contracts/admin-plans.md): every word, number
+// and switch on it is a field. What is allowed always comes from the API.
+
 type PlanEditorProps = {
   /** For a screen reader, and for what deletes it. */
   name: string;

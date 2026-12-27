@@ -31,9 +31,6 @@ import { PaymentAccount } from "@/features/admin/components/payment-account";
 import { TwoStep } from "@/features/admin/components/two-step";
 import { dot, colon, comma, useText, consequence, Field, Toggle } from "./platform-settings-parts";
 
-// The platform's settings (docs/contracts/admin-settings.md). What may be chosen, what is high risk
-// and what is only saved all come from the API.
-
 const path = "/api/v1/admin/settings";
 
 const SECTIONS = [

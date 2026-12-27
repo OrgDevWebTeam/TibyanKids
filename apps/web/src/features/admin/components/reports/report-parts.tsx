@@ -18,9 +18,6 @@ import { FOCUS_RING } from "@/shared/components/frame-look";
 import type { TeacherProblemType } from "@/shared/utils/report-form";
 import { useI18n } from "@/shared/i18n/locale-data";
 
-// The Platform Admin's reports about the app (docs/contracts/admin-reports.md). It lists
-// every report. Those about content are the Review Admin's to decide, so they are only read here.
-
 export const path = "/api/v1/admin/reports";
 export const size = 6;
 export const periods = ["7", "30", "90"] as const;

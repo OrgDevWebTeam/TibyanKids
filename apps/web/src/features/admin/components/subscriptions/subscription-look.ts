@@ -2,9 +2,6 @@ import type { AccountType, PlanNames } from "@/features/admin/utils/subscription
 import { FOCUS_RING } from "@/shared/components/frame-look";
 import { useI18n } from "@/shared/i18n/locale-data";
 
-// Parents and their plans, and a window to change or cancel each. No payment is taken or given back
-// here. The type and the page are in the address. The search is not, because it can be a name or an email.
-
 export const size = 8;
 export const dash = "—",
   dot = " · ",

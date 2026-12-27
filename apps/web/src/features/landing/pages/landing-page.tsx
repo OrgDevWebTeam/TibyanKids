@@ -17,6 +17,10 @@ import { useScrollState, useSectionLinks, Rail } from "@/features/landing/compon
 import { Hero } from "@/features/landing/components/landing-hero";
 import { Footer } from "@/features/landing/components/landing-footer";
 
+// G01, the public landing page, from the designer's file "landing page" (27/12). Not built
+// from the file, on purpose: its example prices (the plans come from the API), and the footer's
+// Company column and Help centre (Osama, 27/12). Its contact details are the ones saved in Settings.
+
 /**
  * Sections and cards rise in as they scroll into view (at once with reduced motion). Looked for
  * again after a language switch, so a card the new language draws afresh is never left hidden.

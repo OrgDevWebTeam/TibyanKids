@@ -1,8 +1,5 @@
 import type { AccountType, Cycle, PlanText } from "./subscriptions";
 
-// What the plans cost and give (docs/contracts/admin-plans.md), and changing one parent's plan
-// (docs/contracts/admin-subscriptions.md). What is allowed always comes from the API.
-
 export type PlanKey = Exclude<AccountType, "free">;
 
 export const PLANETS = ["quran", "arabic", "faith", "character", "story"] as const;

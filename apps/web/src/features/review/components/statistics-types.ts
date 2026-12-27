@@ -1,9 +1,5 @@
 import type { Domain } from "./controls";
 
-// Task statistics: how parents answered "How did it go?" after each task (on their own, after a
-// reminder, not yet), as each task's share of parents. View opens one task: the donut or the columns,
-// and under each answer the parents' notes with their name and account id.
-
 export const keys = ["independent", "reminder", "not_observed"] as const;
 export type Key = (typeof keys)[number];
 

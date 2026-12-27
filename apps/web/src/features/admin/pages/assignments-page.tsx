@@ -25,6 +25,13 @@ import {
   RemoveDialog,
 } from "@/features/admin/components/assignments/assignment-dialogs";
 
+// Teacher assignments (Figma "Platform Admin", section 6, FE-14, FR-ADM-001): Default, Assign
+// dialog, Conflict, Success and Empty. The API (BE-08) gives one teacher one child, so each row is
+// a child "one-to-one" with their tutor. The design's classes, ages, schools, lead and assistant
+// roles, "Tell the class's parents", pending invitations and the lists to pick a teacher and a
+// child from have no API yet: the dialog takes the two account ids, and the School filter is drawn
+// but cannot be used. Search and the two orders work on the list the API returns.
+
 export async function loader(): Promise<Data> {
   const session = getSession();
   if (session.status !== "signed-in") throw new Response("", { status: 401 });

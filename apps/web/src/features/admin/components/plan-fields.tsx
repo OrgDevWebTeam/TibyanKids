@@ -8,9 +8,6 @@ import { formatMoney } from "@/shared/utils/money";
 import { formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 
-// A plan's card that is changed where it stands (docs/contracts/admin-plans.md): every word, number
-// and switch on it is a field. What is allowed always comes from the API.
-
 export type Language = "en" | "ar";
 
 type Range = [number, number];

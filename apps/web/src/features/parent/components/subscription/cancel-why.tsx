@@ -20,10 +20,6 @@ import {
 import { endsNow, Step } from "./cancel-steps";
 import { RadioRow } from "./pause-dialog";
 
-// Cancelling (Figma "Parent Dashboard", section 12A, steps 1 to 4): what ends and when, with a
-// pause or a smaller plan instead; why, which is optional; the pop-up that asks once more; and the
-// confirmation. "Keep my plan" is on every step.
-
 const REASONS = [
   "too_expensive",
   "not_used",

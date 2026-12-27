@@ -3,9 +3,6 @@ import { LoaderCircleIcon, ShieldCheckIcon } from "@/shared/components/dashboard
 import { FOCUS_RING } from "@/shared/components/frame-look";
 import { useI18n } from "@/shared/i18n/locale-data";
 
-// Account recovery for a parent (docs/contracts/admin-account-recovery.md). The API decides every
-// step; this only shows the case it sends back.
-
 export const sources = ["phone", "email", "in_person"] as const;
 export const reasons = ["lost_email", "account_compromised"] as const;
 export type CheckKey = "name" | "email" | "child" | "children" | "payment";

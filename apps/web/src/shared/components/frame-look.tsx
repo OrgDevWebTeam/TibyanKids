@@ -6,10 +6,6 @@ import { rememberLocale } from "@/shared/i18n/preferred-locale";
 import { BellIcon, GlobeIcon, MoonIcon, SunIcon } from "./dashboard-icons";
 import type { Theme } from "@/shared/utils/theme";
 
-// The frame of every dashboard page (Figma "Parent Dashboard", section 0: PD/Top bar and
-// PD/Sidebar, and "tibyan v2"), in the design's sizes. The design system has no glass tokens yet, so the glass uses
-// surface and sheen.
-
 export const FOCUS_RING =
   "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 

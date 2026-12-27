@@ -15,6 +15,10 @@ import {
 } from "./task-parts";
 import { type ObserveProps, useObservation, ObservationFields } from "./task-observation";
 
+// The design's family task (Figma "Parent Dashboard"): PD/Family task card on Family Tasks, and
+// the shorter rows of Today's tasks and Pending observations on the dashboard home. Both carry
+// PD/Observation (P03): "How did it go?" with three one-tap answers and an optional note.
+
 type TaskCardProps = ObserveProps & {
   locale: Locale;
   /** Adds the one note a done task still takes, for 24 hours after the answer. */

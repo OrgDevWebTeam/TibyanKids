@@ -14,6 +14,9 @@ import {
 } from "./plan-types";
 import { rateOf, limitChanges, freeOffer } from "./plan-draft";
 
+// What the plans cost and give (docs/contracts/admin-plans.md), and changing one parent's plan
+// (docs/contracts/admin-subscriptions.md). What is allowed always comes from the API.
+
 const LIMIT_KINDS = {
   children: "children",
   oneToOne: "one_to_one",

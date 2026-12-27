@@ -14,12 +14,6 @@ import {
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 
-// The content admin's own Arabic items (no design from Ola yet): letters, words with their meaning
-// question, sentences with their gap, and questions after a letter (docs/contracts/arabic-items.md). The app's own items are listed to read. A letter needs
-// its name and its sound, uploaded here. A word or a sentence needs the pet's voice: the AI makes takes, marks those it hears the text in, and the content
-// admin approves one (docs/contracts/arabic-voice.md). Then children get it, after
-// the others of its level; Planets Content changes the order.
-
 export const CARD = "flex flex-col gap-4 rounded-card bg-surface p-4 md:p-6";
 export const SUBTITLE = "text-[13px] leading-5 font-medium text-ink-muted";
 export const ITEM_CARD = "flex flex-col gap-3 rounded-card border border-line p-3 md:p-4";

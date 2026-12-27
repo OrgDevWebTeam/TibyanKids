@@ -8,10 +8,6 @@ import type { Locale } from "@/shared/i18n/config";
 import { type Dictionary, useI18n } from "@/shared/i18n/locale-data";
 import type { ApiResult } from "@/shared/api/client";
 
-// The parts of the placement test's screens (docs/contracts/placement-items.md) that the content
-// team's pages and the reviewers' share: the status, the approval, the bank's health, and an item's
-// preview, history and versions.
-
 export type Words = Dictionary["placementAdmin"];
 
 /** Fills the `{name}` slots of a text: numbers in the page language, words as they are. */

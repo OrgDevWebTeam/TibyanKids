@@ -9,11 +9,6 @@ import { FOCUS_RING } from "@/shared/components/frame-look";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { useRowText } from "@/features/content/hooks/use-row-text";
 
-// The content admin's Content page (tibyan v2, "content admin" · Content dashboard, /admin/content):
-// what the team sent, with its status (Published, Pending, Declined), newest edit first, 8 at a time.
-// Search by title or code, six filters, and Edit on each row. Phones get cards and a filter sheet ("17 · Admin filter states"). The
-// filters live in the address, so a reload or a shared link keeps them.
-
 /** The competencies Ola's design offers, in its order: the pillars as the editor names them. */
 export const COMPETENCIES = ["faith", "character", "arabic", "quran"] as const;
 

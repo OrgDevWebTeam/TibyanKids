@@ -159,6 +159,16 @@ function layout(source) {
     s,
     text: text.slice(s.getFullStart(), s.end),
   }));
+  // A note of the whole file (a blank line after it) stays on top of the file
+  const first = statements.findIndex(({ s }) => !ts.isImportDeclaration(s));
+  if (first > 0) {
+    const all = statements[first].text;
+    const own = /^\s*((?:\/\/[^\n]*\n)+|\/\*(?!\*)[\s\S]*?\*\/\n)(?=\n)/.exec(all);
+    if (own) {
+      statements[first].text = all.slice(own[0].length);
+      statements.fileNote = own[1].trimEnd();
+    }
+  }
   // A comment on the same line as the end of a statement belongs to it
   for (let i = 0; i + 1 < statements.length; i += 1) {
     const trail = statements[i + 1].text.match(/^[ \t]*\/\/[^\n]*/);
@@ -226,7 +236,8 @@ function updateImporter(file, old, targetOf) {
 function split(old, plan) {
   const source = parse(old);
   const imports = importsOf(source);
-  const parts = layout(source).filter(({ s }) => !ts.isImportDeclaration(s));
+  const whole = layout(source);
+  const parts = whole.filter(({ s }) => !ts.isImportDeclaration(s));
   const items = parts.map((p) => ({
     ...p,
     names: declared(p.s),
@@ -339,6 +350,7 @@ function split(old, plan) {
         head +
           writeImports(needed) +
           "\n" +
+          (file === old && whole.fileNote ? "\n" + whole.fileNote + "\n\n" : "") +
           body.join("") +
           "\n" +
           (file === old ? source.text.slice(source.statements.at(-1).end).replace(/^\s*/, "") : ""),
