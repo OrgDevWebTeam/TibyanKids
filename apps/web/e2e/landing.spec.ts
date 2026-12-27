@@ -131,44 +131,65 @@ test("when the plans do not load, the visitor can try again", async ({ page }) =
   await expect(page.getByRole("link", { name: "Choose Family" })).toBeVisible();
 });
 
-test("the footer opens what there is, and the other links wait", async ({ page }) => {
+test("the footer's Help opens the terms, at child safety or at the top", async ({ page }) => {
   await open(page);
   const footer = page.getByRole("contentinfo");
-  for (const name of ["About us", "Our teachers", "Help centre", "Instagram"])
-    await expect(footer.getByRole("link", { name })).toBeDisabled();
-  // Child safety is a section of this page
+  await expect(footer.getByText(/Company|About us|Our teachers|Careers|Help centre/)).toHaveCount(
+    0,
+  );
   await footer.getByRole("link", { name: "Child safety" }).click();
-  await expect(page.locator("#lp-safety")).toBeFocused();
-  await expect(page.locator("#lp-safety")).toBeInViewport();
-  await expect(page).toHaveURL(/\/en$/);
+  await expect(page).toHaveURL(/\/en\/terms#terms-contact$/);
+  const clause = page.getByText(/If anything worries you about a child's safety/);
+  await expect(clause).toBeInViewport();
+  // The link works on its own too
+  await page.reload();
+  await expect(clause).toBeInViewport();
+
+  await page.goto("/en");
   // The privacy policy and the terms are one link to one page
   await expect(footer.getByRole("link", { name: /Privacy|Terms/i })).toHaveCount(1);
   await footer.getByRole("link", { name: "Privacy policy and terms" }).click();
   await expect(page).toHaveURL(/\/en\/terms$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
 });
 
-test("the footer shows the support email, or none", async ({ page }) => {
-  await page.route("**/api/v1/platform", (route) =>
-    route.fulfill({ json: { supportEmail: "hello@tibyan.test" } }),
-  );
+test("the footer shows only the contact details that an admin saved", async ({ page }) => {
+  let saved: Record<string, string | null> = {
+    supportEmail: "hello@tibyan.test",
+    instagramUrl: "https://instagram.com/tibyan.test",
+    youtubeUrl: "https://youtube.com/@tibyan-test",
+    facebookUrl: "https://facebook.com/tibyan.test",
+    whatsappNumber: "+12025550100",
+  };
+  await page.route("**/api/v1/platform", (route) => route.fulfill({ json: saved }));
   await open(page);
   const footer = page.getByRole("contentinfo");
-  const email = footer.getByRole("link", { name: "hello@tibyan.test" });
-  // Many computers have no email app
-  await expect(email).toHaveAttribute(
-    "href",
-    "https://mail.google.com/mail/?view=cm&fs=1&to=hello%40tibyan.test",
-  );
-  await expect(email).toHaveAttribute("target", "_blank");
+  for (const [name, address] of [
+    // Many computers have no email app
+    ["hello@tibyan.test", "https://mail.google.com/mail/?view=cm&fs=1&to=hello%40tibyan.test"],
+    ["Instagram", "https://instagram.com/tibyan.test"],
+    ["YouTube", "https://youtube.com/@tibyan-test"],
+    ["Facebook", "https://facebook.com/tibyan.test"],
+    ["WhatsApp", "https://wa.me/12025550100"],
+  ] as const) {
+    const link = footer.getByRole("link", { name, exact: true });
+    await expect(link).toHaveAttribute("href", address);
+    await expect(link).toHaveAttribute("target", "_blank");
+  }
 
-  // None saved in Settings
+  // Some of them
+  saved = { supportEmail: null, instagramUrl: null, whatsappNumber: "+12025550100" };
+  await page.reload();
+  await expect(footer.getByRole("link", { name: "WhatsApp" })).toBeVisible();
+  await expect(footer.getByRole("link", { name: /@|Instagram|YouTube|Facebook/ })).toHaveCount(0);
+
+  // None: no empty Contact column either
+  saved = { supportEmail: null };
   const answered = page.waitForResponse("**/api/v1/platform");
-  await page.route("**/api/v1/platform", (route) =>
-    route.fulfill({ json: { supportEmail: null } }),
-  );
   await page.reload();
   await answered;
-  await expect(footer.getByText("@")).toHaveCount(0);
+  await expect(footer.getByRole("heading", { name: "Help" })).toBeVisible();
+  await expect(footer.getByRole("heading", { name: "Contact" })).toHaveCount(0);
 });
 
 test.describe("on a phone", () => {

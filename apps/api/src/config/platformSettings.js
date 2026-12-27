@@ -23,6 +23,21 @@ const siteAddress = z
   )
   .transform((url) => url.origin);
 
+/** One of our accounts: a full https link on that network's own site. null takes it off. */
+const accountOn = (...sites) =>
+  z
+    .string()
+    .trim()
+    .max(200)
+    .refine((link) => {
+      if (!URL.canParse(link)) return false;
+      const { protocol, hostname, pathname, port, username, password } = new URL(link);
+      const there = sites.some((site) => hostname === site || hostname.endsWith("." + site));
+      const plain = protocol === "https:" && !port && !username && !password;
+      return there && plain && pathname !== "/";
+    }, "Not a link to an account on this site")
+    .nullable();
+
 // state: "active" (the code enforces it), "saved_only" (kept, and nothing uses it yet), "locked"
 // (never changes) or "unavailable" (the platform cannot do it). risk: the admin confirms it is them.
 const defined = {
@@ -52,6 +67,35 @@ const defined = {
     default: null,
     // The audit log keeps at most 200 characters
     check: z.string().trim().toLowerCase().max(200).email(),
+  },
+  // In the landing page's footer, which shows only the saved ones
+  instagramUrl: {
+    section: "general",
+    state: "active",
+    default: null,
+    check: accountOn("instagram.com"),
+  },
+  youtubeUrl: {
+    section: "general",
+    state: "active",
+    default: null,
+    check: accountOn("youtube.com"),
+  },
+  facebookUrl: {
+    section: "general",
+    state: "active",
+    default: null,
+    check: accountOn("facebook.com", "fb.com"),
+  },
+  whatsappNumber: {
+    section: "general",
+    state: "active",
+    default: null,
+    // With the country code, which a link to WhatsApp needs
+    check: z
+      .string()
+      .regex(/^\+[1-9]\d{7,14}$/, "A number with its country code, such as +962...")
+      .nullable(),
   },
   defaultLanguage: { section: "general", state: "active", default: "ar", options: [...LANGUAGES] },
   // Until an admin saves a value, the ones below follow the server's own variables (config/env.js)

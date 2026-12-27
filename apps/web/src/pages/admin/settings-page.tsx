@@ -5,6 +5,7 @@ import { PageTitle } from "@/components/page-title";
 import { shortId } from "@/features/admin/audit-format";
 import { ReauthDialog } from "@/features/admin/reauth-dialog";
 import {
+  ACCOUNT_SITES,
   changedKeys,
   needsPassword,
   problemsIn,
@@ -222,7 +223,7 @@ function Settings({ token }: { token: string }) {
       formatTemplate(locale, t.errors[problems[key]], {
         min: all[key].min ?? 0,
         max: all[key].max ?? 0,
-      }),
+      }).replace("{site}", ACCOUNT_SITES[key]?.[0] ?? ""),
   });
   const badge = (key: SettingKey) =>
     all[key].risk && (
@@ -373,6 +374,10 @@ function Settings({ token }: { token: string }) {
                   onChange={(e) => set("supportEmail", e.target.value)}
                 />
               </Field>
+              {text("whatsappNumber", false)}
+              {text("instagramUrl", false)}
+              {text("youtubeUrl", false)}
+              {text("facebookUrl", false)}
               {select("defaultLanguage")}
             </div>
           </section>

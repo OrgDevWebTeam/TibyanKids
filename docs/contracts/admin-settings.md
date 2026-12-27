@@ -12,6 +12,10 @@ role, and the page asks the API for nothing.
 | --------------------- | ------------------------------ | -------------------------------- | --------- | ---------- |
 | `timeZone`            | `FAMILY_TIME_ZONE`, else `UTC` | 11 IANA zones and the host's own | no        | active     |
 | `supportEmail`        | none                           | an email, up to 200 characters   | no        | active     |
+| `instagramUrl`        | none                           | a link on instagram.com, or none | no        | active     |
+| `youtubeUrl`          | none                           | a link on youtube.com, or none   | no        | active     |
+| `facebookUrl`         | none                           | a link on facebook.com, or none  | no        | active     |
+| `whatsappNumber`      | none                           | `+` and 8 to 15 digits, or none  | no        | active     |
 | `defaultLanguage`     | `ar`                           | `ar`, `en`                       | no        | active     |
 | `parentConsent`       | on                             | none                             | yes       | locked     |
 | `childDataReason`     | off                            | on, off                          | yes       | active     |
@@ -42,10 +46,13 @@ it can be changed but not cleared.
   the new zone from then on, so an activity close to midnight can count for another day.
 - **Default language.** New accounts start with it, and it opens an address that names no language
   when neither a saved choice nor the browser's language is Arabic or English. Nobody's own choice
-  changes. The web app reads it from `GET /api/v1/platform`, which answers it, `googleClientId` and
-  `supportEmail`. No other setting is public.
+  changes. The web app reads it from `GET /api/v1/platform`, which answers it, `googleClientId`,
+  `supportEmail`, `instagramUrl`, `youtubeUrl`, `facebookUrl` and `whatsappNumber`. No other setting is public.
 - **Support email.** In the emails ([admin-emails.md](admin-emails.md)) and in the landing page's footer.
   Without one, neither shows an address.
+- **Social accounts and WhatsApp.** In the landing page's footer, which shows only the saved ones. A link must be
+  `https`, on that network's own site (a subdomain such as `www.` too, and `fb.com` for Facebook) and name an
+  account. The number is saved without spaces, and its link is `https://wa.me/<digits>`. Saved as none, it is gone.
 - **Parent consent.** Always on, in the routes that already check it. The API refuses any change.
 - **Reason for child data.** See below.
 - **Retention and inactive accounts.** Kept only. No job reads them and nothing is deleted.

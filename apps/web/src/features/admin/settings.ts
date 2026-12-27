@@ -4,6 +4,10 @@
 export type SettingKey =
   | "timeZone"
   | "supportEmail"
+  | "instagramUrl"
+  | "youtubeUrl"
+  | "facebookUrl"
+  | "whatsappNumber"
   | "defaultLanguage"
   | "parentConsent"
   | "childDataReason"
@@ -40,6 +44,25 @@ const EMAIL = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
 
 const GOOGLE_ID = /^[\w-]+\.apps\.googleusercontent\.com$/;
 
+/** The sites that a link to each of our accounts may be on. The first is the one in the message. */
+export const ACCOUNT_SITES: Partial<Record<SettingKey, string[]>> = {
+  instagramUrl: ["instagram.com"],
+  youtubeUrl: ["youtube.com"],
+  facebookUrl: ["facebook.com", "fb.com"],
+};
+
+function isAccount(link: string, sites: string[]): boolean {
+  if (!URL.canParse(link)) return false;
+  const { protocol, hostname, pathname, port, username, password } = new URL(link);
+  const there = sites.some((site) => hostname === site || hostname.endsWith("." + site));
+  return there && protocol === "https:" && !port && !username && !password && pathname !== "/";
+}
+
+const PHONE = /^\+[1-9]\d{7,14}$/;
+/** A number as people write or paste it: "00962 7-9..." is "+96279...". */
+const phone = (text: string) =>
+  text.replace(/[\s().\u200e\u200f\u202a-\u202e\u2066-\u2069-]/g, "").replace(/^00/, "+");
+
 /** The site's address alone: https, or http on a developer's computer. The API decides again. */
 function siteAddress(text: string): string | undefined {
   if (!URL.canParse(text)) return undefined;
@@ -54,7 +77,8 @@ function clean(key: SettingKey, value: SettingValue, { min }: Setting): SettingV
   if (typeof value !== "string") return value;
   const text = value.trim();
   if (key === "supportEmail") return text.toLowerCase() || null;
-  if (key === "googleClientId") return text || null;
+  if (key === "googleClientId" || key in ACCOUNT_SITES) return text || null;
+  if (key === "whatsappNumber") return phone(text) || null;
   if (key === "siteAddress") return siteAddress(text) ?? text;
   // A field for a number
   if (min !== undefined) return /^\d+$/.test(text) ? Number(text) : text || null;
@@ -69,7 +93,8 @@ export function changedKeys({ settings }: SavedSettings, drafts: Drafts): Settin
 }
 
 /** The texts in admin.settings.errors. */
-export type Problem = "email" | "tooShort" | "days" | "range" | "address" | "googleId";
+export type Problem =
+  "email" | "account" | "phone" | "tooShort" | "days" | "range" | "address" | "googleId";
 
 export function problemsIn(
   saved: SavedSettings,
@@ -88,8 +113,12 @@ export function problemsIn(
       if (typeof value !== "number" || value < min || value > max) problems[key] = "range";
     }
     if (key === "siteAddress" && !siteAddress(String(value))) problems[key] = "address";
-    if (key === "googleClientId" && value !== null && !GOOGLE_ID.test(String(value)))
-      problems[key] = "googleId";
+    // These may be taken off again
+    if (value === null) continue;
+    const sites = ACCOUNT_SITES[key];
+    if (sites && !isAccount(String(value), sites)) problems[key] = "account";
+    if (key === "whatsappNumber" && !PHONE.test(String(value))) problems[key] = "phone";
+    if (key === "googleClientId" && !GOOGLE_ID.test(String(value))) problems[key] = "googleId";
   }
   return problems;
 }

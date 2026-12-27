@@ -60,6 +60,10 @@ const setting = (value: unknown, options?: unknown[]) => ({
 const SETTINGS = {
   timeZone: setting("UTC", ["UTC"]),
   supportEmail: setting(null),
+  instagramUrl: setting(null),
+  youtubeUrl: setting(null),
+  facebookUrl: setting(null),
+  whatsappNumber: setting(null),
   defaultLanguage: setting("ar", ["ar", "en"]),
   parentConsent: setting(true),
   childDataReason: setting(false),

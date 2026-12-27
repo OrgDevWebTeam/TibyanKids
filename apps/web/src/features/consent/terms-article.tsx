@@ -25,7 +25,7 @@ const withBold = (text: string) =>
 export function TermsArticle({ background }: { background: ReactNode }) {
   const { dict } = useI18n();
   const t = dict.terms;
-  const sections: Section[] = Object.values(t.sections);
+  const sections: [string, Section][] = Object.entries(t.sections);
 
   return (
     <div className="relative flex-1 overflow-clip">
@@ -36,10 +36,14 @@ export function TermsArticle({ background }: { background: ReactNode }) {
           <p>{t.provider}</p>
           <p>{t.intro}</p>
         </div>
-        {sections.map((section) => (
-          <Fragment key={section.heading}>
+        {sections.map(([key, section]) => (
+          <Fragment key={key}>
             <hr className="border-line" />
-            <section className="flex flex-col gap-2 leading-6 font-medium text-ink rtl:leading-7">
+            {/* A link opens the page here: "/terms#terms-contact" */}
+            <section
+              id={"terms-" + key}
+              className="flex scroll-mt-6 flex-col gap-2 leading-6 font-medium text-ink rtl:leading-7"
+            >
               <h2 className="text-xl leading-7 font-bold rtl:leading-8">{section.heading}</h2>
               {section.lead && <p>{section.lead}</p>}
               {section.clauses?.map((clause) => (

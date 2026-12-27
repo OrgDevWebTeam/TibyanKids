@@ -625,14 +625,9 @@
     "footer": {
       "tag": "Quran, Arabic, Manners, Faith and Story for children aged {range}.",
       "explore": "Explore",
-      "company": "Company",
       "help": "Help",
       "contact": "Contact",
       "links": {
-        "about": "About us",
-        "teachers": "Our teachers",
-        "careers": "Careers",
-        "help": "Help centre",
         "safety": "Child safety",
         "terms": "Privacy policy and terms",
         "instagram": "Instagram",
@@ -5615,7 +5610,7 @@
         "launch": "Ready for launch"
       },
       "about": {
-        "general": "Time zone, support email and language",
+        "general": "Time zone, contact details and language",
         "payments": "The company account that receives the parents’ money",
         "safety": "Protects children’s data across every school and family",
         "security": "Sign-in rules for Content Admins, Review Admins and Platform Admins",
@@ -5627,6 +5622,10 @@
       "labels": {
         "timeZone": "Time zone",
         "supportEmail": "Support email",
+        "whatsappNumber": "WhatsApp number",
+        "instagramUrl": "Instagram link",
+        "youtubeUrl": "YouTube link",
+        "facebookUrl": "Facebook link",
         "defaultLanguage": "Default language",
         "parentConsent": "Parent consent before a child starts",
         "childDataReason": "Ask for a reason to open child data",
@@ -5661,6 +5660,8 @@
       },
       "errors": {
         "email": "Enter a full email address, like help@school.org",
+        "account": "Enter the full link to the account, like https://{site}/name",
+        "phone": "Enter the number with its country code, like +962 7X XXX XXXX",
         "tooShort": "Keep records for at least 30 days",
         "days": "Use a whole number of days, up to 3650",
         "range": "Enter a whole number from {min} to {max}",

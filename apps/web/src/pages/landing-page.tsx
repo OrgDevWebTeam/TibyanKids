@@ -35,7 +35,7 @@ import { Worlds } from "./landing/worlds";
 
 // G01, the public landing page, from the designer's file "landing page" (27/12). Not built
 // from the file, on purpose: its example prices (the plans come from the API), and the footer's
-// links, address and social accounts that do not exist yet.
+// Company column and Help centre (Osama, 27/12). Its contact details are the ones saved in Settings.
 
 type Text = Dictionary["landing"];
 
