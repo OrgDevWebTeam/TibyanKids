@@ -3,11 +3,13 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "./e2e",
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  // A test passes or fails: a second try would hide one that is unreliable
+  retries: 0,
+  fullyParallel: true,
+  workers: process.env.CI ? 2 : 8,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   // The app saves the device's time zone, so the tests run in one place everywhere
-  use: { baseURL: "http://localhost:3000", trace: "on-first-retry", timezoneId: "Asia/Amman" },
+  use: { baseURL: "http://localhost:3000", trace: "retain-on-failure", timezoneId: "Asia/Amman" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
     {

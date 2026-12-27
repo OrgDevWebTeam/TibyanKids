@@ -6,6 +6,10 @@ import base from "./playwright.config";
 // The pictures go to backups/ (not in git); tools/refactor/screenshots.mjs compares two folders.
 export default defineConfig(base, {
   outputDir: `../../backups/refactor/${process.env.SHOTS_NAME ?? "after"}`,
-  retries: 0,
-  use: { screenshot: "on", trace: "off" },
+  use: {
+    screenshot: "on",
+    trace: "off",
+    // SHOTS_URL: a built website, so the code can be edited while the tests run
+    baseURL: process.env.SHOTS_URL ?? "http://localhost:3000",
+  },
 });
