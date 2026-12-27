@@ -1,5 +1,4 @@
-# The translation service's HTTP endpoints (internal only): what a content admin wrote for children, in the
-# other language. A Review admin reads and corrects it before any child sees it.
+# The translation service's endpoints (internal only): a content admin's text in the other language.
 import os
 import threading
 from contextlib import asynccontextmanager
