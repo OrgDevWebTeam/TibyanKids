@@ -3,7 +3,8 @@ import { Link } from "react-router";
 import { Dialog, Button, AlertBanner, Skeleton } from "@tibyan/ui";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { apiRequest } from "@/shared/api/client";
-import { field, usersPath, type Customer } from "./customer-actions";
+import { usersPath } from "./customer-actions";
+import { field, type Customer } from "@/features/admin/components/customers/action-fields";
 
 const separator = " · ",
   removeMark = " ×";
@@ -39,9 +40,11 @@ export type FlagPage = {
   owners: Person[];
   counts: Record<Status | "all", number>;
 };
+/** Tells the page that a flag changed. */
 export function changed() {
   window.dispatchEvent(new Event("support-flags-changed"));
 }
+/** Reads the flags again when one changes. */
 export function useFlagsData<T>(path: string, token: string, delay = 0) {
   const [version, set] = useState(0);
   const [result, save] = useState<{ key: string; data: T | null }>();
@@ -63,6 +66,7 @@ export function useFlagsData<T>(path: string, token: string, delay = 0) {
   }, [path, key, delay, token]);
   return { data: result?.key === key ? result.data : undefined, reload: () => set((v) => v + 1) };
 }
+/** The open flags of an account. */
 export function FlagLinks({ flags }: { flags?: Summary[] }) {
   const { dict, locale } = useI18n();
   const t = dict.admin.flags;
@@ -91,6 +95,7 @@ export function FlagLinks({ flags }: { flags?: Summary[] }) {
     </div>
   );
 }
+/** Who gets the flag, and how urgent it is. */
 export function AssignmentFields({ owners, flag }: { owners: Person[]; flag?: Flag }) {
   const { flags: t, customers } = useI18n().dict.admin;
   const old = flag?.owner;
@@ -130,6 +135,7 @@ export function AssignmentFields({ owners, flag }: { owners: Person[]; flag?: Fl
     </div>
   );
 }
+/** The form of a new flag. */
 export function NewFlag({
   token,
   rows,

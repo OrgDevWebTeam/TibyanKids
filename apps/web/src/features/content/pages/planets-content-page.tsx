@@ -23,6 +23,7 @@ import { type Data, load, PlanetList } from "@/features/content/components/plane
 // child's: they are suggested to the parents and on no planet, so they have a card of their own after
 // the planets, and stay in it.
 
+/** All the content. */
 export function Component() {
   const { dict } = useI18n();
   const t = dict.contentAdmin.planets;

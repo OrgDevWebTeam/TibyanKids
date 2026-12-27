@@ -1,8 +1,9 @@
 import { AlertBanner, Button } from "@tibyan/ui";
 import { CheckIcon } from "@/shared/components/dashboard-icons";
-import { field } from "@/features/admin/components/customer-actions";
+import { field } from "@/features/admin/components/customers/action-fields";
 import { sources, reasons, type Status, panel, useText } from "./recovery-parts";
 
+/** Which step the recovery is at. */
 export function Steps({ at }: { at: number }) {
   const { t, n } = useText();
   return (
@@ -40,6 +41,7 @@ export function Steps({ at }: { at: number }) {
   );
 }
 
+/** Who asked, and how, before the questions. */
 export function Start({
   status,
   busy,

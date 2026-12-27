@@ -86,18 +86,14 @@ export const sendStory = (token: string, id: string) =>
     { token, method: "PATCH" },
   );
 
-/**
- * Saves the missions of a saved story and the package that links them, and gives their ids. A mission
- * with no title yet is not saved: the package waits for it with the challenge and the outcomes. One
- * turned off after it was saved is archived. The package is saved whole, so the rest
- * of it is sent back as it is.
- */
+/** Saves the story's missions and the package that links them. */
 export async function saveStoryMissions(
   token: string,
   form: StoryForm,
   ids: StoryIds,
   rest: PackageRest,
 ): Promise<ApiResult<StoryIds>> {
+  // The package is saved whole, so the rest of it is sent back as it is
   const next: StoryIds = { ...ids };
   /** Takes a saved mission that was turned off away. */
   const archive = (id: string) =>

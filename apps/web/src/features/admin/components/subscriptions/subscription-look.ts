@@ -19,6 +19,7 @@ export const BADGES: Record<AccountType, string | undefined> = {
   custom: "bg-success-tint text-success",
 };
 
+/** The words of the subscriptions, with the plans' names. */
 export function useText(plans: PlanNames = {}) {
   const { dict, locale } = useI18n();
   const t = dict.admin.subscriptions;

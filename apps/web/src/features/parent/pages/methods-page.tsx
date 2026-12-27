@@ -40,6 +40,7 @@ import {
 // accounts, one of them the default, and the billing details. A card has no Edit (its date): the
 // parent adds it again, because PayPal keeps the cards.
 
+/** The family's cards. */
 export function Component() {
   const t = useI18n().dict.subscription;
   const m = t.methods;
@@ -166,6 +167,7 @@ export function Component() {
   );
 }
 
+/** Asks before a card is removed. */
 function RemoveDialog({ method, onClose }: { method?: PaymentMethod; onClose: () => void }) {
   const t = useI18n().dict.subscription;
   const m = t.methods;

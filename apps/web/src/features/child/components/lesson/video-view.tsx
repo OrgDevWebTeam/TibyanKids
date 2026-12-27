@@ -12,10 +12,7 @@ export const SHOWN_MS = 3000;
 
 export type VideoView = ReturnType<typeof useVideoView>;
 
-/**
- * The cockpit's view; `cockpit` is the planet's <main>, the part that goes fullscreen, and
- * `playing` whether its video plays now.
- */
+/** How the video is shown: in the page or on the whole screen. */
 export function useVideoView(cockpit: RefObject<HTMLElement | null>, playing: boolean) {
   const [cinema, setCinema] = useState(false);
   const [full, setFull] = useState(false);

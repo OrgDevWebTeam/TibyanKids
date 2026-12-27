@@ -34,6 +34,7 @@ export type DashboardContext = {
   setPlanets: (page: PlanetPage | undefined) => void;
 };
 
+/** What the frame shares with the parent's pages. */
 export function useDashboard(): DashboardContext {
   return useOutletContext<DashboardContext>();
 }
@@ -44,11 +45,9 @@ export function useNameAmongSeveral(): string | undefined {
   return kids.length > 1 ? child?.name : undefined;
 }
 
-/**
- * The child chosen in the sidebar, for the pages about one child. A family without children sees
- * the frame's empty dashboard instead of these pages, so they always have one.
- */
+/** The child chosen in the menu. */
 export function useSelectedChild(): ChildDetails {
+  // These pages always have one: without children the empty dashboard shows
   const { child } = useDashboard();
   if (!child) throw new Error("A child page opened without a child");
   return child;

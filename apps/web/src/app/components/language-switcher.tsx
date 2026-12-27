@@ -10,10 +10,7 @@ type LanguageSwitcherProps = {
   label: string;
 };
 
-/**
- * X01: opens the same page in the other language and remembers the choice. The same pill as on the
- * sign-in page and the dashboards: the globe, and the other language in its own script.
- */
+/** X01 — opens the same page in the other language and remembers the choice. */
 export function LanguageSwitcher({ current, label }: LanguageSwitcherProps) {
   const { pathname, search, state } = useLocation();
   const others = LOCALES.filter((locale) => locale !== current);

@@ -34,12 +34,7 @@ type AuthFieldProps = {
   children?: ReactNode;
 };
 
-/**
- * A sign-in field from the design file: a label, a mail icon at the start of an email (a password
- * has the show/hide button at the end instead, and a name has neither), and one message under it. A text field with a positive
- * note turns green (State=Success). Email and password are always typed left to right; a name
- * follows the language it is typed in.
- */
+/** A sign-in field with its icon and message. */
 export function AuthField({
   id,
   label,
@@ -58,6 +53,7 @@ export function AuthField({
   disabled,
   children,
 }: AuthFieldProps) {
+  // Email and password are always typed left to right
   const [shown, setShown] = useState(false);
   const isPassword = type === "password";
   const isName = type === "text";
@@ -135,10 +131,7 @@ type AuthSelectProps = {
   autoComplete: string;
 };
 
-/**
- * A dropdown with the same look as AuthField: a label, an icon at the start and an arrow at the
- * end. It is the browser's own list, so it works with the keyboard, screen readers and phones.
- */
+/** A list with the look of a sign-in field. */
 export function AuthSelect({
   id,
   label,
@@ -150,6 +143,7 @@ export function AuthSelect({
   options,
   autoComplete,
 }: AuthSelectProps) {
+  // The browser's own, so it works with keyboards, screen readers and phones
   return (
     <div className="auth-field">
       <label htmlFor={id}>

@@ -5,7 +5,7 @@ import { FOCUS_RING } from "@/shared/components/frame-look";
 import { CircleAlertIcon, CircleCheckIcon, ClockIcon } from "@/shared/components/dashboard-icons";
 import { useI18n } from "@/shared/i18n/locale-data";
 
-type Detail = Flag & {
+export type Detail = Flag & {
   version: number;
   description: string;
   /** null for a flag the platform raised. */
@@ -32,6 +32,7 @@ export const gapLabel = "…",
   dot = " · ",
   slash = " / ";
 export const size = 6;
+/** The words of the flags. */
 export function useLabels() {
   const { dict, locale } = useI18n();
   const { flags: t, pages, audit, customers: c, staffModule: s, recovery } = dict.admin;
@@ -71,6 +72,7 @@ export function Account({ target }: { target: Flag["target"] }) {
     </Link>
   );
 }
+/** How urgent a flag is, or its state. */
 export function Chip({ value }: { value: Flag["priority"] | Flag["status"] }) {
   const { t } = useLabels();
   const Icon =

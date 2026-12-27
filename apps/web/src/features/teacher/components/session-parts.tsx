@@ -15,6 +15,7 @@ import { getSession } from "@/shared/session/session-store";
 /** Before the session, while it is on (Live now), or after it. */
 export type LessonState = "upcoming" | "live" | "ended";
 
+/** Whether the lesson is ahead, on now, or over. */
 export function lessonState(startsAt: string, endsAt: string, now = new Date()): LessonState {
   if (now < new Date(startsAt)) return "upcoming";
   return now < new Date(endsAt) ? "live" : "ended";
@@ -57,10 +58,7 @@ export function Detail({
   );
 }
 
-/**
- * Join session: pressable while the session is on. The link is asked for only when pressed (the
- * API writes the join down), in a tab opened at once so the browser does not block it.
- */
+/** Joins the session while it is on. */
 export function JoinBlock({
   join: askRoom,
   start,
@@ -75,6 +73,7 @@ export function JoinBlock({
   /** What to say when the session has no link yet; by default, to add it in Availability. */
   noLink?: string;
 }) {
+  // The tab opens at once, or the browser would block it
   const { dict, locale } = useI18n();
   const t = dict.teacher.sessions;
   const [problem, setProblem] = useState<string>();

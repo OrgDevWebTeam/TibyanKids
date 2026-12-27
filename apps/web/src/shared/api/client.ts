@@ -56,11 +56,7 @@ const KIND_BY_STATUS: Partial<Record<number, ApiErrorKind>> = {
 
 let onUnauthorized: ((token: string) => void) | undefined;
 
-/**
- * What to do when the API refuses a request's token (401): only the API's sign-in check answers
- * 401 to a request that sent one, so the token no longer works. The session store ends the
- * session.
- */
+/** What to do when the API refuses the token (401). */
 export function setUnauthorizedHandler(handler: (token: string) => void) {
   onUnauthorized = handler;
 }
@@ -70,6 +66,7 @@ export function errorKind(status: number): ApiErrorKind {
   return KIND_BY_STATUS[status] ?? (status >= 500 ? "server" : "invalid");
 }
 
+/** What the API said about the error. */
 async function errorBody(response: Response): Promise<Record<string, unknown> | undefined> {
   try {
     const body: unknown = await response.json();
@@ -85,15 +82,12 @@ async function errorBody(response: Response): Promise<Record<string, unknown> | 
 /** Such as "Asia/Amman". Empty when the browser does not say. */
 const timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-/**
- * Calls the Tibyan Kids API and returns a result instead of throwing, so every screen handles failure
- * on purpose. Response bodies are trusted to match `T`: the API validates what it sends, and the
- * schema library stays out of the browser bundle.
- */
+/** Calls the API and returns a result; it never throws. */
 export async function apiRequest<T>(
   path: string,
   { method = "GET", token, body }: ApiRequestOptions,
 ): Promise<ApiResult<T>> {
+  // Answers are trusted to match T: the API checks what it sends
   const isForm = body instanceof FormData;
   let response: Response;
   try {

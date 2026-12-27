@@ -28,6 +28,7 @@ const IMAGES: Record<AvatarId, string> = {
   "boy-19": boy19,
 };
 
+/** The picture of an avatar. */
 export function avatarImage(id: AvatarId): string {
   return IMAGES[id];
 }
@@ -45,10 +46,7 @@ export function avatarsFor(gender?: Gender): AvatarId[] {
 /** "Girl avatar {n}" and "Boy avatar {n}": what a screen reader says for each. */
 export type AvatarLabels = { avatarGirl: string; avatarBoy: string };
 
-/**
- * The avatars as the photo field offers them: each with its drawing and its label, which gives its
- * place among the avatars of its kind ("Girl avatar 2").
- */
+/** The avatars with their pictures and labels. */
 export function avatarChoices(
   ids: readonly AvatarId[],
   labels: AvatarLabels,
@@ -61,10 +59,7 @@ export function avatarChoices(
   });
 }
 
-/**
- * What a child's round picture shows: the photo, else the chosen avatar; nothing means the initial.
- * Saving one removes the other (whatever was saved last stays), so both are rarely there at once.
- */
+/** The child's photo, else the avatar; nothing means the initial. */
 export function childPicture(
   photo: string | undefined,
   avatarId: AvatarId | null | undefined,

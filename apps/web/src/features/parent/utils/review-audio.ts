@@ -6,6 +6,7 @@ import { type ApiResult, apiDownload, apiRequest, apiUrl, errorKind } from "@/sh
 /** What the API says about a teacher's voice: not `available` once it was deleted on its date. */
 export type ReviewVoice = { available: boolean };
 
+/** The address of one recitation. */
 const attemptPath = (childId: string, attemptId: string) =>
   `/api/v1/children/${encodeURIComponent(childId)}/recitation-attempts/${encodeURIComponent(attemptId)}`;
 

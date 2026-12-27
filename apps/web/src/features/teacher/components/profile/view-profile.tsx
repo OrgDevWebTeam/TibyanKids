@@ -32,6 +32,7 @@ import {
 /* View                                                                                            */
 /* ---------------------------------------------------------------------------------------------- */
 
+/** The teacher's profile as parents see it. */
 export function ViewProfile({
   profile,
   onEdit,

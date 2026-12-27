@@ -20,6 +20,7 @@ const OWN_NAMES: Record<string, string> = {
   "mission.task": "missionTask",
 };
 
+/** The texts the reviewer can correct. */
 export function ReviewTexts({
   id,
   token,

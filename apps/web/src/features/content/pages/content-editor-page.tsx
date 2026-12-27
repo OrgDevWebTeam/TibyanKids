@@ -1,10 +1,10 @@
 import { AlertBanner, Button, TextField } from "@tibyan/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, Navigate, useLocation } from "react-router";
+import { Navigate, useLocation } from "react-router";
 import { PageTitle } from "@/shared/components/page-title";
 import { COMPETENCIES } from "@/features/content/utils/add-content";
 import { uploadVideo, videoOf, videoProblem } from "@/features/content/utils/add-planet";
-import { type StoryIds } from "@/features/content/utils/story-body";
+import type { StoryIds } from "@/features/content/utils/story-body";
 import {
   CHANGEABLE,
   type EditorForm,
@@ -16,8 +16,6 @@ import {
   removeVideo,
   saveEditor,
 } from "@/features/content/utils/story-editor";
-import { PencilIcon } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING } from "@/shared/components/frame-look";
 import { zonedNow } from "@/shared/utils/weekly-time";
 import { formatAgo, formatNumber, plural } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
@@ -39,6 +37,7 @@ import {
   type VideoError,
   uploadError,
 } from "@/features/content/components/video-card";
+import { EditorHeader } from "@/features/content/components/editor-header";
 
 // The Content editor (tibyan v2, "content admin", 119-4329, /admin/content/edit, with the content's
 // id in the link's state, so no data is in the address). Ola has drawn it for
@@ -47,13 +46,15 @@ import {
 // be changed; anything else opens read-only. A story goes to review once Ola's other Story steps are
 // drawn, as on Add content (docs/contracts/content-add.md, "Stories").
 
-const CRUMB_SIGN = "›";
 const SECTION = "flex flex-col gap-3";
+
 const SECTION_TITLE = "leading-6 font-bold text-ink";
+
 const PANEL = "flex flex-col gap-4 rounded-card bg-secondary/40 p-3.5";
 
 type Loaded = { stage: "loading" } | { stage: "failed" } | { stage: "ready"; story: LoadedStory };
 
+/** Edits a lesson. */
 export function Component() {
   const { dict, locale } = useI18n();
   const e = dict.contentAdmin.editor;
@@ -96,6 +97,7 @@ export function Component() {
   return <Editor id={id} story={loaded.story} />;
 }
 
+/** The lesson's words, video and questions. */
 function Editor({ id, story }: { id: string; story: LoadedStory }) {
   const { dict, locale } = useI18n();
   const e = dict.contentAdmin.editor;
@@ -214,37 +216,15 @@ function Editor({ id, story }: { id: string; story: LoadedStory }) {
   return (
     <>
       <PageTitle title={savedTitle || e.title} />
-      <div ref={top} className="flex scroll-mt-24 flex-col gap-4 md:flex-row md:items-center">
-        <header className="flex min-w-0 flex-1 flex-col gap-1">
-          <nav aria-label={dict.contentAdmin.pagesLabel}>
-            <ol className="flex items-center gap-1.5 text-[13px] leading-5 font-medium text-ink-muted">
-              <li>
-                <Link
-                  to={`/${locale}/admin/content`}
-                  className={`rounded-sm hover:text-ink ${FOCUS_RING}`}
-                >
-                  {dict.contentAdmin.pages.content}
-                </Link>
-              </li>
-              <li aria-hidden="true">{CRUMB_SIGN}</li>
-              <li aria-current="page">{dict.contentAdmin.content.kinds.story}</li>
-            </ol>
-          </nav>
-          <h1 className="text-[2rem] leading-10 font-bold break-words text-ink">{savedTitle}</h1>
-          <p className="flex flex-wrap items-center gap-2 text-[13px] leading-5 font-medium text-ink-muted">
-            <span className="inline-flex items-center gap-1 rounded-sm bg-surface-muted px-2 py-0.5">
-              <PencilIcon className="size-3.5" />
-              {status}
-            </span>
-            <span>
-              {beforeName}
-              {meta.updatedBy && <bdi>{meta.updatedBy}</bdi>}
-              {afterName}
-            </span>
-          </p>
-        </header>
-        {actions && <div className="hidden gap-3 md:flex">{actions}</div>}
-      </div>
+      <EditorHeader
+        top={top}
+        savedTitle={savedTitle}
+        status={status}
+        beforeName={beforeName}
+        meta={meta}
+        afterName={afterName}
+        actions={actions}
+      />
 
       {readOnly && (
         <AlertBanner tone="info" title={e.readOnlyTitle}>

@@ -43,6 +43,7 @@ import {
 // Record wait while it speaks (muting it ends that). The design's "Send to teacher
 // for review" was dropped (only the checker sends an ayah to the teacher).
 
+/** Reads the child's Quran session. */
 export async function loader({ params }: LoaderFunctionArgs): Promise<QuranData | Response> {
   const session = getSession();
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
@@ -110,6 +111,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<QuranData 
   };
 }
 
+/** The Quran planet. */
 export function Component() {
   const data = useLoaderData<QuranData>();
   const { dict } = useI18n();

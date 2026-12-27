@@ -4,6 +4,7 @@ import { ReportPage } from "@/shared/components/report-form-page";
 
 // The parent's Report (Figma "Parent Dashboard", section 9).
 
+/** Where a parent reports a problem. */
 export function Component() {
   const { dict } = useI18n();
   return (

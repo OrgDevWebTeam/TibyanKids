@@ -1,13 +1,12 @@
-import { AlertBanner, Button, SelectField, TextField, buttonClasses } from "@tibyan/ui";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { buttonClasses } from "@tibyan/ui";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link, redirect, useLoaderData, type LoaderFunctionArgs } from "react-router";
 import { LOGOS } from "@/shared/utils/brand-logos";
 import { LoadFailed } from "@/shared/components/load-failed";
 import { PageTitle } from "@/shared/components/page-title";
-import { countryOptions } from "@/shared/utils/countries";
-import { CheckIcon, CircleCheckIcon, ClockIcon } from "@/shared/components/dashboard-icons";
+import { CheckIcon, CircleCheckIcon } from "@/shared/components/dashboard-icons";
 import { LanguagePill } from "@/shared/components/frame-look";
-import { fill, isolate, zoneName } from "@/shared/utils/session-format";
+import { fill } from "@/shared/utils/session-format";
 import {
   ONBOARDING_STEPS,
   type OnboardingDraft,
@@ -19,21 +18,15 @@ import {
   onboardingFields,
 } from "@/features/teacher/utils/onboarding";
 import { syncTeacherZone } from "@/features/teacher/utils/teacher-zone";
-import { isClean, toggleAges, toggleSubject } from "@/features/teacher/utils/profile-edit";
 import { type TeacherSettings, getSettings } from "@/features/teacher/api/teacher-settings-api";
 import { useI18n } from "@/shared/i18n/locale-data";
-import { type ApiResult } from "@/shared/api/client";
-import {
-  PROFILE_LIMITS,
-  type TeacherProfile,
-  getMyProfile,
-  saveMyProfile,
-} from "@/shared/api/teacher-profile";
+import type { ApiResult } from "@/shared/api/client";
+import { type TeacherProfile, getMyProfile, saveMyProfile } from "@/shared/api/teacher-profile";
 import { areaRedirect } from "@/shared/session/area-access";
 import { getSession } from "@/shared/session/session-store";
 import { useTheme } from "@/shared/utils/theme";
 import { OnboardingPlanets } from "@/features/teacher/components/onboarding-planets";
-import { AgeChips, SubjectChips } from "@/features/teacher/components/profile-forms";
+import { AboutStep, TeachingStep, ZoneStep } from "@/features/teacher/components/onboarding-steps";
 
 // The teacher's first setup (Figma "Teacher dashboard", 6 · Onboarding): four steps on their own
 // page, with no sidebar: the logo and the language at the top, the steps, then one card. Desktop
@@ -42,6 +35,7 @@ import { AgeChips, SubjectChips } from "@/features/teacher/components/profile-fo
 
 type Data = { profile: ApiResult<TeacherProfile>; settings: ApiResult<TeacherSettings> };
 
+/** Reads what a new teacher already filled in. */
 export async function loader({ params }: LoaderFunctionArgs): Promise<Data | Response> {
   const session = getSession();
   const target = areaRedirect("teacher", session);
@@ -55,6 +49,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<Data | Res
   return { profile, settings };
 }
 
+/** The first steps of a new teacher. */
 export function Component() {
   const data = useLoaderData<Data>();
   const { dict, locale } = useI18n();
@@ -96,6 +91,7 @@ export function Component() {
   );
 }
 
+/** One step at a time: about, teaching, time zone. */
 function Setup({
   profile,
   settings,
@@ -109,7 +105,6 @@ function Setup({
 }) {
   const { dict, locale } = useI18n();
   const t = dict.teacher.onboarding;
-  const problemText = dict.teacher.profile.problems;
   const id = useId();
   const [draft, setDraft] = useState<OnboardingDraft>(() => onboardingDraft(profile));
   const [shown, setShown] = useState(false);
@@ -171,100 +166,41 @@ function Setup({
         className="flex flex-col gap-6 rounded-card border border-line bg-surface p-4 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)] lg:p-8"
       >
         {step === "about" && (
-          <>
-            <Intro title={title(t.about.title)} body={t.about.body} />
-            <TextField
-              id={`${id}-name`}
-              label={t.about.fullName}
-              aria-required
-              autoComplete="name"
-              maxLength={PROFILE_LIMITS.name}
-              value={draft.name}
-              error={shown && about.name ? problemText[about.name] : undefined}
-              onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-            />
-            <SelectField
-              id={`${id}-nationality`}
-              label={t.about.nationality}
-              options={[{ value: "", label: t.about.notSet }, ...countryOptions(locale)]}
-              value={draft.nationality}
-              onChange={(event) => setDraft({ ...draft, nationality: event.target.value })}
-            />
-            <Actions
-              next={t.continue}
-              onNext={() => (isClean(about) ? go("teaching") : setShown(true))}
-            />
-          </>
+          <AboutStep
+            title={title}
+            id={id}
+            draft={draft}
+            shown={shown}
+            about={about}
+            setDraft={setDraft}
+            go={go}
+            setShown={setShown}
+          />
         )}
 
         {step === "teaching" && (
-          <>
-            <Intro title={title(t.teaching.title)} body={t.teaching.body} />
-            <SubjectChips
-              label={t.teaching.subjects}
-              help={t.teaching.subjectsHint}
-              error={shown && teaching.subjects ? t.teaching.pickSubject : undefined}
-              chosen={draft.subjects}
-              onToggle={(subject) =>
-                setDraft({ ...draft, subjects: toggleSubject(draft.subjects, subject) })
-              }
-            />
-            <AgeChips
-              label={dict.teacher.profile.agesLabel}
-              help={dict.teacher.profile.agesHelp}
-              error={shown && teaching.ageBands ? problemText.chooseAges : undefined}
-              chosen={draft.ageBands}
-              onToggle={(band) =>
-                setDraft({ ...draft, ageBands: toggleAges(draft.ageBands, band) })
-              }
-            />
-            <TextField
-              id={`${id}-years`}
-              label={t.teaching.years}
-              hint={t.teaching.yearsHint}
-              inputMode="numeric"
-              dir="ltr"
-              maxLength={2}
-              value={draft.years}
-              error={
-                shown && teaching.yearsOfExperience
-                  ? problemText[teaching.yearsOfExperience]
-                  : undefined
-              }
-              onChange={(event) => setDraft({ ...draft, years: event.target.value })}
-            />
-            <Actions
-              next={t.continue}
-              onBack={() => go("about")}
-              onNext={() => (isClean(teaching) ? go("zone") : setShown(true))}
-            />
-          </>
+          <TeachingStep
+            title={title}
+            shown={shown}
+            teaching={teaching}
+            draft={draft}
+            setDraft={setDraft}
+            id={id}
+            go={go}
+            setShown={setShown}
+          />
         )}
 
         {step === "zone" && (
-          <>
-            <Intro title={title(t.zone.title)} body={t.zone.body} />
-            <SelectField
-              id={`${id}-zone`}
-              label={t.zone.label}
-              value={settings.timeZone}
-              disabled
-              options={[
-                {
-                  value: settings.timeZone,
-                  label: zoneName(locale, dict.teacher.zone, settings.timeZone, new Date()),
-                },
-              ]}
-            />
-            <LocalTime timeZone={settings.timeZone} />
-            {failed && <AlertBanner tone="danger">{t.saveFailed}</AlertBanner>}
-            <Actions
-              next={t.finish}
-              busy={saving}
-              onBack={() => go("teaching")}
-              onNext={() => void finish()}
-            />
-          </>
+          <ZoneStep
+            title={title}
+            id={id}
+            settings={settings}
+            failed={failed}
+            saving={saving}
+            go={go}
+            finish={finish}
+          />
         )}
 
         {step === "done" && (
@@ -289,46 +225,6 @@ function Setup({
         )}
       </section>
     </>
-  );
-}
-
-/** The step's title and the line under it. */
-function Intro({ title, body }: { title: ReactNode; body: string }) {
-  return (
-    <div className="flex flex-col gap-2">
-      {title}
-      <p className="leading-6 text-ink-muted">{body}</p>
-    </div>
-  );
-}
-
-/** Back at the start and the next step at the end; on phones the next step first, full width. */
-function Actions({
-  next,
-  busy,
-  onBack,
-  onNext,
-}: {
-  next: string;
-  busy?: boolean;
-  onBack?: () => void;
-  onNext: () => void;
-}) {
-  const { dict } = useI18n();
-  return (
-    <div className="flex flex-col-reverse gap-4 lg:flex-row lg:items-center lg:justify-between">
-      {/* Step 1 has nothing before it: no Back. */}
-      {onBack ? (
-        <Button variant="ghost" onClick={onBack}>
-          {dict.teacher.onboarding.back}
-        </Button>
-      ) : (
-        <span aria-hidden="true" />
-      )}
-      <Button loading={busy} onClick={onNext} className="w-full lg:w-auto">
-        {next}
-      </Button>
-    </div>
   );
 }
 
@@ -375,34 +271,5 @@ function Steps({ current }: { current: number }) {
         );
       })}
     </ol>
-  );
-}
-
-/** "Your local time now: 3:40 PM", in the time zone, kept current each minute. */
-function LocalTime({ timeZone }: { timeZone: string }) {
-  const { dict, locale } = useI18n();
-  const t = dict.teacher.onboarding.zone;
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
-  const time = new Intl.DateTimeFormat(locale === "ar" ? "ar-u-nu-latn" : locale, {
-    timeZone,
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  }).format(now);
-
-  return (
-    <div className="flex items-center gap-3 rounded-2xl bg-secondary/60 p-4">
-      <ClockIcon className="size-5 shrink-0 text-primary" />
-      <div className="flex flex-col">
-        <p className="text-sm leading-5 font-bold text-ink">
-          {fill(t.now, { time: isolate(time) })}
-        </p>
-        <p className="text-xs leading-5 text-ink-muted">{t.nowHint}</p>
-      </div>
-    </div>
   );
 }

@@ -4,6 +4,7 @@ import { type ReactNode } from "react";
 // own set does not have: Lucide paths, 24×24, stroke = current colour. Decorative only: every
 // control that shows one also has a text label.
 
+/** One icon, drawn from its lines. */
 function Icon({ children, className }: { children: ReactNode; className: string }) {
   return (
     <svg
@@ -146,6 +147,7 @@ export const UsersIcon = ({ className = "size-4 shrink-0" }: IconProps) => (
   </Icon>
 );
 
+/** The award icon. */
 export const AwardIcon = ({ className = "size-5 shrink-0" }: IconProps) => (
   <Icon className={className}>
     <path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526" />
@@ -153,6 +155,7 @@ export const AwardIcon = ({ className = "size-5 shrink-0" }: IconProps) => (
   </Icon>
 );
 
+/** The languages icon. */
 export const LanguagesIcon = ({ className = "size-5 shrink-0" }: IconProps) => (
   <Icon className={className}>
     <path d="m5 8 6 6" />
@@ -164,6 +167,7 @@ export const LanguagesIcon = ({ className = "size-5 shrink-0" }: IconProps) => (
   </Icon>
 );
 
+/** The medal icon. */
 export const MedalIcon = ({ className = "size-5 shrink-0" }: IconProps) => (
   <Icon className={className}>
     <path d="M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15" />

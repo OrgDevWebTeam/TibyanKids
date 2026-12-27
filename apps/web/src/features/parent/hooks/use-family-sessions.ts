@@ -23,13 +23,9 @@ import {
 export type FamilySessionsState =
   { status: "loading" } | { status: "failed" } | { status: "ready"; family: FamilySessions };
 
-/**
- * Every child's teachers and weekly lessons (FE-09), loaded together, with booking, cancelling and
- * joining.
- * Only children whose consent is recorded (`active`) can have lessons, so only they are asked. A
- * family without one sees every teacher, and books nothing.
- */
+/** Every child's teachers and weekly lessons, with booking and cancelling. */
 export function useFamilySessions(kids: { id: string; status: string }[]) {
+  // Only children with consent can have lessons, so only they are asked
   const [state, setState] = useState<FamilySessionsState>({ status: "loading" });
   const childIds = kids
     .filter((kid) => kid.status === "active")

@@ -4,11 +4,7 @@ import { InfoIcon } from "@/shared/components/dashboard-icons";
 import { useI18n } from "@/shared/i18n/locale-data";
 import "@/features/child/styles/quran-planet.css";
 
-/**
- * The AI notice, word for word, in the page's language: a card over its parent. It comes before the
- * child's first recitation check (SECURITY-GATES, manual check C), on the Quran planet or in the
- * placement test's passage.
- */
+/** Tells that a computer checks the reading, before the first check (SECURITY-GATES, C). */
 export function AiNotice({ onAccept }: { onAccept: () => void }) {
   const { dict, locale } = useI18n();
   const t = dict.quran;

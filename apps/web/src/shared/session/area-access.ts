@@ -7,16 +7,13 @@ export type Area = "review" | "family" | "child" | "teacher" | "admin" | "conten
 export type AreaTarget =
   "review" | "sign-in" | "dashboard" | "teacher" | "admin" | "admin/content" | "today";
 
+/** Whether someone with this role is signed in. */
 const hasRole = (
   session: Session,
   role: "reviewer" | "teacher" | "platform_admin" | "content_admin",
 ) => session.status === "signed-in" && session.account.roles.includes(role);
 
-/**
- * The first page after sign-in: the admin console for a platform admin (FE-14), the content
- * workspace for a content admin (tibyan v2, "content admin"), the teacher's pages for a teacher,
- * else the family dashboard.
- */
+/** The first page after sign-in, by role. */
 export function homeOf(
   session: Session,
 ): "dashboard" | "teacher" | "admin" | "admin/content" | "review" {
@@ -26,11 +23,9 @@ export function homeOf(
   return hasRole(session, "teacher") ? "teacher" : "dashboard";
 }
 
-/**
- * Where a visitor goes instead of an area's pages, or null to stay. This only shapes the page:
- * the API checks every permission itself (ADR-0006).
- */
+/** Where a visitor goes instead of an area's pages, or null to stay. */
 export function areaRedirect(area: Area, session: Session): AreaTarget | null {
+  // This only shapes the page: the API checks every permission itself (ADR-0006)
   // A visitor without a session logs in first (G06).
   if (session.status !== "signed-in") return "sign-in";
   // A child signed in with the parent's QR sees only their own day, never the family's pages.

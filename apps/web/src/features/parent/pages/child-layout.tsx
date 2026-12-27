@@ -14,6 +14,7 @@ import { useDashboard, useSelectedChild } from "@/features/parent/utils/dashboar
 // (FE-06). "Week 12 of the journey" shows once the API sends the week. On phones the header is a
 // pill with the child's name and age that opens the menu of children (Dashboard · Mobile).
 
+/** The frame of one child's pages. */
 export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.dashboard;
@@ -84,6 +85,7 @@ export function Component() {
   );
 }
 
+/** One tab of the child's pages. */
 function Tab({ to, end, label }: { to: string; end?: boolean; label: string }) {
   return (
     <li className="shrink-0">

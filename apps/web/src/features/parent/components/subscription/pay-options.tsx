@@ -22,6 +22,7 @@ type Props = {
   card: Ref<CardFormHandle>;
 };
 
+/** The saved cards, a new card, or PayPal. */
 export function PayOptions({ labelledBy, picked, onPick, onlyNew, disabled, card }: Props) {
   const t = useI18n().dict.subscription;
   const { billing } = useBilling();
@@ -82,6 +83,7 @@ type OptionProps = {
   children?: ReactNode;
 };
 
+/** One way to pay. */
 function Option({ checked, disabled, onPick, label, note, marks, children }: OptionProps) {
   const id = useId();
   return (

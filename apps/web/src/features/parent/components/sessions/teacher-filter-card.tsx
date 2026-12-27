@@ -28,13 +28,9 @@ type Props = {
   onApply: (filter: TeacherFilter) => void;
 };
 
-/**
- * PD/Filter (Figma "Parent Dashboard", section 14): radius/xl, 16px by 24px, 20px gap, Elevation/1.
- * The header opens and closes it. Open, it has the subject, nationality, teacher, and date and time
- * side by side (one under the other on phones), then how many teachers match, Clear all and Show.
- * The list changes with Show, which also closes the filter so the teachers come into view.
- */
+/** The filters of the teachers. */
 export function TeacherFilterCard({ teachers, minutes, now, today, applied, onApply }: Props) {
+  // The list changes with Show, which also closes the filter
   const { dict, locale } = useI18n();
   const t = dict.sessions.book;
   const tf = t.filterBy;

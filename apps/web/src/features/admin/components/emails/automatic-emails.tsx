@@ -1,6 +1,6 @@
 import { AlertBanner, Button, Skeleton } from "@tibyan/ui";
 import { useEffect, useId, useState } from "react";
-import type { Customer } from "@/features/admin/components/customer-actions";
+import type { Customer } from "@/features/admin/components/customers/action-fields";
 import {
   getClosed,
   sendStatusEmail,
@@ -69,6 +69,7 @@ export function AutomaticList({ automatic }: { automatic: Automatic }) {
   );
 }
 
+/** The closed accounts, which can be sent their email again. */
 export function ClosedAccounts({ token }: { token: string }) {
   const { dict } = useI18n();
   const t = dict.admin.emails.accounts;
@@ -104,6 +105,7 @@ export function ClosedAccounts({ token }: { token: string }) {
   );
 }
 
+/** One page of the accounts in this state. */
 function ClosedList({ token, state }: { token: string; state: ClosedState }) {
   const { dict } = useI18n();
   const t = dict.admin.emails.accounts;

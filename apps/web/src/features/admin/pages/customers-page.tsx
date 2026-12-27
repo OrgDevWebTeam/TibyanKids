@@ -1,64 +1,48 @@
+import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { FlagLinks, NewFlag } from "@/features/admin/components/support-flags";
 import { StaffDetail } from "@/features/admin/components/staff";
 import { RoleDialog } from "@/features/admin/components/staff-role-dialog";
 import { showLastActive } from "@/features/admin/components/staff-parts";
-import { staffRoles } from "@/features/admin/components/customer-actions";
-import { EyeIcon } from "@/shared/components/dashboard-icons";
-import { useEffect, useState } from "react";
+import {
+  CustomerActions,
+  changesOf,
+  usersPath,
+  type Action,
+  type Outcome,
+} from "@/features/admin/components/customer-actions";
+import { staffRoles, type Customer } from "@/features/admin/components/customers/action-fields";
+import { EyeIcon, ChevronForwardIcon, InboxIcon } from "@/shared/components/dashboard-icons";
 import { AccountRecovery } from "@/features/admin/components/account-recovery";
 import { AlertBanner, Button, Skeleton } from "@tibyan/ui";
 import { PageTitle } from "@/shared/components/page-title";
 import { ResizableTable } from "@/shared/components/resizable-table";
-import { pageList, pageRange, shortId } from "@/features/admin/utils/audit-format";
-import {
-  CustomerActions,
-  changesOf,
-  field,
-  usersPath,
-  type Customer,
-  type Action,
-  type Outcome,
-} from "@/features/admin/components/customer-actions";
+import { pageRange, shortId } from "@/features/admin/utils/audit-format";
 import { ExportAccounts } from "@/features/admin/components/export-accounts";
 import { Avatar, FOCUS_RING } from "@/shared/components/frame-look";
-import {
-  ChevronBackIcon,
-  ChevronForwardIcon,
-  InboxIcon,
-  UserPlusIcon,
-} from "@/shared/components/dashboard-icons";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { apiRequest } from "@/shared/api/client";
 import { useSession } from "@/shared/session/session-store";
+import { AccountsHeader } from "@/features/admin/components/customers/accounts-header";
+import { AccountFilters, SelectedBar } from "@/features/admin/components/customers/account-filters";
+import { AccountPages } from "@/features/admin/components/customers/account-pages";
+import { type Page, empty, dash, tool } from "@/features/admin/components/customers/account-look";
 
-type Page = {
-  accounts: number;
-  roleCounts?: Record<string, number>;
-  needAttention: number;
-  total: number;
-  page: number;
-  pages: number;
-  users: Customer[];
-};
 const limit = 8;
-const divider = " / ";
-const empty = { flag: "", search: "", role: "", status: "", page: 1 };
+
 const tones = {
   active: "bg-success-tint text-success",
   pending: "bg-warning-tint text-warning",
   suspended: "bg-danger-tint text-danger",
   deactivated: "bg-surface-muted text-ink-muted ring-1 ring-ink-muted",
 };
-const dash = "—",
-  dot = " · ";
-const tool =
-  "rounded-control px-3 py-2 font-bold text-primary hover:bg-surface disabled:text-ink-muted disabled:opacity-60 " +
-  FOCUS_RING;
 
+/** The families' and teachers' accounts. */
 export function Component() {
   return <Accounts staff={false} />;
 }
+
+/** The accounts, for admins only. */
 export function Accounts({ staff }: { staff: boolean }) {
   const session = useSession();
   if (
@@ -77,9 +61,10 @@ export function Accounts({ staff }: { staff: boolean }) {
   );
 }
 
+/** The list of the accounts, with its filters, actions and details. */
 function Customers({ token, self, staff }: { staff: boolean; token: string; self: string }) {
   const { dict, locale } = useI18n();
-  const { customers: t, audit, pages, overview } = dict.admin;
+  const { customers: t, audit, pages } = dict.admin;
   const s = dict.admin.staffModule;
   const title = staff ? pages.staff : pages.customers;
   const { state, pathname } = useLocation();
@@ -110,36 +95,19 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
   const invalid = search.trim().length === 1;
   const data =
     result?.filters === filters && result.revision === revision ? result.data : undefined;
-  useEffect(() => {
-    if (invalid) return;
-    let live = true;
-    const timer = setTimeout(
-      () => {
-        const query = new URLSearchParams({
-          scope: staff ? "staff" : "customers",
-          page: String(page),
-          limit: String(limit),
-        });
-        if (search.trim()) query.set("search", search.trim());
-        if (filters.flag) query.set("flag", filters.flag);
-        if (role) query.set("role", role);
-        if (status) query.set("status", status);
-        void apiRequest<Page>(usersPath + "?" + query, { token }).then((res) => {
-          if (!live) return;
-          if (res.ok && page > Math.max(1, res.data.pages)) {
-            setFilters({ ...filters, page: Math.max(1, res.data.pages) });
-            return;
-          }
-          setResult({ filters, revision, data: res.ok ? res.data : null });
-        });
-      },
-      search ? 300 : 0,
-    );
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [filters, invalid, page, revision, role, search, status, token, staff]);
+  useCustomerList({
+    invalid,
+    staff,
+    page,
+    search,
+    filters,
+    role,
+    status,
+    token,
+    setFilters,
+    setResult,
+    revision,
+  });
   function update(values: Partial<typeof empty>) {
     setFilters({ ...filters, page: 1, ...values });
     select([]);
@@ -274,30 +242,7 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
   return (
     <>
       <PageTitle title={title} />
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[2rem] font-bold">{title}</h1>
-          {data && (
-            <p className="text-sm text-ink-muted">
-              {t.accounts} {n(data.accounts)}
-              {staff ? (
-                s.subtitle
-              ) : (
-                <>
-                  {dot}
-                  {overview.attention} {n(data.needAttention)}
-                </>
-              )}
-            </p>
-          )}
-        </div>
-        {staff && (
-          <Button onClick={() => setAction({ kind: "create", rows: [] })}>
-            <UserPlusIcon className="size-5" />
-            {t.create}
-          </Button>
-        )}
-      </header>
+      <AccountsHeader title={title} data={data} staff={staff} setAction={setAction} />
       {banner}
       {staff && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -315,73 +260,16 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
           ))}
         </div>
       )}
-      <div
-        className={
-          "grid grid-cols-2 gap-3 text-sm font-bold " +
-          (staff
-            ? "xl:grid-cols-[3fr_1fr_1fr_1fr]"
-            : "xl:grid-cols-[3fr_1fr_1fr] [&>:first-child]:max-xl:col-span-2")
-        }
-      >
-        <label>
-          {t.search}
-          <input
-            type="search"
-            autoComplete="off"
-            maxLength={100}
-            dir="auto"
-            className={field}
-            placeholder={t.hint}
-            value={search}
-            onChange={(e) => update({ search: e.target.value })}
-          />
-        </label>
-        {staff && (
-          <label>
-            {t.role}
-            <select
-              className={field}
-              value={role}
-              onChange={(e) => update({ role: e.target.value })}
-            >
-              <option value="">{t.all}</option>
-              {Object.entries(roles).map(([key, title]) => (
-                <option key={key} value={key}>
-                  {title}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <label>
-          {t.status}
-          <select
-            className={field}
-            value={status}
-            onChange={(e) => update({ status: e.target.value })}
-          >
-            <option value="">{t.allStates}</option>
-            {Object.entries(states).map(([key, title]) => (
-              <option key={key} value={key}>
-                {title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t.flag}
-          <select
-            className={field}
-            value={filters.flag}
-            onChange={(e) => update({ flag: e.target.value })}
-          >
-            <option value="">{f.any}</option>
-            <option value="open">{f.open}</option>
-            <option value="in_progress">{f.in_progress}</option>
-            <option value="none">{f.none}</option>
-          </select>
-        </label>
-      </div>
+      <AccountFilters
+        staff={staff}
+        search={search}
+        update={update}
+        role={role}
+        roles={roles}
+        status={status}
+        states={states}
+        filters={filters}
+      />
       {chips.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {chips.map((chip, i) => (
@@ -408,31 +296,7 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
         </AlertBanner>
       )}
       {rows.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-control bg-secondary p-3 text-sm text-on-secondary">
-          <strong>
-            {t.selected} {n(rows.length)}
-          </strong>
-          <button className={tool + " me-auto"} onClick={() => select([])}>
-            {t.clearSelection}
-          </button>
-          <button className={tool} onClick={() => add(true)}>
-            {t.addFlag}
-          </button>
-          {(["suspend", "deactivate"] as const).map((kind) => (
-            <button
-              key={kind}
-              className={tool}
-              disabled={!canAll(kind)}
-              onClick={() => setAction({ kind, rows })}
-            >
-              {t[kind]}
-            </button>
-          ))}
-          <button className={tool} onClick={() => setAction({ kind: "export", rows })}>
-            {t.export}
-          </button>
-          {!canAll("suspend") && <small>{t.onlyEligible}</small>}
-        </div>
+        <SelectedBar rows={rows} select={select} add={add} canAll={canAll} setAction={setAction} />
       )}
       {!invalid &&
         (data?.total === 0 ? (
@@ -662,43 +526,7 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
                 })}
               </tbody>
             </ResizableTable>
-            {data && (
-              <nav aria-label={audit.pagesLabel} className="flex flex-wrap items-center gap-1 p-4">
-                <bdi className="me-auto">
-                  {[n(range.from), n(range.to)].join("–") + divider + n(data.total)}
-                </bdi>
-                <button
-                  className={tool}
-                  disabled={page <= 1}
-                  aria-label={audit.previous}
-                  onClick={() => update({ page: page - 1 })}
-                >
-                  <ChevronBackIcon className="size-4" />
-                </button>
-                {pageList(page, data.pages).map((p, i) =>
-                  p === "gap" ? (
-                    <span key={"gap" + i}>{dash}</span>
-                  ) : (
-                    <button
-                      className={tool + " aria-current:bg-secondary"}
-                      key={p}
-                      aria-current={page === p ? "page" : undefined}
-                      onClick={() => update({ page: p })}
-                    >
-                      {n(p)}
-                    </button>
-                  ),
-                )}
-                <button
-                  className={tool}
-                  disabled={page >= data.pages}
-                  aria-label={audit.next}
-                  onClick={() => update({ page: page + 1 })}
-                >
-                  <ChevronForwardIcon className="size-4" />
-                </button>
-              </nav>
-            )}
+            {data && <AccountPages range={range} data={data} page={page} update={update} />}
           </section>
         ))}
       {adding && rows.length > 0 && (
@@ -724,4 +552,68 @@ function Customers({ token, self, staff }: { staff: boolean; token: string; self
       )}
     </>
   );
+}
+
+type UseCustomerListProps = {
+  invalid: boolean;
+  staff: boolean;
+  page: number;
+  search: string;
+  filters: { flag: string; search: string; role: string; status: string; page: number };
+  role: string;
+  status: string;
+  token: string;
+  setFilters: Dispatch<
+    SetStateAction<{ flag: string; search: string; role: string; status: string; page: number }>
+  >;
+  setResult: Dispatch<
+    SetStateAction<{ filters: typeof empty; revision: number; data: Page | null } | undefined>
+  >;
+  revision: number;
+};
+
+/** Reads the accounts that fit the filters, a moment after typing. */
+function useCustomerList({
+  invalid,
+  staff,
+  page,
+  search,
+  filters,
+  role,
+  status,
+  token,
+  setFilters,
+  setResult,
+  revision,
+}: UseCustomerListProps) {
+  useEffect(() => {
+    if (invalid) return;
+    let live = true;
+    const timer = setTimeout(
+      () => {
+        const query = new URLSearchParams({
+          scope: staff ? "staff" : "customers",
+          page: String(page),
+          limit: String(limit),
+        });
+        if (search.trim()) query.set("search", search.trim());
+        if (filters.flag) query.set("flag", filters.flag);
+        if (role) query.set("role", role);
+        if (status) query.set("status", status);
+        void apiRequest<Page>(usersPath + "?" + query, { token }).then((res) => {
+          if (!live) return;
+          if (res.ok && page > Math.max(1, res.data.pages)) {
+            setFilters({ ...filters, page: Math.max(1, res.data.pages) });
+            return;
+          }
+          setResult({ filters, revision, data: res.ok ? res.data : null });
+        });
+      },
+      search ? 300 : 0,
+    );
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [filters, invalid, page, revision, role, search, status, token, staff, setFilters, setResult]);
 }

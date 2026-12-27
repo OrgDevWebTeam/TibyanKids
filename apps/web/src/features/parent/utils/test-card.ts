@@ -11,6 +11,7 @@ export const EMPTY_CARD: CardValues = { number: "", expiry: "", cvv: "", name: "
 export const GOOD_CARD = "4111 1111 1111 1111";
 export const DECLINED_CARD = "4000 0000 0000 0002";
 
+/** Only the digits of a text. */
 const digitsOf = (text: string) => text.replace(/\D/g, "");
 
 const BRANDS: readonly { brand: TestCard["brand"]; starts: RegExp; length: number }[] = [
@@ -19,8 +20,10 @@ const BRANDS: readonly { brand: TestCard["brand"]; starts: RegExp; length: numbe
   { brand: "AMEX", starts: /^3[47]/, length: 15 },
   { brand: "DISCOVER", starts: /^6(011|4[4-9]|5)/, length: 16 },
 ];
+/** The card's brand and its rules. */
 const kindOf = (number: string) => BRANDS.find(({ starts }) => starts.test(digitsOf(number)));
 
+/** The card's brand. */
 export const brandOf = (number: string) => kindOf(number)?.brand;
 
 /** "4111111111111111" as a card shows it; American Express in 4, 6 and 5. */

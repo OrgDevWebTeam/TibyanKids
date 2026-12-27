@@ -30,6 +30,7 @@ type Props = {
   onVideo: () => void;
 };
 
+/** The lesson's video and questions. */
 export function LessonParts({ form, set, shown, media, onVideo }: Props) {
   const player = useRef<HTMLVideoElement>(null);
   /** The second the player is at; null until the author has played or moved it. */

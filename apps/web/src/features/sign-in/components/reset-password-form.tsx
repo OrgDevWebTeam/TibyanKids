@@ -24,10 +24,7 @@ type ResetField = "password" | "confirm";
 export type ResetDraft = Record<ResetField, string>;
 export const EMPTY_RESET: ResetDraft = { password: "", confirm: "" };
 
-/**
- * Forgot password, 3 ("reset-new · Create a new password"): the new password twice, with the
- * sign-up's rules and strength meter. Saving sends the code with it (POST /auth/reset-password).
- */
+/** Forgot password, 3: the new password twice. */
 export function ResetPasswordForm({
   t,
   email,

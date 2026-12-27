@@ -49,6 +49,7 @@ export type ReviewsData = { tab: ReviewsTab; notes: ApiResult<NoteList>; ayat: A
 const sentLine = (t: { sentToday: string; sentOn: string }, at: ReturnType<typeof happenedAt>) =>
   fill(at.today ? t.sentToday : t.sentOn, { day: at.day, time: at.time });
 
+/** Reads the recitations of the open tab. */
 export async function loader({ request }: LoaderFunctionArgs): Promise<ReviewsData> {
   const session = getSession();
   if (session.status !== "signed-in") throw new Response("", { status: 401 });
@@ -63,6 +64,7 @@ export async function loader({ request }: LoaderFunctionArgs): Promise<ReviewsDa
   return { tab, notes, ayat: ayat.ok ? ayat.data : [] };
 }
 
+/** The recitations that wait, and those answered. */
 export function Component() {
   const { tab, notes, ayat } = useLoaderData<ReviewsData>();
   const { dict, locale } = useI18n();
@@ -162,11 +164,7 @@ export function Component() {
 const CHIP = "rounded-full px-2.5 py-1 text-sm leading-5 font-bold whitespace-nowrap";
 const WARNING_CHIP = "bg-warning-tint text-warning";
 
-/**
- * A recording: the child, the surah and ayah, when it came, and the chip ("AI not sure" while it
- * waits, the teacher's review once sent). The chip sits under the time on phones, at the end from
- * sm up.
- */
+/** One recording of the list, with its state. */
 function ReviewRow({ note, ayat }: { note: TeacherNote; ayat: Ayah[] }) {
   const { dict, locale } = useI18n();
   const t = dict.teacher.reviews;

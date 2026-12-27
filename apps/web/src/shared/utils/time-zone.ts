@@ -4,20 +4,15 @@
 /** The platform's own time zone: used until somebody's is known. */
 export const PLATFORM_TIME_ZONE = "Asia/Amman";
 
-/**
- * The device's time zone, or undefined when it names no place: "UTC" is what servers and browsers
- * that hide the zone answer, so it must not be saved as somebody's home.
- */
+/** The device's time zone. */
 export function deviceTimeZone(
   zone: string | undefined = Intl.DateTimeFormat().resolvedOptions().timeZone,
 ): string | undefined {
+  // None for "UTC": browsers that hide the zone answer it, so it is nobody's home
   return zone && /^[A-Za-z_]+\//.test(zone) && !zone.startsWith("Etc/") ? zone : undefined;
 }
 
-/**
- * Runs `save` once for each login and zone while the page is open: again after a trip, or for
- * another person. A failed one is tried again the next time.
- */
+/** Runs `save` once for each login and zone; a failed one is tried again. */
 export function oncePerZone(save: (token: string, zone: string) => Promise<boolean>) {
   let done: string | undefined;
   return async (token: string): Promise<void> => {

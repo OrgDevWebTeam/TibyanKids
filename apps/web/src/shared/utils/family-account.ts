@@ -180,16 +180,15 @@ const EMAIL_PROBLEMS: Record<string, EmailProblem> = {
   google_expired: "googleExpired",
 };
 
+/** Why the email was not changed. */
 export function emailProblem(error: ApiError): EmailProblem {
   if (error.status === 429) return "tooMany";
   return EMAIL_PROBLEMS[error.code ?? ""] ?? "failed";
 }
 
-/**
- * Only what the draft changes, as the API saves only the fields sent. The name is trimmed, and
- * the country is sent only once one is chosen (the API cannot clear it).
- */
+/** Only what changed. */
 export function accountChanges(account: FamilyAccount, draft: AccountDraft): AccountChanges {
+  // The API cannot clear a country, so it is sent only once one is chosen
   const name = draft.name.trim();
   return {
     ...(name !== account.name ? { name } : {}),
@@ -203,6 +202,7 @@ export function accountChanges(account: FamilyAccount, draft: AccountDraft): Acc
  */
 export type PasswordProblem = "wrong" | "too-many" | "failed";
 
+/** Why the password was not changed. */
 export function passwordProblem(error: ApiError): PasswordProblem {
   if (error.status === 403) return "wrong";
   return error.status === 429 ? "too-many" : "failed";
@@ -216,10 +216,7 @@ export function googleProofProblem(error: ApiError): "mismatch" | "expired" | un
 
 export type GoogleCheck = "accepted" | "mismatch" | "expired" | "tooMany" | "failed";
 
-/**
- * POST /families/me/confirm: "it's me", with a new token from Google's button, for a parent who has no
- * password. It changes nothing. The API counts the refusals.
- */
+/** Shows it is the parent, for an account without a password. */
 export async function checkWithGoogle(token: string, credential: string): Promise<GoogleCheck> {
   const result = await apiRequest<unknown>("/api/v1/families/me/confirm", {
     method: "POST",

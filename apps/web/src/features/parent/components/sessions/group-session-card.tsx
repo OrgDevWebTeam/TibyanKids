@@ -36,13 +36,7 @@ type Props = {
   bookInstead?: ReactNode;
 };
 
-/**
- * PD/Session card, Group (Figma "Parent Dashboard", 14 · Sessions: Overview, Choosing children, Seat
- * booked): the date tile, the subject and the ages, the title, the teacher and the hours, then Book
- * your seat. It opens the seat picker inside the card, where the parent chooses one child, several
- * or all. With a seat: who it is for, Booked with how many, and Cancel session with its 15-minute
- * rule. From 15 minutes before the start, Join takes Booked's place, as on a one-to-one.
- */
+/** A group session: book a seat, join, or give the seat back. */
 export function GroupSessionCard({
   t,
   locale,
@@ -201,10 +195,7 @@ type PickerProps = Pick<Props, "t" | "locale" | "session" | "nameOf"> & {
   onCancel: () => void;
 };
 
-/**
- * The seat picker (bg/sunken, radius/lg, 16px padding, 12px gaps): the question and how many seats,
- * a chip for all the children and one for each, and the rule; Cancel and Confirm under it.
- */
+/** Chooses which children get a seat. */
 function SeatPicker({ t, locale, session, nameOf, onBook, onCancel }: PickerProps) {
   const { seatsUsed } = useI18n().dict.planLimit;
   const g = t.group;

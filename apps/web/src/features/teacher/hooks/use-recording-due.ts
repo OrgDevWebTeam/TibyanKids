@@ -15,12 +15,9 @@ const LONGEST_WAIT = 60 * 60_000;
 // The API counts a session as over once its end has passed
 const AFTER_CHANGE = 1000;
 
-/**
- * Sends the teacher to the upload page of a group session that is over and has no recording, from
- * any of the teacher's pages: on each page change, when a session ends, and when the tab is opened
- * again. Not while a lesson is on or about to start. If the API cannot be read, nobody is sent.
- */
+/** Sends the teacher to upload the recording of a group session that is over. */
 export function useRecordingDue(): RecordingDuty {
+  // Not while a lesson is on or about to start, nor when the API cannot be read
   const { locale } = useI18n();
   const navigate = useNavigate();
   const { pathname, state } = useLocation();

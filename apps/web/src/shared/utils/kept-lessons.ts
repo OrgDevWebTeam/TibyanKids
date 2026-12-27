@@ -5,6 +5,7 @@
 /** Where a child stopped: the step (from 0), the XP it gave so far and what the planet adds. */
 export type KeptPlace = { step: number; xp: number; [key: string]: unknown };
 
+/** The lessons kept on this device. */
 function readLessons(name: string): Record<string, unknown> {
   try {
     const value = JSON.parse(localStorage.getItem(name) ?? "{}") as unknown;
@@ -16,8 +17,10 @@ function readLessons(name: string): Record<string, unknown> {
   }
 }
 
+/** Whether it is a whole number from zero up. */
 const isCount = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= 0;
 
+/** Where the child stopped, if it was kept. */
 export function keptPlace(name: string, childId: string): KeptPlace | undefined {
   const value = readLessons(name)[childId];
   if (typeof value !== "object" || value === null) return undefined;

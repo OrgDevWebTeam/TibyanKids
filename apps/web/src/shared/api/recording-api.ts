@@ -25,17 +25,20 @@ export const VIDEO_MAX_BYTES = 1024 * 1024 * 1024;
 /** The session a video is of: one lesson of a weekly booking, or a group session. */
 export type RecordedSession = { bookingId: string; date: string } | { groupSessionId: string };
 
+/** The address of a session, alone or in a group. */
 const sessionPath = (session: RecordedSession) =>
   "groupSessionId" in session
     ? `group-sessions/${encodeURIComponent(session.groupSessionId)}`
     : `bookings/${encodeURIComponent(session.bookingId)}/lessons/${encodeURIComponent(session.date)}`;
 
+/** The address of a session's recording. */
 const recordingPath = (session: RecordedSession) =>
   `/api/v1/teacher/${sessionPath(session)}/recording`;
 
 /** Why an upload did not go through. */
 export type UploadError = "too-large" | "not-video" | "not-set-up" | "gone" | "failed";
 
+/** Why the video was not taken. */
 export function uploadError(status: number): UploadError {
   if (status === 413) return "too-large";
   if (status === 400) return "not-video";
@@ -44,11 +47,7 @@ export function uploadError(status: number): UploadError {
   return "failed";
 }
 
-/**
- * Uploads the video of a session that is over (PUT .../recording), telling `onProgress` how much has
- * gone (0 to 1). XMLHttpRequest, as fetch cannot tell how far an upload is. A new video replaces
- * the old one. `signal` stops it.
- */
+/** Uploads the video of a session, and tells how much has gone. */
 export function uploadRecording(
   token: string,
   lesson: RecordedSession,
@@ -56,6 +55,7 @@ export function uploadRecording(
   onProgress: (part: number) => void,
   signal?: AbortSignal,
 ): Promise<{ ok: true; data: SessionRecording } | { ok: false; error: UploadError }> {
+  // XMLHttpRequest: fetch cannot tell how far an upload is
   return new Promise((resolve) => {
     const request = new XMLHttpRequest();
     request.open("PUT", apiUrl(recordingPath(lesson)));
@@ -89,10 +89,7 @@ export function deleteRecording(token: string, lesson: RecordedSession): Promise
   return apiRequest<void>(recordingPath(lesson), { method: "DELETE", token });
 }
 
-/**
- * The address the parent's player loads the video from (POST .../recording-link, then
- * /api/v1/session-videos?token=). The API writes the viewing down.
- */
+/** The address the parent's player loads the video from. */
 export async function recordingWatchUrl(
   token: string,
   childId: string,
@@ -108,6 +105,7 @@ export async function recordingWatchUrl(
 export const adminWatchUrl = (token: string, sessionId: string) =>
   watchUrlFrom(token, `/api/v1/admin/sessions/${encodeURIComponent(sessionId)}/links/recording`);
 
+/** Asks for a link that plays the recording. */
 async function watchUrlFrom(token: string, path: string): Promise<ApiResult<string>> {
   const result = await apiRequest<{ token: string }>(path, { method: "POST", token });
   if (!result.ok) return result;

@@ -11,6 +11,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 export const CHIP =
   "inline-flex items-center gap-1 rounded-full px-3 py-1 text-caption leading-none font-extrabold";
 
+/** One bar for each planet. */
 export function DomainBars({ bars, className = "" }: { bars: StatusBar[]; className?: string }) {
   return (
     <ul className={`flex flex-col gap-4 ${className}`}>
@@ -21,6 +22,7 @@ export function DomainBars({ bars, className = "" }: { bars: StatusBar[]; classN
   );
 }
 
+/** How far the child is on a planet, and the change. */
 function DomainBar({ bar }: { bar: StatusBar }) {
   const { dict, locale } = useI18n();
   const name = dict.growth.domains[bar.domain];

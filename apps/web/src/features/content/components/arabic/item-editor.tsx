@@ -24,6 +24,7 @@ import {
   ChoicesEditor,
 } from "./item-parts";
 
+/** The fields of a letter. */
 function LetterForm({
   value,
   onChange,
@@ -54,6 +55,7 @@ function LetterForm({
   );
 }
 
+/** The fields of a word. */
 function WordForm({ value, onChange }: { value: WordContent; onChange: (v: WordContent) => void }) {
   const a = useI18n().dict.contentAdmin.add.arabicItems;
   const id = useId();
@@ -97,6 +99,7 @@ function WordForm({ value, onChange }: { value: WordContent; onChange: (v: WordC
   );
 }
 
+/** The fields of a sentence. */
 function SentenceForm({
   value,
   onChange,
@@ -153,6 +156,7 @@ function SentenceForm({
   );
 }
 
+/** The fields of a letter's question. */
 function LetterQuestionForm({
   value,
   onChange,
@@ -190,6 +194,7 @@ function LetterQuestionForm({
   );
 }
 
+/** The form of an item, by its kind. */
 export function ItemEditor({
   editing,
   loaded,

@@ -48,6 +48,7 @@ type Data = {
   groups: ApiResult<TeacherGroupSession[]>;
 };
 
+/** Reads the sessions that are over. */
 export async function loader(): Promise<Data> {
   const session = getSession();
   if (session.status !== "signed-in") throw new Response("", { status: 401 });
@@ -87,6 +88,7 @@ function byDay(lessons: PastLesson[], groupSessions: PastGroupSession[], timeZon
   return days;
 }
 
+/** The sessions the teacher gave. */
 export function Component() {
   const { past, pastGroups, upcoming, groups: planned } = useLoaderData<Data>();
   const { dict, locale } = useI18n();
@@ -168,10 +170,7 @@ export function Component() {
 
 type Follow = "reply" | "draft" | "sent" | "none";
 
-/**
- * Where the session stands: the parent wrote back, its note or video is not submitted yet, the note
- * was sent, or there is none yet.
- */
+/** Where the session stands: replied, not submitted, sent, or no note yet. */
 function followOf({ newReply, note, recording }: PastLesson): Follow {
   if (newReply) return "reply";
   if (note?.submitted === false || recording?.submitted === false) return "draft";

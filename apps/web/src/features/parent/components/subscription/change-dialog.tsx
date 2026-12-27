@@ -44,6 +44,7 @@ import {
 
 type Props = { choice: PlanChoice; onClose: () => void };
 
+/** Changes to another plan, after its price is shown. */
 export function ChangeDialog({ choice, onClose }: Props) {
   const { dict, locale } = useI18n();
   const t = dict.subscription;

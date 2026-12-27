@@ -29,6 +29,7 @@ import { PauseDialog } from "./pause-dialog";
 /** Nothing is paid for the time now, so cancelling ends the plan at once (as the API does). */
 export const endsNow = ({ status }: Subscription) => status === "past_due" || status === "paused";
 
+/** Which step of cancelling this is. */
 export function Step({ number, children }: { number: 1 | 2; children: ReactNode }) {
   const t = useI18n().dict.subscription;
   return (
@@ -49,6 +50,7 @@ export function Step({ number, children }: { number: 1 | 2; children: ReactNode 
   );
 }
 
+/** What the family loses when the plan ends. */
 export function WhatEnds({ plan: current, onNext }: { plan: Subscription; onNext: () => void }) {
   const { dict, locale } = useI18n();
   const t = dict.subscription;
@@ -166,6 +168,7 @@ export function WhatEnds({ plan: current, onNext }: { plan: Subscription; onNext
   );
 }
 
+/** The plan was cancelled. */
 export function Done({ before }: { before: Subscription }) {
   const { dict, locale } = useI18n();
   const t = dict.subscription;

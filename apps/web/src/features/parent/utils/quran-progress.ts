@@ -128,6 +128,7 @@ type ApiProgress = {
   reviews?: ApiReview[];
 };
 
+/** Reads the child's Quran progress. */
 export async function getQuranProgress(
   token: string,
   childId: string,
@@ -140,6 +141,7 @@ export async function getQuranProgress(
   return { ok: true, data: toQuranProgress(result.data.progress) };
 }
 
+/** How much of the Quran is memorized. */
 function overallOf(surahs: ApiSurah[]): Overall {
   const ayat = surahs.reduce((sum, surah) => sum + countOf(surah.ayat ?? 0), 0);
   const ayatMemorized = surahs.reduce((sum, surah) => sum + countOf(surah.ayatMemorized ?? 0), 0);
@@ -150,6 +152,7 @@ function overallOf(surahs: ApiSurah[]): Overall {
   };
 }
 
+/** The progress as the pages use it. */
 export function toQuranProgress(progress: ApiProgress): QuranProgress {
   const { current } = progress;
   return {
@@ -208,6 +211,7 @@ function percentOf(value: number): number {
   return Number.isFinite(value) ? Math.min(100, Math.max(0, Math.floor(value))) : 0;
 }
 
+/** A whole number, never below zero. */
 function countOf(value: number): number {
   return Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
 }

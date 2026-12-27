@@ -30,6 +30,7 @@ const CRUMB_SIGN = "›";
 type Opening =
   { stage: "loading" } | { stage: "failed" } | { stage: "ready"; story: OpenedStory | null };
 
+/** The Story planet, or that its time is over. */
 export function Component() {
   const state = useLocation().state as { id?: unknown; level?: unknown } | null;
   const asked = state?.id;
@@ -155,6 +156,7 @@ function Waiting({ top, failed }: { top: RefObject<HTMLDivElement | null>; faile
   );
 }
 
+/** The story's steps. */
 function Builder({
   top,
   start,

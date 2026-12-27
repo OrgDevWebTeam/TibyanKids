@@ -11,6 +11,7 @@ const divider = " / ";
 export const separator = " · ";
 const removeSuffix = " ×";
 
+/** Reads records again when asked. */
 export function useRecords<T>(path: string) {
   const session = useSession();
   const token = session.status === "signed-in" ? session.token : "";
@@ -51,6 +52,7 @@ export function useRecords<T>(path: string) {
   return { token, data: r?.ok ? r.data : null, t, locale, reload, placeholder };
 }
 export type Pager = { page: number; pages: number; total: number };
+/** The filters, kept with the page. */
 export function useFilters(reports = false) {
   const { state, pathname } = useLocation();
   const navigate = useNavigate();
@@ -135,6 +137,7 @@ export function useFilters(reports = false) {
   ) : null;
   return { clear: () => set({}), query, change, active: !!active.length, search, order, chips };
 }
+/** The table of the records, with its pages. */
 export function Records({
   data,
   active,

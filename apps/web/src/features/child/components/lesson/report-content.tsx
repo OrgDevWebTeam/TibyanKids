@@ -20,10 +20,7 @@ type ReportContentProps = {
   lesson?: boolean;
 };
 
-/**
- * "Report content" (CW/Report content sheet): over the paused story, what was wrong and when it
- * showed, then the thank-you. Submit waits for the problem.
- */
+/** Reports what was wrong in the story, and when it showed. */
 export function ReportContent({ storyId, pausedAt, onClose, lesson = false }: ReportContentProps) {
   const { dict } = useI18n();
   const story = dict.storyPlanet.report;

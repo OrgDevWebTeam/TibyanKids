@@ -26,11 +26,9 @@ const FORMATS: Record<CardFieldName, (text: string) => string> = {
 };
 const PLACEHOLDERS = { number: "1234 1234 1234 1234", expiry: "MM / YY", cvv: "CVC", name: "" };
 
-/**
- * A card to type in while the API has pretend payments. The browser is told not to offer a saved
- * card, and the number never leaves this form.
- */
+/** A card to type in while payments are pretend. */
 export function TestCardForm({ ref }: { ref: Ref<CardFormHandle> }) {
+  // The number never leaves this form
   const t = useI18n().dict.subscription;
   const c = t.card;
   const id = useId();

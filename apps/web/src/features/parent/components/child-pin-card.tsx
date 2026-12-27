@@ -28,6 +28,7 @@ type ChildPinCardProps = {
   onSaved: () => void;
 };
 
+/** Sets or changes the child's PIN. */
 export function ChildPinCard({ childId, hasPin, startEditing, onSaved }: ChildPinCardProps) {
   const { dict } = useI18n();
   const t = dict.dashboard.childPin;

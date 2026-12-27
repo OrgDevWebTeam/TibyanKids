@@ -38,6 +38,7 @@ export function lockTime(ms: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+/** The gate's wrong tries that were kept. */
 export function readGate(now: number): GateState {
   try {
     const saved: unknown = JSON.parse(sessionStorage.getItem(STORAGE_NAME) ?? "null");
@@ -51,6 +52,7 @@ export function readGate(now: number): GateState {
   return OPEN;
 }
 
+/** Keeps the gate's wrong tries. */
 export function saveGate(state: GateState) {
   try {
     sessionStorage.setItem(STORAGE_NAME, JSON.stringify(state));

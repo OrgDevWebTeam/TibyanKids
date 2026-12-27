@@ -9,10 +9,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 /** The family's choice as the policy's bar shows it. */
 export type ConsentView = { accepted: true; since?: string } | { accepted: false };
 
-/**
- * Consent status: a 20px icon, 8px, then the status (Label Small) over its help (Body Small).
- * Accepted shows its date; a family that accepted without children has no date yet.
- */
+/** Whether the family accepted, and when. */
 export function ConsentStatus({ view }: { view: ConsentView }) {
   const { dict, locale } = useI18n();
   const t = dict.consent;

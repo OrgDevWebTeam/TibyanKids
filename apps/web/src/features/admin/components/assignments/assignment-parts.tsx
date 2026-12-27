@@ -36,6 +36,7 @@ export const names = {
   child: (a: TeacherAssignment) => a.childName || shortId(a.childId),
 };
 
+/** The first letters of a name. */
 function initials(name: string) {
   return name
     .split(/\s+/)

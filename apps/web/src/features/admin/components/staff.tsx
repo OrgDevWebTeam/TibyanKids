@@ -1,10 +1,13 @@
 import { FlagLinks } from "./support-flags";
 import { AlertBanner, Button, Skeleton } from "@tibyan/ui";
 import type { ReactNode } from "react";
-import { changesOf, type Customer, type Action } from "./customer-actions";
+import type { Action } from "./customer-actions";
+import type { Customer } from "@/features/admin/components/customers/action-fields";
 import { card, dot, showLastActive, useLabels, useDetail } from "./staff-parts";
 import { Agreed } from "./staff-role-dialog";
+import { StaffHeader } from "./staff-header";
 
+/** One person's account and what can be done with it. */
 export function StaffDetail({
   origin,
   customer = false,
@@ -32,7 +35,7 @@ export function StaffDetail({
   invite?: (row: Customer) => void;
   inviting?: boolean;
 }) {
-  const { s, t, audit, roles, locale, pages, recovery, billing, planNames } = useLabels();
+  const { s, t, audit, roles, locale, pages, billing, planNames } = useLabels();
   const { user: u, retry } = useDetail(token, id, customer);
   if (!u)
     return (
@@ -107,43 +110,18 @@ export function StaffDetail({
         {dot}
         <bdi>{name}</bdi>
       </div>
-      <header className="flex flex-wrap items-center gap-4">
-        {avatar(name)}
-        <div className="min-w-0 flex-1 break-words">
-          <h1 className="text-2xl font-bold">{name}</h1>
-          <span className="rounded-control bg-secondary px-2 text-on-secondary">{t[u.status]}</span>
-          {dot}
-          {!customer && roles[u.role] + dot}
-          <bdi>{u.email}</bdi>
-          {dot}
-          <bdi>{u.id}</bdi>
-        </div>
-        {recover && u.role === "parent" && u.status === "active" && (
-          <Button variant="secondary" onClick={recover}>
-            {recovery.open}
-          </Button>
-        )}
-        {invite && u.status === "pending" && (
-          <Button variant="secondary" loading={inviting} onClick={() => invite(u)}>
-            {t.invite}
-          </Button>
-        )}
-        <Button variant="secondary" onClick={() => act({ kind: "export", rows: [u] })}>
-          {t.export}
-        </Button>
-        {id !== self &&
-          changesOf[u.status].map((kind) => (
-            <Button
-              key={kind}
-              variant={
-                kind === "deactivate" ? "secondary" : kind === "delete" ? "danger" : undefined
-              }
-              onClick={() => act({ kind, rows: [u] })}
-            >
-              {t[kind]}
-            </Button>
-          ))}
-      </header>
+      <StaffHeader
+        avatar={avatar}
+        name={name}
+        u={u}
+        customer={customer}
+        recover={recover}
+        invite={invite}
+        inviting={inviting}
+        act={act}
+        id={id}
+        self={self}
+      />
       <section className={card}>
         <h2 className="text-lg font-bold">{s.profile}</h2>
         <dl className="grid grid-cols-[35%_1fr] gap-3">

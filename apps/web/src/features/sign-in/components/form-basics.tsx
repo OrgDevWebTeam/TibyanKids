@@ -46,6 +46,7 @@ export const WAVE_MS = 2000;
 /** When the account opens if there is no greeting to hear: time to read the welcome screen. */
 export const SILENT_MS = 3500;
 
+/** Whether the visitor asked for less movement. */
 export const prefersReducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Shakes a form after a failed submit, unless the visitor prefers less motion. */
@@ -69,10 +70,7 @@ export function focusFirstInvalid(form: HTMLFormElement | null) {
   form?.querySelector<HTMLInputElement>("[aria-invalid='true']")?.focus();
 }
 
-/**
- * When a field's message shows: after the visitor leaves the field or tries to send the form,
- * as in the design. The confirmation is checked as it is typed. `filled` fields start as typed.
- */
+/** When a field's message shows: after leaving it, or on sending the form. */
 export function useFieldDisplay<Field extends string>(filled: readonly Field[] = []) {
   const [touched, setTouched] = useState<Set<Field>>(() => new Set(filled));
   const [blurred, setBlurred] = useState<Set<Field>>(new Set());
@@ -156,10 +154,7 @@ export type PasswordHandlers = {
   onPasswordBlur: (event: FocusEvent<HTMLInputElement>) => void;
 };
 
-/**
- * The new password's strength under its field. It rates a password that meets the rules; while a
- * capital or a symbol is missing, the field's own message says what to add instead.
- */
+/** How strong the new password is, once it meets the rules. */
 export function StrengthMeter({
   id,
   t,

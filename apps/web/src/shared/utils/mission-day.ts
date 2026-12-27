@@ -4,6 +4,7 @@ import { type FamilyMission } from "@/shared/api/missions-api";
 // Dashboard": Today's tasks and Pending observations). The API says which are today's, by the
 // family's time zone; without that, the device's clock does.
 
+/** Whether it was today, on this device's clock. */
 function sameDay(iso: string, now: Date): boolean {
   const date = new Date(iso);
   return (
@@ -13,14 +14,14 @@ function sameDay(iso: string, now: Date): boolean {
   );
 }
 
+/** Whether the task was given today. */
 const givenToday = (mission: FamilyMission, now: Date) =>
   mission.today ?? sameDay(mission.assignedAt, now);
 
-/**
- * Tasks are what the child does; family tasks are only suggested to the parents. The screens keep them
- * apart, and only tasks count in the day's and the week's progress.
- */
+// Family tasks are only suggested to the parents, and do not count
+/** The tasks the child does. */
 export const tasksOf = (missions: FamilyMission[]) => missions.filter((item) => !item.forParent);
+/** The tasks for the parent. */
 export const familyTasksOf = (missions: FamilyMission[]) =>
   missions.filter((item) => item.forParent);
 
@@ -29,12 +30,9 @@ export function todaysMissions(missions: FamilyMission[], now: Date): FamilyMiss
   return missions.filter((mission) => givenToday(mission, now));
 }
 
-/**
- * From an earlier day and still open: the parent can answer, and it still counts toward growth.
- * One answered today stays too, with its answer, so the parent sees it was saved; the count of
- * open ones (`stillOpen`) leaves it out. A suggestion for the parent was for its own day only.
- */
+/** The tasks of earlier days that are open, or were answered today. */
 export function pendingFromEarlier(missions: FamilyMission[], now: Date): FamilyMission[] {
+  // Answered ones stay, so the parent sees that it was saved
   return missions.filter(
     (mission) =>
       !mission.forParent &&
@@ -48,12 +46,10 @@ export function pendingFromEarlier(missions: FamilyMission[], now: Date): Family
 export const stillOpen = (missions: FamilyMission[]) =>
   missions.filter((mission) => mission.status === "pending").length;
 
+/** The day of a moment. */
 const dayOf = (iso: string) => new Date(iso).toDateString();
 
-/**
- * The dashboard's Pending observations: the open missions of the latest earlier day, and the others
- * behind "1 more from Saturday". `restDay` is the day of the others when they share one.
- */
+/** The open tasks of the latest day, and the others behind "more". */
 export function splitPending(pending: FamilyMission[]): {
   latest: FamilyMission[];
   rest: FamilyMission[];

@@ -26,6 +26,7 @@ type Props = {
   children?: ReactNode;
 };
 
+/** One message in the place of the checkout. */
 export function CheckoutCard({ look, title, body, rows, children }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   // The button that led here is gone: the keyboard and screen readers go on from the title

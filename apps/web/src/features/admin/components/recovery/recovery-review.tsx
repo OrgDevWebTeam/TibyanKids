@@ -9,10 +9,11 @@ import {
 } from "@/shared/components/dashboard-icons";
 import { Avatar } from "@/shared/components/frame-look";
 import { shortId } from "@/features/admin/utils/audit-format";
-import { field } from "@/features/admin/components/customer-actions";
+import { field } from "@/features/admin/components/customers/action-fields";
 import { ReauthDialog } from "@/features/admin/components/reauth-dialog";
 import { type RecoveryCase, panel, link, dot, point, useText, Tag } from "./recovery-parts";
 
+/** The last look before the email is changed. */
 export function Review({
   token,
   found,
@@ -130,6 +131,7 @@ export function Review({
   );
 }
 
+/** The recovery is done. */
 export function Completed({
   found,
   back,
@@ -181,6 +183,7 @@ export function Completed({
   );
 }
 
+/** The answers and the account side by side. */
 export function Details({ found }: { found: RecoveryCase }) {
   const { t, admin, n, date } = useText();
   const { identity, account } = found;

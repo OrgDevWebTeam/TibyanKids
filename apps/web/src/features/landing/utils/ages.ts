@@ -13,6 +13,7 @@ export const BANDS = [
 ] as const;
 export type Band = (typeof BANDS)[number];
 
+/** The ages in words. */
 function range(
   locale: Locale,
   { min, max }: { min: number; max: number | null },
@@ -24,10 +25,7 @@ function range(
   return formatTemplate(locale, closed[form] ?? closed.other, { min, max });
 }
 
-/**
- * An age range in a sentence: "6–8", and in Arabic "من 6 إلى 8 سنوات". Without an end it is open:
- * "12+", and in Arabic "من 12 سنة فما فوق".
- */
+/** An age range in a sentence, open at the end when there is none. */
 export const ageRange = (locale: Locale, t: Text, ages: { min: number; max: number | null }) =>
   range(locale, ages, t.rangeFormat, t.rangeOpen);
 

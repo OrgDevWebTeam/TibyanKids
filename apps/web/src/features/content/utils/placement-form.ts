@@ -60,9 +60,11 @@ export type PlacementForm = {
   phase: number;
 };
 
+/** The item's type for the API. */
 export const typeOf = (kind: EditorKind): PlacementType =>
   kind === "passage" ? "passage" : kind === "reading_prompt" ? "reading_prompt" : "question";
 
+/** Whether this kind has choices. */
 export const hasChoices = (kind: EditorKind) =>
   kind === "arabic_choice" || kind === "arabic_listen" || kind === "quran_circle";
 
@@ -76,7 +78,9 @@ export const DIFFICULTIES: Record<EditorKind, PlacementForm["difficulty"][]> = {
   reading_prompt: [],
 };
 
+/** The letter of a choice: a, b, c. */
 const choiceId = (index: number) => String.fromCharCode(97 + index);
+/** So many empty choices. */
 const blankChoices = (count: number): Choice[] =>
   Array.from({ length: count }, (_, i) => ({ id: choiceId(i), ar: "", en: "" }));
 
@@ -151,6 +155,7 @@ export function formOf(version: Pick<PlacementVersion, "type" | "code" | "body">
   };
 }
 
+/** Both languages without spaces around them. */
 const trimmed = ({ ar, en }: Words): Words => ({ ar: ar.trim(), en: en.trim() });
 
 /** The choices as saved: trimmed, lettered a, b, c in their order, the English copied if the same. */
@@ -231,10 +236,7 @@ export const consecutive = (ayat: readonly number[]) => {
   return sorted.every((ayah, i) => ayah === sorted[0]! + i);
 };
 
-/**
- * What must be written before it is saved, as body paths ("prompt.ar", "choices.2.en"), and "code"
- * for a new item's code. The API checks everything else (docs/contracts/placement-items.md).
- */
+/** What must be written before it is saved; the API checks the rest. */
 export function missingFields(form: PlacementForm, { isNew }: { isNew: boolean }): string[] {
   const missing: string[] = [];
   if (isNew && !PLACEMENT_CODE.test(form.code.trim())) missing.push("code");

@@ -16,6 +16,7 @@ const KEYS_PAGE = "https://resend.com/api-keys";
 const colon = ": ";
 const link = "font-bold text-primary underline " + FOCUS_RING;
 
+/** The account that sends the emails. */
 export function MailAccount({
   token,
   version,

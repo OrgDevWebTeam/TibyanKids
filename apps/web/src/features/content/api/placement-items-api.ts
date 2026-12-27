@@ -170,34 +170,41 @@ export function filterQuery(filters: PlacementFilters): string {
   return text ? "?" + text : "";
 }
 
+/** Reads the placement items that fit. */
 export const listPlacementItems = (
   token: string,
   filters: PlacementFilters = {},
 ): Promise<ApiResult<{ items: PlacementRow[] }>> =>
   apiRequest(ITEMS + filterQuery(filters), { token });
 
+/** Reads whether each level has enough questions. */
 export const bankHealth = (token: string): Promise<ApiResult<BankHealth>> =>
   apiRequest(ITEMS + "/health", { token });
 
+/** Reads the ayat a question can use. */
 export const referenceAyat = (token: string): Promise<ApiResult<{ ayat: ReferenceAyah[] }>> =>
   apiRequest(ITEMS + "/ayat", { token });
 
+/** Reads the letters a question can use. */
 export const placementLetters = (
   token: string,
 ): Promise<ApiResult<{ recordings: boolean; letters: LetterOption[] }>> =>
   apiRequest(ITEMS + "/letters", { token });
 
+/** Reads one version of an item. */
 export const loadPlacementItem = (
   token: string,
   id: string,
 ): Promise<ApiResult<{ item: PlacementVersion }>> => apiRequest(`${ITEMS}/${id}`, { token });
 
+/** Reads every version of an item. */
 export const placementVersions = (
   token: string,
   id: string,
 ): Promise<ApiResult<{ versions: PlacementVersion[] }>> =>
   apiRequest(`${ITEMS}/${id}/versions`, { token });
 
+/** Reads what happened to an item. */
 export const placementHistory = (
   token: string,
   id: string,
@@ -213,15 +220,18 @@ export const placementPreview = <T>(
   id: string,
 ): Promise<ApiResult<{ preview: T[] }>> => apiRequest(`${ITEMS}/${id}/preview`, { token });
 
+/** Reads what still keeps an item from its review. */
 export const placementProblems = (token: string, id: string): Promise<ApiResult<ItemProblems>> =>
   apiRequest(`${ITEMS}/${id}/problems`, { token });
 
+/** Adds an item. */
 export const createPlacementItem = (
   token: string,
   item: { type: PlacementType; code: string; body: PlacementBody },
 ): Promise<ApiResult<{ item: PlacementVersion }>> =>
   apiRequest(ITEMS, { method: "POST", token, body: item });
 
+/** Saves an item. */
 export const savePlacementItem = (
   token: string,
   id: string,
@@ -229,6 +239,7 @@ export const savePlacementItem = (
 ): Promise<ApiResult<{ item: PlacementVersion }>> =>
   apiRequest(`${ITEMS}/${id}`, { method: "PATCH", token, body: { body } });
 
+/** Starts a new version of an item. */
 export const newPlacementVersion = (
   token: string,
   id: string,
@@ -238,6 +249,7 @@ export const newPlacementVersion = (
 /** The steps of the review that take no text. */
 export type PlacementMove = "submit-review" | "withdraw" | "publish";
 
+/** Moves an item to its next state. */
 export const movePlacementItem = (
   token: string,
   id: string,
@@ -245,6 +257,7 @@ export const movePlacementItem = (
 ): Promise<ApiResult<{ item: PlacementVersion }>> =>
   apiRequest(`${ITEMS}/${id}/${move}`, { method: "PATCH", token });
 
+/** Approves an item. */
 export const approvePlacementItem = (
   token: string,
   id: string,
@@ -256,6 +269,7 @@ export const approvePlacementItem = (
     body: note.trim() ? { note: note.trim() } : {},
   });
 
+/** Sends an item back with notes. */
 export const rejectPlacementItem = (
   token: string,
   id: string,
@@ -278,6 +292,7 @@ export const setPlacementActive = (
 ): Promise<ApiResult<{ item: PlacementVersion & { active: boolean } }>> =>
   apiRequest(`${ITEMS}/${id}/active`, { token, method: "PATCH", body: { active } });
 
+/** Puts an item away. */
 export const archivePlacementItem = (
   token: string,
   id: string,

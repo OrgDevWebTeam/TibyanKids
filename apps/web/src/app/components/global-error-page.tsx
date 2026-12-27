@@ -3,10 +3,9 @@ import { LOCALES, textDirection } from "@/shared/i18n/config";
 import { pageLocale, savedLocale } from "@/shared/i18n/preferred-locale";
 import { ALL_SHELL_TEXT } from "@/shared/i18n/shell-text";
 
-// X06 — the page frame or the language file failed, so the header may be unavailable. The message
-// uses the page's language from the address or the saved choice; when neither is known, it shows
-// both languages.
+/** X06 — the page frame or the language file failed. */
 export function GlobalErrorPage() {
+  // When the page's language is not known, the message is in both
   const locale = pageLocale(window.location.pathname, savedLocale());
   const shown = locale ? [locale] : LOCALES;
 

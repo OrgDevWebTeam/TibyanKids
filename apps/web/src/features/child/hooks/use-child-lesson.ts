@@ -29,6 +29,7 @@ export type ChildLessonReminder = {
   join: () => Promise<void>;
 };
 
+/** The child's next lesson with a teacher, for the reminder. */
 export function useChildLesson(): ChildLessonReminder | undefined {
   const [bookings, setBookings] = useState<RoomLesson[]>([]);
   const [groups, setGroups] = useState<RoomLesson[]>([]);

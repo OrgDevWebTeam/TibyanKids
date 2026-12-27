@@ -26,6 +26,7 @@ const tool =
   "rounded-control px-3 py-2 font-bold text-primary disabled:opacity-50 aria-[current=page]:bg-secondary " +
   FOCUS_RING;
 
+/** The payments of the period, page by page. */
 export function RevenuePayments({
   token,
   range,
@@ -178,6 +179,7 @@ export function RevenuePayments({
   );
 }
 
+/** One payment. */
 function Row({
   row,
   currency,

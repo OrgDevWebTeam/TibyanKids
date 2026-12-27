@@ -185,6 +185,7 @@ export function WaitingList({ rows }: { rows: ContentRow[] }) {
   );
 }
 
+/** The title and state of an item. */
 function WorkTitle({ row }: { row: ContentRow }) {
   const t = useI18n().dict.contentAdmin.planets;
   const text = useRowText(row);
@@ -205,6 +206,7 @@ function WorkNote({ row }: { row: ContentRow }) {
   return note.filter(Boolean).join(" · ");
 }
 
+/** Opens or removes an item. */
 function WorkActions({ row, onRemove }: { row: ContentRow; onRemove?: (row: ContentRow) => void }) {
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.planets;
@@ -232,9 +234,11 @@ type OrderProps = {
   onOrder: (ids: string[]) => void;
 };
 
+/** The surah's name in the page's language. */
 const surahName = (surah: SurahItem, locale: "en" | "ar") =>
   (locale === "ar" ? surah.title.ar : null) ?? surah.title.en;
 
+/** The ayat of a surah. */
 function Ayat({ ayat }: { ayat: SurahItem["ayat"] }) {
   const { locale } = useI18n();
   return (

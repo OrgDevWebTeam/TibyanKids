@@ -30,11 +30,14 @@ export type PlanPreview = {
   nextPaymentCents: number | null;
 };
 
+/** The address of one family's plan. */
 const parentPath = (id: string) => "/api/v1/admin/subscriptions/" + id;
 
+/** Reads a family's plan. */
 export const getParentPlan = (token: string, id: string) =>
   apiRequest<ParentPlan>(parentPath(id), { token });
 
+/** Asks what a change of the plan would do. */
 export const previewParentPlan = (
   token: string,
   id: string,

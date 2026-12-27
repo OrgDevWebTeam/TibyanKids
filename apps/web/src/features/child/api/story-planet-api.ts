@@ -21,10 +21,7 @@ type ApiStory = {
 /** The most a report's text may have (docs/contracts/content-reports.md). */
 export const REPORT_MAX = 500;
 
-/**
- * The story as the planet plays it, or null: a story with no video has nothing to play there, and a
- * manners story has its own planet (section 13).
- */
+/** The story as the planet plays it; none without a video. */
 export function toVideoStory(story: ApiStory): VideoStory | null {
   const plays =
     story.type === "story" &&
@@ -47,10 +44,7 @@ export async function getVideoStory(
   return result.ok ? { ok: true, data: toVideoStory(result.data.content) } : result;
 }
 
-/**
- * GET /content?childId= — the newest Future skills story with a video that the child has not
- * finished; the newest one again once they finished them all, or null without one.
- */
+/** The newest story with a video that the child has not finished, else the newest one. */
 export async function getLatestVideoStory(
   token: string,
   childId: string,

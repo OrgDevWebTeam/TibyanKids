@@ -237,10 +237,7 @@ function FilterFields({
   );
 }
 
-/**
- * Filter sheet (phones): the type as chips, then the other filters, and "Show N results", which
- * counts what the chosen filters would show before they are applied.
- */
+/** The filters on phones, with how many results they would show. */
 function FilterSheet({
   filters,
   onClose,

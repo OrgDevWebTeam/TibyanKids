@@ -18,10 +18,7 @@ type GoogleSignupFormProps = {
   onSubmit: (details: GoogleSignupDetails) => void;
 };
 
-/**
- * The first time with Google: the name from Google, an optional country, the parent's agreement,
- * which the API requires, and their consent for their children. Google has checked the email, so there is no code and no password.
- */
+/** The first time with Google: the name, the country and the consent. */
 export function GoogleSignupForm({ profile, busy, problem, onSubmit }: GoogleSignupFormProps) {
   const { locale, dict } = useI18n();
   const t = dict.auth;

@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import { redirect, useLoaderData, useNavigate, type LoaderFunctionArgs } from "react-router";
 import { LoadFailed } from "@/shared/components/load-failed";
 import { PageTitle } from "@/shared/components/page-title";
-import { CloseIcon } from "@/shared/components/dashboard-icons";
 import {
   type PlacementState,
   type PlacementStep,
@@ -15,7 +14,6 @@ import {
   startPlacement,
 } from "@/shared/api/placement-api";
 import { LevelReveal } from "@/features/child/components/placement/level-reveal";
-import { QuestPlanet } from "@/features/child/components/placement/quest-planet";
 import { skipPlacement, tracksToPlace } from "@/features/child/utils/placement-needed";
 import { chosenPet } from "@/features/child/utils/pet-choice";
 import { noticeSeen, rememberNotice } from "@/features/child/utils/session-state";
@@ -29,7 +27,6 @@ import { AudioButton } from "@/features/child/components/arabic/audio-button";
 import "@/features/child/styles/arabic-planet.css";
 import "@/shared/styles/child-world.css";
 import { SpaceBackground } from "@/shared/components/space-background";
-import { formatTemplate } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import type { ApiResult } from "@/shared/api/client";
 import { clearActiveChild, getSession } from "@/shared/session/session-store";
@@ -40,6 +37,7 @@ import {
   WordChoices,
 } from "@/features/child/components/placement/quest-choices";
 import { Break } from "@/features/child/components/placement/quest-break";
+import { QuestHeader, GLASS } from "@/features/child/components/placement/quest-header";
 
 // C-area placement test (FE-05, BE-05): Figma "Child World · 6–8", section 3 "assessment":
 // "Placement · Question (Learning Quiz layout)" for Arabic (letter tiles), "Placement · Quran"
@@ -61,6 +59,7 @@ type PlacementData = {
   welcome?: boolean;
 } | null;
 
+/** Reads the placement test, where the child stopped. */
 export async function loader({ params }: LoaderFunctionArgs): Promise<PlacementData | Response> {
   const session = getSession();
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
@@ -87,6 +86,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<PlacementD
   return redirect(`/${params.locale}/today`);
 }
 
+/** The placement test, after its welcome. */
 export function Component() {
   const data = useLoaderData<PlacementData>();
   const { dict } = useI18n();
@@ -117,21 +117,9 @@ export function Component() {
   );
 }
 
+/** Changes with each question, so that nothing of the last one stays. */
 const questKey = (state: PlacementState) =>
   state.status === "in_progress" ? `${state.id}/${state.item.code}` : state.id;
-
-// The section's glass: white at 3% with a 16% border (world/glass/fill and border).
-const GLASS =
-  "border border-[rgb(255_255_255/0.16)] bg-[rgb(255_255_255/0.03)] backdrop-blur-md text-ink";
-
-const FOCUS_RING =
-  "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
-
-// The progress fill is the subject's colour: world/planet/arabic and world/planet/quran.
-const SUBJECT_FILL: Record<PlacementTrack, string> = {
-  arabic: "bg-[#ffc53d]",
-  quran: "bg-[#7c5cff]",
-};
 
 // The answer's width beside the question on a phone held sideways (Answer, Fixed), and the
 // Quran answer's tighter gap there.
@@ -146,6 +134,7 @@ const STEPS: Record<PlacementTrack, PlacementStep[]> = {
   quran: ["quran_circle", "passage"],
 };
 
+/** One question of the test at a time. */
 function Quest({ childId, first }: { childId: string; first: PlacementState }) {
   const { dict, locale } = useI18n();
   const t = dict.placement;
@@ -255,45 +244,7 @@ function Quest({ childId, first }: { childId: string; first: PlacementState }) {
   return (
     <div className="flex min-h-dvh flex-col gap-3 p-4 phone-landscape:px-12 tablet:gap-6 tablet:px-10 tablet:pt-6 tablet:pb-10 desktop:px-16 desktop:pt-8">
       {/* Quest header: Close (X) and Quest progress, in glass, then the subject's planet. */}
-      <header className="flex items-center gap-3 tablet:gap-4">
-        <button
-          type="button"
-          onClick={exit}
-          aria-label={dict.childMode.exit}
-          className={`grid size-10 shrink-0 place-items-center rounded-full tablet:size-11 desktop:size-12 ${GLASS} ${FOCUS_RING}`}
-        >
-          <CloseIcon className="size-6" />
-        </button>
-        <div
-          className={`flex min-w-0 flex-1 flex-col gap-0.5 rounded-full px-3 py-2 tablet:gap-1 ${GLASS}`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span id="quiz-progress" className="text-sm leading-5 font-medium text-ink-muted">
-              {t.progress}
-            </span>
-            <span
-              dir="ltr"
-              className="text-[15px] leading-[22px] font-bold text-ink tablet:text-base tablet:leading-6"
-            >
-              {formatTemplate(locale, t.count, { index: step, total: steps.length })}
-            </span>
-          </div>
-          <div
-            role="progressbar"
-            aria-labelledby="quiz-progress"
-            aria-valuemin={0}
-            aria-valuemax={steps.length}
-            aria-valuenow={step}
-            className="h-1.5 overflow-hidden rounded-[3px] bg-[rgb(255_255_255/0.16)] tablet:h-2 tablet:rounded"
-          >
-            <span
-              className={`block h-full rounded transition-[width] duration-300 ${SUBJECT_FILL[track]}`}
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-        </div>
-        <QuestPlanet track={track} />
-      </header>
+      <QuestHeader exit={exit} step={step} steps={steps} track={track} progress={progress} />
 
       {/* Quiz body: the assessment panel (glass, no guide character), centred in the space under
           the header, at most the frames' 872×568 (tablet) and 1182×768 (desktop). On a phone held

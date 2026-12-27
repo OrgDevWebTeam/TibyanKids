@@ -12,10 +12,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 /** What a booked hour opens: its lesson and the day it falls on in the week shown. */
 export type OpenLesson = { booking: TeacherBooking; day: CalendarDay };
 
-/**
- * Sheet · Booked session: a side sheet from the tablet size, a bottom sheet on phones. Built on the
- * native <dialog>, as the design system's Dialog, so focus, Escape and the inert page come free.
- */
+/** A sheet at the side, or at the bottom on phones. */
 export function Sheet({
   open,
   onClose,
@@ -75,6 +72,7 @@ export function Sheet({
   );
 }
 
+/** One fact with its icon. */
 export function SheetFact({
   icon,
   label,

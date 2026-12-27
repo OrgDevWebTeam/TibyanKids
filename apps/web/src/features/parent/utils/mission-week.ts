@@ -35,10 +35,7 @@ export function weekDays(start: Date): Date[] {
   return Array.from({ length: 7 }, (_, index) => addDays(start, index));
 }
 
-/**
- * "Week 48 · 23–29 Nov", or "Week 49 · 30 Nov – 6 Dec" across two months, from the dictionary's
- * template ("Week {week} · {range}"). The number is the week's number in the year.
- */
+/** The week's number and its days. */
 export function weekLabel(locale: Locale, template: string, start: Date): string {
   const end = addDays(start, 6);
   const day = (date: Date) => formatDate(locale, date, { day: "numeric" });

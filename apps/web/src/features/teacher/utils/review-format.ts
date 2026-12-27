@@ -14,11 +14,9 @@ export function surahName(locale: Locale, ayat: SurahNames[], surah: number): st
   return locale === "ar" ? found.surahNameAr : found.surahNameEn;
 }
 
-/**
- * The decisions the review design offers (Correct, well done; Needs more practice), of those the
- * API takes for this note. The API also takes "poor audio", which the design does not show yet.
- */
+/** The decisions the teacher can choose. */
 export function offeredDecisions(note: TeacherNote): ("correct" | "needs_practice")[] {
+  // The API also takes "poor audio", which the design does not show yet
   return (["correct", "needs_practice"] as const).filter((decision) =>
     note.decisions.includes(decision),
   );

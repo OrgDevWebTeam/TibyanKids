@@ -62,6 +62,7 @@ export type AuditFilters = {
   to?: string;
 };
 
+/** The filters as the end of an address. */
 function query(filters: AuditFilters, extra: Record<string, string> = {}): string {
   const params = new URLSearchParams(extra);
   for (const [key, value] of Object.entries(filters)) {
@@ -107,6 +108,7 @@ export async function exportAuditEvents(
   return asExport(result, "audit-events.csv");
 }
 
+/** An export's answer, with the name its file gets. */
 function asExport(result: ApiResult<ApiFile>, fallbackName: string): ApiResult<AuditExport> {
   if (!result.ok) return result;
   const { headers } = result.data;
@@ -160,6 +162,7 @@ export type Charge = {
   refundedCents?: number;
 };
 export type ChargePage = Omit<AuditPage, "items"> & { items: Charge[] };
+/** Reads the payments of the audit log. */
 export function listCharges(
   token: string,
   filters: { from?: string; to?: string; q?: string; kind?: string; state?: string },
@@ -176,6 +179,7 @@ export function listCharges(
 export const AUDIT_RANGES = ["1", "7", "30", "90", "all"] as const;
 export type AuditRange = (typeof AUDIT_RANGES)[number];
 
+/** The first moment of the range chosen. */
 export function rangeFilter(range: AuditRange, now: Date): Pick<AuditFilters, "from"> {
   if (range === "all") return {};
   return { from: new Date(now.getTime() - Number(range) * 24 * 60 * 60 * 1000).toISOString() };
@@ -229,12 +233,9 @@ export const isObjectId = (value: string) => /^[a-f0-9]{24}$/i.test(value);
 
 export type AssignProblem = "teacher" | "child" | "consent" | "duplicate" | "invalid" | "other";
 
-/**
- * Why the API refused an assignment. It sends no error codes for these yet, only its message:
- * 404 "Teacher not found" or "Child not found", 409 "The child needs their parent's consent
- * first" or "This teacher already has this child".
- */
+/** Why the API refused an assignment. */
 export function assignProblem(error: ApiError): AssignProblem {
+  // It sends no error codes for these yet, only its message
   const message = typeof error.body?.message === "string" ? error.body.message : "";
   if (error.kind === "invalid") return "invalid";
   if (error.kind === "not-found") return /teacher/i.test(message) ? "teacher" : "child";

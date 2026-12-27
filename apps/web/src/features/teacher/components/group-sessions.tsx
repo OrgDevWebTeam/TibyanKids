@@ -123,6 +123,7 @@ export function GroupSessionsSection({
 // A session can have 100 children: more names than this are folded
 const NAMES_SHOWN = 8;
 
+/** The children's names, or how many they are. */
 function Names({ names }: { names: string[] }) {
   const { dict, locale } = useI18n();
   const look = "text-sm leading-[22px] font-medium text-ink-muted";
@@ -139,6 +140,7 @@ function Names({ names }: { names: string[] }) {
   );
 }
 
+/** One group session. */
 function GroupCard({
   session,
   timeZone,

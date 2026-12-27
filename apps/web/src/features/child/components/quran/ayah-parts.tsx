@@ -14,6 +14,7 @@ type AyahTextProps = {
   onPractise?: (index: number) => void;
 };
 
+/** The ayah, word by word, with the words to practise. */
 export function AyahText({ text, practise, lit, onPractise }: AyahTextProps) {
   const { dict } = useI18n();
   const words = ayahWords(text, practise);

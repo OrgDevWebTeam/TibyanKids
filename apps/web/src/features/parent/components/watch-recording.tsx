@@ -18,6 +18,7 @@ type Props = {
   title: string;
 };
 
+/** Plays a session's recording in a dialog. */
 export function WatchRecording({ t, closeLabel, childId, lesson, title }: Props) {
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState<string | null>(null);

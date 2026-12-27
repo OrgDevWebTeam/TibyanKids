@@ -28,12 +28,14 @@ import { Fact, Initial, reviewLine } from "@/features/teacher/components/student
 
 type Data = { students: ApiResult<MyStudent[]> };
 
+/** Reads the teacher's children. */
 export async function loader(): Promise<Data> {
   const session = getSession();
   if (session.status !== "signed-in") throw new Response("", { status: 401 });
   return { students: await listMyStudents(session.token) };
 }
 
+/** The children of the teacher. */
 export function Component() {
   const { students } = useLoaderData<Data>();
   const { dict } = useI18n();
@@ -161,6 +163,7 @@ function StudentCard({ child }: { child: MyStudent }) {
   );
 }
 
+/** Gives a child a level. */
 function LevelDialog({
   child,
   level,

@@ -5,6 +5,7 @@ import { type ContentRow, PLANET_KINDS, kindOf } from "./content-list";
 /** The page under /admin, and the id it gets in the link's state. */
 export type Target = { page: string; id: string };
 
+/** Whether the item is edited on the "add content" page. */
 const inAddContent = (row: ContentRow) => {
   const kind = kindOf(row);
   return kind === "task" || kind === "family" || kind === "faith" || kind === "manners"
@@ -29,10 +30,7 @@ function editorOf(row: ContentRow): Target | null {
   return row.type === "task" ? { page: "tasks/edit", id: row.id } : null;
 }
 
-/**
- * Content that is not published, in its form: a story, with its tasks, in Building a Story; a task of
- * its own (or of a story already published), Faith or Manners in Add content.
- */
+/** The form that opens an item which is not published. */
 export function fixOf(row: ContentRow): Target | null {
   if (row.type === "story") return { page: "building-a-story", id: row.id };
   const { story } = row;

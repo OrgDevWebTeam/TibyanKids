@@ -19,11 +19,7 @@ export function dayCounts(
   return `${plural(locale, count("active"), t.activeDays)} · ${plural(locale, count("rest"), t.restDays)}`;
 }
 
-/**
- * The week's days, Monday first: a 36px circle each, a check on success/tint when the child
- * learned that day, a dash on secondary for a rest day, a fainter one for a day to come, and the day's short name
- * below.
- */
+/** The week's days, and on which the child learned. */
 export function WeekDays({ days }: { days: DayState[] }) {
   const { dict, locale } = useI18n();
   const t = dict.weekly;

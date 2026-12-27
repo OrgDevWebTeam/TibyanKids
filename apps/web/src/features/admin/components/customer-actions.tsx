@@ -1,34 +1,21 @@
-import type { Summary } from "./support-flags";
 import { useEffect, useState, type FormEvent } from "react";
-import { AlertBanner, Button, Dialog, Skeleton } from "@tibyan/ui";
+import { Button, Dialog } from "@tibyan/ui";
 import { apiRequest, type ApiError } from "@/shared/api/client";
 import { ReauthDialog } from "./reauth-dialog";
 import { useI18n } from "@/shared/i18n/locale-data";
+import {
+  NewAccountFields,
+  ActionImpact,
+  ActionReason,
+  type Customer,
+} from "@/features/admin/components/customers/action-fields";
 
-export const staffRoles = ["teacher", "content_admin", "reviewer", "platform_admin"] as const;
-const reasons = [
-  "shared_login",
-  "security",
-  "broke_rules",
-  "left_the_team",
-  "asked_by_owner",
-  "other",
-] as const;
 export const usersPath = "/api/v1/admin/users";
-export const field =
-  "block mt-1 min-w-0 w-full rounded-control border border-ink-muted bg-surface px-3 py-3 font-medium text-ink";
-export type Customer = {
-  flags?: Summary[];
-  id: string;
-  name: string | null;
-  email: string;
-  role: "parent" | (typeof staffRoles)[number];
-  status: "pending" | "active" | "suspended" | "deactivated";
-  /** null: not used since this was first kept. */
-  lastActiveAt?: string | null;
-};
+
 type Change = "suspend" | "deactivate" | "reactivate" | "delete";
+
 export type Action = { kind: "create" | "export" | Change; rows: Customer[] };
+
 /** What an admin can do to an account in each state. */
 export const changesOf: Record<Customer["status"], Change[]> = {
   active: ["suspend", "deactivate", "delete"],
@@ -36,6 +23,7 @@ export const changesOf: Record<Customer["status"], Change[]> = {
   suspended: ["reactivate", "deactivate", "delete"],
   deactivated: ["reactivate", "delete"],
 };
+
 export type Outcome = {
   ok: boolean;
   text: string;
@@ -44,6 +32,7 @@ export type Outcome = {
   deleted?: boolean;
 };
 
+/** The dialog that confirms an action on accounts. */
 export function CustomerActions({
   action,
   token,
@@ -244,133 +233,22 @@ export function CustomerActions({
     <Dialog open title={t[kind]} closeLabel={t.cancel} onClose={close}>
       <form onSubmit={(e) => void submit(e)} className="grid gap-4 text-sm font-bold">
         {kind === "create" ? (
-          <>
-            <label>
-              {t.name}
-              <input className={field} required name="name" maxLength={80} />
-            </label>
-            <label>
-              {t.email}
-              <input
-                className={field}
-                required
-                name="email"
-                type="email"
-                dir="ltr"
-                maxLength={254}
-                autoComplete="off"
-                aria-invalid={!!used}
-                aria-describedby="account-email-problem"
-                onChange={() => setUsed("")}
-              />
-            </label>
-            <p id="account-email-problem" role="alert" className="-mt-2 text-danger empty:hidden">
-              {used}
-            </p>
-            <label>
-              {t.role}
-              <select required name="role" className={field} defaultValue="">
-                <option value="" disabled>
-                  {t.select}
-                </option>
-                {staffRoles
-                  .filter((role) => role !== "platform_admin")
-                  .map((role) => (
-                    <option key={role} value={role}>
-                      {role === "reviewer" ? t.reviewer : audit.roles[role]}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <p className="font-medium text-ink-muted">{t.inviteHelp}</p>
-          </>
+          <NewAccountFields used={used} setUsed={setUsed} />
         ) : (
           <>
             <p>{warning}</p>
-            <ul className="max-h-44 overflow-y-auto rounded-control bg-background p-3 [overflow-wrap:anywhere]">
-              {rows.map((row, i) => (
-                <li key={row.id} className="py-1">
-                  <bdi>{row.name}</bdi> <bdi>{row.email}</bdi>
-                  {linked && row.role === "parent" && (
-                    <p className="text-warning">
-                      {deleting ? t.deleteChildren : t.parentImpact} {linked[i]}
-                    </p>
-                  )}
-                  {linked && row.role === "teacher" && (
-                    <p className="text-warning">
-                      {t.teacherImpact} {linked[i]}{" "}
-                      {
-                        <span className="block">
-                          {dict.admin.staffModule.groups} {groups[i]}{" "}
-                          {!!(linked[i] || groups[i]) && dict.admin.staffModule.impact}
-                        </span>
-                      }
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <ActionImpact rows={rows} linked={linked} deleting={deleting} groups={groups} />
             {closes && (
-              <>
-                {linked === undefined ? (
-                  <Skeleton className="h-8 w-full" />
-                ) : linked === null ? (
-                  <AlertBanner tone="danger">
-                    {t.failed}{" "}
-                    <button
-                      type="button"
-                      className="underline"
-                      onClick={() => {
-                        setLinked(undefined);
-                        retry((v) => v + 1);
-                      }}
-                    >
-                      {audit.retry}
-                    </button>
-                  </AlertBanner>
-                ) : null}
-                {rows.length > 1 && <p>{t.bulk}</p>}
-                <label>
-                  {t.reason}
-                  <select required name="reason" defaultValue="" className={field}>
-                    <option disabled value="">
-                      {t.select}
-                    </option>
-                    {reasons.map((r) => (
-                      <option key={r} value={r}>
-                        {t[r]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {busy && <AlertBanner tone="warning">{t.deleteBusy}</AlertBanner>}
-                {deleting && (
-                  <>
-                    <label>
-                      {t.typeEmail}
-                      <input
-                        className={field}
-                        required
-                        name="email"
-                        type="email"
-                        dir="ltr"
-                        autoComplete="off"
-                        placeholder={deleting.email}
-                        aria-invalid={!!used}
-                        aria-describedby="account-email-problem"
-                        onChange={() => setUsed("")}
-                      />
-                    </label>
-                    <p
-                      id="account-email-problem"
-                      role="alert"
-                      className="-mt-2 text-danger empty:hidden"
-                    >
-                      {used}
-                    </p>
-                  </>
-                )}
-              </>
+              <ActionReason
+                linked={linked}
+                setLinked={setLinked}
+                retry={retry}
+                rows={rows}
+                busy={busy}
+                deleting={deleting}
+                used={used}
+                setUsed={setUsed}
+              />
             )}
           </>
         )}

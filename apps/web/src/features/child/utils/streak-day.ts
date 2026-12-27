@@ -21,10 +21,7 @@ export function dayDate(day: string): Date {
   return new Date(`${day}T00:00:00Z`);
 }
 
-/**
- * Monday to Sunday of the week that has today, from the API's last 7 days (the last one is today).
- * Once today is done, tomorrow is the dotted day; before that, today is.
- */
+/** Monday to Sunday of this week, with the days done. */
 export function weekOf(days: readonly StreakDay[]): WeekDay[] {
   const today = days.at(-1);
   if (!today) return [];
@@ -50,11 +47,9 @@ function readDays(): Record<string, unknown> {
     : {};
 }
 
-/**
- * Whether the child comes back to the Space home with all of today's tasks done, not celebrated
- * yet on this device. Without storage it never shows: it would stand before the home every time.
- */
+/** Whether to celebrate today's tasks now. */
 export function shouldCelebrate(childId: string, rewards: Streak | undefined): boolean {
+  // Without storage never: it would stand before the home every time
   const today = rewards?.week.at(-1);
   if (!rewards || !today || !rewards.activeToday || rewards.streak < 1) return false;
   try {

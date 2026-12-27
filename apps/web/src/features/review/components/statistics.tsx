@@ -14,11 +14,13 @@ import { TaskAnswers } from "./statistics-task";
 
 const initial: Filters = { q: "", level: "", from: "", to: "", sort: "not_observed" };
 
+/** The filters as the end of an address. */
 const query = (filters: Filters) =>
   new URLSearchParams(
     Object.entries({ ...filters, order: "desc" }).filter(([, value]) => value),
   ).toString();
 
+/** The list of the tasks, or one task's answers. */
 export function Statistics() {
   const state = useLocation().state as { task?: string; filters?: Filters } | null;
   return state?.task ? (
@@ -28,6 +30,7 @@ export function Statistics() {
   );
 }
 
+/** The tasks with their answers. */
 function TaskList({ start }: { start: Filters }) {
   const [filters, setFilters] = useState(start);
   const invalid = !!filters.from && !!filters.to && filters.from > filters.to;

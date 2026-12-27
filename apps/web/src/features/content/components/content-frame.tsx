@@ -45,12 +45,7 @@ const BUILT: ReadonlySet<PageKey> = new Set([
 
 const ROW = `relative flex min-h-14 w-full items-center gap-3 rounded-control px-3 py-2 text-start ${FOCUS_RING}`;
 
-/**
- * Content workspace sidebar: the workspace's name over its scope, then the pages (56px rows 8px
- * apart, radius/md, 12px between the icon and Body). The current page is a secondary pill with a
- * 3px primary bar at its start. A divider sits under the name. On tablets
- * (17 · Tablet 1024, up to 1279px) it is a rail of the icons alone, their names kept for screen readers.
- */
+/** The content admin's menu; only icons on tablets. */
 export function ContentSidebar({ inDrawer = false }: { inDrawer?: boolean }) {
   // Only the page's own sidebar becomes a rail; the drawer keeps the names.
   const rail = !inDrawer;

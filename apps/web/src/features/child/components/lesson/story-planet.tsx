@@ -5,9 +5,8 @@ import { PET_SHIP_ART, type Pet } from "@/features/child/utils/pet-choice";
 import { localDay, takeDailyGreeting } from "@/features/child/utils/manners-planet-state";
 import { SpaceBackground } from "@/shared/components/space-background";
 import { completeStory } from "@/features/child/api/story-api";
-import { HouseGlyph } from "./story-icons";
 import { keepStoryPlace, storyPlace } from "@/features/child/utils/story-place";
-import { type VideoStory } from "@/features/child/api/story-planet-api";
+import type { VideoStory } from "@/features/child/api/story-planet-api";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 import {
@@ -15,20 +14,24 @@ import {
   ChildLessonStatus,
 } from "@/features/child/components/child-lesson-bubble";
 import { useChildLesson } from "@/features/child/hooks/use-child-lesson";
-import { type Playback, PlaybackGlyph, useContentVideo } from "./lesson-video";
+import { type Playback, useContentVideo } from "./lesson-video";
 import { Celebration, LeaveDialog } from "./manners-planet";
 import { PlanetClock } from "./planet-time";
 import { ReportContent } from "./report-content";
 import { VideoViewButtons, useVideoView } from "./video-view";
 import "@/features/child/styles/arabic-planet.css";
 import "./story-planet.css";
+import { StoryControls } from "./story-screen";
 
 /** The pet says hi for 3s, docks in the console (700ms), and the story shows 0.8s after that. */
 const DOCK_MS = 3000;
+
 const OPEN_MS = 3800;
+
 /** How long the ended video offers Repeat before the celebration: the design gives no time. */
 const ENDED_MS = 3000;
 
+/** Waits for so many milliseconds. */
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 type StoryPlanetProps = {
@@ -39,10 +42,7 @@ type StoryPlanetProps = {
   story: VideoStory;
 };
 
-/**
- * The Story planet's cockpit: the pet's hello, the video with one button (Play, Pause, then
- * Repeat), "Report content" under its ⋯, and the celebration once the video was watched.
- */
+/** The Story planet: the pet's hello, the video, then the celebration. */
 export function StoryPlanet({ childId, childName, girl, pet, story }: StoryPlanetProps) {
   const { dict } = useI18n();
   const t = dict.storyPlanet;
@@ -290,37 +290,16 @@ export function StoryPlanet({ childId, childName, girl, pet, story }: StoryPlane
         <bdi>{t.plate.replace("{title}", story.title)}</bdi>
       </p>
 
-      <div className="mp-console">
-        <button
-          type="button"
-          className="mp-home"
-          onClick={() => {
-            pause();
-            setLeaving(true);
-            leave.current?.addEventListener(
-              "close",
-              () => {
-                setLeaving(false);
-                goOn();
-              },
-              { once: true },
-            );
-            leave.current?.showModal();
-          }}
-        >
-          <HouseGlyph className="mp-home-glyph" />
-          {m.home}
-        </button>
-        <button
-          type="button"
-          className="ap-audio sp-play"
-          aria-label={playLabel}
-          disabled={!video.url}
-          onClick={togglePlay}
-        >
-          <PlaybackGlyph playback={playback} />
-        </button>
-      </div>
+      <StoryControls
+        pause={pause}
+        setLeaving={setLeaving}
+        leave={leave}
+        goOn={goOn}
+        playLabel={playLabel}
+        video={video}
+        togglePlay={togglePlay}
+        playback={playback}
+      />
 
       <img
         className={docked ? "mp-pet" : "mp-pet is-centre"}

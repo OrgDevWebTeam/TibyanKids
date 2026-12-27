@@ -125,12 +125,10 @@ export function parkPoint(map: JourneyMap, index: number): Point {
   return { x: orbit.cx, y: orbit.cy + orbit.ry };
 }
 
+/** Two decimals. */
 const r = (n: number) => Math.round(n * 100) / 100;
 
-/**
- * The main line from one bottom point to the next: a curve that leaves and arrives level, its
- * handles halfway between the two planets (the frames' path).
- */
+/** The curve from one planet to the next. */
 function segment(map: JourneyMap, from: number, to: number): string {
   const a = parkPoint(map, from);
   const b = parkPoint(map, to);
@@ -148,12 +146,7 @@ export function mainLine(map: JourneyMap): string {
   return d;
 }
 
-/**
- * A trip: along the main line from one planet's bottom point to the other's, then once round the
- * new planet's orbit, back to its bottom point. The rocket keeps going the way it came: arriving
- * to the right it goes up the right side (anticlockwise on screen), arriving to the left up the
- * left side.
- */
+/** A trip: along the line to the planet, then once around it. */
 export function tripPath(map: JourneyMap, from: number, to: number): string {
   const start = parkPoint(map, from);
   let d = `M ${r(start.x)} ${r(start.y)}`;
@@ -174,10 +167,7 @@ export function loopLength(map: JourneyMap, index: number): number {
   return Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
 }
 
-/**
- * How long a trip takes, as the 9b prototype plays it: 3.74s to the next planet and 0.9s more for
- * each planet on the way (4.64, 5.53 and 6.43s).
- */
+/** How long a trip takes: longer with each planet on the way. */
 export function tripMs(from: number, to: number): number {
   return 2840 + 900 * Math.abs(to - from);
 }

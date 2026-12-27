@@ -8,6 +8,7 @@ import { Why } from "@/features/parent/components/subscription/cancel-why";
 // pause or a smaller plan instead; why, which is optional; the pop-up that asks once more; and the
 // confirmation. "Keep my plan" is on every step.
 
+/** Cancels the plan, step by step. */
 export function Component() {
   const home = useSubscriptionHome();
   const { subscription } = useBilling().billing;

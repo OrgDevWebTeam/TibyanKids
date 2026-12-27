@@ -77,6 +77,7 @@ export function PracticeRow({ item, name }: { item: Practice; name: SurahName | 
   );
 }
 
+/** One recitation of the child. */
 function AttemptRow({
   item,
   hint,

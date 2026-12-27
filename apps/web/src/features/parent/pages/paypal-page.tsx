@@ -11,11 +11,9 @@ import {
   useSubscriptionHome,
 } from "@/features/parent/components/subscription/parts";
 
-/**
- * Where PayPal sends the parent back: saves the account they approved, then opens the page they
- * left. Nothing in the address is trusted but "cancelled": the API knows which approval it started.
- */
+/** Where PayPal sends the parent back: saves the account they approved. */
 export function Component() {
+  // Nothing in the address is trusted but "cancelled": the API knows what it started
   const t = useI18n().dict.subscription;
   const { billing, keep } = useBilling();
   const home = useSubscriptionHome();

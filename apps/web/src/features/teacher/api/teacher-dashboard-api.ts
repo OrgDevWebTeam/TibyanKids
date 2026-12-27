@@ -73,6 +73,7 @@ type ApiDashboard = Omit<TeacherDashboard, "sessions" | "recitations" | "replies
   }[];
 };
 
+/** The child, when there is one. */
 const withChild = (child: ApiChild | null | undefined) => (child ? { child: toChild(child) } : {});
 
 /** Only the fields the dashboard uses. Pure, so it is easy to test. */

@@ -115,6 +115,7 @@ type ApiNotification = Omit<
   subject?: "quran" | "arabic" | null;
 };
 
+/** A notification as the pages use it. */
 function toNotification(item: ApiNotification): ParentNotification {
   const { id, type, title, childId, summaryId, bookingId, groupSessionId, read, createdAt } = item;
   return {
@@ -163,6 +164,7 @@ export async function listNotifications(
   };
 }
 
+/** Marks everything up to this one as read. */
 export function markAllRead(token: string, lastNotificationId: string) {
   return apiRequest<{ unread: number }>("/api/v1/notifications/read", {
     token,

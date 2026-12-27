@@ -31,6 +31,7 @@ export type FaithLesson = {
 /** The planets whose lessons are questions. */
 export type QuestionPlanet = "faith" | "character";
 
+/** The address of a planet's lesson. */
 const lessonPath = (childId: string, planet: QuestionPlanet) =>
   `/api/v1/children/${encodeURIComponent(childId)}/${planet}`;
 
@@ -43,15 +44,13 @@ export function openLesson(lessonId: string) {
   asked = lessonId;
 }
 
-/**
- * The child's next lesson (GET /children/:id/faith/lesson or .../character/lesson), or null when
- * there is none. An API without these lessons answers 404, which is none too.
- */
+/** The child's next lesson, or none. */
 export async function getFaithLesson(
   token: string,
   childId: string,
   planet: QuestionPlanet = "faith",
 ): Promise<ApiResult<FaithLesson | null>> {
+  // An API without these lessons answers 404, which is none too
   const query = asked ? `?open=${encodeURIComponent(asked)}` : "";
   asked = undefined;
   const result = await apiRequest<{ lesson: FaithLesson | null }>(

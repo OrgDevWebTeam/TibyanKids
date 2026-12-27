@@ -33,11 +33,7 @@ const DOMAIN_PLANET: Record<string, PlanetName> = {
   future_skills: "future",
 };
 
-/**
- * The planet a mission belongs to (its colour in the missions pop-up): an ayah is the Quran's, the
- * Arabic day the Arabic planet's, a lesson its domain's. A lesson with no known domain belongs to
- * no planet.
- */
+/** The planet a mission belongs to. */
 export function missionPlanet(row: PlanRow): PlanetName | undefined {
   if (row.kind === "ayah") return "quran";
   if (row.kind === "arabic") return "arabic";
@@ -51,11 +47,9 @@ export function domainPlanet(domain: string | undefined): PlanetName | undefined
   return domain ? DOMAIN_PLANET[domain] : undefined;
 }
 
-/**
- * Today's missions of one planet, in the plan's order. The Story planet stands for the Future
- * skills domain (it took that planet's place).
- */
+/** Today's missions of one planet. */
 export function planetMissions(rows: readonly PlanRow[], planet: HomePlanet): PlanRow[] {
+  // The Story planet stands for the Future skills domain
   const name = planet === "story" ? "future" : planet;
   return rows.filter((row) => missionPlanet(row) === name);
 }
@@ -65,8 +59,7 @@ export const HOME_STORAGE_KEY = "tibyan.home.v1";
 
 type HomeState = { planet?: Record<string, unknown>; greeted?: Record<string, unknown> };
 
-// Storage can be missing or full (private windows, blocked site data): every access is guarded,
-// and the home falls back to its defaults.
+/** The kept state of the home, or its start. */
 function readState(): HomeState {
   try {
     const value = JSON.parse(localStorage.getItem(HOME_STORAGE_KEY) ?? "{}") as unknown;
@@ -78,6 +71,7 @@ function readState(): HomeState {
   }
 }
 
+/** Keeps where the rocket is. */
 function writeState(state: HomeState): void {
   try {
     localStorage.setItem(HOME_STORAGE_KEY, JSON.stringify(state));
@@ -86,6 +80,7 @@ function writeState(state: HomeState): void {
   }
 }
 
+/** Whether it is one of the planets. */
 function isPlanet(value: unknown): value is HomePlanet {
   return typeof value === "string" && (HOME_PLANETS as readonly string[]).includes(value);
 }
@@ -96,10 +91,7 @@ export function lastPlanet(childId: string): HomePlanet | undefined {
   return isPlanet(planet) ? planet : undefined;
 }
 
-/**
- * The planet the rocket is parked by: the last one the child travelled to, Arabic at first (and
- * when the record names a planet the map no longer has, such as Future skills).
- */
+/** The planet the rocket is parked by: the last one, at first Arabic. */
 export function homePlanet(childId: string): HomePlanet {
   return lastPlanet(childId) ?? "arabic";
 }
@@ -110,10 +102,7 @@ export function setHomePlanet(childId: string, planet: HomePlanet): void {
   writeState({ ...state, planet: { ...state.planet, [childId]: planet } });
 }
 
-/**
- * Whether this is the child's first visit to the Space home on this device (the pet waves and
- * says hi), and marks it as seen.
- */
+/** Whether this is the child's first visit on this device, and keeps that it was. */
 export function takeFirstVisit(childId: string): boolean {
   const state = readState();
   if (state.greeted?.[childId] === true) return false;

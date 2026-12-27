@@ -37,6 +37,7 @@ type OrderListProps = {
   moves?: { label: string; onMove: (id: string) => void }[];
 };
 
+/** A list that can be put in another order. */
 export function OrderList({
   list,
   label,
@@ -117,6 +118,7 @@ export function OrderList({
   );
 }
 
+/** One row of the list. */
 function Row({ row, number, menu }: { row: OrderRow; number: string; menu: ReactNode }) {
   const t = useI18n().dict.contentAdmin.planets;
   const [open, setOpen] = useState(false);
@@ -173,6 +175,7 @@ type RowMenuProps = {
   moves: { label: string; onMove: () => void }[];
 };
 
+/** Moves the row, or opens what can be done with it. */
 function RowMenu({ name, first, last, onPlace, moves }: RowMenuProps) {
   const t = useI18n().dict.contentAdmin.planets;
   const [open, setOpen] = useState(false);

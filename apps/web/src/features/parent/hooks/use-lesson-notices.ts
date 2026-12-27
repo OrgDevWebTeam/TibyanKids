@@ -16,6 +16,7 @@ const CHECK_MS = 60_000;
 /** Notices whose pop-up has opened, until the page is loaded again: each opens it once. */
 const shown = new Set<string>();
 
+/** The sessions of the children that start soon. */
 export function useLessonNotices(kids: { id: string; status: string }[]) {
   const [lessons, setLessons] = useState<ReadonlyMap<string, LiveLesson>>(new Map());
   const [now, setNow] = useState(() => new Date());

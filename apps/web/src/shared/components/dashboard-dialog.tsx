@@ -31,12 +31,7 @@ type DashboardDialogProps = {
   children: ReactNode;
 };
 
-/**
- * The dashboard's pop-ups (Privacy and consent, Delete profile): the surface, card radius, a
- * subtle border and Elevation/4, over the 60% scrim, 24px padding and 16px between blocks. A
- * native modal <dialog>: the browser keeps focus inside and makes the page behind inert. On
- * phones it sits at the bottom, the full width.
- */
+/** The dashboard's pop-up. */
 export function DashboardDialog({
   open,
   labelledBy,
@@ -44,6 +39,7 @@ export function DashboardDialog({
   onEscape,
   children,
 }: DashboardDialogProps) {
+  // A native <dialog>: the browser keeps the focus inside
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {

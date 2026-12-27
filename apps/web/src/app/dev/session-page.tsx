@@ -88,10 +88,7 @@ const API_COMMAND = "pnpm --filter @tibyan/api dev";
 
 type TestSession = { account: SignedInAccount; needsCode: boolean };
 
-/**
- * Logs the test parent in, and registers it first if the account does not exist yet. An account
- * whose email is not verified needs the code the API prints before it can be used.
- */
+/** Logs the test parent in, and registers it first if needed. */
 async function startTestSession(subject: string): Promise<ApiResult<TestSession>> {
   const email = `${subject}@${TEST_EMAIL_DOMAIN}`;
   const loggedIn = await logIn(email, TEST_PASSWORD);
@@ -118,6 +115,7 @@ async function startTestSession(subject: string): Promise<ApiResult<TestSession>
     : registered;
 }
 
+/** Shows the session, to try it out. */
 export function Component() {
   const { locale } = useI18n();
   const text = TEXT[locale];

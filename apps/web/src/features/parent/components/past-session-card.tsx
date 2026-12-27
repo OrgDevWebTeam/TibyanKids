@@ -23,12 +23,7 @@ type Props = {
   opened?: "read" | "reply";
 };
 
-/**
- * PD/Session card, Past: the date tile, the subject, the session, its teacher, its hours and its
- * child, 16px padding, 12px gap, radius/xl, border/subtle. Under them, once the teacher wrote one,
- * their note (bg/sunken) and the parent's one reply: the box, then what they sent. Watch recording
- * once the teacher uploaded the video of the session.
- */
+/** A session that is over, with the teacher's note, the reply and the recording. */
 export function PastSessionCard({
   t,
   locale,

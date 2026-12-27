@@ -13,13 +13,11 @@ const PLANET_COLOUR: Record<StoryDomain, string> = {
   character: "var(--tibyan-primary)",
 };
 
+/** The planet's colour. */
 export const planetColour = (domain?: StoryDomain) =>
   PLANET_COLOUR[domain ?? "arabic"] ?? PLANET_COLOUR.arabic;
 
-/**
- * The planet itself. The file's planets are pictures that are not in the repository yet, so until
- * they are exported this draws a ringed globe in the subject's colour. Decorative.
- */
+/** The planet, drawn in the subject's colour. */
 function Globe({ colour, className }: { colour: string; className?: string }) {
   return (
     <svg className={className} viewBox="0 0 100 100" aria-hidden="true" focusable="false">
@@ -66,6 +64,7 @@ export function PlanetBadge({ domain, colour }: { domain?: StoryDomain; colour?:
 const RING_RADIUS = 130;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 
+/** The planet, lit up when it is done. */
 export function PlanetComplete({ domain }: { domain?: StoryDomain }) {
   const colour = planetColour(domain);
   return (

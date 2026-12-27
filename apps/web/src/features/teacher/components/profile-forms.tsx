@@ -29,10 +29,7 @@ import {
 // and qualification forms open in place, in their card, and the subject chips. A form's Save only
 // changes the list on the page; Save changes at the top sends the profile.
 
-/**
- * An item form: radius/xl, 24px around, 16px between, on bg/sunken at 80%, with its H6 title,
- * then Cancel (ghost) and Save (primary), 16px apart.
- */
+/** The frame of an item's form, with Cancel and Save. */
 function ItemForm({
   title,
   onSubmit,
@@ -100,10 +97,7 @@ function focusFirst<K extends string>(
   if (first) document.getElementById(`${id}-${first}`)?.focus();
 }
 
-/**
- * Add or edit an experience (Figma "Edit · Add experience"): job title, school or organisation,
- * start and end months, still teaching, place, and what was taught with its 200 counter.
- */
+/** Adds or changes a job. */
 export function ExperienceForm({
   title,
   draft,
@@ -218,10 +212,7 @@ export function ExperienceForm({
   );
 }
 
-/**
- * A text box with its count on the label's line ("48/200"), styled as the design system's text
- * field. The kit has no text area yet.
- */
+/** A text box with its count. */
 export function TextArea({
   id,
   label,
@@ -268,10 +259,7 @@ export function TextArea({
   );
 }
 
-/**
- * Add or edit a qualification (Figma "Edit · Edit qualification"): its name, the institution, the
- * year.
- */
+/** Adds or changes a qualification. */
 export function QualificationForm({
   title,
   draft,
@@ -357,10 +345,7 @@ export function AgeChips(props: ChipsProps<AgeBand>) {
   return <Chips {...props} options={AGE_BANDS} nameOf={(band) => ageRange([band])} />;
 }
 
-/**
- * Choice chips (radius/full, 2px border, 16px across, 8px apart). A chosen chip shows a check, the
- * selected border and the secondary fill together, never colour alone.
- */
+/** Choices to press. */
 function Chips<T extends string>({
   label,
   options,
@@ -370,6 +355,7 @@ function Chips<T extends string>({
   error,
   onToggle,
 }: ChipsProps<T> & { options: readonly T[]; nameOf: (item: T) => string }) {
+  // A chosen one also has a check, never colour alone
   const id = useId();
   const described = [help && `${id}-help`, error && `${id}-error`].filter(Boolean).join(" ");
   return (

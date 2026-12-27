@@ -7,6 +7,7 @@ import { getSession } from "@/shared/session/session-store";
 // The voice's bars: drawn, not measured.
 const BARS = [10, 18, 8, 22, 14, 26, 12, 20, 9, 24, 16, 11, 22, 8, 18, 13, 24, 10, 16, 8];
 
+/** Seconds as minutes and seconds. */
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 

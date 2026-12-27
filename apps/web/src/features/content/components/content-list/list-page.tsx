@@ -32,6 +32,7 @@ export function ContentList({ scope }: { scope: Scope }) {
   );
 }
 
+/** The content list, with its filters. */
 function ListPage({ scope }: { scope: Scope }) {
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.content;

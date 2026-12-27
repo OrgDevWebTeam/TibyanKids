@@ -9,10 +9,7 @@ export const BUILT_IN_CLIENT_ID = String(import.meta.env.VITE_GOOGLE_CLIENT_ID ?
 
 let asked: Promise<string> | undefined;
 
-/**
- * Our client id at Google: public, and the one the API checks with, which a platform admin can change
- * in Settings. Empty: Google sign-in is off. Asked for once a visit.
- */
+/** Our client id at Google, asked for once a visit; empty: Google is off. */
 export function googleClientId(): Promise<string> {
   asked ??= fetch(apiUrl("/api/v1/platform"), { signal: AbortSignal.timeout(2000) })
     .then((response) => (response.ok ? response.json() : {}))
@@ -46,6 +43,7 @@ type GoogleIdentity = {
   ) => void;
 };
 
+/** Google's code, once it is on the page. */
 const loadedIdentity = () =>
   (window as { google?: { accounts?: { id?: GoogleIdentity } } }).google?.accounts?.id;
 
@@ -57,12 +55,9 @@ export function setCredentialHandler(handler: typeof onCredential) {
   onCredential = handler;
 }
 
-/**
- * Loads the script once for a language: its own address sets the language of the button's words, so
- * another language needs it again. It fails without a connection or behind a blocker; then it can
- * be retried.
- */
+/** Loads Google's script for a language. */
 export function loadGoogleIdentity(locale: string, clientId: string): Promise<GoogleIdentity> {
+  // Its address sets the language of the button, so another language needs it again
   if (loading?.locale === locale) return loading.identity;
   const identity = addScript(locale, clientId);
   const current = { locale, identity };
@@ -73,6 +68,7 @@ export function loadGoogleIdentity(locale: string, clientId: string): Promise<Go
   return identity;
 }
 
+/** Puts Google's code on the page. */
 function addScript(locale: string, clientId: string): Promise<GoogleIdentity> {
   return new Promise<GoogleIdentity>((resolve, reject) => {
     // Google's script does not start twice in one page while its first object is there.

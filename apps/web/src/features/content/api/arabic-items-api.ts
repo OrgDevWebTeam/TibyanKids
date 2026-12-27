@@ -40,12 +40,14 @@ export type VoiceTake = { seed: number; heardRight: boolean | null; audioUrl: st
 
 const ITEMS = "/api/v1/content/arabic-items";
 
+/** Reads the letters, words and questions. */
 export function listArabicItems(
   token: string,
 ): Promise<ApiResult<{ builtIn: BuiltIn; items: ArabicItem[] }>> {
   return apiRequest(ITEMS, { token });
 }
 
+/** Adds an item. */
 export function createArabicItem(
   token: string,
   kind: ArabicItemKind,
@@ -54,6 +56,7 @@ export function createArabicItem(
   return apiRequest(ITEMS, { method: "POST", token, body: { kind, content } });
 }
 
+/** Changes an item. */
 export function updateArabicItem(
   token: string,
   code: string,
@@ -62,20 +65,24 @@ export function updateArabicItem(
   return apiRequest(`${ITEMS}/${code}`, { method: "PUT", token, body: { content } });
 }
 
+/** Removes an item. */
 export function deleteArabicItem(token: string, code: string): Promise<ApiResult<unknown>> {
   return apiRequest(`${ITEMS}/${code}`, { method: "DELETE", token });
 }
 
 type Takes = { text: string; takes: VoiceTake[] };
 
+/** Reads the voices made for an item. */
 export function listVoiceTakes(token: string, code: string): Promise<ApiResult<Takes>> {
   return apiRequest(`${ITEMS}/${code}/voice-takes`, { token });
 }
 
+/** Makes new voices for an item. */
 export function makeVoiceTakes(token: string, code: string): Promise<ApiResult<Takes>> {
   return apiRequest(`${ITEMS}/${code}/voice-takes`, { method: "POST", token });
 }
 
+/** Chooses the voice that children hear. */
 export function approveVoice(
   token: string,
   code: string,
@@ -84,6 +91,7 @@ export function approveVoice(
   return apiRequest(`${ITEMS}/${code}/voice`, { method: "PUT", token, body: { seed } });
 }
 
+/** The address of a letter's recording. */
 const recordingPath = (code: string, kind: LetterRecording) =>
   `${ITEMS}/${code}/recordings/${kind}`;
 

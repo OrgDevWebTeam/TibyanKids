@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import type { Locale } from "@/shared/i18n/config";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { apiRequest } from "@/shared/api/client";
-import { staffRoles, usersPath, type Customer } from "./customer-actions";
+import { usersPath } from "./customer-actions";
+import { staffRoles, type Customer } from "@/features/admin/components/customers/action-fields";
 import type { AuditEvent } from "@/features/admin/api/admin-api";
 import type { AccountRow } from "@/features/admin/utils/subscriptions";
 import { formatDate } from "@/shared/i18n/format";
@@ -19,7 +20,7 @@ type Experience = {
   taught: string;
 };
 
-type Detail = Customer & {
+export type Detail = Customer & {
   /** A parent's only. */
   plan?: Pick<AccountRow, "type" | "state"> & { name?: { en: string; ar: string } };
   joinedAt: string;
@@ -64,8 +65,10 @@ export const rules = [
   ["log", "no", "no", "no", "no", "no", "allowed"],
 ] as const;
 
+/** When the account was last used. */
 export const showLastActive = (locale: Locale, at: string) =>
   formatDate(locale, new Date(at), { dateStyle: "medium", timeStyle: "short" });
+/** The words of the staff pages. */
 export function useLabels() {
   const { dict, locale } = useI18n();
   const { customers: t, staffModule: s, audit, pages } = dict.admin;
@@ -84,6 +87,7 @@ export function useLabels() {
     roles: { ...audit.roles, reviewer: t.reviewer },
   };
 }
+/** Reads one account. */
 export function useDetail(token: string, id?: string, customer = false) {
   const [revision, retry] = useState(0);
   const [loaded, set] = useState<{ id: string; revision: number; value: Detail | null }>();

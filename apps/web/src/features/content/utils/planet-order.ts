@@ -36,6 +36,7 @@ export type Planets = {
 /** `linked`: completed by a lesson or story, so it stays on that content's planet. */
 export type TaskItem = { id: string; contentId: string; linked: boolean };
 
+/** Reads the planets with their lessons and tasks. */
 export async function listPlanets(token: string): Promise<ApiResult<Planets>> {
   const result = await apiRequest<{ planets: Omit<Planets, "tasks">; tasks: TaskItem[] }>(
     "/api/v1/content/planets",
@@ -58,6 +59,7 @@ export const OTHER_PLANET = { faith: "character", character: "faith" } as const;
 
 /** A list of Planets Content: a planet's lessons at one level (null: with no level yet). */
 export type Shelf = { planet: "faith" | "character" | "story"; level: Level | null };
+/** One text for a planet and its level. */
 export const shelfName = ({ planet, level }: Shelf) => `${planet}:${level ?? "none"}`;
 
 /** The list of a planet's tasks, or of the family tasks. */
@@ -73,13 +75,9 @@ export function shelfOf(name: string): Shelf | null {
   return { planet, level: LEVELS.find((item) => item === level) ?? null };
 }
 
-/**
- * Whether an item of the list `from` can be dropped on `to`: another level of its planet, or the
- * other of Faith and Manners. A published story has no form to change its level in. A task goes to any
- * planet but Story, whose tasks belong to its stories. A family task is another kind of thing, which
- * is on no planet, so it stays where it is and no task becomes one.
- */
+/** Whether an item can be moved to this list. */
 export function canDrop(from: string, to: { planet: string; level?: Level }) {
+  // A story's tasks stay with it, and a family task is on no planet
   const place = taskPlaceOf(from);
   if (place) {
     const planets = ["quran", "arabic", "faith", "character"];

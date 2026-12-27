@@ -34,6 +34,7 @@ import { useDashboard } from "@/features/parent/utils/dashboard-context";
 const FOCUS_RING =
   "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
+/** Adds a child to the family. */
 export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.addChild;

@@ -19,13 +19,9 @@ export type FamilyConsentState =
 // API holds the choice on the children, and a family without any has nowhere to keep it.
 let acceptedBy: string | undefined;
 
-/**
- * The family's consent (section 15): given on the sign-up form, and worked out from each child's
- * newest record. A child the consent has not reached yet (just added) has it recorded once, quietly.
- * An older account, from before the form asked, accepts on the terms page (`accept`). Consent
- * changes the children's status, so `onChange` reloads them.
- */
+/** The family's consent, from each child's newest record. */
 export function useFamilyConsent(kids: ConsentChild[], onChange: () => void) {
+  // A child just added has it recorded once; an older account accepts on the terms page
   const [records, setRecords] = useState<Map<string, ConsentRecord | undefined>>();
   const [failed, setFailed] = useState(false);
   const [signUpConsentAt, setSignUpConsentAt] = useState<string>();

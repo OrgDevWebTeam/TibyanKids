@@ -1,15 +1,7 @@
 import { Button } from "@tibyan/ui";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import blueUrl from "@/assets/dashboard/planet-blue.webp";
-import {
-  ClockIcon,
-  InfoIcon,
-  LoaderCircleIcon,
-  MicIcon,
-  PauseIcon,
-  PlayIcon,
-  StopIcon,
-} from "@/shared/components/dashboard-icons";
+import { ClockIcon, InfoIcon } from "@/shared/components/dashboard-icons";
 import { mutedChoice, setMutedChoice } from "@/shared/utils/saved-accounts";
 import { VolumeIcon, VolumeOffIcon } from "@/shared/components/sign-in-icons";
 import { PET_SHIP_ART, type Pet } from "@/features/child/utils/pet-choice";
@@ -52,7 +44,6 @@ import { useRecorder } from "@/shared/hooks/use-recorder";
 import type { Closed, PlanetTime as TimeToday } from "@/features/child/api/planet-time-api";
 import { RotatePrompt } from "@/features/child/components/lesson/rotate-prompt";
 import { SpaceBackground } from "@/shared/components/space-background";
-import { HouseGlyph } from "@/features/child/components/lesson/story-icons";
 import { formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import type { ApiError } from "@/shared/api/client";
@@ -66,8 +57,9 @@ import {
   ChildLessonStatus,
 } from "@/features/child/components/child-lesson-bubble";
 import { useChildLesson } from "@/features/child/hooks/use-child-lesson";
-import { type Playback, AyahText, AyahStars, AyahControl } from "./ayah-parts";
+import { type Playback, AyahText, AyahStars } from "./ayah-parts";
 import { PetMessage } from "./pet-message";
+import { ListenControls } from "./listen-controls";
 
 export type QuranData =
   | {
@@ -98,22 +90,7 @@ export const PLAN_DONE = "plan_done";
 /** The screens on which "1 minute left" takes the pet's bubble (state 10). */
 const REMINDED: SessionScreen[] = ["listen-first", "ayah"];
 
-/** The screens on which the child can play the recitation again. */
-const CAN_LISTEN: SessionScreen[] = [
-  "listen-first",
-  "ayah",
-  "mic-off",
-  "correct",
-  "incorrect",
-  "record-again",
-  "read-again",
-  "not-sure",
-  "moved-on",
-];
-
-/** The screens on which Record starts a recording. */
-const CAN_RECORD: SessionScreen[] = ["ayah", "mic-off", "incorrect", "record-again", "read-again"];
-
+/** One Quran session: listen, recite, and the pet's answer. */
 export function Session({
   childId,
   childName,
@@ -572,44 +549,19 @@ export function Session({
           <bdi>{t.plate.replace("{surah}", surahName)}</bdi>
         </p>
 
-        <div className="mp-console">
-          <button type="button" className="mp-home" onClick={() => leave.current?.showModal()}>
-            <HouseGlyph className="mp-home-glyph" />
-            {dict.story.manners.home}
-          </button>
-          <div className="qp-controls" inert={showNotice || undefined}>
-            <AyahControl
-              caption={listening ? t.listeningCaption : t.listen}
-              icon={
-                playback === "loading" ? (
-                  <LoaderCircleIcon className="qp-control-glyph qp-spin" />
-                ) : playback === "playing" ? (
-                  <PauseIcon className="qp-control-glyph" />
-                ) : (
-                  <PlayIcon className="qp-control-glyph" />
-                )
-              }
-              active={listening}
-              pressed={listening}
-              // The child waits while the pet speaks; muting it ends that.
-              disabled={!source || speaking || !CAN_LISTEN.includes(state.screen)}
-              onClick={listen}
-            />
-            <AyahControl
-              caption={recording ? t.stop : t.record}
-              icon={
-                recording ? (
-                  <StopIcon className="qp-control-glyph" />
-                ) : (
-                  <MicIcon className="qp-control-glyph" />
-                )
-              }
-              active={recording}
-              disabled={!recording && (listening || speaking || !CAN_RECORD.includes(state.screen))}
-              onClick={() => void (recording ? stop() : record())}
-            />
-          </div>
-        </div>
+        <ListenControls
+          leave={leave}
+          showNotice={showNotice}
+          listening={listening}
+          playback={playback}
+          source={source}
+          speaking={speaking}
+          state={state}
+          listen={listen}
+          recording={recording}
+          stop={stop}
+          record={record}
+        />
 
         <img className="mp-pet" src={PET_SHIP_ART[pet].quiet} alt="" width={256} height={256} />
         <ChildLessonStatus reminder={reminder} />
@@ -668,11 +620,9 @@ export function Session({
   );
 }
 
-/**
- * Moves the recitation to `seconds`. A file that is not loaded yet (preload="none") is loaded
- * first, because some browsers ignore a move before they know the file's length.
- */
+/** Moves the recitation to a second. */
 function seek(element: HTMLAudioElement, seconds: number): Promise<void> {
+  // A file that is not loaded yet is loaded first: some browsers ignore a move before that
   if (element.readyState >= HTMLMediaElement.HAVE_METADATA) {
     element.currentTime = seconds;
     return Promise.resolve();

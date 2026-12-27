@@ -9,7 +9,7 @@ export type CouponUnit = (typeof COUPON_UNITS)[number];
 export const COUPON_STATES = ["live", "scheduled", "used_up", "expired", "off"] as const;
 export type CouponState = (typeof COUPON_STATES)[number];
 type PlanName = { key: string; name: PlanText };
-type Range = [number, number];
+export type Range = [number, number];
 
 export type Coupon = {
   id: string;
@@ -38,6 +38,7 @@ export type CouponList = {
   limits: Record<"code" | "percent" | "duration" | "families", Range>;
   timeZone: string;
 };
+/** Reads the coupons. */
 export const getCoupons = (token: string) =>
   apiRequest<CouponList>("/api/v1/admin/coupons", { token });
 
@@ -67,6 +68,7 @@ export function newCode(): string {
   return `${picked.slice(0, 4).join("")}-${picked.slice(4).join("")}`;
 }
 
+/** A new coupon with a made-up code. */
 export const emptyCoupon = (): CouponDraft => ({
   code: newCode(),
   percent: "20",

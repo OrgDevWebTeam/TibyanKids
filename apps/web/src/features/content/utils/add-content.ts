@@ -76,6 +76,7 @@ export const MISSING = [
 ] as const;
 export type Missing = (typeof MISSING)[number];
 
+/** Whether nothing is written. */
 const blank = (text: string) => text.trim() === "";
 
 /** Everything the mission needs before it goes to review (Ola's "Fix 3 things"). */
@@ -171,11 +172,7 @@ export async function saveContent(
 export const saveMission = (token: string, form: MissionForm, id: string | null) =>
   saveContent(token, missionBody(form), id);
 
-/** Sends a saved draft to a Review admin. */
-/**
- * Takes content that waits for the reviewer back to Drafts, so it can change; a story with its
- * missions. 409 once it is published.
- */
+/** Takes content that waits for the reviewer back to the drafts; not once published. */
 export function takeBack(token: string, id: string) {
   return apiRequest<unknown>(`/api/v1/content/${encodeURIComponent(id)}/withdraw`, {
     token,
@@ -183,6 +180,7 @@ export function takeBack(token: string, id: string) {
   });
 }
 
+/** Sends the content to the reviewers. */
 export function sendToReview(token: string, id: string) {
   return apiRequest<unknown>(`/api/v1/content/${encodeURIComponent(id)}/submit-review`, {
     token,

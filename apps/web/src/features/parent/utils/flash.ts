@@ -6,6 +6,7 @@ export type Flash = { title: string; body?: string };
 // Not in the pages' state: the dashboard takes a page away while the next one loads.
 let left: Flash | undefined;
 
+/** Leaves a message for the next page. */
 export const leaveFlash = (flash: Flash) => {
   left = flash;
 };

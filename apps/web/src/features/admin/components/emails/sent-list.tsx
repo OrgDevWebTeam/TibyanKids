@@ -5,6 +5,7 @@ import { formatDate, formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { DOT, PANEL, LINK, LOOKS } from "./email-look";
 
+/** The news that was sent. */
 export function SentList({ news, onRefresh }: { news: SentNews[]; onRefresh: () => void }) {
   const { dict, locale } = useI18n();
   const t = dict.admin.emails.sent;

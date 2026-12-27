@@ -10,11 +10,9 @@ import "./receipt.css";
 
 type Props = { id: string; payment?: Payment; onClose: () => void };
 
-/**
- * A payment's receipt (section 12A, Receipt pop-up). Download PDF opens the browser's own print
- * window with the receipt alone on the page, where "Save as PDF" is: no library is needed.
- */
+/** A payment's receipt. */
 export function ReceiptDialog({ id, payment, onClose }: Props) {
+  // Download PDF opens the print window, where "Save as PDF" is: no library is needed
   const { dict, locale } = useI18n();
   const t = dict.subscription;
   const r = t.receipts;

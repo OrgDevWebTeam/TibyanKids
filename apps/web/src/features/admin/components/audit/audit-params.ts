@@ -32,6 +32,7 @@ export type Params = {
 
 export const RESULTS: AuditResult[] = ["success", "denied", "failure"];
 
+/** The filters and the page from the address. */
 export function readParams(search: string): Params {
   const query = new URLSearchParams(search);
   const get = (key: string) => query.get(key) ?? "";

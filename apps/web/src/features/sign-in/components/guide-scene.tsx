@@ -19,10 +19,7 @@ export type GuideLine = { id: number; text: string; wave?: boolean };
 
 type GuideSceneProps = { pose: GuidePose; line?: GuideLine };
 
-/**
- * Places the speech bubble beside her head, on the reading side (right in English, left in Arabic)
- * when there is room, as the design file does. Positions are relative to the character.
- */
+/** Places the speech bubble beside the character, where there is room. */
 function placeBubble(scene: HTMLElement, guide: HTMLElement, bubble: HTMLElement, rtl: boolean) {
   const width = scene.clientWidth;
   const guideWidth = guide.offsetWidth;
@@ -48,12 +45,9 @@ function placeBubble(scene: HTMLElement, guide: HTMLElement, bubble: HTMLElement
   bubble.style.setProperty("--bubble-y", `${(y - guide.offsetTop).toFixed(2)}px`);
 }
 
-/**
- * The welcome panel's scene: the astronaut guide floating above the moon, with her speech bubble.
- * Decorative: everything she says is also on the page or announced, so it is hidden from screen
- * readers. The images are the designer's files as they are; CSS frames them.
- */
+/** The astronaut above the moon, with her speech bubble. */
 export function GuideScene({ pose, line }: GuideSceneProps) {
+  // Hidden from screen readers: all she says is also on the page
   const sceneRef = useRef<HTMLDivElement>(null);
   const guideRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);

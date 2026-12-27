@@ -24,18 +24,17 @@ import {
   markAllRead,
   markRead,
 } from "@/shared/api/notifications-api";
-import { formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 import { ageText } from "@/shared/components/notification-row";
 import { useContentFrame } from "./content-layout";
+import { NoticeTabs, type TABS } from "@/features/content/components/notice-tabs";
 
 // The content admin's Notifications (tibyan v2, "content admin" · Notifications, 217-166464, its
 // tablet 264-138102, phone 574-221006 and loading 438-197867): updates on their content, its
 // reviews and reports about it, newest first, under All and Unread with their counts. Opening a
 // notice marks it read and takes them to it; "Mark all as read" marks what is on the screen.
 
-const TABS = ["all", "unread"] as const;
 type Tab = (typeof TABS)[number];
 
 type State = { status: "loading" } | { status: "failed" } | { status: "ready"; inbox: Inbox };
@@ -43,9 +42,11 @@ type State = { status: "loading" } | { status: "failed" } | { status: "ready"; i
 /** Card: radius/2xl, Elevation/1, on the page's lavender. */
 const CARD =
   "rounded-card bg-surface shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
+
 /** Link (LinkButton): bold, underlined 2px at 3px. */
 const LINK = `rounded-sm font-bold text-link underline decoration-2 underline-offset-[3px] hover:bg-background disabled:opacity-50 ${FOCUS_RING}`;
 
+/** The content admin's notifications. */
 export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.notifications;
@@ -167,35 +168,7 @@ export function Component() {
         )}
       </TeacherPageHeader>
 
-      <div role="group" aria-label={t.tabsLabel} className="flex flex-wrap gap-2">
-        {TABS.map((name) => {
-          const on = name === tab;
-          // While the first page loads the tabs have no counts (438-197867)
-          const label = counts
-            ? t.tab
-                .replace("{name}", t.tabs[name])
-                .replace("{count}", formatNumber(locale, counts[name]))
-            : t.tabs[name];
-          return (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={on}
-              onClick={() => {
-                setTab(name);
-                setFailed(false);
-              }}
-              className={`min-h-[54px] rounded-full border-2 px-[18px] text-[15px] leading-5 font-bold whitespace-nowrap ${FOCUS_RING} ${
-                on
-                  ? "border-primary bg-secondary text-on-secondary"
-                  : "border-control bg-surface text-ink hover:border-control-hover"
-              }`}
-            >
-              {label}
-            </button>
-          );
-        })}
-      </div>
+      <NoticeTabs tab={tab} counts={counts} setTab={setTab} setFailed={setFailed} />
 
       {failed && <AlertBanner tone="danger">{t.actionFailed}</AlertBanner>}
 
@@ -248,6 +221,7 @@ export function Component() {
   );
 }
 
+/** How many notices there are, and how many are new. */
 function countsOf(inbox: Inbox) {
   return { all: inbox.total ?? inbox.notifications.length, unread: inbox.unread };
 }
@@ -294,6 +268,7 @@ function NoticeRow({ item, onOpen }: { item: ParentNotification; onOpen: () => v
   );
 }
 
+/** The icon of a notice. */
 function NoticeIcon({ type }: { type: ParentNotification["type"] }) {
   switch (contentNoticeIcon(type)) {
     case "rejected":

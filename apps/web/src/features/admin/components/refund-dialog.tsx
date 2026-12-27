@@ -17,6 +17,7 @@ type Props = {
   changed: () => void;
 };
 
+/** Gives money back for one payment. */
 export function RefundDialog({ token, row, currency, close, changed }: Props) {
   const { dict, locale } = useI18n();
   const t = dict.admin.revenue.refund;

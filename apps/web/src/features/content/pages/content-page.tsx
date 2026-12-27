@@ -5,6 +5,7 @@ import { ContentList } from "@/features/content/components/content-list/list-pag
 // Search by title or code, six filters, and Edit on each row. Phones get cards and a filter sheet ("17 · Admin filter states"). The
 // filters live in the address, so a reload or a shared link keeps them.
 
+/** All the content. */
 export function Component() {
   return <ContentList scope="all" />;
 }

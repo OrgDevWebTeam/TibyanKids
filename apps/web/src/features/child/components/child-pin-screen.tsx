@@ -1,5 +1,5 @@
 import { type PinKey, pressPinKey } from "@tibyan/ui";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ENTRY_BAR, EntryPlanets, LanguagePill } from "@/shared/components/child-entry-scene";
 import { ParentGateDialog } from "./parent-gate-dialog";
 import rocketUrl from "@/assets/home/rocket.webp";
@@ -7,14 +7,13 @@ import { LOGOS } from "@/shared/utils/brand-logos";
 import { childPicture } from "@/shared/utils/avatars";
 import { CHILD_PIN_LENGTH } from "@/shared/utils/child-form";
 import { useChildPhotos } from "@/shared/utils/child-photos";
-import { type ChildDetails, type PinCheck, verifyChildPin } from "@/shared/api/children-api";
-import { RotateCcwIcon } from "@/shared/components/dashboard-icons";
+import { type ChildDetails, verifyChildPin } from "@/shared/api/children-api";
 import { SpaceBackground } from "@/shared/components/space-background";
-import { formatTemplate } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 import "@/shared/styles/child-world.css";
 import "@/shared/styles/child-pin.css";
+import { PinWelcome, PinPad, type Status } from "./child-pin-parts";
 
 // The child's PIN (FR-AUTH-002, FE-06): Figma "Child World · 6–8", section 1. The child types
 // the four digits; the API checks them and the browser never keeps them. Enter PIN, Typing,
@@ -23,16 +22,9 @@ import "@/shared/styles/child-pin.css";
 // (Osama, 15/12): the child's Log Out opens this page. Not in the design: the messages for a locked profile, a profile with no PIN and a check that failed, which use the error pill. The
 // picture is the child's photo, else the chosen avatar, else the initial, as on the dashboard.
 
-type Status = "typing" | "checking" | "success" | Exclude<PinCheck, "accepted">;
-
-const ROWS: PinKey[][] = [
-  ["1", "2", "3"],
-  ["4", "5", "6"],
-  ["7", "8", "9"],
-];
-
 /** Success shows for one whole lap of the rocket (cw-pin-orbit, 3.6s), then the child's world opens. */
 const SUCCESS_MS = 3600;
+
 /** With reduced motion the rocket stands still, so there is no lap to wait for. */
 const SUCCESS_STILL_MS = 1200;
 
@@ -51,6 +43,7 @@ type ChildPinScreenProps = {
   onAccepted: () => void;
 };
 
+/** Asks for the child's PIN. */
 export function ChildPinScreen({ child, onAccepted }: ChildPinScreenProps) {
   const { dict, locale } = useI18n();
   const t = dict.profiles;
@@ -179,55 +172,15 @@ export function ChildPinScreen({ child, onAccepted }: ChildPinScreenProps) {
             then the pad. */}
         <div className="flex flex-col items-center gap-4 tablet:flex-row tablet:gap-24 desktop:flex-col desktop:gap-6">
           <div className="flex flex-col items-center gap-4 tablet:gap-6">
-            <div className="flex flex-col items-center gap-2 tablet:gap-3">
-              <span
-                aria-hidden="true"
-                className={`grid size-16 place-items-center overflow-hidden rounded-full text-2xl font-extrabold tablet:size-28 tablet:text-[42px] desktop:size-32 desktop:text-5xl ${
-                  picture ? "" : "bg-[#2a1f5c]"
-                }`}
-              >
-                {picture ? (
-                  <img src={picture} alt="" className="size-full object-cover" />
-                ) : (
-                  name.trim().charAt(0)
-                )}
-              </span>
-              <h1
-                ref={heading}
-                tabIndex={-1}
-                className="text-center text-2xl leading-8 font-bold focus:outline-none tablet:text-[40px] tablet:leading-[48px] tablet:font-extrabold"
-              >
-                {/* The name is the parent's text: bdi keeps its direction. */}
-                {(success ? t.welcomeBack : t.hello)
-                  .split("{name}")
-                  .map((part, index) =>
-                    index === 0 ? part : [<bdi key={index}>{name}</bdi>, part],
-                  )}
-              </h1>
-              {success && (
-                <p className="text-lg leading-7 font-medium text-[var(--cw-pin-muted)]">
-                  {t.blastingOff}
-                </p>
-              )}
-              {/* Read out when it changes: the error, or how many digits are in. */}
-              <div role="status" className={success ? "sr-only" : "flex min-h-10 items-center"}>
-                {message ? (
-                  <span className="inline-flex items-center gap-2 rounded-full bg-[var(--cw-pin-error-tint)] px-4 py-2 leading-6 font-bold text-[var(--cw-pin-error-text)]">
-                    <RotateCcwIcon className="size-5 shrink-0" />
-                    {message}
-                  </span>
-                ) : (
-                  <span className="sr-only">
-                    {status === "checking"
-                      ? t.checking
-                      : formatTemplate(locale, t.pinProgress, {
-                          entered: digits.length,
-                          total: CHILD_PIN_LENGTH,
-                        })}
-                  </span>
-                )}
-              </div>
-            </div>
+            <PinWelcome
+              picture={picture}
+              name={name}
+              heading={heading}
+              success={success}
+              message={message}
+              status={status}
+              digits={digits}
+            />
 
             <div
               key={shake}
@@ -248,57 +201,10 @@ export function ChildPinScreen({ child, onAccepted }: ChildPinScreenProps) {
 
           {!success && (
             // Number pads are never mirrored: 1-2-3 on top in both languages.
-            <div
-              role="group"
-              aria-label={t.enterPin}
-              dir="ltr"
-              className="grid grid-cols-3 gap-x-4 gap-y-3 tablet:gap-4 desktop:gap-5"
-            >
-              {ROWS.flat().map((key) => (
-                <PadKey key={key} label={key} disabled={blocked} onPress={() => press(key)} />
-              ))}
-              <span />
-              <PadKey label="0" disabled={blocked} onPress={() => press("0")} />
-              <PadKey
-                label={t.pinBack}
-                disabled={blocked || digits.length === 0 || status !== "typing"}
-                onPress={() => press("back")}
-              >
-                <svg viewBox="0 0 24 24" className="size-7" aria-hidden="true">
-                  <path
-                    d="M6 6l12 12M18 6L6 18"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </PadKey>
-            </div>
+            <PinPad blocked={blocked} press={press} digits={digits} status={status} />
           )}
         </div>
       </main>
     </div>
-  );
-}
-
-type PadKeyProps = {
-  label: string;
-  disabled: boolean;
-  onPress: () => void;
-  children?: ReactNode;
-};
-
-function PadKey({ label, disabled, onPress, children }: PadKeyProps) {
-  return (
-    <button
-      type="button"
-      aria-label={children ? label : undefined}
-      disabled={disabled}
-      onClick={onPress}
-      className="cw-pin-key cw-pin-glass grid place-items-center focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
-    >
-      {children ?? label}
-    </button>
   );
 }

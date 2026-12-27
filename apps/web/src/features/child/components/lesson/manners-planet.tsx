@@ -114,10 +114,7 @@ type LeaveProps = {
   onClose?: () => void;
 };
 
-/**
- * "Leave planet · bubble above pet": the scrim, and the pet asking in its bubble. "Stay here" (and
- * Escape) closes it; "Go home" goes to the Space home, and the journey is kept for next time.
- */
+/** The pet asks before the child leaves the planet. */
 export function LeaveDialog({ dialogRef, pet, childName, title, words, onClose }: LeaveProps) {
   const { dict, locale } = useI18n();
   const m = dict.story.manners;
@@ -166,11 +163,7 @@ type CelebrationProps = {
   title?: string;
 };
 
-/**
- * "Celebration · Manners coral · reveal motion" (and section 12's "Quran violet"): the planet with
- * its words, "Lesson complete!", and the pet cheering. "Go to the next planet" parks the rocket by
- * the map's next planet.
- */
+/** Celebrates the end of a lesson, with a way to the next planet. */
 export function Celebration({
   childId,
   pet,

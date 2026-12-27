@@ -9,11 +9,7 @@ type GoogleButtonProps = {
   onCredential: (credential: string) => void;
 };
 
-/**
- * "Continue with Google", above the log in and sign up forms. Google draws the button itself, as its
- * rules ask. Without our client id, or when Google's script cannot load, it is left out, and the
- * email and password work as always.
- */
+/** "Continue with Google"; left out when Google's script cannot load. */
 export function GoogleButton({ busy, problem, onCredential }: GoogleButtonProps) {
   const t = useI18n().dict.auth;
   const { holder, isReady, isOn } = useGoogleButton(onCredential);

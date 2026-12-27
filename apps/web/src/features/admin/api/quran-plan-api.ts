@@ -26,10 +26,7 @@ export const MAX_DAY_AYAT = 20;
 /** Ayat in a new day the editor adds. */
 const NEW_DAY_AYAT = 3;
 
-/**
- * The day the editor adds after `days`: the next ayat of the last day's surah, or after its last
- * ayah the next surah's first ayat (the first surah's for a plan with no day).
- */
+/** The day the editor adds next: the ayat that follow, in this surah or the next. */
 export function nextDay(
   days: readonly PlanDay[],
   surahs: readonly { surah: number; ayat: number }[],
@@ -69,10 +66,12 @@ export function moved<T>(items: readonly T[], index: number, by: -1 | 1): T[] {
 
 const PLANS = "/api/v1/content/quran-plans";
 
+/** Reads the Quran plans. */
 export function listQuranPlans(token: string): Promise<ApiResult<{ plans: QuranPlan[] }>> {
   return apiRequest(PLANS, { token });
 }
 
+/** Saves the plan of a level. */
 export function saveQuranPlan(
   token: string,
   level: PlanLevel,
@@ -81,6 +80,7 @@ export function saveQuranPlan(
   return apiRequest(`${PLANS}/${level}`, { method: "PUT", token, body: { days } });
 }
 
+/** Empties the plan of a level. */
 export function clearQuranPlan(
   token: string,
   level: PlanLevel,

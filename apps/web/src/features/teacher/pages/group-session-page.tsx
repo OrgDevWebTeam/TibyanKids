@@ -28,12 +28,14 @@ import { SubmitCard } from "@/features/teacher/components/submit-card";
 // uploads here and submits to the parents of the children who were in it. Until then the teacher
 // cannot leave this page, except for a lesson that is on or about to start.
 
+/** Reads the group sessions that are over. */
 export async function loader(): Promise<ApiResult<PastGroupSession[]>> {
   const session = getSession();
   if (session.status !== "signed-in") throw new Response("", { status: 401 });
   return listPastGroupSessions(session.token);
 }
 
+/** One group session that is over. */
 export function Component() {
   const past = useLoaderData<ApiResult<PastGroupSession[]>>();
   // Kept in the history entry, not in the address, as for a one-to-one session
@@ -63,12 +65,9 @@ export function Component() {
   );
 }
 
-/**
- * Keeps the teacher on this page while `locked`: links and the browser's Back are stopped, and
- * closing or reloading the tab asks first (a page cannot forbid that). Signing out, the end of the
- * session and the page in the other language still work. Gives back the stopped move, to explain it.
- */
+/** Keeps the teacher on this page while it is locked. */
 function useStay(locked: boolean, sessionId: string) {
+  // A page cannot forbid closing the tab, so that only asks first
   const mustStay = () => locked && getSession().status === "signed-in";
   const blocker = useBlocker(({ nextLocation }) => {
     const next = nextLocation.state as { groupSessionId?: string } | null;
@@ -87,6 +86,7 @@ function useStay(locked: boolean, sessionId: string) {
   return blocker;
 }
 
+/** The session, its children and its recording. */
 function PastGroup({ session }: { session: PastGroupSession }) {
   const { dict, locale } = useI18n();
   const t = dict.teacher.sessions;

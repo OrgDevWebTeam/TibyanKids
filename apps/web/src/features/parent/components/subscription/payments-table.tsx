@@ -21,6 +21,7 @@ const TONES: Record<Payment["status"], StatusTone> = {
   pending: "info",
 };
 
+/** Reads the family's payments. */
 export function usePayments() {
   const [payments, setPayments] = useState<Payment[] | "failed">();
   const load = useCallback(async () => {
@@ -40,6 +41,7 @@ type Props = {
   limit?: number;
 };
 
+/** The family's payments, with their receipts. */
 export function PaymentsTable({ payments, reload, empty, limit }: Props) {
   const { dict, locale } = useI18n();
   const t = dict.subscription;

@@ -24,6 +24,7 @@ import { type VideoError } from "./video-card";
 
 const MB = 1024 * 1024;
 const REQUIRED_SIGN = "*";
+/** The mark of a field that must be filled. */
 const withRequired = (word: string) => ` (${word})`;
 
 /** A section title with Ola's red star, which says "required" to a screen reader. */
@@ -40,10 +41,7 @@ export function Required({ text }: { text: string }) {
   );
 }
 
-/**
- * "Video · optional": the drop zone stays, and the video is the row under it with its size, a
- * green tick once it is ready, and the bin.
- */
+/** The lesson's video, which is optional. */
 export function EditorVideo({
   video,
   uploading,

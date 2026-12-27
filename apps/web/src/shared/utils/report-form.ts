@@ -66,6 +66,7 @@ export function toNewReport<T extends string>(values: ReportValues<T> & { type: 
 /** The saved report; `reference` is the number the sender is shown, such as "R-0219". */
 export type SentReport = { id: string; reference?: string };
 
+/** Sends the report. */
 async function send(path: string, token: string, report: NewReport<string>) {
   const result = await apiRequest<{ report: SentReport }>(path, {
     method: "POST",
@@ -80,8 +81,10 @@ export type SendReport<T extends string> = (
   report: NewReport<T>,
 ) => Promise<ApiResult<SentReport>>;
 
+/** Sends a parent's report. */
 export const sendReport: SendReport<ProblemType> = (token, report) =>
   send("/api/v1/reports", token, report);
 
+/** Sends a teacher's report. */
 export const sendTeacherReport: SendReport<TeacherProblemType> = (token, report) =>
   send("/api/v1/teacher/reports", token, report);

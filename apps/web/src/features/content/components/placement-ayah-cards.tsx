@@ -8,6 +8,7 @@ import { CARD } from "./planet-form-look";
 import { fill } from "./placement-look";
 import { SELECT, type Props } from "./placement-field-props";
 
+/** An ayah's place, as text. */
 const ayahKey = (ayah: Pick<ReferenceAyah, "surah" | "ayah">) => `${ayah.surah}:${ayah.ayah}`;
 
 /** A circle question's ayah, chosen from the reference ayat, and its words to take an answer from. */

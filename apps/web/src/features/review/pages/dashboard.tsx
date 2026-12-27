@@ -1,61 +1,25 @@
 import { separator } from "@/features/review/components/moderation-list";
 import { useDayRefresh } from "@/features/review/components/controls";
-import { PublishAction } from "@/features/review/components/publish";
+import { PublishAction } from "@/features/review/components/publish-table";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { Skeleton, AlertBanner } from "@tibyan/ui";
-import {
-  InboxIcon,
-  ArrowBackIcon,
-  ClockIcon,
-  CircleCheckIcon,
-  TriangleAlertIcon,
-} from "@/shared/components/dashboard-icons";
+import { InboxIcon, ArrowBackIcon } from "@/shared/components/dashboard-icons";
 import { FOCUS_RING } from "@/shared/components/frame-look";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { apiRequest, type ApiResult } from "@/shared/api/client";
 import { useReview } from "./review-layout";
+import {
+  ReviewWelcome,
+  type RANGES,
+  type Data,
+  sections,
+  type TeamRow,
+} from "@/features/review/components/dashboard-parts";
 
-const sections = [
-  ["review", ClockIcon, "bg-primary/10 text-primary"],
-  ["publish", CircleCheckIcon, "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"],
-  ["reported", TriangleAlertIcon, "bg-orange-500/15 text-orange-700 dark:text-orange-300"],
-] as const;
-/** Today, or the last 7 days with today (Mohammad, 2026-12-26). In the address, so it stays. */
-const RANGES = ["today", "week"] as const;
 type Range = (typeof RANGES)[number];
-type Data = {
-  badges: { review: number; reported: number };
-  refreshAfterMs: number;
-  date: string;
-  /** The first day counted: the date itself, or six days before it. */
-  from: string;
-  timeZone: string;
-  /** Each content admin's content: waiting for review, ready to publish, declined and live. */
-  team?: TeamRow[];
-} & Record<
-  (typeof sections)[number][0],
-  {
-    total: number;
-    /** `by`: the content admin who sent it, for what waits for review. */
-    items: Array<{
-      id: string;
-      title: string | null;
-      at: string;
-      by?: string | null;
-      publishDate?: string | null;
-    }>;
-  }
->;
-type TeamRow = {
-  id: string;
-  name: string | null;
-  inReview: number;
-  ready: number;
-  declined: number;
-  published: number;
-};
 
+/** The reviewer's first page. */
 export function Component() {
   const { locale, dict } = useI18n();
   const t = dict.reviewAdmin;
@@ -102,57 +66,14 @@ export function Component() {
           {t.published} {published}
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold">
-            {name ? (
-              <>
-                {t.welcome} <bdi>{name}</bdi>
-              </>
-            ) : (
-              t.dashboard
-            )}
-          </h1>
-          {data && (
-            <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink-muted">
-              {t.role} <span aria-hidden className="size-1 rounded-full bg-ink-muted" />
-              {week
-                ? new Intl.DateTimeFormat(locale, {
-                    dateStyle: "medium",
-                    timeZone: "UTC",
-                  }).formatRange(new Date(data.from), new Date(data.date))
-                : new Intl.DateTimeFormat(locale, { dateStyle: "full", timeZone: "UTC" }).format(
-                    new Date(data.date),
-                  )}
-              <span aria-hidden className="size-1 rounded-full bg-ink-muted" />
-              {w("intro")}
-            </p>
-          )}
-        </div>
-        <div
-          role="radiogroup"
-          aria-label={t.rangeLabel}
-          className="flex items-center gap-1 rounded-full bg-surface-muted p-1.5"
-        >
-          {RANGES.map((value) => (
-            <button
-              key={value}
-              type="button"
-              role="radio"
-              aria-checked={range === value}
-              className={
-                "min-h-11 rounded-full px-4 text-sm font-bold text-ink-muted aria-checked:bg-surface aria-checked:text-primary aria-checked:shadow-sm " +
-                FOCUS_RING
-              }
-              onClick={() =>
-                setParams(value === "week" ? { range: "week" } : {}, { replace: true })
-              }
-            >
-              {value === "week" ? t.rangeWeek : t.rangeToday}
-            </button>
-          ))}
-        </div>
-      </div>
+      <ReviewWelcome
+        name={name}
+        data={data}
+        week={week}
+        w={w}
+        range={range}
+        setParams={setParams}
+      />
       {result && !result.ok && (
         <AlertBanner tone="danger">
           {result.error.kind === "forbidden" ? t.denied : t.fail}{" "}

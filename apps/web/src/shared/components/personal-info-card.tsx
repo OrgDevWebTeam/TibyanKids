@@ -170,11 +170,7 @@ type AccountFormProps = {
   onSaved: (account: FamilyAccount, changed: boolean) => void;
 };
 
-/**
- * The Editing frame: name, email (changed in its own pop-up, with a code), country (optional), the
- * site language and the theme, 16px apart, then Cancel and Save changes. The language and the theme
- * apply as soon as they are chosen; Save is for the name and the country.
- */
+/** Edits the name, the country, the language and the theme. */
 function AccountForm({
   account,
   keep,
@@ -183,6 +179,7 @@ function AccountForm({
   onCancel,
   onSaved,
 }: AccountFormProps) {
+  // The language and the theme apply at once; the email has a pop-up of its own
   const { dict, locale } = useI18n();
   const p = dict.parentProfile;
   const id = useId();

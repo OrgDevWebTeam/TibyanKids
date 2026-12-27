@@ -44,6 +44,7 @@ type FrameProps = CardLook & {
   children: ReactNode;
 };
 
+/** The plan's icon. */
 function CardIcon({
   Icon,
   marked = false,

@@ -21,10 +21,7 @@ export function useBookLabel() {
   return canBook(plan, childIds) ? dict.sessions.bookOneToOne : dict.planLimit.seeTeachers;
 }
 
-/**
- * The head of the Sessions pages (Figma "Parent Dashboard", section 14): the heading (H2 title, Body
- * subtitle, 4px apart) with the main action (on Upcoming, also the way to the past recordings), then the page's alerts, then the tabs, which are links.
- */
+/** The title, the alerts and the tabs of the sessions pages. */
 export function SessionsHeader({
   tab,
   children,

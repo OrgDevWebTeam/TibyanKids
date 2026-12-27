@@ -52,6 +52,7 @@ async function load(noteId: string, signal: AbortSignal): Promise<State> {
 
 const BOX = "flex flex-col gap-4 rounded-card bg-surface-muted p-4 lg:p-5";
 
+/** Plays the child's recitation. */
 export function RecordingPlayer({
   noteId,
   childName,

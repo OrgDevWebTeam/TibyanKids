@@ -9,14 +9,9 @@ type Props = {
   children: ReactNode;
 };
 
-/**
- * The Sessions section's pop-ups (Confirm your booking, Pick another time): radius/2xl, 24px
- * padding, the surface, Elevation/3, over the 60% overlay scrim. A native modal <dialog>: the
- * browser keeps focus inside, makes the page behind inert, closes it on Escape and gives focus
- * back to the control that opened it. On phones it is a sheet at the bottom, the full width, with
- * only its top corners rounded (the Mobile frames).
- */
+/** The pop-up of the sessions pages; a sheet on phones. */
 export function SessionDialog({ open, onClose, labelledBy, width, children }: Props) {
+  // A native <dialog>: the browser keeps the focus inside
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {

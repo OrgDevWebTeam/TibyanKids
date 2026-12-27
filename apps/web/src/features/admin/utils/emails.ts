@@ -1,5 +1,6 @@
 import { apiRequest } from "@/shared/api/client";
-import { type Customer, usersPath } from "@/features/admin/components/customer-actions";
+import { usersPath } from "@/features/admin/components/customer-actions";
+import { type Customer } from "@/features/admin/components/customers/action-fields";
 import { type PlanText } from "./subscriptions";
 
 // The Emails page (docs/contracts/admin-emails.md). What is allowed always comes from the API.
@@ -68,6 +69,7 @@ export type Emails = {
   coupons: { code: string; percent: number }[];
   news: SentNews[];
 };
+/** Reads the emails' settings and the news. */
 export const getEmails = (token: string) => apiRequest<Emails>("/api/v1/admin/emails", { token });
 
 /** Someone an email can be sent to. */
@@ -82,6 +84,7 @@ export type Person = {
   /** false: not a parent, or they stopped offers. */
   offers: boolean;
 };
+/** Finds people by name or email. */
 export const findPeople = (token: string, search: string) =>
   apiRequest<{ people: Person[] }>(
     `/api/v1/admin/emails/people?search=${encodeURIComponent(search)}`,
@@ -102,6 +105,7 @@ export type NewsDraft = {
   label: string;
   url: string;
 };
+/** News with nothing written yet. */
 export const emptyNews = (): NewsDraft => ({
   kind: "news",
   to: "all",
@@ -117,6 +121,7 @@ export const emptyNews = (): NewsDraft => ({
 
 export type Problem = "needed" | "tooLong" | "badUrl" | "nobody";
 
+/** Whether the text is a secure address. */
 function isHttps(text: string): boolean {
   try {
     return new URL(text).protocol === "https:";
@@ -139,6 +144,7 @@ export function targetOf({ kind, to, plans, people, coupon }: NewsDraft) {
     coupon: kind === "offer" && coupon ? coupon : null,
   };
 }
+/** Whether nobody was chosen. */
 const isEmpty = ({ audience }: ReturnType<typeof targetOf>) =>
   audience.plans?.length === 0 || audience.ids?.length === 0;
 
@@ -180,9 +186,11 @@ export const sendTest = (token: string, values: ReturnType<typeof readNews>["val
   apiRequest("/api/v1/admin/emails/news/test", { token, method: "POST", body: values });
 
 export type ClosedState = "suspended" | "deactivated";
+/** Reads the closed accounts, page by page. */
 export const getClosed = (token: string, status: ClosedState, page: number) =>
   apiRequest<{ users: Customer[]; pages: number }>(`${usersPath}?status=${status}&page=${page}`, {
     token,
   });
+/** Sends the email about the account's state again. */
 export const sendStatusEmail = (token: string, id: string) =>
   apiRequest(`${usersPath}/${id}/status-email`, { token, method: "POST" });

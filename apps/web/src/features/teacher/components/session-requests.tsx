@@ -29,9 +29,11 @@ const NOTE_MAX = 500;
 
 type T = Dictionary["teacher"]["sessions"]["requests"];
 
+/** Why the answer did not work, in words. */
 const problem = (t: T, answer: AnswerRequest) =>
   answer.status === "link-taken" ? t.linkTaken : answer.status === "gone" ? t.gone : t.failed;
 
+/** The parents' requests for a session. */
 export function RequestsSection({ requests }: { requests: Occurrence<TeacherBooking>[] }) {
   const { dict, locale } = useI18n();
   const t = dict.teacher.sessions.requests;
@@ -111,6 +113,7 @@ export function RequestsSection({ requests }: { requests: Occurrence<TeacherBook
   );
 }
 
+/** Accepts a request. */
 function AcceptDialog({
   request,
   onClose,
@@ -138,6 +141,7 @@ function AcceptDialog({
   );
 }
 
+/** The meeting link of the accepted session. */
 function AcceptForm({
   request: { booking, day },
   titleId,
@@ -254,6 +258,7 @@ function AcceptForm({
   );
 }
 
+/** Asks before a request is declined. */
 function DeclineDialog({
   request,
   onClose,

@@ -30,6 +30,7 @@ function pauseEnd(periodEnd: string, months: number): string {
   return date.toISOString();
 }
 
+/** Pauses the plan for some months. */
 export function PauseDialog({ plan, open, onClose }: PauseDialogProps) {
   const { dict, locale } = useI18n();
   const t = dict.subscription;
@@ -118,6 +119,7 @@ type RadioRowProps = {
   children: ReactNode;
 };
 
+/** One choice of a list. */
 export const RadioRow = ({ name, checked, onChange, children }: RadioRowProps) => (
   <label className="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 leading-6 font-medium text-ink has-checked:border-primary has-checked:bg-secondary has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus">
     <input

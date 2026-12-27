@@ -16,10 +16,7 @@ type AnswerTilesProps = {
   locked?: boolean;
 };
 
-/**
- * The answers as Learning/Word tiles: a radio group of 2 to 4, in a new order on every load. The
- * arrow keys move between them, Enter or Space chooses. A wrong one locks nothing.
- */
+/** The answers to choose from, in a new order each time. */
 export function AnswerTiles({
   labelledBy,
   choices,

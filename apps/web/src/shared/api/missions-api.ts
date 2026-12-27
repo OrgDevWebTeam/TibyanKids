@@ -127,6 +127,7 @@ type ApiMission = {
   childDoneAt?: string | null;
 };
 
+/** A task as the pages use it. */
 function toFamilyMission(item: ApiMission): FamilyMission {
   return {
     id: item.id,
@@ -154,10 +155,7 @@ function toFamilyMission(item: ApiMission): FamilyMission {
   };
 }
 
-/**
- * A child's missions, newest first (GET /api/v1/children/:id/tasks): the last 50, or with `week`
- * (any day of it, YYYY-MM-DD) every mission given that week (#167).
- */
+/** A child's missions, newest first: the last 50, or those of a week. */
 export async function listMissions(
   token: string,
   childId: string,
@@ -182,6 +180,7 @@ export async function listMissions(
     : result;
 }
 
+/** The value of the week, in both languages. */
 function toWeeklyValue(value: ApiWeeklyValue | undefined): WeeklyValue | undefined {
   if (!value?.name.en || !value.name.ar) return undefined;
   const ar = value.description?.ar?.trim();
@@ -207,10 +206,7 @@ export function canAddNote(mission: FamilyMission, now: Date): boolean {
   );
 }
 
-/**
- * Adds a note to an answered mission (PATCH /api/v1/children/:id/tasks/:assignmentId/observation).
- * 409 when the 24 hours are over or it already has one; the same note again is saved only once.
- */
+/** Adds a note to an answered mission; not after 24 hours (409). */
 export function addMissionNote(
   token: string,
   childId: string,
@@ -255,10 +251,7 @@ export function finishSuggestion(
   );
 }
 
-/**
- * The mission to show after a lesson on a planet (POST /api/v1/children/:id/tasks/after-planet): the
- * one of that domain the child still has to do, or a new one. Null when there is none.
- */
+/** The mission to show after a lesson on a planet, or none. */
 export async function getPlanetMission(
   token: string,
   childId: string,

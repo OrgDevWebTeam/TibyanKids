@@ -4,10 +4,7 @@ import { ACCESS_REASONS, openStudentProgress } from "@/features/teacher/api/stud
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 
-/**
- * "Why are you opening this?", before a child's progress while the platform asks for a reason (no
- * design yet). The reasons are a fixed list: the audit log keeps the choice for good.
- */
+/** Asks why the teacher opens a child's progress. */
 export function ReasonDialog({
   childId,
   opened,
@@ -17,6 +14,7 @@ export function ReasonDialog({
   opened: () => void;
   cancel: () => void;
 }) {
+  // A fixed list: the audit log keeps the choice for good
   const { dict } = useI18n();
   const t = dict.teacher.students.reason;
   const [reason, choose] = useState("");

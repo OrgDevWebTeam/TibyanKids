@@ -3,15 +3,13 @@ import { BILLING_NOTICES, type ParentNotification } from "@/shared/api/notificat
 import { type Locale } from "@/shared/i18n/config";
 import { type NoteLink } from "@/features/parent/components/teacher-notes-card";
 
-/**
- * The page a parent's notice opens; undefined when it has none: messages have no page yet, and a
- * child no longer among `kids` would open another child's page.
- */
+/** The page a notice opens; none when it has no page. */
 export function noticePage(
   locale: Locale,
   item: ParentNotification,
   kids: { id: string }[],
 ): string | undefined {
+  // A child who is gone would open another child's page
   if (BILLING_NOTICES.some((type) => type === item.type))
     return `/${locale}/dashboard/subscription`;
   if (item.type === "report_resolved") return `/${locale}/dashboard/report`;

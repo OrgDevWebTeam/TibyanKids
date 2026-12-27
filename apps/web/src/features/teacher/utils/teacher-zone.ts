@@ -19,11 +19,9 @@ const sync = oncePerZone(async (token, zone) => {
   return true;
 });
 
-/**
- * Saves the device's time zone when it is not the teacher's yet. Gives back how many times it
- * changed while the page is open: after a change, what was read before is in the old zone.
- */
+/** Saves the device's time zone when it changed. */
 export async function syncTeacherZone(token: string): Promise<number> {
+  // After a change, what was read before is in the old zone
   await sync(token);
   return moves;
 }

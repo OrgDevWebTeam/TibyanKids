@@ -50,18 +50,17 @@ export type TeacherNotice = {
   join: boolean;
 };
 
+/** The text with the child's name. */
 const named = (text: string, name: string) => text.replace("{child}", name);
 
-/**
- * What one notice says. A group session's notice (no child) keeps the API's sentence as its
- * heading, and a child no longer assigned is not named.
- */
+/** What one notice says. */
 export function teacherNotice(
   item: Pick<TeacherNotification, "type" | "title" | "childId" | "groupSessionId" | "details">,
   locale: keyof Words,
   t: HeadingWords,
   names: ReadonlyMap<string, string>,
 ): TeacherNotice {
+  // A child no longer assigned is not named
   const kind = KINDS[item.type] ?? "other";
   const sentence = item.title[locale];
   // The design's line, where the API wrote one; else its sentence

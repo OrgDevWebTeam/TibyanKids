@@ -6,10 +6,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 // The longest a browser timer can wait (about 24 days): a later session is looked at again then
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
-/**
- * The teacher's Cancel session with its rule under it, the same as the parent's: it works until 15
- * minutes before `startsAt`, and turns off right then.
- */
+/** Cancels a session, until 15 minutes before it starts. */
 export function CancelButton({
   startsAt,
   label,

@@ -7,14 +7,7 @@ import { type Pet, PET_SHIP_ART } from "@/features/child/utils/pet-choice";
 import { type ChildLessonReminder, useChildLesson } from "@/features/child/hooks/use-child-lesson";
 import "./child-lesson.css";
 
-/**
- * "Live session reminder" (Figma "Child World · 6–8", section 9c, CW/Session reminder): the pet says
- * it from its ship, in a white bubble 400 / 380 / 214px wide: the title, who teaches, the session's
- * title and Join your class (the design says "Join on Google Meet"; Osama, 24/12). The frame shows it
- * in the first 5 minutes of the class; here it comes 15 minutes before (Osama, 15/12), so until the
- * start the title counts the minutes. While the teacher has saved no link, Join is locked and the
- * pet says so. ✕ leaves it in the bell.
- */
+/** The pet reminds the child of a lesson, with a button to join. */
 export function ChildLessonBubble({
   reminder,
   className = "",
@@ -22,6 +15,7 @@ export function ChildLessonBubble({
   reminder: ChildLessonReminder;
   className?: string;
 }) {
+  // Join stays locked while the teacher has saved no link
   const { dict, locale } = useI18n();
   const t = dict.childLesson;
   const titleId = useId();
@@ -64,11 +58,7 @@ export function ChildLessonBubble({
   );
 }
 
-/**
- * The same reminder on the pages without the bell (Osama, 15/12: the child sees it inside a planet
- * too). The design has no frame for it. With `pet`, the page has no pet of its own, so the pet comes
- * with its bubble and leaves with it.
- */
+/** The same reminder on the pages without the bell, with the pet when the page has none. */
 export function ChildLessonDock({ pet }: { pet: Pet }) {
   const reminder = useChildLesson();
   return (

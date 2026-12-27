@@ -122,10 +122,7 @@ export async function saveMyProfile(
   return result.ok ? { ok: true, data: { ...NEW_FIELDS, ...result.data.profile } } : result;
 }
 
-/**
- * A teacher the child can book (GET /children/:id/teachers/:teacherId/profile), or any teacher for a
- * family with no child yet (GET /families/me/teachers/:teacherId/profile).
- */
+/** A teacher the child can book, or any teacher for a family without a child. */
 export async function getChildTeacherProfile(
   token: string,
   childId: string | undefined,

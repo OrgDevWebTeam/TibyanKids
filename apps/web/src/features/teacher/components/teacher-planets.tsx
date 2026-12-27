@@ -40,6 +40,7 @@ type Place = {
   y: { top: number } | { bottom: number };
 };
 
+/** One planet and its place. */
 const at = (art: Place["art"], box: number, x: Place["x"], y: Place["y"]): Place => ({
   art,
   box,
@@ -315,6 +316,7 @@ const TURNS = [
   "[--spin:100s] [--turn:reverse]",
 ] as const;
 
+/** The size and place of a planet. */
 function placeStyle({ box, x, y }: Place): CSSProperties {
   const width = box * FILL;
   const height = width * RATIO;
@@ -328,10 +330,7 @@ function placeStyle({ box, x, y }: Place): CSSProperties {
   };
 }
 
-/**
- * The page's planets, placed from under the top bar. `underTopBar` is for the frame around the
- * page, whose box starts at the bar's top; the pages themselves already start below it.
- */
+/** The planets behind the page. */
 export function TeacherPlanets({
   page,
   underTopBar = false,

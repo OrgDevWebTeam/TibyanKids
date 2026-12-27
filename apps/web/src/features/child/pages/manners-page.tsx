@@ -59,6 +59,7 @@ type MannersData =
   /** Today's minutes on this planet are used up. */
   | { timeUp: Closed; childId: string; pet: Pet };
 
+/** Reads the lesson of the Manners planet. */
 export async function loader({ params }: LoaderFunctionArgs): Promise<MannersData | Response> {
   const session = getSession();
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
@@ -85,6 +86,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<MannersDat
   };
 }
 
+/** The Manners planet, or that its time is over. */
 export function Component() {
   const data = useLoaderData<MannersData>();
   const { dict } = useI18n();
@@ -127,6 +129,7 @@ export function Component() {
 
 type ChildProps = { childId: string; childName: string; girl: boolean; pet: Pet };
 
+/** One lesson of the Manners planet. */
 function MannersLesson({ lesson, ...child }: ChildProps & { lesson: FaithLesson }) {
   const { dict, locale } = useI18n();
   const m = dict.story.manners;

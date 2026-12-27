@@ -3,6 +3,7 @@ import { type ReactNode } from "react";
 // The Child World glyphs of the lesson journey (Lucide 0.469 paths, 24×24, stroke = current
 // colour). Decorative only: every control that shows one also has a text label or an aria-label.
 
+/** One icon, drawn from its lines. */
 function Icon({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <svg
@@ -23,6 +24,7 @@ function Icon({ children, className }: { children: ReactNode; className?: string
 
 type IconProps = { className?: string };
 
+/** The close icon. */
 export const CloseGlyph = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M18 6 6 18" />
@@ -30,18 +32,21 @@ export const CloseGlyph = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The check icon. */
 export const CheckGlyph = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M20 6 9 17l-5-5" />
   </Icon>
 );
 
+/** The play icon. */
 export const PlayGlyph = ({ className }: IconProps) => (
   <Icon className={className}>
     <polygon points="6 3 20 12 6 21 6 3" />
   </Icon>
 );
 
+/** The target icon. */
 export const TargetGlyph = ({ className }: IconProps) => (
   <Icon className={className}>
     <circle cx="12" cy="12" r="10" />
@@ -50,6 +55,7 @@ export const TargetGlyph = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The sparkles icon. */
 export const SparklesGlyph = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
@@ -60,6 +66,7 @@ export const SparklesGlyph = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The rocket icon. */
 export const RocketGlyph = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z" />
@@ -69,6 +76,7 @@ export const RocketGlyph = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The house icon. */
 export const HouseGlyph = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
@@ -76,6 +84,7 @@ export const HouseGlyph = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The users icon. */
 export const UsersGlyph = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />

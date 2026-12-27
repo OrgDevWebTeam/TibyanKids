@@ -6,6 +6,7 @@ const DRAFT_PREFIX = "tibyan.recitation-draft.";
 
 type Draft = { text: string; savedAt: string };
 
+/** The answer the teacher began. */
 function readDraft(noteId: string): Draft | undefined {
   try {
     const value: unknown = JSON.parse(sessionStorage.getItem(DRAFT_PREFIX + noteId) ?? "null");
@@ -25,6 +26,7 @@ function readDraft(noteId: string): Draft | undefined {
   return undefined;
 }
 
+/** Keeps the answer until it is sent. */
 function writeDraft(noteId: string, draft: Draft | undefined) {
   try {
     if (draft) sessionStorage.setItem(DRAFT_PREFIX + noteId, JSON.stringify(draft));

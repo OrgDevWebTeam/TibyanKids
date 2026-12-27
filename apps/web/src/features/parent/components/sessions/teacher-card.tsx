@@ -35,13 +35,9 @@ type Props = {
   bookInstead?: ReactNode;
 };
 
-/**
- * PD/Teacher card: radius/xl, border/subtle, 20px padding, 16px gap. The 64px initials and the
- * name (H5) with the years of experience, the city and the subject tags, then the nationality and the
- * ages, then About and Book side by side. What the teacher has not filled in is left out. The Meta
- * line shows the next free time instead when they have not said their years, or have no free time.
- */
+/** A teacher in short, with About and Book. */
 export function TeacherCard({ t, locale, teacher, soonest, onAbout, onBook, bookInstead }: Props) {
+  // What the teacher has not filled in is left out
   const name = teacher.name ?? t.teacherFallback;
   const years = teacher.yearsOfExperience;
   // Arabic before Quran, as the design's cards have them.

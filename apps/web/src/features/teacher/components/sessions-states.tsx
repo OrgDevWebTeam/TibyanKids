@@ -56,10 +56,7 @@ export function SessionsHeader({
   );
 }
 
-/**
- * Reserved sessions · Loading: four day groups of one row each, and the next session's card,
- * as bg/raised bars that shimmer (TD/Session row skeleton, TD/Side panel skeleton).
- */
+/** Grey rows while the sessions load. */
 export function SessionsLoading({ tab = "upcoming" }: { tab?: SessionsTab }) {
   const { dict } = useI18n();
   return (

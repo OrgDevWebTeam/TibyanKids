@@ -11,10 +11,7 @@ import { formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 
-/**
- * The surahs this student knows by heart: the Quran teacher checks each one, and the parent sees it.
- * Nothing for a teacher who gives only Arabic.
- */
+/** The surahs the child knows by heart; only for a Quran teacher. */
 export function MemorizedSurahs({ childId, childName }: { childId: string; childName: string }) {
   const { dict, locale } = useI18n();
   const t = dict.teacher.students.memorized;

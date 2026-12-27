@@ -20,8 +20,7 @@ export function localDay(date: Date): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-// Storage can be missing or full (private windows, blocked site data): every access is guarded,
-// and the child is greeted again next time.
+/** The days the children were greeted on. */
 function readGreetings(): Record<string, unknown> {
   try {
     const value = JSON.parse(
@@ -35,10 +34,7 @@ function readGreetings(): Record<string, unknown> {
   }
 }
 
-/**
- * Whether this is the child's first visit of the day ("First visit of the day": the pet says hi
- * in the middle, then docks in the console), and marks the day as greeted.
- */
+/** Whether this is the child's first visit of the day, and keeps that it was. */
 export function takeDailyGreeting(childId: string, day: string): boolean {
   const greetings = readGreetings();
   if (greetings[childId] === day) return false;

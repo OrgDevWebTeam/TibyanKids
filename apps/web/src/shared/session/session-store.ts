@@ -44,6 +44,7 @@ const RETURNING_NAME = "tibyan.returning.v1";
 
 type Keep = "device" | "tab";
 
+/** Where a session is kept: the device or this tab. */
 function storage(keep: Keep): Storage | undefined {
   try {
     return keep === "device" ? localStorage : sessionStorage;
@@ -74,6 +75,7 @@ function stillGood(session: SignedInSession, now: number): boolean {
   return true;
 }
 
+/** Whether a kept session is whole. */
 function isSignedIn(value: unknown): value is SignedInSession {
   const session = value as Partial<SignedInSession> | null;
   return (
@@ -87,6 +89,7 @@ function isSignedIn(value: unknown): value is SignedInSession {
   );
 }
 
+/** The session kept there, unless it is too old. */
 function readKept(keep: Keep, now: number): SignedInSession | undefined {
   const store = storage(keep);
   const saved = store?.getItem(STORAGE_KEY);
@@ -105,10 +108,7 @@ let current: Session = SIGNED_OUT;
 let keep: Keep = "device";
 const listeners = new Set<() => void>();
 
-/**
- * Takes up the session kept in this tab or on this device, if it still works (at start-up, and
- * in the tests). Returns it.
- */
+/** Takes up the kept session, if it still works. */
 export function restoreSession(now = Date.now()): Session {
   const tab = readKept("tab", now);
   const device = tab ? undefined : readKept("device", now);
@@ -124,6 +124,7 @@ export function isReturningDevice(): boolean {
   return storage("device")?.getItem(RETURNING_NAME) === "1";
 }
 
+/** Changes the session, keeps it and tells the pages. */
 function update(next: Session) {
   current = next;
   for (const place of ["device", "tab"] as const) {
@@ -140,6 +141,7 @@ function update(next: Session) {
   for (const listener of listeners) listener();
 }
 
+/** Listens for changes of the session. */
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => {
@@ -152,10 +154,7 @@ export function getSession(): Session {
   return current;
 }
 
-/**
- * Starts a session after sign-in. It replaces any previous session, active child included. It is
- * kept on this device unless `remember` is false ("Remember me" unticked): then in this tab only.
- */
+/** Starts a session after sign-in. */
 export function signIn(
   token: string,
   account: Account,
@@ -163,14 +162,12 @@ export function signIn(
   email?: string,
   { remember = true }: { remember?: boolean } = {},
 ) {
+  // Kept on this device, or only in this tab without "Remember me"
   keep = remember ? "device" : "tab";
   update({ status: "signed-in", token, account, name, email });
 }
 
-/**
- * Starts a child's own session from the QR. The child is the active child from the start, and there
- * is no parent account behind it on this device.
- */
+/** Starts a child's own session from the QR, with no parent behind it. */
 export function signInAsChild(token: string, child: ActiveChild, expiresAt: string) {
   // The child's own device: kept in this tab only, for the hour the QR gives.
   keep = "tab";
@@ -199,11 +196,9 @@ setUnauthorizedHandler((token) => {
   window.location.replace(`/${locale}${wasChild ? "" : "/sign-in"}`);
 });
 
-/**
- * Keeps the session after the parent changes their account: the new token a password change
- * answers with (every older token stops working), or the name or email they saved.
- */
+/** Keeps the session after the account changed. */
 export function updateSession(changes: { token?: string; name?: string; email?: string }) {
+  // A password change answers with a new token, and every older one stops working
   if (current.status !== "signed-in") return;
   update({
     ...current,

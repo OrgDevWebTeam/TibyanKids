@@ -98,6 +98,7 @@ type ApiPlacement = {
   reward?: { xp: number } | null;
 };
 
+/** Whether the child reads aloud here. */
 export const isReading = (item: PlacementItem): item is PlacementReading =>
   item.kind === "read_word" || item.kind === "read_ayah";
 
@@ -111,9 +112,11 @@ export function toPlacementState({ placement, reward }: ApiPlacement): Placement
   };
 }
 
+/** The address of the child's placement test. */
 const placementPath = (childId: string) =>
   `/api/v1/children/${encodeURIComponent(childId)}/placement`;
 
+/** Sends an answer and gives the next question. */
 async function send(token: string, path: string, body: object): Promise<ApiResult<PlacementState>> {
   const result = await apiRequest<ApiPlacement>(path, { method: "POST", token, body });
   return result.ok ? { ok: true, data: toPlacementState(result.data) } : result;
@@ -140,12 +143,7 @@ export const answerPlacement = (
   answer: { code: string; choice: string },
 ) => send(token, `${placementPath(childId)}/${encodeURIComponent(placementId)}/answers`, answer);
 
-/**
- * Sends the open word or ayah as the child read it, and gets what comes next. The audio is what was
- * recorded, also when its time ran out; null means nothing was recorded before the time ran out.
- * withoutMicrophone: the child goes on without it, and the item counts as not heard. A connection
- * that failed is tried once more under the same id, so the API counts the reading once.
- */
+/** Sends the reading of a word or ayah, and gives what comes next. */
 export async function readPlacement(
   token: string,
   childId: string,
@@ -154,6 +152,7 @@ export async function readPlacement(
   audio: Blob | null,
   { withoutMicrophone = false }: { withoutMicrophone?: boolean } = {},
 ): Promise<ApiResult<PlacementState>> {
+  // A failed connection is tried once more under the same id, so it counts once
   const form = new FormData();
   form.set("clientAttemptId", crypto.randomUUID());
   if (withoutMicrophone) form.set("withoutMicrophone", "true");

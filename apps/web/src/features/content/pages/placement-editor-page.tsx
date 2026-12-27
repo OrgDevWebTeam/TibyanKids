@@ -1,6 +1,6 @@
 import { AlertBanner, Button, Dialog, Skeleton } from "@tibyan/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router";
+import { Navigate, useLocation, useNavigate } from "react-router";
 import { PageTitle } from "@/shared/components/page-title";
 import {
   EDITOR_KINDS,
@@ -31,14 +31,19 @@ import {
   type PlacementVersion,
   type ReferenceAyah,
 } from "@/features/content/api/placement-items-api";
-import { FOCUS_RING } from "@/shared/components/frame-look";
 import { useI18n } from "@/shared/i18n/locale-data";
-import { type ApiResult } from "@/shared/api/client";
-import { getSession } from "@/shared/session/session-store";
-import { PlacementFields } from "@/features/content/components/placement-fields";
+import type { ApiResult } from "@/shared/api/client";
 import { shownField } from "@/features/content/components/placement-field-props";
-import { ItemTabs, ProblemList } from "@/features/content/components/placement-parts";
-import { ApprovalLine, StatusTag, fill } from "@/features/content/components/placement-look";
+import { ProblemList } from "@/features/content/components/placement-parts";
+import { fill } from "@/features/content/components/placement-look";
+import {
+  EditorTitle,
+  EditorTabs,
+  EditorActions,
+  tokenOf,
+  type Notice,
+  CHANGEABLE,
+} from "@/features/content/components/placement-editor-parts";
 
 // A placement item's editor (docs/contracts/placement-items.md). A new item is written here and
 // saved as a draft; a draft or a rejected version is changed, sent to review or taken back; an
@@ -47,6 +52,7 @@ import { ApprovalLine, StatusTag, fill } from "@/features/content/components/pla
 
 type Opened = { id?: string; kind?: EditorKind } | null;
 
+/** Opens a placement item, or starts a new one. */
 export function Component() {
   const { locale } = useI18n();
   const state = useLocation().state as Opened;
@@ -56,11 +62,6 @@ export function Component() {
   if (!id && !kind) return <Navigate to={`/${locale}/admin/placement`} replace />;
   return id ? <Saved key={id} id={id} /> : <Editor key={kind} version={null} kind={kind!} />;
 }
-
-const tokenOf = () => {
-  const session = getSession();
-  return session.status === "signed-in" ? session.token : "";
-};
 
 /** A saved version, read first. */
 function Saved({ id }: { id: string }) {
@@ -118,19 +119,7 @@ export function useChoices(kind: EditorKind) {
   return { letters, ayat };
 }
 
-type Notice =
-  | "saved"
-  | "submitted"
-  | "withdrawn"
-  | "published"
-  | "archived"
-  | "failed"
-  | "codeTaken"
-  | "conflict"
-  | "missing";
-
-const CHANGEABLE = ["draft", "rejected"];
-
+/** One placement item: its fields, preview and history. */
 function Editor({ version: first, kind }: { version: PlacementVersion | null; kind: EditorKind }) {
   const { dict, locale } = useI18n();
   const t = dict.placementAdmin;
@@ -300,26 +289,7 @@ function Editor({ version: first, kind }: { version: PlacementVersion | null; ki
   return (
     <>
       <PageTitle title={title} />
-      <div ref={top} className="flex scroll-mt-24 flex-col gap-3">
-        <Link to={base} className={`self-start font-bold text-primary underline ${FOCUS_RING}`}>
-          {e.back}
-        </Link>
-        <header className="flex flex-wrap items-center gap-3">
-          <h1 className="text-[2rem] leading-10 font-bold text-ink">
-            <bdi>{title}</bdi>
-          </h1>
-          {version && (
-            <>
-              <span className="text-ink-muted">
-                {fill(locale, e.version, { version: version.version })}
-              </span>
-              <StatusTag status={version.status} />
-            </>
-          )}
-        </header>
-        <p className="text-ink-muted">{t.kinds[form.kind]}</p>
-        {version && <ApprovalLine version={version} details />}
-      </div>
+      <EditorTitle top={top} base={base} title={title} version={version} form={form} />
 
       {notice && notices[notice] && (
         <AlertBanner tone="success">
@@ -375,84 +345,31 @@ function Editor({ version: first, kind }: { version: PlacementVersion | null; ki
       {readOnly && <AlertBanner tone="info">{lockedWhy}</AlertBanner>}
 
       {/* Side by side only where the preview has room for the child's tiles */}
-      <div className="grid items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <PlacementFields
-          form={form}
-          change={change}
-          errors={errors}
-          readOnly={readOnly}
-          isNew={isNew}
-          letters={letters}
-          ayat={ayat}
-        />
-        {version ? (
-          <ItemTabs
-            token={tokenOf()}
-            id={version.id}
-            version={tabs}
-            open={(other) => (
-              <Link
-                to={`${base}/edit`}
-                state={{ id: other.id }}
-                className={`font-bold text-primary underline ${FOCUS_RING}`}
-              >
-                {fill(locale, t.versions.open, { version: other.version })}
-              </Link>
-            )}
-          />
-        ) : (
-          <p className="rounded-card bg-surface p-6 text-ink-muted">{t.preview.saveFirst}</p>
-        )}
-      </div>
+      <EditorTabs
+        form={form}
+        change={change}
+        errors={errors}
+        readOnly={readOnly}
+        isNew={isNew}
+        letters={letters}
+        ayat={ayat}
+        version={version}
+        tabs={tabs}
+        base={base}
+      />
 
-      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap gap-3 border-t border-line bg-background/95 px-4 py-3 sm:-mx-6 sm:px-6 lg:mx-0 lg:rounded-card lg:border lg:px-4">
-        {(isNew || CHANGEABLE.includes(status)) && (
-          <>
-            <Button
-              variant={isNew ? "primary" : "secondary"}
-              loading={busy}
-              disabled={!isNew && !dirty}
-              onClick={() => void save().then((ok) => ok && version && show("saved"))}
-            >
-              {e.save}
-            </Button>
-            {!isNew && (
-              <Button loading={busy} onClick={() => void move("submit-review", "submitted")}>
-                {e.submit}
-              </Button>
-            )}
-          </>
-        )}
-        {(status === "in_review" || status === "approved") && !isNew && (
-          <Button
-            variant="secondary"
-            loading={busy}
-            onClick={() => void move("withdraw", "withdrawn")}
-          >
-            {e.withdraw}
-          </Button>
-        )}
-        {status === "approved" && (
-          <Button loading={busy} onClick={() => setConfirming("publish")}>
-            {e.publish}
-          </Button>
-        )}
-        {status === "published" && (
-          <Button loading={busy} onClick={() => void newVersion()}>
-            {e.newVersion}
-          </Button>
-        )}
-        {!isNew && ["draft", "rejected", "published"].includes(status) && (
-          <Button
-            variant="secondary"
-            loading={busy}
-            onClick={() => setConfirming("archive")}
-            className="ms-auto"
-          >
-            {e.archive}
-          </Button>
-        )}
-      </div>
+      <EditorActions
+        isNew={isNew}
+        status={status}
+        busy={busy}
+        dirty={dirty}
+        save={save}
+        version={version}
+        show={show}
+        move={move}
+        setConfirming={setConfirming}
+        newVersion={newVersion}
+      />
 
       {version && confirming && (
         <ConfirmDialog
@@ -469,10 +386,7 @@ function Editor({ version: first, kind }: { version: PlacementVersion | null; ki
   );
 }
 
-/**
- * "Publish QC-E-4?", "Archive QC-E-4?": what it changes for children, and what would stop it, read
- * from the API before it is asked.
- */
+/** Asks before publishing or archiving, with what it changes for children. */
 export function ConfirmDialog({
   action,
   version,

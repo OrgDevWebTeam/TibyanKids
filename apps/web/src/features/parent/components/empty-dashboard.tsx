@@ -7,11 +7,7 @@ import { ChartColumnIcon, HeartIcon, ShieldCheckIcon } from "@/shared/components
 
 const POINT_ICONS = [HeartIcon, ChartColumnIcon, ShieldCheckIcon];
 
-/**
- * The dashboard before the family has a child (Figma "tibyan v2", States · Dashboard empty (no
- * child yet)): a card in the middle with the planet, the heading, what the dashboard will show,
- * "Add child", and three lines about the product. 720px wide on desktop, the page's width on phones.
- */
+/** The dashboard before the family has a child. */
 export function EmptyDashboard() {
   const { dict, locale } = useI18n();
   const t = dict.dashboard.empty;

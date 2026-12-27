@@ -3,6 +3,7 @@
 // Figma "Child World · 6–8" sections 3 and 4) calls `openStory` before going to the lesson.
 let chosen: string | undefined;
 
+/** Remembers the story the child chose. */
 export function openStory(storyId: string) {
   chosen = storyId;
 }

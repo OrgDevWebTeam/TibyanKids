@@ -31,6 +31,7 @@ function CopyId({ id }: { id: string }) {
   );
 }
 
+/** A person's name with their role and id. */
 function Someone({ name, kind, id }: { name: ReactNode; kind?: string | null; id?: string }) {
   return (
     <div className="flex min-w-0 flex-col items-start gap-0.5">
@@ -49,6 +50,7 @@ const OPEN_TO_ANYONE = [
   "account.notifications_updated",
 ];
 
+/** Who did it. */
 export function AuditActor({ event }: { event: AuditEvent }) {
   const t = useI18n().dict.admin.audit;
   const { actorId, actorName, actorRole, action, targetType, targetId } = event;
@@ -66,6 +68,7 @@ export function AuditActor({ event }: { event: AuditEvent }) {
   );
 }
 
+/** What or whom it was done to. */
 export function AuditTarget({ event }: { event: AuditEvent }) {
   const { dict } = useI18n();
   const t = dict.admin.audit;

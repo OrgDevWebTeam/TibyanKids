@@ -1,9 +1,9 @@
 import { Button, EmptyState } from "@tibyan/ui";
 import { useShellText } from "@/shared/i18n/shell-text";
 
-// X06 — an error inside a page: a calm message and a retry button, under the normal header.
-// Details never reach the screen; the browser console keeps them for developers.
+/** X06 — an error inside a page, with a retry button. */
 export function ErrorPage() {
+  // Details never reach the screen, only the browser console
   const text = useShellText();
 
   return (

@@ -13,6 +13,7 @@ export const CHILD_PIN_LENGTH = 4;
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
+/** A date as the text of its day. */
 function toIsoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
@@ -49,6 +50,7 @@ export function dateOfBirthRange(today: Date): { min: string; max: string } {
  */
 export type NewPinCheck = { pin: string; complete: boolean };
 
+/** The PIN's digits, and whether it can be saved. */
 export function checkNewPin(typed: string): NewPinCheck {
   const pin = toLatinDigits(typed).replace(/\D/g, "").slice(0, CHILD_PIN_LENGTH);
   return { pin, complete: pin.length === CHILD_PIN_LENGTH };

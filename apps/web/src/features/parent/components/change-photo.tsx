@@ -31,15 +31,9 @@ async function setAvatar(childId: string, avatarId: AvatarId | null): Promise<Ap
   return result.ok ? DONE : result;
 }
 
-/**
- * Child Profile · Change photo (Figma "Parent Dashboard", section 7): the photo upload and the
- * avatars that match the child's gender (all of them while it is not set), then Save photo, and
- * Remove picture when there is one; the x closes it. Whatever was saved last stays: a new photo
- * clears the avatar, a new avatar deletes the photo. Remove picture asks first (Remove picture
- * confirm), and its x and Keep picture go back to the photo. Once removed, the profile shows the
- * child's initial (Picture removed).
- */
+/** Changes the child's picture: a photo or an avatar. */
 export function ChangePhoto({ child, open, onClose }: ChangePhotoProps) {
+  // What was saved last stays: a new photo clears the avatar, and the other way round
   const titleId = useId();
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -178,10 +172,7 @@ type RemovePhotoProps = {
   onRemoved: () => void;
 };
 
-/**
- * Remove picture confirm: the 56px error bubble, the question and what happens next, then Keep
- * picture (secondary) and Remove picture (danger), 24px apart.
- */
+/** Asks before the picture is removed. */
 function RemovePhoto({ child, titleId, busy, onBusy, onKeep, onRemoved }: RemovePhotoProps) {
   const { dict } = useI18n();
   const t = dict.addChild.photo;

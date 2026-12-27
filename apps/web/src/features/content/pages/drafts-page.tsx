@@ -5,6 +5,7 @@ import { ContentList } from "@/features/content/components/content-list/list-pag
 // 8 at a time. The Content page's list with Content type and Last edited as the filters, Continue
 // editing, and "Delete this draft?" (docs/contracts/content-drafts.md).
 
+/** The drafts. */
 export function Component() {
   return <ContentList scope="drafts" />;
 }

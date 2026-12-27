@@ -34,6 +34,7 @@ import { areaRedirect } from "@/shared/session/area-access";
 import { getSession, useSession } from "@/shared/session/session-store";
 import { useTheme } from "@/shared/utils/theme";
 
+/** Sends away everyone who is not a reviewer. */
 export function loader({ params }: LoaderFunctionArgs) {
   const target = areaRedirect("review", getSession());
   return target ? redirect("/" + params.locale + "/" + target) : null;
@@ -52,10 +53,7 @@ const links = [
   ["settings", SettingsIcon, "/settings"],
 ] as const;
 
-/**
- * The browser tab's title: the menu item the page belongs to, in the chosen language (Mohammad,
- * 2026-12-26). Placement test sets its own, with the item's code.
- */
+/** The title of the browser's tab: the menu item of the page. */
 function pageOf(pathname: string, base: string) {
   if (pathname.startsWith(base + "/placement")) return null;
   const link = links.find(([, , path]) => path && pathname.startsWith(base + path));
@@ -65,6 +63,7 @@ function pageOf(pathname: string, base: string) {
 type Counts = { review?: number; reported?: number };
 /** The badges, with the placement items waiting for a review. */
 type Badges = Counts & { placement?: number };
+/** The menu of the review pages. */
 function Sidebar({
   unread,
   counts,
@@ -138,12 +137,14 @@ function Sidebar({
   );
 }
 
+/** What the notice's page needs to open the item. */
 export function noticeState(item: ParentNotification) {
   if (!item.contentId || !/^[a-f0-9]{24}$/i.test(item.contentId)) return undefined;
   return noticePath(item) === "/reports"
     ? { filters: "contentId=" + item.contentId }
     : { id: item.contentId };
 }
+/** The page a notice opens. */
 export function noticePath(item: ParentNotification) {
   switch (item.type) {
     case "content_review_requested":
@@ -169,13 +170,16 @@ export type ReviewContext = {
   refresh: () => void;
   lastId?: string;
 };
+/** What the frame shares with the review pages. */
 export const useReview = () => useOutletContext<ReviewContext>();
 
+/** The review pages, for reviewers only. */
 export function Component() {
   const session = useSession();
   if (session.status !== "signed-in" || areaRedirect("review", session)) return null;
   return <Console key={session.account.userId} token={session.token} name={session.name} />;
 }
+/** The frame of the review pages. */
 function Console({ token, name }: { token: string; name: string | undefined }) {
   const { dict, locale } = useI18n();
   const t = dict.reviewAdmin;

@@ -55,12 +55,7 @@ const PAGE_PATHS: Partial<Record<PageKey, string>> = {
 
 const ROW = `relative flex min-h-14 w-full items-center gap-3 rounded-control px-3 py-2 text-start ${FOCUS_RING}`;
 
-/**
- * TD/Sidebar: the teacher's avatar, name and role, then the pages (56px rows, radius/md, 12px
- * between the icon and Body). The current page is a secondary pill with a 3px primary bar at its
- * start. Reserved sessions shows how many parent replies are new, Quran reviews how many recordings
- * wait (Badge: feedback/error/fill, text/onFill).
- */
+/** The teacher's menu, with how many replies and recordings wait. */
 export function TeacherSidebar({
   name,
   waiting,
@@ -172,10 +167,7 @@ export function TeacherPageHeader({
   );
 }
 
-/**
- * A tab of the design's underlined tabs: the current one, another page (`to`), one that changes
- * the list in place (`onSelect`), or one that waits for its API (neither).
- */
+/** One tab: another page, or a change of the list in place. */
 export function TabLink({
   current,
   children,
@@ -222,11 +214,7 @@ export function TabLink({
   );
 }
 
-/**
- * Toast · Success: a short note at the top of the page after an action (circle-check in the
- * bright success fill, a written title, never colour alone). It leaves by itself after a few
- * seconds or with its close button; screen readers hear it once (role="status").
- */
+/** A short note after an action, which leaves by itself. */
 export function SuccessToast({
   title,
   body,

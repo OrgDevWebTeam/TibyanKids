@@ -97,6 +97,7 @@ type ChildPhotoFieldProps<Id extends string> = {
   onAvatar: (avatar: Id) => void;
 };
 
+/** The child's picture: a photo or an avatar. */
 export function ChildPhotoField<Id extends string>({
   text,
   mode,
@@ -254,13 +255,9 @@ type AvatarOptionProps = {
   onChoose: () => void;
 };
 
-/**
- * PD/Avatar option, 64px (40px on Add Child on phones): the drawing on the sunken fill; chosen, a
- * 3px border/selected ring drawn over its edge, as Figma draws a frame's stroke. A radio button, so
- * the arrow keys move between them; it covers the whole circle, unseen, so a tap anywhere on the
- * drawing chooses it.
- */
+/** One avatar to choose. */
 function AvatarOption({ option, name, size, checked, describedBy, onChoose }: AvatarOptionProps) {
+  // A radio button over the whole circle, so the arrow keys move and any tap chooses
   return (
     <label
       className={[

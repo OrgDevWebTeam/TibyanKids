@@ -10,6 +10,7 @@ const PICTURES = import.meta.glob<string>("@/assets/landing/parents/*.webp", {
   query: "?url",
   import: "default",
 });
+/** The address of a picture. */
 const picture = (name: string) => PICTURES[`/src/assets/landing/parents/${name}.webp`];
 
 const SCREENS = ["dash", "report", "quran"] as const;

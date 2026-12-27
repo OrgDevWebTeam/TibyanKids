@@ -10,6 +10,7 @@ import type { Params } from "./audit-params";
 import { when } from "./audit-badges";
 import { Pager } from "./audit-states";
 
+/** The words and values of a payment. */
 function useCharge() {
   const { dict, locale } = useI18n(),
     t = dict.admin.audit;
@@ -37,6 +38,7 @@ function useCharge() {
   }
   return { t, columns, values, money };
 }
+/** The table of the payments. */
 export function Charges({
   events,
   params,
@@ -117,6 +119,7 @@ export function Charges({
     </section>
   );
 }
+/** One payment in full. */
 export function ChargeDialog({ charge, close }: { charge: Charge; close: () => void }) {
   const { columns, values, t, money } = useCharge();
   return (

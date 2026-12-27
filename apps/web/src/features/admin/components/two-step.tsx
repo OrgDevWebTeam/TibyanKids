@@ -15,6 +15,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 // 2-step verification can be turned on only once a code reached this admin. Otherwise a wrong address or
 // email setting could lock everybody out.
 
+/** Asks for the emailed code before the change. */
 export function TwoStep({
   token,
   on,

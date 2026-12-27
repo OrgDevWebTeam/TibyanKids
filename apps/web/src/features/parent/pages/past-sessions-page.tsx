@@ -24,6 +24,7 @@ import { type NoteLink } from "@/features/parent/components/teacher-notes-card";
 
 type State = { status: "loading" | "failed" } | { status: "ready"; past: FamilyPast };
 
+/** The sessions the children had. */
 export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.sessions;

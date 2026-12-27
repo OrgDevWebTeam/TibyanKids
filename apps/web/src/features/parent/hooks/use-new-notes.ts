@@ -18,10 +18,7 @@ export function newNotes({ sessions }: FamilyPast): NotedSession[] {
     .sort((a, b) => Date.parse(b.note.createdAt) - Date.parse(a.note.createdAt));
 }
 
-/**
- * The notes of every child's past sessions the parent has not seen yet. Empty while they load and
- * when they cannot be read: the card is an extra, and Past sessions says what went wrong.
- */
+/** The teacher's notes the parent has not seen yet; none when they cannot be read. */
 export function useNewNotes(kids: { id: string; status: string }[]): NotedSession[] {
   const [notes, setNotes] = useState<NotedSession[]>([]);
   const childIds = kids

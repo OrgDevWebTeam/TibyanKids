@@ -15,6 +15,7 @@ export type StoryStep = (typeof STORY_STEPS)[number];
 export const nextStep = (step: StoryStep): StoryStep | null =>
   STORY_STEPS[STORY_STEPS.indexOf(step) + 1] ?? null;
 
+/** The step before this one. */
 export const previousStep = (step: StoryStep): StoryStep | null =>
   STORY_STEPS[STORY_STEPS.indexOf(step) - 1] ?? null;
 
@@ -75,10 +76,13 @@ export type StoryForm = {
   vocabulary: { word: string; meaning: string }[];
 };
 
+/** A choice with nothing written. */
 export const emptyChoice = (): StoryChoice => ({ text: "", arabicText: "" });
 
+/** An ending with nothing written. */
 export const emptyOutcome = (): StoryOutcome => ({ text: "", arabicText: "", competencies: [] });
 
+/** A task with nothing written. */
 const emptyMission = (): StoryMission => ({
   title: "",
   arabicTitle: "",
@@ -125,14 +129,18 @@ export const STORY_MISSING = [
 
 export type StoryMissing = (typeof STORY_MISSING)[number];
 
+/** Whether nothing is written. */
 export const blank = (text: string) => text.trim() === "";
+/** The text without spaces around it; nothing when empty. */
 export const text = (value: string) => (blank(value) ? null : value.trim());
 /** The choices with English text: the ones the package keeps. */
 export const keptChoices = (challenge: StoryChallenge) =>
   challenge.choices.filter((choice) => !blank(choice.text));
 
+/** Whether something is written in one of them. */
 const anyText = (...texts: string[]) => texts.some((item) => !blank(item));
 
+/** Whether the task was started. */
 const missionBegun = (mission: StoryMission) =>
   anyText(mission.title, mission.arabicTitle, mission.does, mission.arabicDoes);
 
@@ -231,11 +239,7 @@ export const GAP_STEP: Record<StoryGap, StoryStep> = {
 /** How the story's video is: it must be there, and ready to play. */
 export type StoryVideo = "none" | "preparing" | "ready";
 
-/**
- * Everything the story still needs before review: both titles, whom it is for, its video, the challenge (if it is on)
- * in both languages with its answer, and the task (if it is on) in full, with its second task (if that is
- * on) and outcomes in both languages that each have a competency.
- */
+/** What the story still needs before its review. */
 export function storyGaps(form: StoryForm, video: StoryVideo): StoryGap[] {
   const task = form.mission.on;
   const second = hasSecondTask(form);

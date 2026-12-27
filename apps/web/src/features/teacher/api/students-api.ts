@@ -73,6 +73,7 @@ export async function listMyStudents(token: string): Promise<ApiResult<MyStudent
   return result.ok ? { ok: true, data: result.data.children.map(toStudent) } : result;
 }
 
+/** Gives the child a level. */
 export function assignStudentLevel(token: string, id: string, level: LevelName) {
   return apiRequest<{ level: LevelName }>(`${BASE}/children/${id}/level`, {
     method: "PATCH",
@@ -91,6 +92,7 @@ export type StudentSurah = {
   memorized: boolean;
 };
 
+/** The address of the surahs a child knows. */
 const surahsPath = (childId: string) =>
   `${BASE}/children/${encodeURIComponent(childId)}/memorized-surahs`;
 

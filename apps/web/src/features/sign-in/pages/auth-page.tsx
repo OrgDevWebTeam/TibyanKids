@@ -1,7 +1,6 @@
 import "@/shared/styles/auth.css";
 import { Button } from "@tibyan/ui";
 import {
-  type CSSProperties,
   type FocusEvent,
   type ReactNode,
   useEffect,
@@ -10,9 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
-import logoArUrl from "@/assets/auth/logo-white-ar.png";
-import logoEnUrl from "@/assets/auth/logo-white-en.png";
+import { useLocation, useNavigate } from "react-router";
 import { PageTitle } from "@/shared/components/page-title";
 import { emailError, fill, nameFromEmail, POLICY_VERSION } from "@/shared/utils/auth-rules";
 import { GoogleButton } from "@/features/sign-in/components/google-button";
@@ -21,18 +18,8 @@ import {
   GoogleSignupForm,
 } from "@/features/sign-in/components/google-signup-form";
 import { type GreetingKind, playGreeting, stopGreeting } from "@/features/sign-in/utils/greeting";
-import {
-  type GuideLine,
-  type GuidePose,
-  GuideScene,
-} from "@/features/sign-in/components/guide-scene";
-import {
-  CheckIcon,
-  GlobeIcon,
-  PartyIcon,
-  VolumeIcon,
-  VolumeOffIcon,
-} from "@/shared/components/sign-in-icons";
+import type { GuideLine, GuidePose } from "@/features/sign-in/components/guide-scene";
+import { CheckIcon, PartyIcon } from "@/shared/components/sign-in-icons";
 import { NightSky } from "@/shared/components/night-sky";
 import {
   forgetAccount,
@@ -46,10 +33,8 @@ import {
 } from "@/shared/utils/saved-accounts";
 import { burstAround } from "@/features/sign-in/utils/star-burst";
 import { planFromSearch, planToSearch } from "@/shared/utils/plans";
-import { LOCALES, LOCALE_NAMES } from "@/shared/i18n/config";
+import { LOCALES } from "@/shared/i18n/config";
 import { useI18n } from "@/shared/i18n/locale-data";
-import { localizedPath } from "@/shared/i18n/paths";
-import { rememberLocale } from "@/shared/i18n/preferred-locale";
 import { RESET_CODE_LENGTH, type SignedInAccount, type TwoStep } from "@/shared/session/account";
 import {
   type GoogleLogin,
@@ -77,10 +62,8 @@ import {
   EMPTY_DRAFT,
   SignupDetailsForm,
 } from "@/features/sign-in/components/signup-details-form";
-import {
-  type PendingAccount,
-  SignupAccountForm,
-} from "@/features/sign-in/components/signup-account-form";
+import { SignupAccountForm } from "@/features/sign-in/components/signup-account-form";
+import { type PendingAccount } from "@/features/sign-in/components/signup-password";
 import { EmailCodeForm } from "@/features/sign-in/components/email-code-form";
 import { ForgotEmailForm } from "@/features/sign-in/components/forgot-email-form";
 import { ResetCodeForm } from "@/features/sign-in/components/reset-code-form";
@@ -92,6 +75,8 @@ import {
 } from "@/features/sign-in/components/reset-password-form";
 import { AccountList } from "@/features/sign-in/components/account-list";
 import { ViewFrame } from "@/features/sign-in/components/view-frame";
+import { AuthHeader } from "@/features/sign-in/components/auth-header";
+import { WelcomeText, OtherWay } from "@/features/sign-in/components/auth-welcome";
 
 // G06 and G03: log in and sign up for parents (FR-AUTH-001), from the designer's file. One page
 // for both, so switching slides the two halves of the card instead of loading a new page. Sign up
@@ -744,102 +729,40 @@ export function Component() {
     <div className="auth-page" data-theme="dark">
       <PageTitle title={isSignup ? t.signupTitle : isForgot ? t.forgot.title : t.loginTitle} />
       <NightSky />
-      <header className="auth-top">
-        {/* The logo goes home: the landing page (Osama, 13/12), or the account's own pages once the
-            visitor is signed in (Osama, 14/12). */}
-        <Link to={home ? `/${locale}/${home}` : `/${locale}`} className="auth-logo-link">
-          <img
-            className="auth-logo"
-            src={locale === "ar" ? logoArUrl : logoEnUrl}
-            alt={dict.meta.title}
-            width={locale === "ar" ? 141 : 163}
-            height={32}
-          />
-        </Link>
-        <div className="auth-top-actions">
-          <button
-            type="button"
-            className="auth-pill auth-pill-icon"
-            aria-pressed={muted}
-            aria-label={muted ? t.unmute : t.mute}
-            onClick={toggleMuted}
-          >
-            {muted ? <VolumeOffIcon /> : <VolumeIcon />}
-          </button>
-          <Link
-            to={localizedPath(pathname, otherLocale) + search + hash}
-            hrefLang={otherLocale}
-            aria-label={t.langAria}
-            className="auth-pill"
-            // Same page in the other language: stay where the visitor is.
-            preventScrollReset
-            onClick={() => rememberLocale(otherLocale)}
-          >
-            <GlobeIcon />
-            <span lang={otherLocale}>{LOCALE_NAMES[otherLocale]}</span>
-          </Link>
-        </div>
-      </header>
+      <AuthHeader
+        home={home}
+        muted={muted}
+        t={t}
+        toggleMuted={toggleMuted}
+        pathname={pathname}
+        otherLocale={otherLocale}
+        search={search}
+        hash={hash}
+      />
 
       <main className="auth-stage">
         <h1 className="sr-only">{t.heading}</h1>
         {/* Sign up and the forgotten password have the welcome panel on the other side. */}
         <section ref={cardRef} className="auth-card" data-side={isSignup || isForgot ? "b" : "a"}>
-          <div ref={welcomeRef} className="auth-panel auth-panel-welcome">
-            <div className="auth-welcome">
-              <div className="auth-welcome-text">
-                <p className="auth-welcome-title">
-                  {isSignup
-                    ? t.welcomeSignupTitle
-                    : isForgot
-                      ? t.forgot.welcomeTitle
-                      : t.welcomeLoginTitle}
-                </p>
-                <p className="auth-welcome-body">
-                  {isSignup
-                    ? t.welcomeSignupBody
-                    : isForgot
-                      ? t.forgot.welcomeBody
-                      : t.welcomeLoginBody}
-                </p>
-              </div>
-              <GuideScene pose={pose} line={line} />
-            </div>
-          </div>
-          <div ref={formPanelRef} className="auth-panel auth-panel-form">
-            <div
-              key={view}
-              className="auth-content"
-              style={{ "--auth-way": shown.way } as CSSProperties}
-            >
-              {panel}
-              {/* The design has no "Don't have an account?" line on the code and forgotten-password
-                  screens. */}
-              {view !== "success" &&
-                view !== "signup-code" &&
-                view !== "login-code" &&
-                view !== "google-signup" &&
-                !isForgot && (
-                  <p className="auth-foot">
-                    <span>{isSignup ? t.haveAccount : t.noAccount}</span>
-                    <Link
-                      className="auth-link"
-                      to={`/${locale}/${isSignup ? "sign-in" : "sign-up"}${planSearch}`}
-                    >
-                      {isSignup ? t.loginLink : t.signupLink}
-                    </Link>
-                  </p>
-                )}
-              {isSetup && view !== "forgot-done" && (
-                <p className="auth-foot">
-                  <span>{dict.auth.setup.already}</span>
-                  <Link className="auth-link" to={`/${locale}/sign-in`}>
-                    {t.loginLink}
-                  </Link>
-                </p>
-              )}
-            </div>
-          </div>
+          <WelcomeText
+            welcomeRef={welcomeRef}
+            isSignup={isSignup}
+            t={t}
+            isForgot={isForgot}
+            pose={pose}
+            line={line}
+          />
+          <OtherWay
+            formPanelRef={formPanelRef}
+            view={view}
+            shown={shown}
+            panel={panel}
+            isForgot={isForgot}
+            isSignup={isSignup}
+            t={t}
+            planSearch={planSearch}
+            isSetup={isSetup}
+          />
         </section>
       </main>
 

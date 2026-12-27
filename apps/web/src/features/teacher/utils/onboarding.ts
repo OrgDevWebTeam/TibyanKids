@@ -57,11 +57,9 @@ export function checkTeaching(draft: OnboardingDraft): TeachingProblems {
   };
 }
 
-/**
- * The whole profile to save: the steps' fields, and what the teacher may already have
- * (a PUT saves a left-out field empty).
- */
+/** The whole profile to save. */
 export function onboardingFields(profile: TeacherProfile, draft: OnboardingDraft): ProfileFields {
+  // A PUT saves a left-out field empty, so what the teacher has is sent too
   return {
     ...editableFields(profile),
     name: draft.name.trim(),
@@ -80,11 +78,9 @@ export function markOnboarded(token: string): void {
   setUpFor = token;
 }
 
-/**
- * True when the teacher has never saved a profile, so the teacher's pages open the setup first.
- * Read once per login; when the profile cannot be read, the page opens as usual.
- */
+/** Whether the teacher has never saved a profile. */
 export async function shouldOnboard(token: string): Promise<boolean> {
+  // When it cannot be read, the page opens as usual
   if (setUpFor === token) return false;
   const result = await getMyProfile(token);
   if (!result.ok) return false;

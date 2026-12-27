@@ -27,10 +27,7 @@ export type LessonStep =
   | { kind: "sentence"; sentence: ArabicSentence }
   | { kind: "meaning"; item: MeaningItem };
 
-/**
- * The pet's lines said from the API (the content admin's own words and sentences), by line key:
- * "word-W-…" and "sentence-S-…", as the app's own clips are named.
- */
+/** The pet's lines that come from the API, by their names. */
 export function serverLines(steps: readonly LessonStep[]): Record<string, string> {
   const lines: Record<string, string> = {};
   for (const step of steps) {
@@ -67,6 +64,7 @@ function nextItem<T>(items: readonly T[], done: number): T | undefined {
   return items[items.length === 0 ? 0 : done % items.length];
 }
 
+/** The items' codes in one text. */
 const codesOf = (items: readonly { code: string }[]) => items.map((item) => item.code).join(",");
 
 /** The codes this lesson is kept under, for "Welcome back". */
@@ -77,6 +75,7 @@ export function lessonItems(lesson: Pick<ArabicLesson, "letters" | "words" | "se
 
 type Items = Pick<ArabicLesson, "letters" | "words" | "sentences">;
 
+/** The steps of a lesson, in order. */
 function stepsOf({ letters, words, sentences }: Items, meaning?: MeaningItem): LessonStep[] {
   return [
     ...letters.flatMap((letter): LessonStep[] => [
@@ -99,11 +98,7 @@ const isBehind = (step: LessonStep) =>
   (step.kind === "word" && step.word.finished) ||
   (step.kind === "sentence" && step.sentence.finished);
 
-/**
- * The lesson under way on this device, on the step the child left: with its items finished on the
- * way there. Undefined once it is not the same any more (its items changed, or were finished on
- * another device).
- */
+/** The lesson under way on this device; none once its items changed. */
 function resumed(today: Items, meanings: readonly MeaningItem[], saved?: SavedLesson) {
   if (!saved || saved.step === 0) return undefined;
   const codes = (saved.items ?? "").split(",");
@@ -130,11 +125,7 @@ function resumed(today: Items, meanings: readonly MeaningItem[], saved?: SavedLe
   return same ? { ...items, steps, step: saved.step, xp: saved.xp } : undefined;
 }
 
-/**
- * The lesson to open: the one under way on this device, where the child left it. Else a new one.
- * Letters: those of the set not traced yet, then the child's next word meaning. Words: those not
- * finished yet, each read then its meaning. Sentences: those not finished yet.
- */
+/** The lesson to open: the one under way, else a new one with what is not done yet. */
 export function buildLesson(
   today: Pick<ArabicDay, "letters" | "words"> & Partial<Pick<ArabicDay, "sentences">>,
   meanings: readonly MeaningItem[],
@@ -185,6 +176,7 @@ export function shuffled<T>(items: readonly T[], random: () => number = Math.ran
 /** Where the lessons under way are kept: child id to lesson. */
 export const ARABIC_STORAGE_NAME = "tibyan.arabic.v1";
 
+/** The place in the lesson that was kept on this device. */
 export function savedLesson(childId: string): SavedLesson | undefined {
   const kept = keptPlace(ARABIC_STORAGE_NAME, childId);
   if (!kept) return undefined;

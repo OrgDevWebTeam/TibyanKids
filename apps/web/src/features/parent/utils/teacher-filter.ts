@@ -50,10 +50,7 @@ export function filterTeachers(
   );
 }
 
-/**
- * The time Book offers: the day and time of the filter, the first free time of its day when it has
- * no time, else the teacher's soonest. Undefined when the teacher is not free then.
- */
+/** The time Book offers: the filter's, else the teacher's soonest. */
 export function slotToBook(
   teacher: FamilyTeacher,
   { day, start }: Pick<TeacherFilter, "day" | "start">,
@@ -87,10 +84,7 @@ export const nationalitiesOf = (teachers: FamilyTeacher[]): string[] => [
   ...new Set(teachers.flatMap((teacher) => teacher.nationality ?? [])),
 ];
 
-/**
- * The subject of a new lesson: the one filtered by when the teacher gives it, else their only one.
- * Null when they give both, or have not said: the teacher decides.
- */
+/** The subject of a new lesson; none when the teacher decides. */
 export function subjectToBook(teacher: FamilyTeacher, wanted: Subject | null): Subject | null {
   if (wanted && teacher.subjects.includes(wanted)) return wanted;
   return teacher.subjects.length === 1 ? (teacher.subjects[0] ?? null) : null;

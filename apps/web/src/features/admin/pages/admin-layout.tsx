@@ -19,6 +19,7 @@ import { getSession, useSession, type Session } from "@/shared/session/session-s
 import { useTheme } from "@/shared/utils/theme";
 
 type Counts = { unread: number; openFlags: number; newReports: number };
+/** How many reports, flags and requests wait. */
 function useCounts(token: string, path: string) {
   const [state, setState] = useState<{ token: string; counts: Counts | null }>();
   useEffect(() => {
@@ -43,6 +44,7 @@ function useCounts(token: string, path: string) {
   }, [path, token]);
   return state?.token === token ? state.counts : undefined;
 }
+/** The bell, with what waits for the admin. */
 function AdminBell({ counts }: { counts: Counts | null | undefined }) {
   const { dict, locale } = useI18n();
   const [open, setOpen] = useState(false);
@@ -100,6 +102,7 @@ function deniedRole(
   return role ? { role, page: page as "settings" | "subscriptions" | "revenue" } : undefined;
 }
 
+/** Sends away everyone who is not an admin. */
 export function loader({ params, request }: LoaderFunctionArgs): Response | null {
   const session = getSession();
   const target = areaRedirect("admin", session);
@@ -108,6 +111,7 @@ export function loader({ params, request }: LoaderFunctionArgs): Response | null
     : null;
 }
 
+/** The frame of the admin pages. */
 export function Component() {
   const session = useSession();
   const navigation = useNavigation();

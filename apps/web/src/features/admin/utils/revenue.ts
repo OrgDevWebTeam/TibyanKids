@@ -46,11 +46,13 @@ export function readChoice(address: string): Choice {
   return { period: NAMED.find((name) => name === params.get("period")) ?? "all" };
 }
 
+/** The chosen days as the end of an address. */
 export function writeChoice(choice: Choice): string {
   if ("from" in choice) return `?from=${choice.from}&to=${choice.to}`;
   return choice.period === "all" ? "" : "?period=" + choice.period;
 }
 
+/** Reads the revenue of the chosen days. */
 export const getRevenue = (token: string, choice: Choice) =>
   apiRequest<Revenue>("/api/v1/admin/revenue" + writeChoice(choice), { token });
 
@@ -81,6 +83,7 @@ export type MoneyRecord = {
   refund?: { paymentId: string; left: number; refunded: number; waiting: number | null } | null;
 };
 export type Refundable = MoneyRecord & { refund: NonNullable<MoneyRecord["refund"]> };
+/** Whether money is left to give back. */
 export const isRefundable = (row: MoneyRecord): row is Refundable => (row.refund?.left ?? 0) > 0;
 
 /** "12.50" in cents, or null when it is not an amount up to `most`. */
@@ -98,6 +101,7 @@ export type MoneyRecords = {
   pages: number;
   limit: number;
 };
+/** Reads the payments of these days, page by page. */
 export const getPayments = (token: string, { from, to }: Days, page: number) =>
   apiRequest<MoneyRecords>(
     `/api/v1/admin/revenue/payments?from=${from}&to=${to}${page > 1 ? "&page=" + page : ""}`,
@@ -108,6 +112,7 @@ export const getPayments = (token: string, { from, to }: Days, page: number) =>
 const MAX_DAYS = 3660;
 /** A date that is still being typed starts with a year such as 0002. */
 const isWhole = (day: string) => day >= "2000";
+/** Whether both dates are whole. */
 export const isPeriod = ({ from, to }: Days) => isWhole(from) && isWhole(to);
 
 /** What is wrong with two chosen days. `today` is the platform's, once it is known. */
@@ -158,18 +163,13 @@ export function showMonths(locale: Locale, { from, to }: Days, year: string): st
   return from.slice(0, 7) === to.slice(0, 7) ? one(from) : one(from) + "–" + one(to);
 }
 
-/**
- * How a number moved from the period before: a share, from unrounded values. null when there is
- * nothing sound to divide by.
- */
+/** How a number moved from the period before; none when there is nothing to divide by. */
 export const growth = (now: number, before: number): number | null =>
   before > 0 ? (now - before) / before : null;
 
-/**
- * The lines of the vertical axis: round steps that hold every amount and zero. `unit` is one whole
- * of the currency, so a step is never a part of a cent.
- */
+/** The lines of the vertical axis: round steps that hold every amount. */
 export function axisOf(amounts: number[], unit: number): number[] {
+  // One whole of the currency at least, so a step is never a part of a cent
   const top = Math.max(0, ...amounts);
   const bottom = Math.min(0, ...amounts);
   const rough = Math.max((top - bottom) / 4, unit);

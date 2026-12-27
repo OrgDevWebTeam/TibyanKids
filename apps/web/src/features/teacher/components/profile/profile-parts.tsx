@@ -35,6 +35,7 @@ export const FIELD_IDS = {
 /** The Edit form: the profile's fields, with the years as typed. */
 export type Draft = Omit<ProfileFields, "yearsOfExperience"> & { years: string };
 
+/** The profile as the form shows it. */
 export function toDraft(profile: TeacherProfile): Draft {
   const { yearsOfExperience, ...fields } = editableFields(profile);
   return {
@@ -49,10 +50,7 @@ export type OpenForm =
   | { kind: "experience"; index: number | null; draft: ExperienceDraft }
   | { kind: "qualification"; index: number | null; draft: QualificationDraft };
 
-/**
- * Subject tags: Quran on action/secondary, Arabic on the Arabic tint with amber words, as the design
- * has them (the dark values are the growth cards' Arabic pair).
- */
+/** The subjects as coloured tags. */
 export function SubjectTags({ subjects }: { subjects: readonly Subject[] }) {
   const { dict } = useI18n();
   const colour: Record<Subject, string> = {
@@ -133,8 +131,7 @@ const ITEM_TITLE = "leading-[22px] font-bold text-ink";
 
 const ITEM_LINE = "text-sm leading-[22px] font-medium";
 
-/** Experience: the job title, the organisation, the dates with how long it lasted, the place and
- * what was taught. */
+/** One job: its title, place and dates. */
 export function ExperienceItem({ item, actions }: { item: Experience; actions?: ReactNode }) {
   const { dict, locale } = useI18n();
   const t = dict.teacher.profile;

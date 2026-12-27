@@ -13,6 +13,7 @@ const RECORDINGS = import.meta.glob<string>("../../../assets/auth/greeting-*.mp3
   import: "default",
 });
 
+/** The address of the greeting's sound. */
 function recording(locale: Locale, kind: GreetingKind): string | undefined {
   return RECORDINGS[`../../../assets/auth/greeting-${locale}-${kind}.mp3`];
 }
@@ -28,11 +29,7 @@ export function stopGreeting() {
   playing?.finish(false);
 }
 
-/**
- * Plays the character's greeting. True once it was heard to its end; false if it was stopped, the
- * recording is missing, or the browser blocks or cannot play the sound: then the speech bubble alone
- * carries the greeting.
- */
+/** Plays the greeting; true once it was heard to its end. */
 export function playGreeting(locale: Locale, kind: GreetingKind): Promise<boolean> {
   stopGreeting();
   const url = recording(locale, kind);

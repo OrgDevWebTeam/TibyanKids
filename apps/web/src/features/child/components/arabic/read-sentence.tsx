@@ -28,12 +28,7 @@ type ReadSentenceProps = {
   recordLabel: string;
 };
 
-/**
- * The sentences level: the child taps the word that fills the sentence's gap (retry until right,
- * the API marks it), then the pet reads the whole sentence and the child reads it; the AI sentence
- * check says whether every word was read. Three tries, then the next sentence. A sentence already
- * read on another visit opens with its gap filled.
- */
+/** The child fills the sentence's gap, then reads the whole sentence aloud. */
 export function ReadSentence({
   childId,
   sentence,

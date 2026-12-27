@@ -15,7 +15,7 @@ import {
 import { LoadFailed } from "@/shared/components/load-failed";
 import { childPicture } from "@/shared/utils/avatars";
 import { useChildPhotos } from "@/shared/utils/child-photos";
-import { type ChildDetails, listChildDetails } from "@/shared/api/children-api";
+import { listChildDetails } from "@/shared/api/children-api";
 import { syncFamilyZone } from "@/shared/utils/family-account";
 import { useFamilyConsent } from "@/features/parent/hooks/use-family-consent";
 import { type ParentNotification, listNotifications } from "@/shared/api/notifications-api";
@@ -27,32 +27,22 @@ import {
   planetPageFor,
 } from "@/shared/components/dashboard-planets";
 import { EmptyDashboard } from "@/features/parent/components/empty-dashboard";
-import { ParentTopBar } from "@/shared/components/parent-frame";
 import {
   ParentSidebar,
   type SidebarChild,
   SidebarDrawer,
 } from "@/shared/components/parent-sidebar";
-import { FAMILY_BELL_LOOK } from "@/shared/components/frame-look";
-import {
-  type FamilyPlan,
-  getFamilyPlan,
-  isFree,
-  openChildren,
-  useFamilyPlan,
-} from "@/shared/utils/family-plan";
+import { getFamilyPlan, isFree, openChildren, useFamilyPlan } from "@/shared/utils/family-plan";
 import { plural } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
-import { type ApiResult } from "@/shared/api/client";
 import { areaRedirect } from "@/shared/session/area-access";
 import { getSession, useSession } from "@/shared/session/session-store";
 import { useTheme } from "@/shared/utils/theme";
-import { NotificationsMenu } from "@/shared/components/notifications-menu";
 import { noticePage, noticeState } from "@/features/parent/utils/notice-page";
-import { LessonNoticeRow } from "@/features/parent/components/lesson-notice-row";
 import { useLessonNotices } from "@/features/parent/hooks/use-lesson-notices";
 import { ChildQrDialog } from "@/features/parent/components/child-qr-dialog";
-import { type DashboardContext } from "@/features/parent/utils/dashboard-context";
+import type { DashboardContext } from "@/features/parent/utils/dashboard-context";
+import { DashboardTop, type LayoutData } from "@/features/parent/components/dashboard-top";
 
 // The parent dashboard's frame (Figma "Parent Dashboard"): top bar, the children in the sidebar,
 // then the page. Its pages get the children, the chosen child and the family's consent through the
@@ -70,13 +60,7 @@ const FAMILY_PAGES = [
   "/dashboard/subscription",
 ];
 
-type LayoutData = {
-  children: ApiResult<ChildDetails[]>;
-  /** Unread notifications, for the bell's dot (0 when they cannot be read). */
-  unread: number;
-  plan?: FamilyPlan;
-};
-
+/** Sends away everyone who is not a parent, and reads the family. */
 export async function loader({ params }: LoaderFunctionArgs): Promise<LayoutData | Response> {
   const session = getSession();
   // A visitor without a session logs in first; the API checks every permission itself.
@@ -106,6 +90,7 @@ export function shouldRevalidate({
   return onlyChildChanged(currentUrl, nextUrl) ? false : defaultShouldRevalidate;
 }
 
+/** The frame of the parent's pages. */
 export function Component() {
   const data = useLoaderData<LayoutData>();
   const session = useSession();
@@ -234,40 +219,16 @@ export function Component() {
       className="relative flex min-h-dvh flex-col overflow-clip bg-background text-ink"
     >
       {planetPage && <DashboardPlanets page={planetPage} />}
-      <ParentTopBar
+      <DashboardTop
         parentName={parentName}
-        bell={
-          <NotificationsMenu
-            unread={data.unread}
-            bulkRead
-            counted={lessonNotices.inbox}
-            historyPath="dashboard/notifications"
-            onOpenItem={openNotice}
-            kids={kids}
-            specialRow={(item, onRead) => {
-              const lesson = lessonNotices.lessons.get(item.id);
-              const kid = kids.find(({ id }) => id === item.childId);
-              return lesson && kid ? (
-                <LessonNoticeRow
-                  item={item}
-                  lesson={lesson}
-                  childName={kid.name}
-                  now={lessonNotices.now}
-                  wide
-                  onRead={onRead}
-                />
-              ) : undefined;
-            }}
-            openFor={lessonNotices.popUp}
-            buttonClassName={FAMILY_BELL_LOOK}
-          />
-        }
+        data={data}
+        lessonNotices={lessonNotices}
+        openNotice={openNotice}
+        kids={kids}
         theme={theme}
-        onThemeChange={changeTheme}
-        onOpenMenu={() => setMenuOpen(true)}
+        changeTheme={changeTheme}
+        setMenuOpen={setMenuOpen}
         menuId={menuId}
-        profilePath="dashboard/parent-profile"
-        familyPhone
       />
       <SidebarDrawer
         id={menuId}

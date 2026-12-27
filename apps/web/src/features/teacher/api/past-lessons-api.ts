@@ -57,6 +57,7 @@ export type ApiLessonNote = {
   replyReadAt?: string | null;
 };
 
+/** A lesson's note as the pages use it. */
 export const toLessonNote = (note: ApiLessonNote): LessonNote => ({
   id: note.id,
   text: typeof note.text === "string" ? note.text : "",
@@ -105,10 +106,7 @@ export function toPastLesson(api: ApiPastLesson): PastLesson {
   return child ? { ...lesson, child: toChild(child) } : lesson;
 }
 
-/**
- * The teacher's lessons of the last 28 days that are over, newest first (GET
- * /api/v1/teacher/lessons/past). The API works them out from the weekly bookings.
- */
+/** The teacher's lessons of the last 28 days, newest first. */
 export async function listPastLessons(token: string): Promise<ApiResult<PastLesson[]>> {
   const result = await apiRequest<{ lessons: ApiPastLesson[] }>(`${BASE}/lessons/past`, {
     token,

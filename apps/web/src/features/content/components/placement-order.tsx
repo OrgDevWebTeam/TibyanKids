@@ -23,6 +23,7 @@ const GROUPS = [
 ] as const;
 type Group = (typeof GROUPS)[number];
 
+/** Whether the item belongs to this part of the test. */
 const inGroup = (row: PlacementRow, group: Group) =>
   group.step === "passage"
     ? row.type === "passage"
@@ -35,6 +36,7 @@ const inGroup = (row: PlacementRow, group: Group) =>
 const codesOf = (rows: readonly PlacementRow[], group: Group) =>
   rows.filter((row) => inGroup(row, group)).map((row) => row.code);
 
+/** The order of the questions in the test. */
 export function PlacementOrder({ rows, token }: { rows: readonly PlacementRow[]; token: string }) {
   const { dict } = useI18n();
   const t = dict.placementAdmin;

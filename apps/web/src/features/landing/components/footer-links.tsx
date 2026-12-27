@@ -14,6 +14,7 @@ type Contacts = {
   whatsappNumber?: string | null;
 };
 
+/** Reads the platform's contacts. */
 function useContacts() {
   const [contacts, setContacts] = useState<Contacts>({});
   useEffect(() => {
@@ -28,11 +29,9 @@ function useContacts() {
   return contacts;
 }
 
-/**
- * Starts an email to us. A phone opens its email app. Many computers have none, and there a
- * "mailto:" link does nothing, so Gmail opens in a new tab.
- */
+/** Starts an email to us. */
 function EmailLink({ email }: { email: string }) {
+  // Many computers have no email app, where "mailto:" does nothing, so Gmail opens there
   const phone = useMediaQuery("(pointer: coarse)");
   const gmail = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}`;
   return (

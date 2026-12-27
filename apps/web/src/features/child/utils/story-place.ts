@@ -4,6 +4,7 @@ import { keepPlace, keptPlace } from "@/shared/utils/kept-lessons";
 // also another day, goes on from there. Only the planet's minutes start anew each day.
 const STORAGE_NAME = "tibyan.video.v1";
 
+/** The name a story's place is kept under. */
 const key = (childId: string, storyId: string) => `${childId}:${storyId}`;
 
 /** The second to go on from: 0 for a story not started, or finished. */
@@ -12,6 +13,7 @@ export function storyPlace(childId: string, storyId: string): number {
   return typeof seconds === "number" && seconds > 0 ? seconds : 0;
 }
 
+/** Keeps the second the child stopped at. */
 export function keepStoryPlace(childId: string, storyId: string, seconds: number) {
   keepPlace(
     STORAGE_NAME,

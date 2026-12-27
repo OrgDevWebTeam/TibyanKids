@@ -13,10 +13,7 @@ import { formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 
-/**
- * Export confirmation: how many events go into the file and its format, then the CSV download.
- * The API exports at most 5,000 events, newest first, and records the export in the log.
- */
+/** Asks before the events are downloaded as a CSV file. */
 export function ExportDialog({
   total,
   rangeLabel,
@@ -30,6 +27,7 @@ export function ExportDialog({
   filters: AuditFilters;
   onClose: () => void;
 }) {
+  // The API exports at most 5,000 events and writes the export in the log
   const { dict, locale } = useI18n();
   const t = dict.admin.audit;
   const e = t.exportDialog;

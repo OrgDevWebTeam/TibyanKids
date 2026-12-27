@@ -31,11 +31,9 @@ export function dayMonth(locale: "en" | "ar", date: Date) {
     : formatDate(locale, date, { day: "numeric", month: "long" });
 }
 
-/**
- * "9–11" with an en dash. Ola keeps it left to right in Arabic too, so there it is isolated as
- * left-to-right text (U+2066 … U+2069), or the page's direction would turn it into "11–9".
- */
+/** An age range as "9–11". */
 export const ageLabel = (value: string, locale: "en" | "ar") => {
+  // Left to right also in Arabic, or it would turn into "11–9"
   const band = value.replace("-", "–");
   return locale === "ar" ? `\u2066${band}\u2069` : band;
 };
@@ -157,6 +155,7 @@ export type ContentPage = {
   counts?: Record<Tab, number>;
 };
 
+/** The value, when it is one of the list. */
 const pick = <T extends string>(list: readonly T[], value: string | null): T | undefined =>
   list.find((item) => item === value);
 
@@ -275,10 +274,7 @@ export async function readContentPage(
   };
 }
 
-/**
- * GET /api/v1/content/sent: In review's list, what the signed-in person sent to review, newest
- * first, with each tab's count (docs/contracts/content-in-review.md).
- */
+/** Reads what this person sent to review, newest first. */
 function listSent(token: string, filters: Filters, page: number, limit: number) {
   const query = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (filters.tab) query.set("tab", filters.tab);
@@ -313,10 +309,7 @@ export function editedText(
   return dayMonth(locale, date);
 }
 
-/**
- * Takes published content away from children for good, with its newer version in progress; a story
- * with its tasks.
- */
+/** Takes published content away from children for good; a story with its tasks. */
 export const removeContent = (token: string, id: string) =>
   apiRequest<unknown>(`/api/v1/content/${encodeURIComponent(id)}`, { token, method: "DELETE" });
 

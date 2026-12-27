@@ -14,6 +14,7 @@ export const DASHED = "rounded-2xl border border-dashed border-line";
 /** The rows of Pending review and Teacher reviews, and where the child is: the raised tint. */
 export const TINT = "rounded-2xl bg-raised";
 
+/** A titled part of the card. */
 export function Part({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">

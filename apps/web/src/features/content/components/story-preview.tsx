@@ -30,6 +30,7 @@ function Card({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+/** The story as the child will see it. */
 export function StoryPreview({
   form,
   video,

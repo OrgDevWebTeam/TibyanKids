@@ -35,11 +35,13 @@ const ICONS = {
   faith: SparklesIcon,
 } as const;
 
+/** The growth of the chosen child. */
 export function Component() {
   const child = useSelectedChild();
   return <ChildGrowth key={child.id} childId={child.id} />;
 }
 
+/** The child's growth in the chosen weeks. */
 function ChildGrowth({ childId }: { childId: string }) {
   const { dict, locale } = useI18n();
   const t = dict.growth;

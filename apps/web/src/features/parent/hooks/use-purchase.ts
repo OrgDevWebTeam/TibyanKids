@@ -14,6 +14,7 @@ import { type BillingAnswer, type PlanChoice, changePlan } from "@/shared/api/su
 export type PurchaseProblem =
   "declined" | "lost" | "changed" | "coupon" | "pending" | "off" | "other";
 
+/** Why the payment did not work. */
 export function problemOf(error: ApiError): PurchaseProblem {
   if (error.kind === "network" || error.kind === "server") {
     return error.code === "payments_off" ? "off" : "lost";

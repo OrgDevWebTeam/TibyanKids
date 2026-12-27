@@ -21,6 +21,7 @@ type State =
   | { status: "failed" }
   | { status: "ready"; billing: Billing; catalog: Catalog };
 
+/** Reads the billing for the subscription pages. */
 export function Component() {
   const t = useI18n().dict.subscription;
   const { allKids: kids } = useDashboard();

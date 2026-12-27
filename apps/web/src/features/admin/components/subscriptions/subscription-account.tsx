@@ -8,6 +8,7 @@ import { Avatar } from "@/shared/components/frame-look";
 import { formatNumber } from "@/shared/i18n/format";
 import { dash, dot, colon, tool, BADGES, useText } from "./subscription-look";
 
+/** One family's subscription. */
 export function Account({
   row,
   timeZone,

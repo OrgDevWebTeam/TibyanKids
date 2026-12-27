@@ -8,11 +8,13 @@ const SIZE_QUERIES = {
   tablet: "(min-width: 768px) and (min-height: 501px)",
 };
 
+/** Phone, tablet or desktop. */
 export function screenSize(): Size {
   if (matchMedia(SIZE_QUERIES.desktop).matches) return "desktop";
   return matchMedia(SIZE_QUERIES.tablet).matches ? "tablet" : "phone";
 }
 
+/** Listens for a change of the screen's size. */
 export function onScreenChange(onChange: () => void) {
   window.addEventListener("resize", onChange);
   return () => window.removeEventListener("resize", onChange);
@@ -54,6 +56,7 @@ export function orbitScale(size: Size, width: number, height: number): number {
   return Math.max(0.3, Number(scale.toFixed(4)));
 }
 
+/** Changes whenever the orbits' size does. */
 const orbitKey = () => {
   const size = screenSize();
   return `${size}:${orbitScale(size, window.innerWidth, window.innerHeight)}`;

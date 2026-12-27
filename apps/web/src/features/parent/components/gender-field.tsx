@@ -12,6 +12,7 @@ type GenderFieldProps = {
   onChange: (gender: ChildGender) => void;
 };
 
+/** Boy or girl. */
 export function GenderField({ label, names, value, onChange }: GenderFieldProps) {
   const name = useId();
   return (

@@ -18,6 +18,7 @@ import { SESSIONS_CARD } from "./sessions-header";
 
 type Kid = { id: string; name: string; status: string };
 
+/** Which teacher hears the children's recitations. */
 export function ReviewTeacherCard({ kids, plan }: { kids: Kid[]; plan: FamilyPlan | undefined }) {
   const { dict } = useI18n();
   const t = dict.sessions.reviewTeacher;
@@ -83,6 +84,7 @@ export function ReviewTeacherCard({ kids, plan }: { kids: Kid[]; plan: FamilyPla
 
 const LINE = "text-sm leading-[22px] font-medium rtl:leading-6";
 
+/** The teachers one child can have. */
 function ChildChoices({
   kid,
   choice,

@@ -14,6 +14,7 @@ export type Question = {
   audioUrl?: string;
 };
 
+/** A question as the child sees it. */
 export function QuestionPreview({
   q,
   index,
@@ -68,6 +69,7 @@ export function QuestionPreview({
     </section>
   );
 }
+/** The item's picture or video. */
 export function Media({ id, token, video }: { id: string; token: string; video: boolean }) {
   const [url, set] = useState<string>();
   const t = useI18n().dict.reviewAdmin;

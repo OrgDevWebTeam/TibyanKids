@@ -37,5 +37,6 @@ export type Props = {
   shown: readonly string[];
 };
 
+/** The name of a missing field in this language. */
 export const missingKey = (key: "learns" | "situation" | "goodManner", lang: "en" | "ar") =>
   (lang === "en" ? key : `${key}Ar`) as PlanetMissing;

@@ -8,6 +8,7 @@ import { keys, type Key, type Outcomes, type Answer } from "./statistics-types";
 export const colors = ["#34d399", "#fbbf24", "#8b7cf6"];
 export const ICONS = { independent: SparklesIcon, reminder: BellIcon, not_observed: ClockIcon };
 
+/** A number as a percentage. */
 export const percent = (locale: "en" | "ar", value: number | null) =>
   ((value ?? 0) / 100).toLocaleString(locale, { style: "percent", maximumFractionDigits: 0 });
 

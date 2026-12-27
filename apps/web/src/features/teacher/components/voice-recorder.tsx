@@ -10,10 +10,7 @@ import { clock } from "@/shared/utils/waveform";
 /** The longest voice note: far under the 5 MB the API takes. */
 const MAX_SECONDS = 120;
 
-/**
- * The teacher's voice for the parent, with the written note or in its place: record, listen to it,
- * record again or delete it. It is sent with the decision, and is lost when the page is left.
- */
+/** Records the teacher's voice for the parent; lost when the page is left. */
 export function VoiceRecorder({
   childName,
   voice,

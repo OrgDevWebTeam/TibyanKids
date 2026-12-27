@@ -32,6 +32,7 @@ export type NoticeAge =
 
 const MINUTE_MS = 60 * 1000;
 
+/** How long ago the notice came. */
 export function noticeAge(createdAt: Date, now: Date): NoticeAge {
   const minutes = Math.floor((now.getTime() - createdAt.getTime()) / MINUTE_MS);
   if (minutes < 1) return { unit: "now" };
@@ -43,10 +44,7 @@ export function noticeAge(createdAt: Date, now: Date): NoticeAge {
   return localDay(createdAt) === localDay(yesterday) ? { unit: "yesterday" } : { unit: "date" };
 }
 
-/**
- * How the page dates a notice of an earlier day (Figma, section 13): "Yesterday", the weekday for
- * the last six days ("Mon"), then its date ("22 Nov").
- */
+/** The day of an older notice: yesterday, the weekday, or the date. */
 export function pastDay(createdAt: Date, now: Date): "yesterday" | "weekday" | "date" {
   const daysAgo = (days: number) =>
     localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days));

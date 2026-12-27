@@ -49,6 +49,7 @@ type FaithData =
   /** Today's minutes on this planet are used up. */
   | { timeUp: Closed; childId: string; pet: Pet };
 
+/** Reads the lesson of the planet. */
 export async function loader({ params }: LoaderFunctionArgs): Promise<FaithData | Response> {
   const session = getSession();
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
@@ -78,6 +79,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<FaithData 
   };
 }
 
+/** The Faith planet, or that its time is over. */
 export function Component() {
   const data = useLoaderData<FaithData>();
   const { dict, locale } = useI18n();
@@ -134,6 +136,7 @@ type FaithPlanetProps = {
   lesson: FaithLesson;
 };
 
+/** One lesson of the Faith planet. */
 function FaithPlanet({ lesson, ...child }: FaithPlanetProps) {
   const { dict, locale } = useI18n();
   const t = dict.faithPlanet;

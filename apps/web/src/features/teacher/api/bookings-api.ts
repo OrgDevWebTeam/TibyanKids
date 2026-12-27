@@ -57,6 +57,7 @@ export type TeacherBooking = Booking & {
 
 export type ApiBooking = Booking & { child?: ApiChild | null; meetingUrl?: string | null };
 
+/** A booking as the pages use it. */
 export function toBooking(booking: ApiBooking): TeacherBooking {
   const { id, teacherId, childId, weekday, start, end, minutes, timeZone } = booking;
   return {
@@ -109,10 +110,7 @@ export async function listBookings(token: string): Promise<ApiResult<TeacherBook
   return result.ok ? { ok: true, data: result.data.bookings.map(toBooking) } : result;
 }
 
-/**
- * The teacher cancels one of their weekly lessons (PATCH /api/v1/teacher/bookings/:id/cancel), as
- * when they remove its hour. The API tells the parent. A lesson that is no longer on is not found.
- */
+/** Cancels one weekly lesson of the teacher; the API tells the parent. */
 export async function cancelLesson(token: string, bookingId: string): Promise<ApiResult<void>> {
   const result = await apiRequest<unknown>(
     `${BASE}/bookings/${encodeURIComponent(bookingId)}/cancel`,
@@ -141,10 +139,7 @@ export function toAnswerResult(result: ApiResult<unknown>): AnswerRequest {
   return { status: "failed" };
 }
 
-/**
- * Accepts a parent's request with the session's title and its Google Meet link, and a note for the
- * parent (PATCH /api/v1/teacher/bookings/:id/accept). The parent is told.
- */
+/** Accepts a parent's request, with the title, the link and a note. */
 export async function acceptRequest(
   token: string,
   bookingId: string,
@@ -184,10 +179,7 @@ export function toMeetingLinkResult(
   return result.error.status === 409 ? { status: "taken" } : { status: "failed" };
 }
 
-/**
- * Saves the Google Meet link of one of the teacher's weekly lessons
- * (PUT /api/v1/teacher/bookings/:id/meeting-link). The child and the parent see it from then on.
- */
+/** Saves the Google Meet link of a weekly lesson. */
 export async function saveMeetingLink(
   token: string,
   bookingId: string,

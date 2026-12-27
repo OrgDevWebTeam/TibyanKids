@@ -32,11 +32,9 @@ export type WeekInsight =
       stories: StoryDecisions | null;
     };
 
-/**
- * The week's report, the goals and the story decisions for a child. Without the Growth Map, the
- * report still shows.
- */
+/** The week's report, the goals and the stories. */
 export function useWeekInsight(childId: string): WeekInsight {
+  // Without the goals the report still shows
   const [week, setWeek] = useState<WeekInsight>({ status: "loading" });
   useEffect(() => {
     const session = getSession();
@@ -59,6 +57,7 @@ export function useWeekInsight(childId: string): WeekInsight {
   return week;
 }
 
+/** The latest weekly report in short. */
 export function InsightCard({ week }: { week: WeekInsight }) {
   const { dict, locale } = useI18n();
   const t = dict.dashboard.insight;

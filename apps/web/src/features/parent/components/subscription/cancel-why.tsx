@@ -30,6 +30,7 @@ const REASONS = [
 
 const MAX_DETAILS = 500;
 
+/** Asks why the family leaves. */
 export function Why({ plan, onCancelled }: { plan: Subscription; onCancelled: () => void }) {
   const t = useI18n().dict.subscription;
   const c = t.cancel;
@@ -104,6 +105,7 @@ type ConfirmDialogProps = {
   onCancelled: () => void;
 };
 
+/** Asks once more before the plan is cancelled. */
 function ConfirmDialog({
   plan: current,
   open,

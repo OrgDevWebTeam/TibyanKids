@@ -66,8 +66,10 @@ export type Edits = {
   discounts?: PlansDraft["discounts"];
 };
 
+/** Whether a price rather than a count. */
 export const isMoney = (name: string) => name.endsWith("Cents");
 
+/** A saved number as the admin types it. */
 const typed = (name: string, value: number) => String(isMoney(name) ? value / 100 : value);
 
 /** The number for what a person typed, dollars as cents. undefined: not a number it can be. */
@@ -87,9 +89,11 @@ const LIMIT_OF: Record<string, Limit> = {
   yearly: "discount",
 };
 
+/** The lowest and highest value allowed. */
 export const rangeOf = (name: Rate | Discount, limits: PlanSettings["limits"]) =>
   limits[LIMIT_OF[name] ?? "rateCents"];
 
+/** One price of the custom plan. */
 export function rateOf(custom: PlanValues["custom"], name: Rate): number {
   const [planet, rate] = name.split(".") as [Planet, PlanetRate | undefined];
   return rate ? custom.planets[planet][rate] : custom[name as FlatRate];
@@ -105,18 +109,23 @@ const LIMIT_FIELDS: readonly LimitField[] = [
 export const planetOf = (field: LimitField) =>
   PLANETS.find((planet) => field === `minutes.${planet}`);
 
+/** One limit of a plan. */
 export function limitOf(limits: Limits, field: LimitField): number | boolean | null {
   const planet = planetOf(field);
   return planet ? limits.minutes[planet] : limits[field as Exclude<keyof Limits, "minutes">];
 }
+/** The limits that differ. */
 export const limitChanges = (from: Limits, to: Limits) =>
   LIMIT_FIELDS.filter((field) => limitOf(from, field) !== limitOf(to, field));
 
+/** One value for each planet. */
 const eachPlanet = <T>(value: (planet: Planet) => T) =>
   Object.fromEntries(PLANETS.map((planet) => [planet, value(planet)])) as Record<Planet, T>;
 
+/** A number as text; no number stays none. */
 const text = (value: number | null) => (value === null ? null : String(value));
 
+/** The limits as the form shows them. */
 const draftLimits = (limits: Limits): DraftLimits => ({
   children: text(limits.children),
   oneToOne: text(limits.oneToOne),
@@ -129,8 +138,10 @@ const draftLimits = (limits: Limits): DraftLimits => ({
 
 let made = 0;
 
+/** An id for something not saved yet. */
 const newId = () => `new-${++made}`;
 
+/** A new line of a plan. */
 export const emptyItem = (): DraftItem => ({
   id: newId(),
   label: { en: "", ar: "" },
@@ -138,6 +149,7 @@ export const emptyItem = (): DraftItem => ({
   rule: null,
 });
 
+/** A new plan. */
 export const emptyPlan = (): DraftPlan => ({
   id: newId(),
   key: null,
@@ -159,6 +171,7 @@ export const emptyPlan = (): DraftPlan => ({
 });
 
 const FREE = "free";
+/** The free plan as an offer. */
 export const freeOffer = (free: FreeValues): PlanOfferValues => ({
   ...free,
   key: FREE,
@@ -166,6 +179,7 @@ export const freeOffer = (free: FreeValues): PlanOfferValues => ({
   discount: 0,
 });
 
+/** The saved plans as the form shows them. */
 export function toDraft({ free, plans, custom, discounts }: PlanValues): PlansDraft {
   const draftOf = (
     { key, name, tagline, monthlyCents, discount, hidden, items, limits }: PlanOfferValues,
@@ -224,12 +238,10 @@ export const NO_EDITS: Edits = { plans: {}, deleted: [] };
 
 export type Problem = "number" | "text" | "twice";
 
+/** Both languages without spaces around them. */
 const clean = ({ en, ar }: PlanText): PlanText => ({ en: en.trim(), ar: ar.trim() });
 
-/**
- * The values to save, and what is wrong by the name of its field: "family.price",
- * "family-0.label.ar", "quran.planetCents", "yearly".
- */
+/** The values to save, and what is wrong by the name of its field. */
 export function readDraft(draft: PlansDraft, limits: PlanSettings["limits"]) {
   const wrong: Record<string, Problem> = {};
   const number = (field: string, name: string, text: string, [min, max]: Range) => {

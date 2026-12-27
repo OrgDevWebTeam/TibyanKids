@@ -38,11 +38,13 @@ const CARD =
 const FOCUS_RING =
   "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
+/** The profile of the chosen child. */
 export function Component() {
   const child = useSelectedChild();
   return <Profile key={child.id} child={child} />;
 }
 
+/** The child's details, PIN and QR code. */
 function Profile({ child }: { child: ChildDetails }) {
   const { dict, locale } = useI18n();
   const t = dict.dashboard;
@@ -159,12 +161,9 @@ function Profile({ child }: { child: ChildDetails }) {
   );
 }
 
-/**
- * Profile header: the 80px picture (the photo, else the avatar, else the initial) with its edit
- * badge, the nickname (the name when there is none) and the way into the child's interface. Changing
- * the picture needs the parent's consent, so without it the picture only shows.
- */
+/** The child's picture and name, with the way into the child's pages. */
 function ProfileHeader({ child }: { child: ChildDetails }) {
+  // Without consent the picture only shows
   const { dict, locale } = useI18n();
   const t = dict.addChild.photo;
   const { photos } = useDashboard();

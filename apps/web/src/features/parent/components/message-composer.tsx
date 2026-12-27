@@ -8,10 +8,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 import { HOME_LINK } from "./home-card";
 
-/**
- * The parent's one reply to the message (PD/Session card's Reply composer, Ola 14/12): "Reply"
- * opens it in the card; once sent, the card shows "Your reply" and no box again.
- */
+/** Opens the reply; once sent, shows it. */
 export function ReplyComposer({
   childId,
   teacherId,
@@ -57,10 +54,7 @@ export function ReplyComposer({
   );
 }
 
-/**
- * The reply box of PD/Session card: "Your reply to" the teacher, Optional, the text, that it is
- * once, and Send reply. `send` says whether the reply went; its owner then shows it.
- */
+/** The box for the parent's one reply. */
 export function ReplyForm({
   id,
   name,

@@ -1,39 +1,23 @@
-import { Button } from "@tibyan/ui";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { plural } from "@/shared/i18n/format";
 import { nationalityName } from "@/shared/i18n/nationality";
-import {
-  ageRange,
-  experienceDates,
-  placeText,
-  postLength,
-  titledName,
-} from "@/shared/i18n/profile-format";
+import { ageRange, experienceDates, placeText, postLength } from "@/shared/i18n/profile-format";
 import { type ParentTeacherProfile, getChildTeacherProfile } from "@/shared/api/teacher-profile";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
-import { type FamilyTeacher } from "@/shared/utils/family-sessions";
-import { TeacherInitials } from "@/shared/components/session-card";
-import { fill, formatTime, isolate, shortDay } from "@/shared/utils/session-format";
+import type { FamilyTeacher } from "@/shared/utils/family-sessions";
+import { fill, isolate } from "@/shared/utils/session-format";
 import {
   ArrowBackIcon,
   AwardIcon,
   BookOpenIcon,
-  ClockIcon,
   GraduationCapIcon,
   LanguagesIcon,
   MedalIcon,
 } from "@/shared/components/session-icons";
 import { SubjectTag } from "@/shared/components/subject-tag";
-import { nextFreeText } from "./teacher-card";
 import { addDays, freeTimesOn, soonestFree, zonedNow } from "@/shared/utils/weekly-time";
-
-// Card: radius/2xl, border/subtle, 24px padding, 16px gap, Elevation/1.
-const CARD =
-  "flex flex-col gap-4 rounded-card border border-line bg-surface p-6 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
-
-// The free times shown of one day; Book shows them all.
-const SHOWN_TIMES = 6;
+import { ProfileHeader, FreeTimes, CARD } from "./teacher-profile-parts";
 
 // The icons of What she has taught, in turn (decorative).
 const TAUGHT_ICONS = [AwardIcon, BookOpenIcon, LanguagesIcon];
@@ -50,16 +34,9 @@ type Props = {
   bookInstead?: ReactNode;
 };
 
-/**
- * Teacher profile (About), Figma "Parent Dashboard" section 14 (`670:76488`): Back to teachers, the
- * teacher's header (initials, name, city and nationality, subject and age tags, next free time, Book
- * and Pick another time), then Background, What she has taught and What she teaches on Tibyan beside
- * Availability this week and Qualifications. A part the teacher has not filled in is left out. The details come from the teacher's profile (FE-08, Mousa's contract); until it
- * loads, or when the API has none, the page shows the header and the week only.
- *
- * The headings say "she" or "he" once the teacher chose Ustadha or Ustadh, else neither.
- */
+/** A teacher in full, with the week's free times. */
 export function TeacherProfile({ teacher, childId, onBack, onBook, onPick, bookInstead }: Props) {
+  // The headings say "she" or "he" once the teacher chose Ustadha or Ustadh
   const { dict, locale } = useI18n();
   const t = dict.sessions;
   const p = t.profile;
@@ -106,49 +83,17 @@ export function TeacherProfile({ teacher, childId, onBack, onBook, onPick, bookI
 
       {/* Teacher header: the 96px initials, the name (H3) and the next free time, 8px apart, then
           the actions (220px, 8px apart); 24px between them. */}
-      <header className={CARD}>
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
-          <div className="flex min-w-0 flex-1 items-center gap-6">
-            <TeacherInitials name={name} size="profile" />
-            <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <h1 className="text-2xl leading-8 font-bold text-ink">
-                <bdi>{titledName(t.honorific, called, name)}</bdi>
-              </h1>
-              {place && <p className="leading-6 font-medium text-ink-muted">{place}</p>}
-              {(subjects.length > 0 || ages) && (
-                <ul className="flex flex-wrap items-center gap-2">
-                  {subjects.map((subject) => (
-                    <li key={subject} className="flex">
-                      <SubjectTag subject={subject} />
-                    </li>
-                  ))}
-                  {ages && (
-                    <li className="inline-flex rounded-lg bg-info-tint px-2 py-1 text-sm leading-5 font-medium text-info">
-                      {fill(p.ages, { range: ages })}
-                    </li>
-                  )}
-                </ul>
-              )}
-              <p className="flex items-center gap-1 text-sm leading-[22px] font-medium text-ink-muted">
-                <ClockIcon className="size-4 shrink-0" />
-                {nextFreeText(t, locale, soonest)}
-              </p>
-            </div>
-          </div>
-          <div className="flex shrink-0 flex-col gap-2 sm:w-55">
-            {bookInstead ?? (
-              <>
-                <Button disabled={!soonest} onClick={onBook}>
-                  {t.book.book}
-                </Button>
-                <Button variant="secondary" onClick={onPick}>
-                  {t.profile.pickAnother}
-                </Button>
-              </>
-            )}
-          </div>
-        </div>
-      </header>
+      <ProfileHeader
+        name={name}
+        called={called}
+        place={place}
+        subjects={subjects}
+        ages={ages}
+        soonest={soonest}
+        bookInstead={bookInstead}
+        onBook={onBook}
+        onPick={onPick}
+      />
 
       {/* Content: Column 1 (fill) beside Column 2 (400px), 24px apart. */}
       <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
@@ -204,42 +149,7 @@ export function TeacherProfile({ teacher, childId, onBack, onBook, onPick, bookI
           </div>
         )}
         <div className="flex flex-col gap-6 xl:w-[400px] xl:shrink-0">
-          <section aria-labelledby="availability-week" className={CARD}>
-            <div className="flex flex-col gap-1">
-              <h2 id="availability-week" className="leading-[22px] font-bold text-ink">
-                {t.profile.availability}
-              </h2>
-              <p className="text-sm leading-[22px] font-medium text-ink-muted">
-                {t.profile.availabilityNote}
-              </p>
-            </div>
-            {week.length === 0 ? (
-              <p className="text-sm leading-[22px] font-medium text-ink-muted">
-                {t.book.noFreeTime}
-              </p>
-            ) : (
-              <ul className="flex flex-col gap-3">
-                {week.map(({ day, times }) => (
-                  <li key={`${day.month}-${day.day}`} className="flex items-start gap-3">
-                    <span className="w-28 shrink-0 py-px text-sm leading-5 font-bold text-ink">
-                      {shortDay(locale, day)}
-                    </span>
-                    <span className="flex min-w-0 flex-1 items-start gap-1 text-sm leading-[22px] font-medium text-ink-muted">
-                      <ClockIcon className="mt-[3px] size-4 shrink-0" />
-                      {[
-                        ...times
-                          .slice(0, SHOWN_TIMES)
-                          .map(({ start }) => formatTime(locale, start)),
-                        ...(times.length > SHOWN_TIMES
-                          ? [fill(p.moreTimes, { count: String(times.length - SHOWN_TIMES) })]
-                          : []),
-                      ].join(" · ")}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          <FreeTimes week={week} />
           {details && details.qualifications.length > 0 && (
             <ProfileCard title={p.qualifications}>
               <ul className="flex flex-col gap-4">

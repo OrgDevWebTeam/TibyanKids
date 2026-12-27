@@ -52,6 +52,7 @@ function fieldStyle(element: Element) {
   };
 }
 
+/** The card's fields, from PayPal or for a test. */
 export function CardForm({ ref }: { ref: Ref<CardFormHandle> }) {
   const clientId = useBilling().billing.cards?.clientId;
   return clientId ? <PayPalCardForm ref={ref} clientId={clientId} /> : <TestCardForm ref={ref} />;
@@ -59,6 +60,7 @@ export function CardForm({ ref }: { ref: Ref<CardFormHandle> }) {
 
 type PayPalCardFormProps = { ref: Ref<CardFormHandle>; clientId: string };
 
+/** The card's fields, drawn by PayPal. */
 function PayPalCardForm({ ref, clientId }: PayPalCardFormProps) {
   const t = useI18n().dict.subscription;
   const c = t.card;

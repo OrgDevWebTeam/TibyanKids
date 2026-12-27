@@ -44,10 +44,7 @@ import { VideoCard } from "./video-card";
 
 export type StoryBuilder = ReturnType<typeof useStoryBuilder>;
 
-/**
- * The story being built, and saving it step by step. `top` is scrolled to on each new step.
- * `start` is a saved draft (Drafts' Continue editing) to go on with.
- */
+/** The story being built, saved step by step. */
 export function useStoryBuilder(
   top: RefObject<HTMLElement | null>,
   start: OpenedStory | null = null,

@@ -20,11 +20,7 @@ function sentAt(locale: Locale, at: string, timeZone: string) {
   return [shortDay(locale, today), formatTime(locale, minute)].join(SEPARATOR);
 }
 
-/**
- * Notes to the parent, after the session: none yet (with Send note), the note form, or the note
- * sent with the parent's reply. Voice messages are off while recordings are not kept (AUDIO_RETENTION_DAYS 0), so the
- * voice button shows but cannot be used.
- */
+/** The notes to the parent, with the reply. */
 export function NotesCard({
   lesson,
   childName,
@@ -43,6 +39,7 @@ export function NotesCard({
   /** The form is open: what is in it is not saved yet. */
   onWriting: (writing: boolean) => void;
 }) {
+  // Voice messages are off while recordings are not kept (AUDIO_RETENTION_DAYS 0)
   const { dict, locale } = useI18n();
   const t = dict.teacher.sessions;
   const [writing, setWriting] = useState(false);

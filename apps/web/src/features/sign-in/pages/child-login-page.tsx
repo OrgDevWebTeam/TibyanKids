@@ -22,6 +22,7 @@ import "./child-login-page.css";
 
 type Step = "signing-in" | "expired";
 
+/** Signs a child in with the QR code's link. */
 export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.childLogin;

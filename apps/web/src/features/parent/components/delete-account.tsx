@@ -20,6 +20,7 @@ import { GoogleConfirm } from "@/shared/components/google-confirm";
 
 type DeleteAccountProps = { email?: string; googleLinked?: boolean };
 
+/** Deletes the family's account, after the password. */
 export function DeleteAccount({ email, googleLinked }: DeleteAccountProps) {
   const { dict } = useI18n();
   const t = dict.parentProfile.deleteAccount;

@@ -25,10 +25,7 @@ const CLIPS = import.meta.glob<string>("../../../assets/quran-voice/*.mp3", {
 /** The Arabic planet's words and sentences, said from one clip for everyone (word-W-BAYT). */
 const SHARED_CLIP = /^(word-W|sentence-S)-[A-Z]+$/;
 
-/**
- * A line's clip: the version's (also the Quran planet's "word-2", the second word to practise), or
- * the one clip of an Arabic word or sentence for everyone.
- */
+/** The name of a line's sound. */
 export const clipName = (version: VoiceVersion, key: string) =>
   SHARED_CLIP.test(key) ? key : `${version}-${key}`;
 
@@ -104,10 +101,7 @@ export type Reminders = { qalqala?: boolean; haraka?: boolean; ghunna?: boolean 
 /** The line naming a word to practise (by index from 0): "The second word needs practice." */
 export const wordLine = (index: number) => `word-${index + 1}`;
 
-/**
- * After the words to practise: the qalqala, ghunna and haraka reminders, try again, and before the
- * last try, that it is the last.
- */
+/** What the pet says before another try. */
 export function tryAgainLines(
   lastTry: boolean,
   { qalqala, haraka, ghunna }: Reminders = {},
@@ -120,12 +114,9 @@ export function tryAgainLines(
   return [...reminder, ...(lastTry ? ["one-more-try", "incorrect-after"] : ["incorrect-after"])];
 }
 
-/**
- * What the pet says when a screen opens. On "listen-first" the recitation then plays by itself,
- * unless the browser blocked that: then the pet asks the child to tap Listen. On "incorrect" it
- * names each word to practise; the page plays each word after its line.
- */
+/** What the pet says when a screen opens. */
 export function linesFor(screen: SessionScreen, context: LineContext): string[] {
+  // On "incorrect" it names each word to practise, and the page plays the word after its line
   switch (screen) {
     case "notice":
       return ["notice-intro", "notice-text", "notice-done"];
@@ -168,11 +159,7 @@ export function linesFor(screen: SessionScreen, context: LineContext): string[] 
   }
 }
 
-/**
- * Says lines one after the other. `then` runs once they are said, also when the voice is muted or a
- * clip is missing or blocked, so whatever follows (the word to practise) never waits on the voice.
- * `speaking` is true from say() until its lines are said or hush() cuts them.
- */
+/** Says lines one after the other. */
 export function usePetVoice(
   version: VoiceVersion,
   muted: boolean,
@@ -181,6 +168,7 @@ export function usePetVoice(
   /** Clips the API serves, by key: the content admin's own Arabic words and sentences. */
   served: Record<string, string> = {},
 ) {
+  // `then` also runs when the voice is muted or a clip is missing, so nothing waits on the voice
   const playing = useRef<HTMLAudioElement | null>(null);
   const ownClips = useRef(own);
   ownClips.current = own;

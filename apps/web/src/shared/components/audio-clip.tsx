@@ -18,6 +18,7 @@ let playingNow: HTMLAudioElement | null = null;
 
 type State = "idle" | "loading" | "ready" | "failed";
 
+/** A button that plays a sound. */
 export function AudioClip({
   load,
   playLabel,

@@ -31,6 +31,7 @@ import { useVideo } from "@/features/content/hooks/use-video";
 
 type Saving = "idle" | "draft" | "review";
 
+/** Adds a lesson to a planet. */
 export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.add;

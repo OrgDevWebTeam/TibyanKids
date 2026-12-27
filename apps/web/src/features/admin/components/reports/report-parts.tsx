@@ -25,7 +25,7 @@ export const statuses = ["new", "in_progress", "resolved", "dismissed"] as const
 export const NOTE_MAX = 500;
 export type State = (typeof statuses)[number];
 
-type Row = {
+export type Row = {
   id: string;
   reference: string | null;
   /** null: the account was deleted. */
@@ -56,7 +56,7 @@ export type ReportsPage = {
   metrics: { current: Numbers; before: Numbers | null };
 };
 
-type Activity = {
+export type Activity = {
   kind: "received" | "assigned" | "resolved" | "dismissed";
   at: string;
   by?: string | null;
@@ -87,6 +87,7 @@ export const dash = "—",
   gap = "…",
   crumb = " › ";
 
+/** The words of the reports, with dates and names. */
 export function useText() {
   const { dict, locale } = useI18n();
   const admin = dict.admin;
@@ -158,6 +159,7 @@ export function Reporter({ report }: { report: Row }) {
   );
 }
 
+/** The icon of the reporter's role. */
 function RoleIcon({ role }: { role: string | null }) {
   const Icon = role === "teacher" ? GraduationCapIcon : UserIcon;
   return <Icon className="size-4 shrink-0 text-primary" />;
@@ -169,6 +171,7 @@ const CHIPS = {
   resolved: [CircleCheckIcon, "bg-success-tint text-success"],
   dismissed: [CircleXIcon, "bg-surface-muted text-ink-muted"],
 } as const;
+/** The report's state. */
 export function Chip({ status }: { status: State }) {
   const { t } = useText();
   const [Icon, look] = CHIPS[status];
@@ -185,6 +188,7 @@ export function Chip({ status }: { status: State }) {
   );
 }
 
+/** The numbers on top of the reports. */
 export function Kpis({ metrics, loading }: { metrics?: ReportsPage["metrics"]; loading: boolean }) {
   const { t, n, locale } = useText();
   const current = metrics?.current;

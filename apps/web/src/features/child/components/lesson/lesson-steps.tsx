@@ -16,10 +16,7 @@ const GLASS = "border border-[var(--cw-glass-border)] bg-[var(--cw-glass-fill)]"
 
 type HeadingProps = { headingRef: Ref<HTMLHeadingElement> };
 
-/**
- * 1 · Story and 3 · Learning activity: the design's 16:9 story video and tracing pad. The API has
- * no story media or activity content yet, so the frame stays empty and only names the step.
- */
+/** The empty frame of a step whose content the API does not have yet. */
 export function EmptyStage({
   name,
   shape,
@@ -47,12 +44,9 @@ type DecisionProps = HeadingProps & {
   onChoose: (choice: number) => void;
 };
 
-/**
- * 2 · Decision challenge: the question and its options as cards. The options are the API's text
- * (the design's big letter in each card is content the API does not have). There is no correct
- * answer: any choice moves the journey on.
- */
+/** The decision: a question with its options. */
 export function DecisionStep({ challenge, choice, onChoose, headingRef }: DecisionProps) {
+  // There is no right answer: any choice goes on
   const questionId = useId();
   return (
     <>
@@ -100,10 +94,7 @@ type MissionProps = HeadingProps & {
   labels: { atHome: string; askGrownUp: string };
 };
 
-/**
- * 4 · Real-life mission: the mission the child received, away from the screen. The design's
- * picture hints are content the API does not have yet.
- */
+/** The real-life mission the child received. */
 export function MissionCard({ mission, labels, headingRef }: MissionProps) {
   return (
     <div className="flex w-full max-w-180 flex-col items-center gap-5 rounded-dialog border-3 border-fun bg-surface px-6 py-8 text-center shadow-[0_0_40px_rgb(255_122_89/0.35)] md:px-10 md:py-9">
@@ -139,6 +130,7 @@ const BURST = [
 ];
 const GLINTS = ["start-[14%] top-[30%]", "end-[14%] top-[4%]", "start-[46%] bottom-[-4%]"];
 
+/** One spark of the burst. */
 function Glint({ className }: { className: string }) {
   return (
     <svg className={`cw-burst-piece absolute size-8 ${className}`} viewBox="0 0 24 24">

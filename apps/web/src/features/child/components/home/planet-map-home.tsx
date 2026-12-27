@@ -1,5 +1,4 @@
 import {
-  type CSSProperties,
   type ReactNode,
   useCallback,
   useEffect,
@@ -10,13 +9,11 @@ import {
   useSyncExternalStore,
 } from "react";
 import rocketUrl from "@/assets/home/rocket.webp";
-import { type Pet } from "@/features/child/utils/pet-choice";
-import { PlanetArt } from "@/features/child/components/placement/planet-art";
+import type { Pet } from "@/features/child/utils/pet-choice";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { fly } from "@/features/child/utils/flight";
 import { HomeBottom, HomeSky, MissionsPopup, type TodaysCount } from "./home-parts";
 import {
-  HOME_PLANETS,
   type HomePlanet,
   PLANET_COLOR,
   lastPlanet,
@@ -24,11 +21,10 @@ import {
 } from "@/features/child/utils/home-world";
 import { ContinueCard, type PlanetStop } from "./orbit-home";
 import { onScreenChange, screenSize } from "@/features/child/utils/orbit-size";
-import { type PlanetProgress } from "@/features/child/utils/planet-progress";
+import type { PlanetProgress } from "@/features/child/utils/planet-progress";
 import {
   EDGES,
   LINE,
-  RING_UNITS,
   type Size,
   type Spot,
   cardPlace,
@@ -37,10 +33,10 @@ import {
   mapLayout,
   parkSpot,
 } from "@/features/child/utils/planet-map";
-import { ProgressRing } from "./space-home";
 import "./orbit-home.css";
 import "./planet-map-home.css";
 import "./space-home.css";
+import { MapStops } from "./map-stops";
 
 // The Space home of ages 12–14 (Figma "Child World · 6–8", section "14· Space home 12–14 · planet
 // map"), in Phone landscape (844×390), Tablet (1024×768) and Desktop (1440×1024), English and
@@ -55,12 +51,10 @@ import "./space-home.css";
 // filled tag) and "Continue" opens beside it with its mission of today. Escape or a tap on the sky
 // lets go of it. The rocket stays by its planet for the next visit.
 
-/** Arabic and Quran grow when chosen, as on the journey map. */
-const GROWS: ReadonlySet<HomePlanet> = new Set(["arabic", "quran"]);
-
 /** How the rocket leans before its first flight. */
 const MIDDLE_LEAN = { en: 28, ar: -28 };
 
+/** Changes whenever the screen's size does. */
 const screenKey = () => `${screenSize()}:${window.innerWidth}:${window.innerHeight}`;
 
 /** The map laid out on this screen, again when its size changes. */
@@ -87,6 +81,7 @@ type PlanetMapHomeProps = TodaysCount & {
   stopFor: (planet: HomePlanet) => PlanetStop;
 };
 
+/** The planets on a map, for children aged seven to nine. */
 export function PlanetMapHome({
   childId,
   childName,
@@ -220,78 +215,18 @@ export function PlanetMapHome({
             ))}
           </svg>
 
-          <ul aria-label={t.planetsLabel} className="contents">
-            {HOME_PLANETS.map((planet) => {
-              const spot = spotOf(planet);
-              // The planet the rocket flies to lights up already, as on the orbit.
-              const here = selected === planet || flyingTo === planet;
-              const percent = here ? undefined : progress[planet];
-              const scale = String(spot.ring / RING_UNITS);
-              return (
-                <li
-                  key={planet}
-                  data-planet={planet}
-                  data-here={here || undefined}
-                  data-grows={GROWS.has(planet) || undefined}
-                  data-progress={percent}
-                  data-rtl={rtl || undefined}
-                  className="cw-journey-planet"
-                  style={
-                    {
-                      left: spot.x,
-                      top: spot.y,
-                      scale,
-                      "--color": PLANET_COLOR[planet],
-                      "--planet-scale": scale,
-                    } as CSSProperties
-                  }
-                >
-                  {here && (
-                    <>
-                      <span aria-hidden="true" className="cw-journey-glow" />
-                      <svg
-                        aria-hidden="true"
-                        className="cw-journey-ring"
-                        width={GROWS.has(planet) ? 192 : 187.2}
-                        height={GROWS.has(planet) ? 192 : 187.2}
-                        viewBox="0 0 156 156"
-                      >
-                        <circle cx={78} cy={78} r={75.75} />
-                      </svg>
-                    </>
-                  )}
-                  {percent !== undefined && <ProgressRing percent={percent} />}
-                  <span aria-hidden="true" className="cw-journey-art">
-                    <PlanetArt
-                      planet={planet === "story" ? "future" : planet}
-                      rtl={rtl}
-                      glow={PLANET_COLOR[planet]}
-                      words={words[planet]}
-                      onMap={here ? "here" : percent === undefined ? "rest" : "ring"}
-                    />
-                  </span>
-                  <span aria-hidden="true" className="cw-journey-tag">
-                    <span className="cw-journey-dot" />
-                    {t.planets[planet]}
-                  </span>
-                  {percent !== undefined && (
-                    <span id={`${progressId}-${planet}`} hidden>
-                      {t.planetProgress.replace("{percent}", `${percent}%`)}
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    className="cw-journey-hit"
-                    aria-label={t.planets[planet]}
-                    aria-describedby={percent === undefined ? undefined : `${progressId}-${planet}`}
-                    aria-expanded={selected === planet}
-                    aria-controls={selected === planet ? cardId : undefined}
-                    onClick={() => (selected === planet ? setSelected(undefined) : choose(planet))}
-                  />
-                </li>
-              );
-            })}
-          </ul>
+          <MapStops
+            spotOf={spotOf}
+            selected={selected}
+            flyingTo={flyingTo}
+            progress={progress}
+            rtl={rtl}
+            words={words}
+            progressId={progressId}
+            cardId={cardId}
+            setSelected={setSelected}
+            choose={choose}
+          />
 
           {flyingTo ? (
             <>

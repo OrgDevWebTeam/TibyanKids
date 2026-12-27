@@ -102,8 +102,10 @@ export type ArabicProgress = Record<"letters" | "words" | "meanings" | "sentence
  */
 export type StepResult = { correct: boolean; xp: number; filled?: FilledSentence };
 
+/** The address of the child's Arabic lessons. */
 const arabicPath = (childId: string) => `/api/v1/children/${encodeURIComponent(childId)}/arabic`;
 
+/** Reads the letters or the words of the lesson. */
 async function listItems<T>(token: string, childId: string, stage: "letters" | "meanings") {
   const result = await apiRequest<{ items: T[] }>(`${arabicPath(childId)}/items?stage=${stage}`, {
     token,
@@ -152,6 +154,7 @@ export async function getArabicProgress(
   return result.ok ? { ok: true, data: result.data.progress } : result;
 }
 
+/** Saves one step of a lesson. */
 async function saveStep(
   token: string,
   path: string,
@@ -181,10 +184,7 @@ export const completeLetter = (
     clientAttemptId,
   });
 
-/**
- * An answer to a letter's or a gap question, or a word's meaning
- * (POST .../arabic/<kind>/:code/answer).
- */
+/** Sends the answer to a letter's question, a gap or a word's meaning. */
 export const answerArabic = (
   token: string,
   childId: string,
@@ -214,10 +214,7 @@ export type WordCheck =
   | { kind: "unclear"; tries?: number }
   | { kind: "finished" };
 
-/**
- * Uploads one reading of a word or a sentence (POST .../arabic/<stage>/:code/attempts); never
- * stored as audio.
- */
+/** Uploads one reading of a word or a sentence; it is never stored. */
 export async function readAloud(
   token: string,
   childId: string,

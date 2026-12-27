@@ -10,6 +10,7 @@ import { fill } from "@/shared/utils/session-format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { EventChip, PlanChange, RiskBadge, ResultBadge, when, useRoleName } from "./audit-badges";
 
+/** One event in full. */
 export function EventDetail({
   event,
   onClose,

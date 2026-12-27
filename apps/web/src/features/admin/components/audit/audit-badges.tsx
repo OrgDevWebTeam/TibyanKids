@@ -68,6 +68,7 @@ export function PlanChange({ event }: { event: AuditEvent }) {
 
 const RISK_TONE = { high: "danger", medium: "warning", low: "neutral" } as const;
 
+/** How risky the action is. */
 export function RiskBadge({ action }: { action: string }) {
   const { dict } = useI18n();
   const risk = aboutAction(action)?.risk;
@@ -78,6 +79,7 @@ export function RiskBadge({ action }: { action: string }) {
 
 const RESULT_TONE = { success: "success", denied: "danger", failure: "warning" } as const;
 
+/** Whether the action worked. */
 export function ResultBadge({ result }: { result: AuditResult }) {
   const { dict } = useI18n();
   return <StatusBadge tone={RESULT_TONE[result]}>{dict.admin.audit.results[result]}</StatusBadge>;
@@ -110,6 +112,7 @@ export function when(locale: "ar" | "en", at: string) {
   };
 }
 
+/** Gives a role's name, or "unknown". */
 export function useRoleName() {
   const { roles, unknown } = useI18n().dict.admin.audit;
   return (value?: string) =>

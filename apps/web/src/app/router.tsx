@@ -11,6 +11,7 @@ import { GlobalErrorPage } from "@/app/components/global-error-page";
 import { LoadingPage } from "@/app/components/loading-page";
 import { NotFoundPage } from "@/app/components/not-found-page";
 
+/** The routes of one area, behind its check of who may enter. */
 const area = (name: Area, children: RouteObject[]): RouteObject => ({
   element: <AreaShell area={name} />,
   // Runs before any page of the area loads, so a visitor without the right session never sees it.

@@ -7,11 +7,9 @@ const MINUTE_MS = 60_000;
 /** The reminder comes 15 minutes before the lesson, give or take the API's clock. */
 const EARLIEST_MS = 16 * MINUTE_MS;
 
-/**
- * Whether the notice is about the lesson's next date and that lesson has not ended. The same weekly
- * lesson has a notice for every week, so an older one is not live.
- */
+/** Whether the notice is about the next lesson, and it has not ended. */
 export function isLive({ booking }: LiveLesson, createdAt: string, now: Date): boolean {
+  // A weekly lesson has a notice for every week
   const next = booking.nextLesson;
   if (!next) return false;
   return (

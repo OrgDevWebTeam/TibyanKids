@@ -5,11 +5,9 @@ import { PageTitle } from "@/shared/components/page-title";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { apiRequest } from "@/shared/api/client";
 
-/**
- * The link at the end of a product news email or an offer. The token is after `#`, so it reaches no server log.
- * It asks first: mail apps open links by themselves to check them.
- */
+/** The link at the end of a news email: stops the news. */
 export function Component() {
+  // It asks first: mail apps open links by themselves to check them
   const { dict } = useI18n();
   const token = useLocation().hash.slice(1);
   // An offer's link stops offers only

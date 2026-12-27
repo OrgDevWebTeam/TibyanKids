@@ -80,6 +80,7 @@ function FailureNote({ failure }: { failure: UploadFailure }) {
   );
 }
 
+/** One ayah with its recitation. */
 function AyahRow({
   surah,
   ayah,
@@ -184,6 +185,7 @@ function AyahRow({
   );
 }
 
+/** The ayat of a surah, each with its recitation. */
 function SurahAyat({
   surah,
   onChanged,

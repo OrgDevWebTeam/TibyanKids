@@ -52,12 +52,7 @@ const ARROW =
 /** A Sunday, to name the weekdays from: the filter's weeks start on Sunday. */
 const A_SUNDAY: CalendarDay = { year: 2026, month: 11, day: 1 };
 
-/**
- * Date time picker (PD/Filter): pick a day, then a time, if one matters. The two steps (12px radius,
- * primary at 12%), the month beside the day's free times in three parts, then what is chosen with
- * Clear and Apply, which closes it. 720px on a wide screen; on phones one under the other, without
- * the two buttons, as designed.
- */
+/** Chooses a day, then a time if one matters. */
 export function DateTimePicker({
   id,
   teachers,

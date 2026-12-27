@@ -6,11 +6,7 @@ import { standardEasing } from "./journey";
 
 export type Point = { x: number; y: number };
 
-/**
- * The SVG path from one rocket spot to the next, as the frame's "Flight path" (615:56318): a
- * quadratic curve whose bend is 0.4 of the distance, on the side of the orbit's middle, so the
- * rocket keeps clear of the planets between the two. `maxBend` keeps a long flight flatter.
- */
+/** The rocket's way between two spots, bent to keep clear of the planets. */
 export function flightPath(from: Point, to: Point, middle: Point, maxBend = Infinity): string {
   const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
   const dx = to.x - from.x;
@@ -37,12 +33,10 @@ const UPRIGHT: Pose = { angle: 0, scale: 1 };
 /** The same direction as `angle`, by the turn nearest to `other`: 350° next to 10° is −10°. */
 const nearest = (angle: number, other: number) => angle + 360 * Math.round((other - angle) / 360);
 
+/** Starts slowly and ends slowly. */
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
-/**
- * Flies the rocket along the path in 1.6s (easing/standard). It leaves as it stood, turns its nose
- * to the path, and stands up again as it lands, with no jump at either end. Returns a stop.
- */
+/** Flies the rocket along the path; gives a way to stop it. */
 export function fly(
   path: SVGPathElement,
   rocket: HTMLElement,

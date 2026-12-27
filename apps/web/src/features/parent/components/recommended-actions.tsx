@@ -48,6 +48,7 @@ function useIdeas(childId: string, wanted: boolean): RecommendedAction[] | undef
   return wanted ? ideas : [];
 }
 
+/** What the family can do next. */
 export function RecommendedActions({
   childId,
   childName,

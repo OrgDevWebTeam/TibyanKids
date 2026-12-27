@@ -19,6 +19,7 @@ type ChildPinData = { children: ApiResult<ChildDetails[]>; plan?: FamilyPlan } |
 /** The history state that opens a child's PIN screen. */
 export type ChildPinState = { childId?: string } | null;
 
+/** Reads which child is about to enter. */
 export async function loader(): Promise<ChildPinData> {
   const session = getSession();
   // Signed out: the area loader sends the visitor away.
@@ -32,6 +33,7 @@ export async function loader(): Promise<ChildPinData> {
   return { children, ...(plan.ok ? { plan: plan.data } : {}) };
 }
 
+/** The PIN page before the child's pages. */
 export function Component() {
   const data = useLoaderData<ChildPinData>();
   const { locale, dict } = useI18n();

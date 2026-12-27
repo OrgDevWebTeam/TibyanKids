@@ -3,6 +3,7 @@ import { type ReactNode } from "react";
 // Line icons and drawings from the designer's landing page. Decorative only: every control that
 // shows one also has words or an aria-label.
 
+/** One icon, drawn from its lines. */
 function Icon({ children, className = "lp-icon" }: { children: ReactNode; className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -13,6 +14,7 @@ function Icon({ children, className = "lp-icon" }: { children: ReactNode; classN
 
 type IconProps = { className?: string };
 
+/** The check icon. */
 export const CheckIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <circle cx="12" cy="12" r="9" />
@@ -20,42 +22,49 @@ export const CheckIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The arrow icon. */
 export const ArrowIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M5 12h14M13 6l6 6-6 6" />
   </Icon>
 );
 
+/** The prev icon. */
 export const PrevIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M15 6l-6 6 6 6" />
   </Icon>
 );
 
+/** The next icon. */
 export const NextIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M9 6l6 6-6 6" />
   </Icon>
 );
 
+/** The menu icon. */
 export const MenuIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M4 7h16M4 12h16M4 17h16" />
   </Icon>
 );
 
+/** The close icon. */
 export const CloseIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M6 6l12 12M18 6L6 18" />
   </Icon>
 );
 
+/** The moon icon. */
 export const MoonIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
   </Icon>
 );
 
+/** The sun icon. */
 export const SunIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <circle cx="12" cy="12" r="4" />
@@ -111,6 +120,7 @@ export const Rocket = () => (
   </svg>
 );
 
+/** The lock icon. */
 export const LockIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <rect x="5" y="10" width="14" height="10" rx="3" />
@@ -118,12 +128,14 @@ export const LockIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The heart icon. */
 export const HeartIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z" />
   </Icon>
 );
 
+/** The shield icon. */
 export const ShieldIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z" />
@@ -131,6 +143,7 @@ export const ShieldIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The children icon. */
 export const KidsIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <circle cx="8" cy="7" r="3" />
@@ -139,12 +152,14 @@ export const KidsIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The chart icon. */
 export const ChartIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
   </Icon>
 );
 
+/** The mic icon. */
 export const MicIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <rect x="9" y="3" width="6" height="11" rx="3" />
@@ -152,6 +167,7 @@ export const MicIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The note icon. */
 export const NoteIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M5 4h10l4 4v12H5z" />
@@ -159,6 +175,7 @@ export const NoteIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The video icon. */
 export const VideoIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <rect x="2" y="6" width="14" height="12" rx="3" />
@@ -166,6 +183,7 @@ export const VideoIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The "no ads" icon. */
 export const NoAdsIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <rect x="3" y="5" width="18" height="14" rx="3" />
@@ -173,12 +191,14 @@ export const NoAdsIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The tick icon. */
 export const TickIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M5 12.5l4.5 4.5L19 7.5" />
   </Icon>
 );
 
+/** The plus icon. */
 export const PlusIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M12 5v14M5 12h14" />
@@ -194,6 +214,7 @@ export const InstagramIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The youtube icon. */
 export const YoutubeIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <rect x="2" y="5" width="20" height="14" rx="4" />
@@ -201,12 +222,14 @@ export const YoutubeIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The facebook icon. */
 export const FacebookIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8z" />
   </Icon>
 );
 
+/** The whatsapp icon. */
 export const WhatsappIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z" />
@@ -214,6 +237,7 @@ export const WhatsappIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** One spark of the burst. */
 export const Glint = () => (
   <svg className="lp-glint" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
     <path d="M12 0c.9 6.6 4.4 10.4 12 12-7.6 1.6-11.1 5.4-12 12-.9-6.6-4.4-10.4-12-12C7.6 10.4 11.1 6.6 12 0z" />

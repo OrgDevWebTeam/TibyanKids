@@ -25,6 +25,7 @@ export type DueCheck = {
   nextChange?: number;
 };
 
+/** The session whose recording must be sent next. */
 export function recordingDue(
   past: PastGroupSession[],
   groups: TeacherGroupSession[],

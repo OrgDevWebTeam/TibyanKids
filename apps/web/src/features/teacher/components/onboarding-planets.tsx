@@ -23,6 +23,7 @@ const PLANETS: Planet[] = [
   { src: yellowUrl, className: `-end-2 top-[747px] w-14 ${PHONE}` },
 ];
 
+/** The planets behind the page. */
 export function OnboardingPlanets() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">

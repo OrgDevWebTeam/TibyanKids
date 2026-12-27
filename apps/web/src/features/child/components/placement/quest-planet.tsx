@@ -4,10 +4,7 @@ import { PlanetArt } from "./planet-art";
 import "@/features/child/styles/welcome.css";
 import "./quest-planet.css";
 
-/**
- * "Planet Group 3 · Quran" and "Planet Group 4 · Arabic" (quest header): the subject's planet with
- * its words, at the end of the assessment's header. Decorative. The sizes are in quest-planet.css.
- */
+/** The subject's planet at the end of the test's header. */
 export function QuestPlanet({ track }: { track: PlacementTrack }) {
   const { dict, locale } = useI18n();
   return (

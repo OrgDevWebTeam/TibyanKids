@@ -54,6 +54,7 @@ export type DetailsProblems = Partial<Record<"name" | "yearsOfExperience" | "age
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const WHOLE = /^\d+$/;
 
+/** A job with nothing written. */
 export const emptyExperience = (): ExperienceDraft => ({
   title: "",
   organization: "",
@@ -64,16 +65,19 @@ export const emptyExperience = (): ExperienceDraft => ({
   taught: "",
 });
 
+/** A qualification with nothing written. */
 export const emptyQualification = (): QualificationDraft => ({
   name: "",
   institution: "",
   year: "",
 });
 
+/** A job as the form shows it. */
 export function experienceDraft(item: Experience): ExperienceDraft {
   return { ...item, to: item.to ?? "" };
 }
 
+/** A qualification as the form shows it. */
 export function qualificationDraft(item: Qualification): QualificationDraft {
   return { ...item, year: String(item.year) };
 }
@@ -117,6 +121,7 @@ export function toExperience(draft: ExperienceDraft): Experience {
   };
 }
 
+/** What is wrong with a qualification. */
 export function checkQualification(draft: QualificationDraft, today: Date): QualificationProblems {
   const problems: QualificationProblems = {};
   const name = textProblem(draft.name);
@@ -143,10 +148,7 @@ export function toQualification(draft: QualificationDraft): Qualification {
   };
 }
 
-/**
- * The details card: the full name is required, the years are whole and 0 to 60 when given, and at
- * least one age band is chosen (left out: not checked).
- */
+/** What is wrong with the teacher's details. */
 export function checkDetails(
   name: string,
   years: string,
@@ -174,10 +176,7 @@ export function isClean(problems: Partial<Record<string, Problem>>): boolean {
   return Object.keys(problems).length === 0;
 }
 
-/**
- * The design's order, most recent first: current posts, then the latest end, then the latest
- * start. Ties keep their order.
- */
+/** The most recent first: current jobs, then by their end and start. */
 export function byRecent(items: readonly Experience[]): Experience[] {
   const end = (item: Experience) => (item.current ? "9999-99" : (item.to ?? ""));
   return [...items].sort((a, b) => end(b).localeCompare(end(a)) || b.from.localeCompare(a.from));
@@ -189,6 +188,7 @@ export function putItem<T>(items: readonly T[], index: number | null, item: T): 
   return items.map((old, at) => (at === index ? item : old));
 }
 
+/** The list without this item. */
 export function removeItem<T>(items: readonly T[], index: number): T[] {
   return items.filter((_, at) => at !== index);
 }

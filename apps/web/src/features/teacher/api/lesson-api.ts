@@ -12,12 +12,14 @@ import {
 
 const BASE = "/api/v1/teacher";
 export const MEET_LINK = /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
+/** The address of a lesson. */
 const lessonPath = (bookingId: string) => `${BASE}/bookings/${encodeURIComponent(bookingId)}`;
 
 /** What pressing Join came to: the link to open, or why there is none. */
 export type JoinResult =
   { status: "open"; url: string } | { status: "closed" | "no_link" | "failed" };
 
+/** The room's address, or why it cannot be opened. */
 export function toJoinResult(result: ApiResult<{ room: { url: string } }>): JoinResult {
   if (result.ok) {
     const { url } = result.data.room;
@@ -53,10 +55,7 @@ export async function saveLessonTitle(
   return result.ok ? { ok: true, data: result.data.lesson.topic ?? topic } : result;
 }
 
-/**
- * Saves the note about one past lesson as a draft (PUT .../lessons/:date/note). 409 once it was
- * submitted, or before the lesson is over.
- */
+/** Saves the note about a past lesson as a draft. */
 export async function saveLessonNote(
   token: string,
   lesson: { bookingId: string; date: string },
@@ -82,10 +81,7 @@ export const deleteLessonNote = (
 /** What a teacher prepared after a session. A group session has no note here. */
 export type Submitted = { note: LessonNote | null; recording: SessionRecording | null };
 
-/**
- * Sends the note and the video of a session to the parent (POST .../submit). Neither can be changed
- * after that.
- */
+/** Sends the note and the video to the parent; neither can change after that. */
 export async function submitSession(
   token: string,
   session: { bookingId: string; date: string } | { groupSessionId: string },

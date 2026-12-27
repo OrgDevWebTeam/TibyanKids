@@ -12,6 +12,7 @@ import { TeacherVoice } from "./review-clips";
 
 const SHOWN = 5;
 
+/** What the child practised in Arabic. */
 export function ArabicReviewsCard({ childId, card }: { childId: string; card: string }) {
   const { dict, locale } = useI18n();
   const t = dict.quranProgress.arabic;

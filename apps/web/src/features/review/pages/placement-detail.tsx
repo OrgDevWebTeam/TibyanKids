@@ -29,6 +29,7 @@ import { useReview } from "./review-layout";
 // preview as the child sees it and its history, and the decision. Nobody approves a version they
 // wrote or edited; any reviewer may publish an approved one. The id travels in the link's state.
 
+/** One placement item to review. */
 export function Component() {
   const id = (useLocation().state as { id?: string } | null)?.id;
   return id && /^[a-f0-9]{24}$/i.test(id) ? (
@@ -40,6 +41,7 @@ export function Component() {
 
 type Outcome = "approved" | "rejected" | "published" | "denied" | "failed";
 
+/** The item, its preview and the decision. */
 function Detail({ id }: { id: string }) {
   const { dict, locale } = useI18n();
   const t = dict.placementAdmin;
@@ -192,10 +194,7 @@ function Detail({ id }: { id: string }) {
   );
 }
 
-/**
- * The reviewer's decision: approve with a note or ask for changes with notes, for a version in
- * review; publish, or ask for changes, once approved. Off for a version the reviewer wrote.
- */
+/** The reviewer's decision, with notes. */
 export function Decision({
   version,
   mine,
@@ -212,6 +211,7 @@ export function Decision({
   onReject: (notes: string[]) => Promise<boolean>;
   onPublish: () => void;
 }) {
+  // Off for a version the reviewer wrote
   const { dict, locale } = useI18n();
   const t = dict.placementAdmin.review;
   const e = dict.placementAdmin.editor;

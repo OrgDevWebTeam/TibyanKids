@@ -33,6 +33,7 @@ import { MissionCards } from "@/features/content/components/mission-form";
 type Loaded =
   { stage: "loading" } | { stage: "failed" } | { stage: "ready"; mission: LoadedMission };
 
+/** Edits a family task. */
 export function Component() {
   const { dict, locale } = useI18n();
   const e = dict.contentAdmin.editor;
@@ -80,6 +81,7 @@ export function Component() {
 
 type EditProps = { id: string; loaded: LoadedMission; moveTo?: Competency };
 
+/** The task's fields, saved or moved. */
 function EditMission({ id, loaded, moveTo }: EditProps) {
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.add;

@@ -16,10 +16,10 @@ export const CHECKS_BEFORE_WITHOUT_MIC = 3;
 
 type CheckState = "idle" | "listening" | "heard" | "silent" | "noisy" | "off";
 
-// A passed check is kept for this part of the test, in this tab only: another day, or another
-// device, is checked again.
+/** The name a passed microphone check is kept under, for this part of the test. */
 const passedKey = (placementId: string) => `tibyan.placementMicCheck.${placementId}`;
 
+/** Whether the microphone was tried in this test. */
 export function micCheckPassed(placementId: string): boolean {
   try {
     return window.sessionStorage.getItem(passedKey(placementId)) === "passed";
@@ -28,6 +28,7 @@ export function micCheckPassed(placementId: string): boolean {
   }
 }
 
+/** Keeps that the microphone works. */
 function rememberPassed(placementId: string) {
   try {
     window.sessionStorage.setItem(passedKey(placementId), "passed");
@@ -36,11 +37,9 @@ function rememberPassed(placementId: string) {
   }
 }
 
-/**
- * Listens for up to CHECK_SECONDS and says what it heard (features/child/utils/mic-level.ts). It
- * keeps only the level of each frame: no audio is recorded or sent.
- */
+/** Listens for a few seconds and says what it heard. */
 function useMicCheck() {
+  // Only the level is kept: no audio is recorded or sent
   const [state, setState] = useState<CheckState>("idle");
   const [missed, setMissed] = useState(0);
   const stopRef = useRef<() => void>(() => undefined);
@@ -108,13 +107,9 @@ type MicCheckProps = {
   failed: boolean;
 };
 
-/**
- * The microphone check before the first reading of a part of the placement test: a card over the
- * quest, as the AI notice is. It must hear real sound, not only get the browser's permission, and
- * tells "no sound" apart from "too much noise". After three checks that heard nothing, or with the
- * microphone off, the child can go on without it.
- */
+/** Checks the microphone before the first reading of the test. */
 export function MicCheck({ placementId, onPassed, onWithoutMic, sending, failed }: MicCheckProps) {
+  // After three checks that heard nothing, the child can go on without it
   const { dict } = useI18n();
   const t = dict.placement.micCheck;
   const titleId = useId();

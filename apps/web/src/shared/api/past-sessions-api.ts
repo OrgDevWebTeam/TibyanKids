@@ -44,11 +44,7 @@ type ApiPastSession = Pick<PastSession, "kind" | "startsAt" | "endsAt" | "title"
   teacher: { name: string | null };
 };
 
-/**
- * The sessions a child had in the last 28 days, newest first, and the family's time zone to show
- * them in (GET /api/v1/children/:id/sessions/past), with the teacher's note about each and the
- * parent's reply, and whether the teacher uploaded the video of a lesson.
- */
+/** The child's sessions of the last 28 days, with notes and replies. */
 export async function listPastSessions(
   token: string,
   childId: string,
@@ -105,10 +101,7 @@ export function markNotesRead(token: string, childId: string, noteIds: string[])
   });
 }
 
-/**
- * The parent's one reply to a teacher's note (POST
- * /api/v1/children/:id/session-notes/:noteId/reply). The API answers 409 when there is one already.
- */
+/** Sends the parent's one reply to a note; a second one is refused (409). */
 export async function replyToNote(
   token: string,
   childId: string,

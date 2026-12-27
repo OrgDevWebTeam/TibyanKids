@@ -4,15 +4,18 @@ import { formatAmount, minorUnit } from "@/features/admin/utils/subscriptions";
 import { FOCUS_RING } from "@/shared/components/frame-look";
 import { formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
+import { ChartTable } from "./revenue-chart-parts";
 
 // Revenue over time: one line. In Arabic time runs from right to left, as on the Growth page. The
 // picture is one control that the arrow keys move through, and a table has the same numbers.
 
 const WIDE = 12,
   NARROW = 6;
+
 // More points than this are too close together for a mark on each
 const MARKED = 40;
 
+/** The money of each day or month. */
 export function RevenueChart({ data }: { data: Revenue }) {
   const { dict, locale } = useI18n();
   const t = dict.admin.revenue;
@@ -220,23 +223,7 @@ export function RevenueChart({ data }: { data: Revenue }) {
           ))}
         </ol>
       </div>
-      <table className="sr-only">
-        <caption>{t.chart}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{t.when}</th>
-            <th scope="col">{t.revenue}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {points.map((item, index) => (
-            <tr key={item.from}>
-              <th scope="row">{name(index)}</th>
-              <td>{money(item.amount)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ChartTable points={points} name={name} money={money} />
     </>
   );
 }

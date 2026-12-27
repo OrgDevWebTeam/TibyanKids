@@ -112,8 +112,10 @@ type ApiTeacher = Omit<Teacher, "name" | TeacherDetails> & { name: string | null
     Pick<Teacher, TeacherDetails>
   >;
 
+/** The address of one child. */
 export const childPath = (childId: string) => `/api/v1/children/${encodeURIComponent(childId)}`;
 
+/** A teacher as the pages use it. */
 function toTeacher({ name, ...teacher }: ApiTeacher): Teacher {
   return {
     ...teacher,
@@ -126,8 +128,10 @@ function toTeacher({ name, ...teacher }: ApiTeacher): Teacher {
   };
 }
 
+/** The text, or none when it is empty. */
 export const text = (value: unknown) => (typeof value === "string" && value.trim() ? value : null);
 
+/** The next lesson, when the API sent a whole one. */
 function toNextLesson(value: unknown): NextLesson | null {
   if (!value || typeof value !== "object") return null;
   const { date, startsAt, endsAt, topic } = value as Record<string, unknown>;
@@ -139,6 +143,7 @@ function toNextLesson(value: unknown): NextLesson | null {
 
 type ApiBooking = Booking & { teacher?: { name: string | null } | null };
 
+/** A booking as the pages use it. */
 function toBooking(booking: ApiBooking): Booking {
   const { id, teacherId, childId, weekday, start, end, minutes, timeZone, teacher } = booking;
   const hasMeetingLink = booking.hasMeetingLink === true;
@@ -177,6 +182,7 @@ export const listTeachers = (token: string, childId: string) =>
 export const listAllTeachers = (token: string) =>
   readTeachers(token, "/api/v1/families/me/teachers");
 
+/** Reads the teachers a child can have. */
 async function readTeachers(token: string, path: string): Promise<ApiResult<ChildTeachers>> {
   const result = await apiRequest<{
     bookingMinutes: number;
@@ -261,17 +267,13 @@ export type NewBooking = WeeklySlot & {
 /** The longest note to the teacher the API takes. */
 export const PARENT_NOTE_MAX_LENGTH = 500;
 
-/**
- * Books a weekly lesson (POST /api/v1/children/:id/bookings). The API answers 409 when the time is
- * taken or the teacher no longer teaches then, and 404 when the teacher is no longer the child's.
- * The topic is for every week and cannot be changed afterwards; blank sends null. The subject has
- * to be one the teacher gives (409 otherwise), so it is left out when there is none.
- */
+/** Books a weekly lesson. */
 export async function createBooking(
   token: string,
   childId: string,
   slot: NewBooking,
 ): Promise<ApiResult<Booking>> {
+  // 409: the time is taken or the subject is not the teacher's; 404: no longer the child's teacher
   const topic = slot.topic?.trim() ? slot.topic.trim().slice(0, TOPIC_MAX_LENGTH) : null;
   const result = await apiRequest<{ booking: ApiBooking }>(`${childPath(childId)}/bookings`, {
     method: "POST",
@@ -290,16 +292,13 @@ export async function createBooking(
   return result.ok ? { ok: true, data: toBooking(result.data.booking) } : result;
 }
 
-/**
- * Cancels a session for good (PATCH /api/v1/children/:id/bookings/:bookingId/cancel): the weekly
- * lesson ends, or a request the teacher has not accepted is withdrawn. The teacher and the parent
- * are both told. Until 15 minutes before the next lesson (409 `too_late` after); a request any time.
- */
+/** Cancels a session for good. */
 export async function cancelBooking(
   token: string,
   childId: string,
   bookingId: string,
 ): Promise<ApiResult<void>> {
+  // Until 15 minutes before the lesson (409 too_late after); a request any time
   const result = await apiRequest<unknown>(
     `${childPath(childId)}/bookings/${encodeURIComponent(bookingId)}/cancel`,
     { method: "PATCH", token },
@@ -307,10 +306,7 @@ export async function cancelBooking(
   return result.ok ? { ok: true, data: undefined } : result;
 }
 
-/**
- * One weekly lesson that is on, from the child's list, and the family's time zone to show its
- * instants in; "not-found" when it has ended.
- */
+/** One weekly lesson of the child, or "not-found" when it has ended. */
 export async function readLesson(
   token: string,
   childId: string,
@@ -330,11 +326,8 @@ export async function readLesson(
   };
 }
 
-/**
- * The lesson's Google Meet room (POST /api/v1/children/:id/bookings/:bookingId/room), for Join. The
- * API answers 409 `room_closed` before the 15 minutes and `no_link` while the teacher has saved
- * none, and writes the join down. A link that is not a Google Meet one is refused here as well.
- */
+// 409: too early, or no link yet; a link that is not Google Meet is refused here as well
+/** The lesson's Google Meet room, for Join. */
 export const openRoom = (
   token: string,
   childId: string,

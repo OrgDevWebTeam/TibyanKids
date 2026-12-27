@@ -3,101 +3,17 @@ import { Link, useLocation } from "react-router";
 import { Dialog } from "@tibyan/ui";
 import { apiRequest } from "@/shared/api/client";
 import { useSession } from "@/shared/session/session-store";
-import { formatDate } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
-import {
-  type Kind,
-  controls,
-  button,
-  panel,
-  field,
-  link,
-} from "@/features/review/components/controls";
+import { button, panel, field, link } from "@/features/review/components/controls";
 import { useRecords } from "@/features/review/components/moderation-list";
 import { useReview } from "@/features/review/pages/review-layout";
-import { type ReviewText, ReviewTexts } from "@/features/review/components/review-texts";
-import { videoLength } from "@/features/content/utils/add-planet";
+import type { ReviewText } from "@/features/review/components/review-texts";
 import { ageLabel, levelsOf } from "@/features/content/utils/content-list";
-import { type Words, type Question, QuestionPreview, Media } from "./question-preview";
+import { DetailHeader, DetailPreview } from "./detail-parts";
+import { CommentsCard } from "./detail-decision";
+import type { Content } from "./detail-types";
 
-type Content = {
-  _id: string;
-  code?: string | null;
-  /** None for a family task. */
-  domain?: "faith" | "arabic" | "quran" | "character" | "future_skills" | null;
-  title: string;
-  type: Kind;
-  ageBand: string;
-  level: string;
-  levels?: string[];
-  version: number;
-  status: "approved" | "rejected" | "in_review" | "published" | "draft" | "archived";
-  description?: string;
-  taskText?: string;
-  taskDate?: string;
-  taskDates?: string[];
-  starter?: boolean;
-  ageBands?: string[];
-  link?: { kind?: "content" | "quran" | "arabic" } | null;
-  outcomes?: string[];
-  challenge?: { question: string };
-  reviewedBy?: string;
-  publishDate?: string;
-  assignedReviewer?: { name: string };
-  rejection?: { notes: string[] };
-  reviewComments?: { body: string; at: string }[];
-  /** A story's or a planet lesson's video. */
-  video?: { status: string } | null;
-  material?: {
-    format: string;
-    title?: Words;
-    text?: string;
-    slides?: { title: string; text: string }[];
-    questions?: Question[];
-  };
-};
-
-/** When a task is given, and what completes it. */
-function TaskPlan({
-  content,
-  linkedTitle,
-}: {
-  content: Content;
-  linkedTitle?: { en: string; ar: string | null } | null;
-}) {
-  const { dict, locale } = useI18n();
-  const t = dict.reviewTexts;
-  const days = content.taskDates?.length
-    ? content.taskDates
-    : content.taskDate
-      ? [content.taskDate]
-      : [];
-  const day = (value: string) =>
-    formatDate(locale, new Date(`${value.slice(0, 10)}T00:00:00Z`), {
-      timeZone: "UTC",
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-  const related = dict.contentAdmin.add.related;
-  const kind = content.link?.kind;
-  const completes = !kind
-    ? t.byParent
-    : kind === "content"
-      ? (locale === "ar" && linkedTitle?.ar) || linkedTitle?.en || related.gone
-      : related[kind];
-  return (
-    <dl className="grid gap-x-4 gap-y-1 rounded-control bg-background p-4 whitespace-normal sm:grid-cols-[auto_1fr]">
-      <dt className="font-bold">{t.appears}</dt>
-      <dd>
-        {content.starter ? t.starter : days.map(day).join(locale === "ar" ? "، " : ", ") || t.noDay}
-      </dd>
-      <dt className="font-bold">{t.completedBy}</dt>
-      <dd>{completes}</dd>
-    </dl>
-  );
-}
+/** One content item to review: preview, decision and comments. */
 export function Detail({ id }: { id: string }) {
   const { data, t, locale, token, reload, placeholder } = useRecords<{
     content: Content;
@@ -160,27 +76,7 @@ export function Detail({ id }: { id: string }) {
     base = "/" + locale + "/review/";
   return (
     <>
-      <div className={controls + " text-sm"}>
-        {/* Details from Publish goes back there; Review from the queue */}
-        <Link
-          className={link}
-          to={base + (state?.from === "publish" ? "publish" : "queue")}
-          state={{ filters: state?.filters }}
-        >
-          {state?.from === "publish" ? t.publish : t.review}
-        </Link>
-        <bdi className="me-auto">{c.code ?? c._id}</bdi>
-        <Link
-          className={link}
-          to={base + "queue/detail"}
-          state={{ id, editor: !editor, filters: state?.filters, from: state?.from }}
-        >
-          {editor ? t.returnReview : t.editor}
-        </Link>
-        <Link className={link} to={base + "reports"} state={{ filters: "contentId=" + id }}>
-          {t.reported}
-        </Link>
-      </div>
+      <DetailHeader base={base} state={state} t={t} c={c} id={id} editor={editor} />
       <h1 className="text-3xl font-bold">{c.title}</h1>
       <p>
         {[
@@ -204,80 +100,20 @@ export function Detail({ id }: { id: string }) {
           .join(" · ")}
       </p>
       <div className="grid items-start gap-5 lg:grid-cols-[2fr_1fr]">
-        <div className="grid min-w-0 gap-5">
-          {!!data.texts?.length && (
-            <ReviewTexts
-              id={id}
-              token={token}
-              texts={data.texts}
-              editable={!editor && c.status === "in_review"}
-              saved={wordingSaved}
-              onDirty={setUnsaved}
-              onSaved={() => {
-                setWordingSaved(true);
-                reload();
-              }}
-            />
-          )}
-          <article
-            className={panel + " min-w-0 space-y-4 [overflow-wrap:anywhere] whitespace-pre-wrap"}
-          >
-            <h2 className="text-xl font-bold">{t.preview}</h2>
-            {!!c.outcomes?.length && (
-              <section>
-                <strong>{t.learningGoals}</strong>
-                <ul className="list-inside list-disc">
-                  {c.outcomes.map((o, i) => (
-                    <li key={i}>{o}</li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            {c.challenge?.question && (
-              <section>
-                <strong>{t.challengePrompt}</strong>
-                <p>{c.challenge.question}</p>
-              </section>
-            )}
-            {c.type === "task" && <TaskPlan content={c} linkedTitle={data.linkedTitle} />}
-            {[c.description, c.taskText, m?.title?.[locale], m?.text].map(
-              (text, i) => text && <p key={i}>{text}</p>,
-            )}
-            {m?.slides?.map((s, i) => (
-              <div key={i} className="rounded-control bg-background p-4">
-                <h3 className="font-bold">{s.title}</h3>
-                <p>{s.text}</p>
-              </div>
-            ))}
-            {c.video?.status === "ready" && m?.format !== "video" && (
-              <section className="grid gap-2">
-                <h2 className="text-xl font-bold">{dict.reviewTexts.video}</h2>
-                <Media id={id} token={token} video />
-              </section>
-            )}
-            {!!m?.questions?.length && <h2 className="text-xl font-bold">{t.questions}</h2>}
-            {m?.questions?.map((q, i) => (
-              <QuestionPreview
-                key={i}
-                index={i}
-                q={q}
-                when={
-                  c.video?.status !== "ready"
-                    ? undefined
-                    : q.at === undefined
-                      ? dict.reviewTexts.afterVideo
-                      : dict.reviewTexts.stopsAt.replace(
-                          "{time}",
-                          videoLength(Math.floor(q.at)) ?? "",
-                        )
-                }
-              />
-            ))}
-            {(m?.format === "file" || m?.format === "video") && (
-              <Media id={id} token={token} video={m.format === "video"} />
-            )}
-          </article>
-        </div>
+        <DetailPreview
+          data={data}
+          id={id}
+          token={token}
+          editor={editor}
+          c={c}
+          wordingSaved={wordingSaved}
+          setUnsaved={setUnsaved}
+          setWordingSaved={setWordingSaved}
+          reload={reload}
+          t={t}
+          m={m}
+          locale={locale}
+        />
         <aside className="grid min-w-0 gap-5 [overflow-wrap:anywhere]">
           <section className={panel + " grid gap-4"}>
             <h2 className="text-xl font-bold">{t.decision}</h2>
@@ -366,40 +202,17 @@ export function Detail({ id }: { id: string }) {
             )}
             {error && !modal && <p role="alert">{t.conflict}</p>}
           </section>
-          <section className={panel + " grid gap-4 text-sm"}>
-            <h2 className="text-xl font-bold">{t.comments}</h2>
-            {c.reviewComments?.map((n, i) => (
-              <p key={i}>
-                <time className="block text-xs text-ink-muted">
-                  {new Date(n.at).toLocaleString(locale)}
-                </time>
-                {n.body}
-              </p>
-            ))}
-            {sent && <p role="status">{t.saved}</p>}
-
-            {!editor && c.status === "in_review" && (
-              <>
-                <label>
-                  {t.writeComment}
-                  <textarea
-                    className={field}
-                    rows={3}
-                    maxLength={500}
-                    value={comment}
-                    onChange={(e) => setComment(e.target.value)}
-                  />
-                </label>
-                <button
-                  disabled={busy || !comment.trim()}
-                  className="justify-self-start rounded-control bg-secondary px-4 py-2 font-bold text-primary disabled:opacity-50"
-                  onClick={() => void act("comment")}
-                >
-                  {t.comment}
-                </button>
-              </>
-            )}
-          </section>
+          <CommentsCard
+            t={t}
+            c={c}
+            locale={locale}
+            sent={sent}
+            editor={editor}
+            comment={comment}
+            setComment={setComment}
+            busy={busy}
+            act={act}
+          />
         </aside>
       </div>
       {modal && (

@@ -36,18 +36,21 @@ import { EditProfile } from "@/features/teacher/components/profile/edit-profile"
 
 type Data = { profile: ApiResult<TeacherProfile> };
 
+/** Reads the teacher's profile. */
 export async function loader(): Promise<Data> {
   const session = getSession();
   if (session.status !== "signed-in") throw new Response("", { status: 401 });
   return { profile: await getMyProfile(session.token) };
 }
 
+/** The teacher's profile. */
 export function Component() {
   const data = useLoaderData<Data>();
   if (!data.profile.ok) return <LoadFailed />;
   return <ProfileScreen initial={data.profile.data} />;
 }
 
+/** The profile, to read or to change. */
 function ProfileScreen({ initial }: { initial: TeacherProfile }) {
   const { dict } = useI18n();
   const t = dict.teacher.profile;

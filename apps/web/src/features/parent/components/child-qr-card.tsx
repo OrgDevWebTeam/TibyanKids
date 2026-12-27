@@ -13,6 +13,7 @@ import { useChildLoginCode } from "@/features/parent/hooks/use-child-login-code"
 // stays white). The API makes a code only for a child with the family's consent; without it the box
 // says so.
 
+/** The QR code that signs the child in. */
 export function ChildQrCard({ child }: { child: ChildDetails }) {
   const { dict } = useI18n();
   const t = dict.childLogin;

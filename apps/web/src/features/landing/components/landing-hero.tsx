@@ -11,11 +11,7 @@ import { AGES, ageRange } from "@/features/landing/utils/ages";
 import { type Text, prefersReducedMotion } from "./landing-header";
 import { MOON_GONE } from "./landing-rail";
 
-/**
- * The opening: Asia and Sham float over the top of a large moon, whose lower part is hidden by the
- * section's edge. Dark in both modes. As the page scrolls the moon sets behind that edge and the
- * girls stay; with reduced motion nothing moves.
- */
+/** The opening of the landing page: the girls above a moon that sets on scrolling. */
 export function Hero({ t }: { t: Text }) {
   const { locale } = useI18n();
   const stage = useRef<HTMLDivElement>(null);

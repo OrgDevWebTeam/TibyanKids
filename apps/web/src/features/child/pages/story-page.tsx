@@ -42,6 +42,7 @@ type StoryData =
   /** Today's minutes on this planet are used up. */
   | { timeUp: Closed; childId: string; pet: Pet };
 
+/** Reads the child's story. */
 export async function loader({ params }: LoaderFunctionArgs): Promise<StoryData | Response> {
   const session = getSession();
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
@@ -78,6 +79,7 @@ async function findStory(token: string, childId: string) {
   return getLatestVideoStory(token, childId);
 }
 
+/** The Story planet, or that its time is over. */
 export function Component() {
   const data = useLoaderData<StoryData>();
   const { dict, locale } = useI18n();

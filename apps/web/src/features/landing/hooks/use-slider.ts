@@ -9,6 +9,7 @@ const SLIDE_MS = 700;
 const WRAP_MS = 900;
 const SEEN = 0.35;
 
+/** Whether the visitor asked for less movement. */
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** How far a card is from the middle of the row. */
@@ -20,6 +21,7 @@ function offset(track: HTMLElement, index: number): number {
   return box.left + box.width / 2 - (row.left + row.width / 2);
 }
 
+/** The slide closest to the start. */
 const nearest = (track: HTMLElement) => {
   const gaps = Array.from(track.children, (_, index) => Math.abs(offset(track, index)));
   return gaps.indexOf(Math.min(...gaps));

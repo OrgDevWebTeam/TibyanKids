@@ -8,11 +8,7 @@ import type { AuthText } from "./form-basics";
 import { RESEND_MS } from "./email-code-form";
 import { ViewFrame } from "./view-frame";
 
-/**
- * Forgot password, 2 ("forgot-sent · Check your email", with the API's code in place of the
- * link): the six digits from the email. They are only checked with the new password, so
- * "Continue" moves on once all six are typed, and a refused code comes back here.
- */
+/** Forgot password, 2: the six digits from the email. */
 export function ResetCodeForm({
   t,
   email,
@@ -38,6 +34,7 @@ export function ResetCodeForm({
   onChangeEmail: () => void;
   onAnnounce: (text: string) => void;
 }) {
+  // They are only checked with the new password, and a refused code comes back here
   const f = t.forgot;
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
   const [deadline, setDeadline] = useState(

@@ -28,6 +28,7 @@ import { Initial, reviewLine } from "@/features/teacher/components/students-part
 
 type Data = { students: ApiResult<MyStudent[]>; ayat: Ayah[] };
 
+/** Reads the teacher's children. */
 export async function loader(): Promise<Data> {
   const session = getSession();
   if (session.status !== "signed-in") throw new Response("", { status: 401 });
@@ -55,6 +56,7 @@ function useFocus(childId: string | undefined) {
   return focus;
 }
 
+/** One child of the teacher. */
 export function Component() {
   const { students, ayat } = useLoaderData<Data>();
   const { dict, locale } = useI18n();

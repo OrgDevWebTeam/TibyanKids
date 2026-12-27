@@ -2,12 +2,7 @@ import { AlertBanner, Button, Skeleton } from "@tibyan/ui";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { fill } from "@/shared/utils/auth-rules";
-import {
-  CheckIcon,
-  InfoIcon,
-  LockIcon,
-  ShieldCheckIcon,
-} from "@/shared/components/dashboard-icons";
+import { CheckIcon, InfoIcon, LockIcon } from "@/shared/components/dashboard-icons";
 import { formatMoney } from "@/shared/utils/money";
 import { goToPayPal } from "@/features/parent/utils/paypal-visit";
 import { includedIn, longDay, planLabel, planName, planToSearch } from "@/shared/utils/plans";
@@ -36,10 +31,8 @@ import {
   useSubscriptionHome,
 } from "@/features/parent/components/subscription/parts";
 import { NEW_CARD, NEW_PAYPAL } from "@/features/parent/utils/new-methods";
-import { PayOptions } from "@/features/parent/components/subscription/pay-options";
 import { Steps } from "./checkout-parts";
-
-const CARD_TITLE = "text-xl leading-7 font-bold text-ink rtl:leading-8";
+import { CheckoutMethods, CARD_TITLE } from "./checkout-summary";
 
 const NOTE = "flex gap-2 text-sm leading-[22px] font-medium text-ink-muted rtl:leading-6";
 
@@ -50,6 +43,7 @@ type CheckoutProps = {
   onLeave: () => void;
 };
 
+/** Reviews the plan and pays for it. */
 export function Checkout({ choice, onDone, onLeave }: CheckoutProps) {
   const { dict, locale } = useI18n();
   const t = dict.subscription;
@@ -290,32 +284,17 @@ export function Checkout({ choice, onDone, onLeave }: CheckoutProps) {
       )}
       {(failure || problem === "other") && <ActionFailed>{failure}</ActionFailed>}
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
-        <section aria-labelledby={`${id}-with`} className={`${CARD_CLASS} lg:p-8`}>
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-            <h2 id={`${id}-with`} className={CARD_TITLE}>
-              {r.payWith}
-            </h2>
-            <p className="flex items-center gap-1.5 text-sm leading-[22px] font-bold text-success">
-              <ShieldCheckIcon className="size-[18px] shrink-0" />
-              {r.encrypted}
-            </p>
-          </div>
-          <PayOptions
-            labelledBy={`${id}-with`}
-            picked={picked}
-            onPick={(next) => {
-              setPicked(next);
-              setFailure(undefined);
-            }}
-            disabled={savingCard}
-            card={card}
-          />
-          {due && picked && !method && (
-            <p className="leading-6 font-bold text-ink rtl:leading-7">
-              {fill(t.methods.addDue, { amount })}
-            </p>
-          )}
-        </section>
+        <CheckoutMethods
+          id={id}
+          picked={picked}
+          setPicked={setPicked}
+          setFailure={setFailure}
+          savingCard={savingCard}
+          card={card}
+          due={due}
+          method={method}
+          amount={amount}
+        />
 
         <section
           aria-labelledby={`${id}-order`}

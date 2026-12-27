@@ -31,6 +31,7 @@ const TONES: Record<PlacementStatus, StatusTone> = {
   archived: "neutral",
 };
 
+/** The item's state. */
 export function StatusTag({ status }: { status: PlacementStatus }) {
   const { dict } = useI18n();
   return <StatusBadge tone={TONES[status]}>{dict.placementAdmin.statuses[status]}</StatusBadge>;
@@ -55,6 +56,7 @@ export function useStepName() {
       .join(" · ");
 }
 
+/** Gives the ages in words. */
 export function useAges() {
   const { locale } = useI18n();
   return (bands: readonly string[]) =>
@@ -68,10 +70,7 @@ const isolate = (locale: Locale) => (text: string) =>
 /** The name before its role: "O-04" of "O-04 (religious reviewer)". */
 const shortName = (by: string) => by.replace(/\s*\(.*\)\s*$/, "") || by;
 
-/**
- * Who approved the version: a reviewer in the app, or (the seed) someone outside it. Nothing when
- * neither did: the status says where it stands.
- */
+/** Who approved the version. */
 export function ApprovalLine({
   version,
   details = false,
@@ -132,6 +131,7 @@ export function useLoaded<T>(load: () => Promise<ApiResult<T>>) {
   return { result, read };
 }
 
+/** Says that loading failed, with a button to try again. */
 export function Failed({ title, retry }: { title: string; retry: () => void }) {
   const t = useI18n().dict.placementAdmin;
   return (

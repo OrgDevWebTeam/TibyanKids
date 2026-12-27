@@ -6,6 +6,7 @@ import { AyahCard, PassageCard } from "./placement-ayah-cards";
 // The fields of the placement item editor, for each kind of item (features/content/utils/placement-form.ts).
 // Read-only, the same fields show a version that cannot change, and the reviewer's view of it.
 
+/** The fields of a placement item, by its kind. */
 export function PlacementFields(props: Props) {
   const { form, readOnly } = props;
   return (

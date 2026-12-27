@@ -50,10 +50,7 @@ function toSummary(value: ApiStatus["summary"]): ChildStatus["summary"] {
   return ar && en ? { ar, en } : null;
 }
 
-/**
- * A bar for each of these domains, in their order: the design's four in the weekly report. One the API
- * leaves out has no evidence.
- */
+/** A bar for each of these planets, in their order. */
 export function statusBars(
   domains: ApiDomain[],
   names: readonly PlanetBar[] = GROWTH_CARDS,
@@ -69,6 +66,7 @@ export function statusBars(
   });
 }
 
+/** A percentage between 0 and 100. */
 function clampPercentage(value: number | null | undefined): number | null {
   if (value === null || value === undefined || !Number.isFinite(value)) return null;
   return Math.min(100, Math.max(0, Math.round(value)));

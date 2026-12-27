@@ -85,6 +85,7 @@ export type SessionAction =
   | { type: "next" }
   | { type: "ended"; session?: QuranSession };
 
+/** The first screen of a Quran session. */
 export function startSession(
   session: QuranSession,
   noticeSeen: boolean,
@@ -114,12 +115,9 @@ export const CAN_GO_ON: SessionScreen[] = ["correct", "not-sure", "moved-on"];
 const leftAyah = (session: QuranSession, ayah: number) =>
   session.status !== "active" || session.currentAyah !== ayah;
 
-/**
- * The screen after a checked try. A wrong or unsure try keeps the child on the ayah until the
- * retry limit, when the API moves on and the ayah goes to the teacher. An unsure answer the API
- * moved on from at once means the AI failed.
- */
+/** The screen after a checked try. */
 function afterCheck(ayah: number, decision: AiDecision, session: QuranSession): SessionScreen {
+  // An unsure answer that the API moved on from at once means the AI failed
   if (decision === "accepted") return "correct";
   if (!leftAyah(session, ayah)) return decision === "error" ? "incorrect" : "read-again";
   const last = session.tries.filter((t) => t.ayah === ayah).pop();
@@ -129,6 +127,7 @@ function afterCheck(ayah: number, decision: AiDecision, session: QuranSession): 
 /** The screens on which the child can start a recording. */
 const CAN_RECORD: SessionScreen[] = ["ayah", "incorrect", "record-again", "read-again"];
 
+/** The session after each action. */
 export function sessionReducer(state: SessionState, action: SessionAction): SessionState {
   if (state.screen === "ended") return state;
   switch (action.type) {
@@ -201,10 +200,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
  */
 export const UNSURE_WORD = 0.8;
 
-/**
- * The session's score for the celebration: the ayat it recited (checked or unclear) and how many
- * of them were read right. Undefined when it recited none (it ended by its time).
- */
+/** How many ayat were read right, of those recited; none without any. */
 export function sessionScore(session: QuranSession): { right: number; total: number } | undefined {
   const recited = new Set([...session.tries, ...session.unclearTries].map((t) => t.ayah));
   if (recited.size === 0) return undefined;
@@ -224,10 +220,8 @@ export const HARAKA = "ERR_PRON_HARAKA";
 /** The AI's bar for a haraka mistake (services/ai/app/policy.py HARAKA_STOP). */
 export const SURE_HARAKA = 0.98;
 
-/**
- * On an unsure try: every word finding the checker is fairly sure of (UNSURE_WORD), and every sure
- * haraka (the user's choice, 2026-12-17: all of them, not only the likeliest).
- */
+// All of the sure harakat, not only the likeliest (the user's choice, 2026-12-17)
+/** The words to practise after an unsure try. */
 export const suspectedWords = (findings: AiFinding[]): AiFinding[] =>
   findings.filter(
     (finding) =>
@@ -278,6 +272,7 @@ export function clock(seconds: number): string {
 // be opened again from the session's top bar (SECURITY-GATES, manual check C).
 const NOTICE_KEY = "tibyan.quran.noticeSeen";
 
+/** Whether the child saw the notice on this device. */
 export function noticeSeen(childId: string): boolean {
   try {
     const seen = JSON.parse(localStorage.getItem(NOTICE_KEY) ?? "[]") as unknown;
@@ -287,6 +282,7 @@ export function noticeSeen(childId: string): boolean {
   }
 }
 
+/** Keeps that the notice was seen. */
 export function rememberNotice(childId: string): void {
   try {
     const seen = JSON.parse(localStorage.getItem(NOTICE_KEY) ?? "[]") as unknown;

@@ -40,12 +40,11 @@ import { ArabicItems } from "@/features/content/components/arabic-items";
 import { ReferenceRecitations } from "@/features/content/components/reference-recitations";
 import { FixBanner } from "@/features/content/components/fix-banner";
 import { useVideo } from "@/features/content/hooks/use-video";
-import { PencilIcon } from "@/shared/components/dashboard-icons";
 import { FOCUS_RING } from "@/shared/components/frame-look";
-import { formatDate } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 import { zonedNow } from "@/shared/utils/weekly-time";
+import { AddContentHeader } from "@/features/content/components/add-content-header";
 
 // Add content (tibyan v2, "content admin" · 16 · Add content, /admin/content/new): choose the type,
 // then its form. "Save draft" keeps it; "Send to review" checks everything first and lists what is
@@ -65,15 +64,13 @@ type Saving = "idle" | "draft" | "review";
 const planetOf = (type: ContentType | null): Planet | null =>
   type === "faith" ? "faith" : type === "manners" ? "character" : null;
 
-/** The breadcrumb sign: it turns round by itself in Arabic. */
-const CRUMB_SIGN = "›";
-
 type Opening =
   { stage: "loading" } | { stage: "failed" } | { stage: "ready"; draft: OpenedDraft | null };
 
 /** It could not be taken back from the reviewer: `failed` says why. */
 const NOT_REOPENED = { ok: false } as const;
 
+/** Adds content, or opens a draft again. */
 export function Component() {
   const { dict, locale } = useI18n();
   const state = useLocation().state as {
@@ -132,6 +129,7 @@ export function Component() {
   );
 }
 
+/** The form of new content, by its type. */
 function AddContent({ draft, start }: { draft: OpenedDraft | null; start: ContentType | null }) {
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.add;
@@ -320,40 +318,15 @@ function AddContent({ draft, start }: { draft: OpenedDraft | null; start: Conten
   return (
     <>
       <PageTitle title={page.title} />
-      <div ref={top} className="flex scroll-mt-24 flex-col gap-4 md:flex-row md:items-center">
-        <header className="flex min-w-0 flex-1 flex-col gap-1">
-          <nav aria-label={dict.contentAdmin.pagesLabel}>
-            <ol className="flex items-center gap-1.5 text-[13px] leading-5 font-medium text-ink-muted">
-              <li>
-                <Link
-                  to={`/${locale}/admin/${page.back}`}
-                  className={`rounded-sm hover:text-ink ${FOCUS_RING}`}
-                >
-                  {page.from}
-                </Link>
-              </li>
-              <li aria-hidden="true">{CRUMB_SIGN}</li>
-              <li aria-current="page">{page.crumb}</li>
-            </ol>
-          </nav>
-          <h1 className="text-[2rem] leading-10 font-bold text-ink">{page.title}</h1>
-          {saved ? (
-            <p className="flex items-center gap-2 text-[13px] leading-5 font-medium text-ink-muted">
-              <span className="inline-flex items-center gap-1 rounded-sm bg-surface-muted px-2 py-0.5">
-                <PencilIcon className="size-3.5" />
-                {waiting ? dict.contentAdmin.content.statuses.pending : t.draft}
-              </span>
-              {(isStory ? t.story.autosaved : t.savedAt).replace(
-                "{time}",
-                formatDate(locale, new Date(saved), { hour: "2-digit", minute: "2-digit" }),
-              )}
-            </p>
-          ) : (
-            <p className="text-[13px] leading-5 font-medium text-ink-muted">{page.subtitle}</p>
-          )}
-        </header>
-        {!isPlan && <div className="hidden gap-3 md:flex">{actions}</div>}
-      </div>
+      <AddContentHeader
+        top={top}
+        page={page}
+        saved={saved}
+        waiting={waiting}
+        isStory={isStory}
+        isPlan={isPlan}
+        actions={actions}
+      />
 
       {banner && <FixBanner shown={shown} one={language.one} family={type === "family"} />}
       {(isStory ? story.failed : failed) && (

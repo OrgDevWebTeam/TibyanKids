@@ -8,14 +8,11 @@ import type { ApiResult } from "@/shared/api/client";
 import { getSession } from "@/shared/session/session-store";
 import type { CancelFailure } from "./booked-session-sheet";
 
+/** Why the session could not be cancelled. */
 export const failureOf = (result: ApiResult<void>): CancelFailure =>
   !result.ok && result.error.code === "too_late" ? "too-late" : "failed";
 
-/**
- * Modal · Booked hour: removing an hour with a weekly lesson cancels the lesson, and the API tells
- * the parent. Keep this hour closes it. If cancelling fails, the lesson stays and the dialog says
- * so (the design has no frame for it); a lesson that is no longer on counts as cancelled.
- */
+/** Asks before a booked hour is removed, which cancels its lesson. */
 export function BookedHourDialog({
   booking,
   onClose,
@@ -25,6 +22,7 @@ export function BookedHourDialog({
   onClose: () => void;
   onCancelled: (booking: TeacherBooking) => void;
 }) {
+  // A lesson that is no longer on counts as cancelled
   const { dict, locale } = useI18n();
   const t = dict.teacher.availability;
   const [busy, setBusy] = useState(false);

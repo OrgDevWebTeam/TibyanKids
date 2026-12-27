@@ -19,6 +19,7 @@ import {
 /** Under this the tables scroll or become cards, and there is no room to drag. */
 const WIDE = "(min-width: 640px)";
 const STEP = 16;
+/** The name a table's widths are kept under. */
 const storageKey = (name: string) => `tibyan.columns.${name}`;
 
 type Edge = { index: number; label: string; left: number; width: number };
@@ -27,6 +28,7 @@ type Props = ComponentProps<"table"> & {
   name: string;
 };
 
+/** The widths kept on this device. */
 function load(name: string) {
   try {
     return readWidths(localStorage.getItem(storageKey(name)));
@@ -35,6 +37,7 @@ function load(name: string) {
   }
 }
 
+/** Keeps the widths on this device. */
 function save(name: string, widths: ColumnWidths | undefined) {
   try {
     if (widths) localStorage.setItem(storageKey(name), JSON.stringify(widths));
@@ -44,15 +47,12 @@ function save(name: string, widths: ColumnWidths | undefined) {
   }
 }
 
+/** Whether both lists are equal. */
 const same = (a: Edge[], b: Edge[]) => JSON.stringify(a) === JSON.stringify(b);
 
-/**
- * A table whose columns can be made wider or narrower: drag the line at the end of a heading, or
- * focus it and press the left and right arrows. Double click or Enter puts the columns back. The
- * browser remembers the widths. The table keeps its own look until a column is changed, then
- * scrolls sideways when the columns need more room than the page has.
- */
+/** A table whose columns can be made wider: by dragging, or with the arrow keys. */
 export function ResizableTable({ name, className = "", children, ...rest }: Props) {
+  // It keeps its own look until a column is changed
   const t = useI18n().dict.common.columns;
   const table = useRef<HTMLTableElement>(null);
   const [widths, setWidths] = useState(() => load(name));

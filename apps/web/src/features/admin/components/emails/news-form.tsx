@@ -11,13 +11,14 @@ import {
 } from "@/features/admin/utils/emails";
 import { ReauthDialog } from "@/features/admin/components/reauth-dialog";
 import { fill } from "@/shared/utils/auth-rules";
-import { FOCUS_RING } from "@/shared/components/frame-look";
 import { formatNumber, plural } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { PANEL } from "./email-look";
+import { NewsBody, NewsLink } from "./news-fields";
 
 type Values = ReturnType<typeof readNews>["values"];
 
+/** Writes news to the families: a test first, then to everyone. */
 export function NewsForm({
   token,
   emails,
@@ -103,28 +104,7 @@ export function NewsForm({
           error={errorOf("subject", limits.subject)}
           onChange={(e) => set({ subject: e.target.value })}
         />
-        <div className="flex flex-col gap-2">
-          <label htmlFor={`${id}-body`} className="leading-6 font-bold text-ink">
-            {t.body}
-          </label>
-          <textarea
-            id={`${id}-body`}
-            lang="en"
-            dir="ltr"
-            rows={8}
-            value={draft.body}
-            aria-invalid={bodyError ? true : undefined}
-            aria-describedby={`${id}-body-help`}
-            className={`w-full rounded-control border-2 border-control bg-surface px-4 py-3 leading-6 font-medium text-ink hover:border-control-hover focus:border-primary aria-[invalid=true]:border-danger ${FOCUS_RING}`}
-            onChange={(e) => set({ body: e.target.value })}
-          />
-          <p
-            id={`${id}-body-help`}
-            className={`text-caption ${bodyError ? "font-medium text-danger" : "text-ink-muted"}`}
-          >
-            {bodyError ?? t.bodyHelp}
-          </p>
-        </div>
+        <NewsBody id={id} draft={draft} bodyError={bodyError} set={set} />
         <label className="flex w-fit items-center gap-2 font-bold text-ink">
           <input
             type="checkbox"
@@ -135,27 +115,7 @@ export function NewsForm({
           {t.button}
         </label>
         {draft.hasLink && (
-          <div className="grid gap-5 lg:grid-cols-2">
-            <TextField
-              id={`${id}-label`}
-              label={t.label}
-              lang="en"
-              dir="ltr"
-              value={draft.label}
-              error={errorOf("label", limits.label)}
-              onChange={(e) => set({ label: e.target.value })}
-            />
-            <TextField
-              id={`${id}-url`}
-              type="url"
-              dir="ltr"
-              label={t.url}
-              hint={t.urlHelp}
-              value={draft.url}
-              error={errorOf("url", limits.url)}
-              onChange={(e) => set({ url: e.target.value })}
-            />
-          </div>
+          <NewsLink id={id} draft={draft} errorOf={errorOf} limits={limits} set={set} />
         )}
         <div role="status">
           {test === "sent" && <AlertBanner tone="success">{t.tested}</AlertBanner>}

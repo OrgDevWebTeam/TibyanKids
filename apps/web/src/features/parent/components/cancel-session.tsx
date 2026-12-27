@@ -25,12 +25,7 @@ type Props = {
   onClose: (cancelled: boolean) => void;
 };
 
-/**
- * Cancel this session? (Figma "Parent Dashboard", 14 · Sessions: Cancel session pop-up and Cancel
- * session failed): 560px, radius/2xl, 24px padding, 20px between its parts; the summary on
- * bg/sunken (Teacher, Subject, For, When), the note with the 15-minute rule, then Cancel session (danger) and Keep session
- * (ghost). When cancelling fails, the error alert and Try again and Close.
- */
+/** Asks before a session is cancelled, with the 15-minute rule. */
 export function CancelSession({ details, onCancel, onClose }: Props) {
   const titleId = useId();
   const [busy, setBusy] = useState(false);

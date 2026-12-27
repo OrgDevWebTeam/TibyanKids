@@ -24,10 +24,7 @@ function chipName(locale: "en" | "ar", day: CalendarDay) {
   return formatDate(locale, dayAsDate(day), { timeZone: "UTC", weekday });
 }
 
-/**
- * Card · Your usual hours. Open: From, To, the days and Apply to selected days, which sets those
- * days' hours in the grid. Folded (after saving): the hours and days, with Edit hours.
- */
+/** Sets the same hours on several days at once. */
 export function UsualHoursCard({
   open,
   usual,

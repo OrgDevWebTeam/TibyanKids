@@ -53,6 +53,7 @@ async function summariesFor(token: string, items: ParentNotification[]) {
   return found;
 }
 
+/** The parent's notifications. */
 export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.notifications;

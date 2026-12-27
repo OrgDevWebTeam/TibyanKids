@@ -1,6 +1,7 @@
 import { useSession } from "@/shared/session/session-store";
 import { Sessions } from "@/features/admin/components/sessions/session-list";
 
+/** The sessions, for admins only. */
 export function Component() {
   const session = useSession();
   if (

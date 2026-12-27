@@ -22,10 +22,7 @@ type ReadWordProps = {
 /** How long a letter stays lit when its recording is missing or cannot play. */
 const LETTER_MS = 700;
 
-/**
- * Plays one recording to its end; resolves also when it cannot play. `playing` holds it meanwhile,
- * so a newer spelling (or leaving the word) can stop it at once.
- */
+/** Plays one recording to its end; also goes on when it cannot play. */
 function play(url: string | undefined, playing: { current: HTMLAudioElement | null }) {
   if (!url) return new Promise<void>((resolve) => setTimeout(resolve, LETTER_MS));
   return new Promise<void>((resolve) => {
@@ -38,11 +35,7 @@ function play(url: string | undefined, playing: { current: HTMLAudioElement | nu
   });
 }
 
-/**
- * The words level's reading (FR-ARB-002): each letter lights up while its name is said (Ismail's
- * recordings), then the pet says the whole word, and the child reads it; the AI word check says
- * whether it was the word. Three tries, then the next word.
- */
+/** Spells the word, says it, then hears the child read it, up to three tries. */
 export function ReadWord({
   childId,
   word,

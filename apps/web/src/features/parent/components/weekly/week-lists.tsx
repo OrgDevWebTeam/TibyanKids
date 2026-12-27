@@ -9,10 +9,7 @@ import { TeacherVoice } from "@/features/parent/components/review-clips";
 import type { WeekReview, WeekTask } from "@/features/parent/utils/week-overview";
 import { shortDay } from "./week-days";
 
-/**
- * The week's tasks that were done, or were not: each with its title, what it says, its day, its subject
- * and the answer.
- */
+/** The week's tasks that were done, or were not. */
 export function TaskList({ title, tasks }: { title: string; tasks: WeekTask[] }) {
   const { dict, locale } = useI18n();
   const id = useId();

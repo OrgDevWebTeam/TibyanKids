@@ -51,6 +51,7 @@ type LayoutData = {
   moves: number;
 };
 
+/** Sends away everyone who is not a teacher, and reads the counts. */
 export async function loader({ params }: LoaderFunctionArgs): Promise<LayoutData | Response> {
   const session = getSession();
   const target = areaRedirect("teacher", session);
@@ -78,6 +79,7 @@ export function shouldRevalidate({ currentUrl, nextUrl }: ShouldRevalidateFuncti
   return currentUrl.pathname !== nextUrl.pathname;
 }
 
+/** The frame of the teacher's pages. */
 export function Component() {
   const data = useLoaderData<LayoutData>();
   const recordingDuty = useRecordingDue();
@@ -205,10 +207,7 @@ export function Component() {
   );
 }
 
-/**
- * Quran reviews' planets: Review sent while its toast shows (the address keeps who it was for),
- * Empty when the list has nothing, else the Waiting list's.
- */
+/** Which planets stand behind the reviews. */
 function reviewsPlanets(matches: ReturnType<typeof useMatches>, state: unknown): TeacherPlanetPage {
   if ((state as { sentFor?: string } | null)?.sentFor !== undefined) return "reviewSent";
   const data = matches.find((match) => /\/teacher\/reviews\/?$/.test(match.pathname))?.data as

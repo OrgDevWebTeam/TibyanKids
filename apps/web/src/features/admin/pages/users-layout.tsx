@@ -14,6 +14,7 @@ function useAssignmentFilters() {
 }
 export type AssignmentFilters = ReturnType<typeof useAssignmentFilters>;
 
+/** The tabs of the accounts pages. */
 export function Component() {
   const t = useI18n().dict.admin.pages;
   const filters = useAssignmentFilters();

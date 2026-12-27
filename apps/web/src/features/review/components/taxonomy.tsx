@@ -4,17 +4,19 @@ import { apiRequest } from "@/shared/api/client";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { formatNumber } from "@/shared/i18n/format";
 import { ageLabel, levelsOf } from "@/features/content/utils/content-list";
-import { PencilIcon, SearchIcon } from "@/shared/components/dashboard-icons";
+import { PencilIcon } from "@/shared/components/dashboard-icons";
 import { FOCUS_RING } from "@/shared/components/frame-look";
 import { Records } from "./moderation-list";
-import { useList, usePages, Select, field, button, link, chip, sub } from "./controls";
+import { useList, usePages, button, link, chip, sub } from "./controls";
 import { type Rule, type Live, type Data, Toggle, MappingRules } from "./taxonomy-rules";
 import { Editor, TagsEditor } from "./taxonomy-editor";
+import { TaxonomyFilters } from "./taxonomy-table";
 
 // Taxonomy: every piece of live content with its tags, and its switch. Deactivated content stays
 // published but no child gets it (PATCH /content/:id/visibility). Beside the list, the mapping rules
 // of the chosen content's competency: which age bands and levels may carry it.
 
+/** The planets, skills and tags of the content. */
 export function Taxonomy() {
   const { data, reload, t, placeholder, token } = useList<Data>("taxonomy");
   const { locale } = useI18n();
@@ -64,35 +66,16 @@ export function Taxonomy() {
       </header>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="grid min-w-0 gap-4">
-          <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
-            <label className="min-w-0 text-sm font-bold">
-              {t.lookup}
-              <span className="relative mt-1 block">
-                <SearchIcon className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" />
-                <input
-                  type="search"
-                  placeholder={t.nameOrCode}
-                  className={field + " ps-9"}
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </span>
-            </label>
-            <Select
-              title={t.type}
-              options={[...new Set(data?.content.map((item) => item.type))]}
-              value={type}
-              change={setType}
-              allLabel={t.allTypes}
-            />
-            <Select
-              title={t.state}
-              options={["active", "deactivated"]}
-              value={state}
-              change={setState}
-              allLabel={t.allStatuses}
-            />
-          </div>
+          <TaxonomyFilters
+            t={t}
+            search={search}
+            setSearch={setSearch}
+            data={data}
+            type={type}
+            setType={setType}
+            state={state}
+            setState={setState}
+          />
           {message && (
             <p role="status" className="rounded-control bg-secondary px-4 py-3 text-on-secondary">
               {message}

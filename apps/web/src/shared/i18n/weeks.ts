@@ -1,11 +1,9 @@
 // A week's number in the year, shared by Child growth's chart ("W48") and Family Tasks' week
 // switcher ("Week 48 · 23–29 Nov"). Pure, so it is easy to test.
 
-/**
- * The week's number in the year (ISO 8601), named on the chart's axis ("W36"). A family's week
- * may start on another day than Monday, so the number is the one of the week's middle day.
- */
+/** The week's number in the year. */
 export function weekNumber(from: string): number {
+  // Of its middle day, as a family's week may not start on Monday
   const day = new Date(`${from}T00:00:00Z`);
   day.setUTCDate(day.getUTCDate() + 3);
   // The ISO week is the one of its Thursday.

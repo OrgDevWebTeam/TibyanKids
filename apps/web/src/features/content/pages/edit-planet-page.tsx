@@ -30,6 +30,7 @@ import { useVideo } from "@/features/content/hooks/use-video";
 
 type Loaded = { stage: "loading" } | { stage: "failed" } | { stage: "ready"; lesson: LoadedPlanet };
 
+/** Edits a planet's lesson. */
 export function Component() {
   const { dict, locale } = useI18n();
   const e = dict.contentAdmin.editor;
@@ -88,6 +89,7 @@ type EditPlanetProps = {
   level?: Level;
 };
 
+/** The lesson's fields, saved or moved. */
 function EditPlanet({ id, loaded, moveTo, level }: EditPlanetProps) {
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.add;

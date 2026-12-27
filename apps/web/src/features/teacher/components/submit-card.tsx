@@ -6,10 +6,7 @@ import { type Submitted, submitSession } from "@/features/teacher/api/lesson-api
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 
-/**
- * "Submit to the parent": sends the note and the video of a session that is over. Until then both are
- * the teacher's drafts, and after it neither can be changed.
- */
+/** Sends the session's note and video to the parent; neither can change after that. */
 export function SubmitCard({
   lesson,
   childName,

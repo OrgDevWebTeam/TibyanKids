@@ -32,6 +32,7 @@ export const needsRecording = (session: GridGroup) =>
     : // It ended while the page was open
       session.seatsLeft < session.seats;
 
+/** One group session of the week. */
 export function GroupSessionSheet({
   session,
   timeZone,

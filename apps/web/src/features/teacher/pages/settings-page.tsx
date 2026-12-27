@@ -27,12 +27,14 @@ import { type Theme, useTheme } from "@/shared/utils/theme";
 
 type Data = { settings: ApiResult<TeacherSettings> };
 
+/** Reads the teacher's settings. */
 export async function loader(): Promise<Data> {
   const session = getSession();
   if (session.status !== "signed-in") throw new Response("", { status: 401 });
   return { settings: await getSettings(session.token) };
 }
 
+/** The teacher's settings. */
 export function Component() {
   const data = useLoaderData<Data>();
   const { dict } = useI18n();
@@ -57,6 +59,7 @@ export function Component() {
 const LANGUAGES: readonly Locale[] = ["en", "ar"];
 const THEMES: readonly Theme[] = ["light", "dark"];
 
+/** The account, the time zone and the notifications. */
 function SettingsCards({ settings }: { settings: TeacherSettings }) {
   const { dict, locale } = useI18n();
   const t = dict.teacher.settings;
@@ -189,6 +192,7 @@ function SettingsCards({ settings }: { settings: TeacherSettings }) {
 /** A card's H4 title. */
 const TITLE = "text-lg leading-7 font-bold text-ink";
 
+/** A card's title with its hint. */
 function CardHeading({ id, title, hint }: { id: string; title: string; hint: string }) {
   return (
     <div className="flex flex-col gap-4">
@@ -202,11 +206,7 @@ function CardHeading({ id, title, hint }: { id: string; title: string; hint: str
   );
 }
 
-/**
- * The design's radio: a 24px ring (border/control, 2px), a primary ring with a 12px dot when
- * chosen, 12px before its bold label. While the language saves, the choices wait (aria-disabled,
- * so focus stays on them).
- */
+/** One choice of the settings. */
 function RadioRow({
   name,
   label,
@@ -222,6 +222,7 @@ function RadioRow({
   busy?: boolean;
   onChange: () => void;
 }) {
+  // aria-disabled while it saves, so the focus stays on it
   return (
     <label className="inline-flex min-h-12 cursor-pointer items-center gap-3 leading-6 font-bold text-ink">
       <input

@@ -38,6 +38,51 @@ const F = ts.NodeBuilderFlags,
     (F.UseSingleQuotesForStringLiteralType * 0) |
     F.UseStructuralFallback;
 const splits = new Map();
+const wanted = new Map();
+const MOST_PROPS = 12;
+const REACT =
+  /^(Dispatch|SetStateAction|RefObject|ActionDispatch|ReactNode|CSSProperties|Ref|RefCallback|FormEvent|KeyboardEvent|SyntheticEvent|ComponentType|FocusEvent)$/;
+// The parts of the dictionary, by their type
+const dictionaryPaths = new Map();
+{
+  const home = program.getSourceFile(root + "/src/shared/i18n/locale-data.ts");
+  const alias = home.statements.find(
+    (x) => ts.isTypeAliasDeclaration(x) && x.name.text === "Dictionary",
+  );
+  const walk = (type, at, depth) => {
+    if (depth > 5 || !(type.flags & ts.TypeFlags.Object) || dictionaryPaths.has(type)) return;
+    dictionaryPaths.set(type, at);
+    for (const p of type.getProperties())
+      walk(checker.getTypeOfSymbol(p), `${at}["${p.name}"]`, depth + 1);
+  };
+  walk(checker.getTypeAtLocation(alias.name), "Dictionary", 0);
+}
+/** Where a type that is named in another type comes from. */
+function homeInType(type, name, depth = 0, seen = new Set()) {
+  if (!type || depth > 6 || seen.has(type)) return null;
+  seen.add(type);
+  for (const symbol of [type.aliasSymbol, type.symbol])
+    if (symbol?.name === name && symbol.declarations?.[0])
+      return symbol.declarations[0].getSourceFile().fileName;
+  const inner = [
+    ...(type.aliasTypeArguments ?? []),
+    ...(type.types ?? []),
+    ...(type.flags & ts.TypeFlags.Object && type.objectFlags & ts.ObjectFlags.Reference
+      ? checker.getTypeArguments(type)
+      : []),
+  ];
+  for (const sign of type.getCallSignatures?.() ?? []) {
+    inner.push(sign.getReturnType());
+    for (const p of sign.getParameters()) inner.push(checker.getTypeOfSymbol(p));
+  }
+  if (type.flags & ts.TypeFlags.Object && inner.length < 40)
+    for (const p of type.getProperties().slice(0, 40)) inner.push(checker.getTypeOfSymbol(p));
+  for (const t of inner) {
+    const home = homeInType(t, name, depth + 1, seen);
+    if (home) return home;
+  }
+  return null;
+}
 // Every exported type, by name: where it is
 const typeHomes = new Map();
 for (const file of program.getSourceFiles()) {
@@ -151,6 +196,10 @@ for (const { file, component, items } of plan) {
       need("react", "ReactNode");
       return "ReactNode";
     }
+    if (dictionaryPaths.has(type)) {
+      need("@/shared/i18n/locale-data", "Dictionary");
+      return dictionaryPaths.get(type);
+    }
     let out = checker.typeToString(type, statement, flags);
     out = out.replace(/import\("([^"]+)"\)\.((?:\w+\.)*\w+)/g, (_, from, what) => {
       const first = what.split(".")[0];
@@ -189,10 +238,22 @@ for (const { file, component, items } of plan) {
       .replace(/"[^"]*"/g, "")
       .matchAll(/(?<![\w.])([A-Z]\w+)(?!\w*\??:)/g)) {
       if (here.has(word) || [...imports.values()].some((n) => n.has(word))) continue;
-      const homes = typeHomes.get(word);
+      if (/^(NavigateFunction|SetURLSearchParams|Location)$/.test(word)) {
+        need("react-router", word);
+        continue;
+      }
+      if (REACT.test(word)) {
+        need("react", word);
+        continue;
+      }
+      const sure = homeInType(type, word);
+      const homes =
+        sure && /\/src\//.test(sure) && !/node_modules\/\.pnpm/.test(sure)
+          ? [sure]
+          : typeHomes.get(word);
       if (!homes) {
         if (
-          !/^(Record|Partial|Omit|Pick|Set|Map|Promise|Date|Blob|File|Element|Error|Array|Exclude|Extract|NonNullable|Readonly|ReadonlySet|HTML\w+|MediaStream|KeyboardEvent|AbortSignal|SVG\w+|DOMRect|Event|ReturnType|FormData|AudioContext)$/.test(
+          !/^(Intl|Iterable|Record|Partial|Omit|Pick|Set|Map|Promise|Date|Blob|File|Element|Error|Array|Exclude|Extract|NonNullable|Readonly|ReadonlySet|HTML\w+|MediaStream|KeyboardEvent|AbortSignal|SVG\w+|DOMRect|Event|ReturnType|FormData|AudioContext)$/.test(
             word,
           )
         )
@@ -215,7 +276,14 @@ for (const { file, component, items } of plan) {
       console.log(`  long type: ${component}.${name}: ${out.length} letters ${out.slice(0, 90)}`);
     return out;
   }
-  const need = (from, name) => imports.set(from, (imports.get(from) ?? new Set()).add(name));
+  const need = (from, name) => (
+    from.startsWith("@/") &&
+      wanted.set(
+        root + "/src/" + from.slice(2),
+        (wanted.get(root + "/src/" + from.slice(2)) ?? new Set()).add(name),
+      ),
+    imports.set(from, (imports.get(from) ?? new Set()).add(name))
+  );
 
   for (const item of items) {
     let nodes;
@@ -258,6 +326,12 @@ for (const { file, component, items } of plan) {
     };
     for (const [symbol, node] of locals)
       if (!take(symbol)) props.push({ name: symbol.name, node, symbol });
+    if (props.length > MOST_PROPS || props.some((p) => p.name === "key" || p.name === "ref")) {
+      console.log(
+        `  left: ${component} ${item.name}: ${props.length} ${props.map((p) => p.name).join(" ")}`,
+      );
+      continue;
+    }
     const lines = [...redo]
       .sort((a, b) => a[0].pos - b[0].pos)
       .map(
@@ -342,7 +416,7 @@ for (const { file, component, items } of plan) {
           console.log(`  later: ${item.name} uses ${p.name}`);
       }
     }
-    if (props.length > 9) console.log(`  many: ${item.name} ${props.length}: ${names}`);
+    if (props.length > 12) console.log(`  many: ${item.name} ${props.length}: ${names}`);
     if (item.target) {
       const key = file.slice(root.length - "apps/web".length);
       const old = splits.get(key) ?? new Map();
@@ -368,6 +442,16 @@ for (const { file, component, items } of plan) {
   fs.writeFileSync(file, out);
 }
 const files = [...new Set(plan.map((p) => p.file))];
+// The types that the new code imports are exported where they are
+for (const [home, names] of wanted) {
+  const at = [".ts", ".tsx"].map((e) => home + e).find((f) => fs.existsSync(f));
+  if (!at) continue;
+  const old = fs.readFileSync(at, "utf8");
+  let text = old;
+  for (const n of names)
+    text = text.replace(new RegExp(`^(type|interface) ${n}\\b`, "m"), "export $1 " + n);
+  if (text !== old) fs.writeFileSync(at, text);
+}
 execFileSync("npx", ["prettier", "--write", "--log-level", "warn", ...files.map((f) => `"${f}"`)], {
   shell: true,
   stdio: "inherit",

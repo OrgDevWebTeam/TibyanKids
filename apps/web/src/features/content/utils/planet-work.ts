@@ -14,10 +14,7 @@ export type PlaceName = (typeof PLACES)[number];
 
 export type PlanetWork = Record<PlaceName, { tasks: ContentRow[]; waiting: ContentRow[] }>;
 
-/**
- * The planet a piece of content is on: a story's own, else its domain's. A task with none is a family
- * task; anything else with none is nowhere (null).
- */
+/** The planet the content is on; none for a family task. */
 export function planetOfRow({ type, domain }: Pick<ContentRow, "type" | "domain">) {
   // A story and its task are Future skills, which is the Story planet
   if (type === "story" || domain === "future_skills") return "story";
@@ -28,6 +25,7 @@ export function planetOfRow({ type, domain }: Pick<ContentRow, "type" | "domain"
 /** The API's most rows on one page. */
 const ROWS = 100;
 
+/** Reads every page of the list. */
 async function all(token: string, asked: Record<string, string>): Promise<ApiResult<ContentRow[]>> {
   const rows: ContentRow[] = [];
   for (let page = 1, pages = 1; page <= pages; page += 1) {
@@ -45,6 +43,7 @@ async function all(token: string, asked: Record<string, string>): Promise<ApiRes
   return { ok: true, data: rows };
 }
 
+/** Reads the tasks, and what is not live yet. */
 export async function listPlanetWork(token: string): Promise<ApiResult<PlanetWork>> {
   const [tasks, waiting] = await Promise.all([
     all(token, { type: "task", status: "published" }),
@@ -55,6 +54,7 @@ export async function listPlanetWork(token: string): Promise<ApiResult<PlanetWor
   return { ok: true, data: onPlanets(tasks.data, waiting.data) };
 }
 
+/** Puts each item on its planet. */
 export function onPlanets(tasks: ContentRow[], waiting: ContentRow[]): PlanetWork {
   const stories = new Set(waiting.filter((row) => row.type === "story").map((row) => row.id));
   // A waiting story's own task is sent and opened with it, so the story alone stands for both

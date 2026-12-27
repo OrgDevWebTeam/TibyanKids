@@ -11,11 +11,9 @@ import { getSession } from "@/shared/session/session-store";
 import { CARD, PHONE_PADDING, RAISED, TITLE, CHECKBOX } from "./settings-look";
 import type { CardProps } from "./parent-settings";
 
-/**
- * Notifications: four switches as checkboxes. The design has no Save, so each one saves when it
- * changes; it shows at once and goes back if the API refuses.
- */
+/** The switches of the notifications. */
 export function NotificationsCard({ account, keep }: CardProps) {
+  // Each saves when it changes, and goes back if the API refuses
   const { dict } = useI18n();
   const p = dict.parentProfile;
   const id = useId();

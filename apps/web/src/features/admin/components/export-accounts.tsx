@@ -2,7 +2,8 @@ import { useState, type FormEvent } from "react";
 import { AlertBanner, Button, Dialog } from "@tibyan/ui";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { exportAccounts, saveExport, type AccountExport } from "@/features/admin/api/admin-api";
-import { field, type Customer, type Outcome } from "./customer-actions";
+import { type Outcome } from "./customer-actions";
+import { field, type Customer } from "@/features/admin/components/customers/action-fields";
 import { ReauthDialog } from "./reauth-dialog";
 
 /** Downloads the chosen accounts as a file: their details, or their activity in the audit log. */

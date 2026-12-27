@@ -68,12 +68,10 @@ function minutesOrNull(value: number | null | undefined): number | null {
   return minutes > 0 ? minutes : null;
 }
 
+/** The address of the weekly reports. */
 const base = (childId: string) => `/api/v1/children/${encodeURIComponent(childId)}/insights/weekly`;
 
-/**
- * A week's report (GET /children/:id/insights/weekly), the last finished week when `week` is not
- * given. Null when the week has no report (nothing was made for it).
- */
+/** A week's report, else the last finished week's; none when nothing was made. */
 export async function getWeeklyInsight(
   token: string,
   childId: string,
@@ -132,12 +130,9 @@ export async function listInsightWeeks(
   return { ok: true, data: [...thisWeek, ...finished] };
 }
 
-/**
- * A family day (YYYY-MM-DD) as the report period shows it: "23 Nov 2026" ("23 نوفمبر 2026"). The
- * design writes the day first in English too (British order). The day is not a moment, so it is
- * read and written in UTC: it stays the same day in every time zone.
- */
+/** A day as "23 Nov 2026". */
 export function formatDay(locale: Locale, day: string): string {
+  // Read and written in UTC, so it stays the same day in every time zone
   return dayText(locale, day, { year: "numeric" });
 }
 
@@ -146,6 +141,7 @@ export function formatWeek(locale: Locale, week: { from: string; to: string }): 
   return `${dayText(locale, week.from)}–${dayText(locale, week.to)}`;
 }
 
+/** A day in words. */
 function dayText(locale: Locale, day: string, options: Intl.DateTimeFormatOptions = {}): string {
   const date = new Date(`${day}T00:00:00Z`);
   return locale === "en"

@@ -21,10 +21,7 @@ import {
 /** How long to wait for the preview to say the video's length before sending it without. */
 const LENGTH_WAIT_MS = 3000;
 
-/**
- * idOf saves what the video belongs to when it is not saved yet and gives its id, or the error to
- * show instead. id is the saved lesson or story whose video is being made ready.
- */
+/** Uploads a video and waits until it is ready. */
 export function useVideo(
   id: string | null,
   idOf: () => Promise<{ id: string } | { error: VideoError }>,
@@ -32,6 +29,7 @@ export function useVideo(
   /** Whose saved video to watch, when it is not `id`: the published lesson being edited. */
   watchId: string | null = id,
 ) {
+  // idOf first saves what the video belongs to, and gives its id
   const [video, setVideo] = useState<VideoState>(
     first ? { stage: "saved", video: first, preview: null } : { stage: "empty" },
   );

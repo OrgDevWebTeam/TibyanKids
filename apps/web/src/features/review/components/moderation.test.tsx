@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { it, expect, vi } from "vitest";
 import en from "@/shared/i18n/dictionaries/en.json";
 import { QuestionPreview } from "./question-preview";
-import { availableActions } from "./report-detail";
+import { availableActions } from "./report-parts";
 import { Records } from "./moderation-list";
 vi.mock("@/shared/i18n/locale-data", () => ({ useI18n: () => ({ locale: "en", dict: en }) }));
 vi.mock("@/features/review/pages/review-layout", () => ({ useReview: () => ({}) }));

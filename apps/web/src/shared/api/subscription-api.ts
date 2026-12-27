@@ -218,6 +218,7 @@ const ROOT = "/api/v1/families/me/subscription";
 
 type Method = "GET" | "POST" | "PUT" | "DELETE";
 
+/** Sends a request about the family's subscription. */
 async function send<T>(
   path = "",
   method: Method = "GET",
@@ -228,26 +229,28 @@ async function send<T>(
   return apiRequest<T>(`${ROOT}${path}`, { method, token: session.token, body });
 }
 
+/** Reads the plan and the cards. */
 export const getBilling = () => send<Billing>();
+/** Reads the plans on sale. */
 export const getCatalog = () => send<Catalog>("/plans");
 /** The same plans for a visitor, on the landing page: without the custom plan's rates. */
 export const getPublicPlans = () =>
   apiRequest<Pick<Catalog, "free" | "plans" | "cycles">>("/api/v1/plans", {});
 
+/** Reads the family's payments. */
 export async function getPayments(): Promise<ApiResult<Payment[]>> {
   const result = await send<{ payments: Payment[] }>("/payments");
   return result.ok ? { ok: true, data: result.data.payments } : result;
 }
 
+/** Asks what a plan would cost today. */
 export async function getQuote(plan: PlanChoice, coupon?: string): Promise<ApiResult<Quote>> {
   const result = await send<{ quote: Quote }>("/quote", "POST", { plan, coupon });
   return result.ok ? { ok: true, data: result.data.quote } : result;
 }
 
-/**
- * Buys or changes the plan. `requestId` is one press of the button: sent again after a lost answer,
- * it gives the same payment back instead of a second one.
- */
+// requestId is one press of the button: sent again, it never makes a second payment
+/** Buys or changes the plan. */
 export const changePlan = (
   plan: PlanChoice,
   requestId: string,
@@ -255,13 +258,20 @@ export const changePlan = (
   coupon?: string,
 ) => send<BillingAnswer>("/change", "POST", { plan, coupon, requestId, expectedTodayCents });
 
+/** Uses a coupon. */
 export const addCoupon = (coupon: string) => send<BillingAnswer>("/coupon", "POST", { coupon });
+/** Takes the coupon away. */
 export const removeCoupon = () => send<BillingAnswer>("/coupon", "DELETE");
+/** Stays on the plan that was about to change. */
 export const keepPlan = () => send<BillingAnswer>("/pending-change", "DELETE");
+/** Pauses the plan. */
 export const pausePlan = (months: number) => send<BillingAnswer>("/pause", "POST", { months });
+/** Ends the pause. */
 export const resumePlan = () => send<BillingAnswer>("/resume", "POST");
+/** Asks whether the payment arrived. */
 export const checkPayment = () => send<BillingAnswer>("/check-payment", "POST");
 
+/** Cancels the plan, with the reason. */
 export const cancelPlan = (reason: CancelReason | undefined, details: string) =>
   send<BillingAnswer>("/cancel", "POST", { reason: reason ?? null, details });
 
@@ -271,8 +281,12 @@ export const startMethod = (language: Locale) =>
 /** Starts saving a card: PayPal's own fields fill the setup this token names. */
 export const startCard = (testCard?: TestCard) =>
   send<{ setupToken: string }>("/methods", "POST", { language: "en", type: "card", testCard });
+/** Saves the card that PayPal confirmed. */
 export const finishMethod = () => send<BillingAnswer>("/methods/finish", "POST");
+/** Uses this card first. */
 export const makeDefault = (id: string) => send<BillingAnswer>(`/methods/${id}/default`, "PUT");
+/** Removes a card. */
 export const removeMethod = (id: string) => send<BillingAnswer>(`/methods/${id}`, "DELETE");
+/** Saves the details on the receipts. */
 export const saveDetails = (details: BillingDetails) =>
   send<BillingAnswer>("/details", "PUT", details);

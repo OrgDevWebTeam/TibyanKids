@@ -1,3 +1,5 @@
+import { type NavigateFunction } from "react-router";
+import { type Dispatch, type SetStateAction } from "react";
 import { AlertBanner, buttonClasses } from "@tibyan/ui";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
@@ -84,6 +86,7 @@ const ICONS = {
 
 export type Data = { planets: Planets; arabic: Arabic[]; quran: QuranPlan[]; work: PlanetWork };
 
+/** Reads the planets with all that is on them. */
 export async function load(token: string): Promise<ApiResult<Data>> {
   const [planets, arabic, quran, work] = await Promise.all([
     listPlanets(token),
@@ -106,6 +109,7 @@ export async function load(token: string): Promise<ApiResult<Data>> {
   };
 }
 
+/** The items in the order of the ids. */
 const sorted = <T extends { id: string }>(items: T[], ids: string[]) =>
   ids.flatMap((id) => items.find((item) => item.id === id) ?? []);
 
@@ -117,6 +121,7 @@ type MovingTask = { row: ContentRow; to: Competency };
 
 type Removing = { id: string; title: string; story: boolean };
 
+/** A planet's lessons and tasks, which can be moved. */
 export function PlanetList({ data, onChange, read }: PlanetListProps) {
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.planets;
@@ -162,87 +167,20 @@ export function PlanetList({ data, onChange, read }: PlanetListProps) {
     const arabic = data.arabic.map((one) => (one === level ? { ...one, items } : one));
     change({ ...data, arabic }, (token) => saveArabicOrder(token, level.level, ids));
   };
-
-  /** Asks before an item of the list `from` moves to another level, planet or both. */
-  function askToMove(from: string, id: string, to: { planet: Planet; level?: Level }) {
-    const shelf = shelfOf(from);
-    if (!shelf || shelf.planet === "story") return;
-    const item = data.planets[shelf.planet].find((lesson) => lesson.id === id);
-    if (!item) return;
-    setMoving({
-      item,
-      moveTo: to.planet === shelf.planet ? undefined : to.planet,
-      level: to.level,
-    });
-  }
-
-  /** The published tasks of a place, in order. */
-  const tasksAt = (place: Place) =>
-    data.planets.tasks.filter((item) =>
-      data.work[place].tasks.some((row) => row.id === item.contentId),
-    );
-  /** A place's tasks in a new order; the other places' keep theirs. */
-  function orderTasks(ids: string[]) {
-    const next = ids.values();
-    const { tasks } = data.planets;
-    const order = tasks.map(({ id }) => (ids.includes(id) ? (next.next().value ?? id) : id));
-    change({ ...data, planets: { ...data.planets, tasks: sorted(tasks, order) } }, (token) =>
-      savePlanetOrder(token, "tasks", ids),
-    );
-  }
-  function askToMoveTask(id: string, to: Competency) {
-    const item = data.planets.tasks.find((task) => task.id === id);
-    const row = PLACES.flatMap((place) => data.work[place].tasks).find(
-      (task) => task.id === item?.contentId,
-    );
-    if (row) setMovingTask({ row, to });
-  }
-  async function sendTask({ row, to }: MovingTask) {
-    const session = getSession();
-    if (session.status !== "signed-in") return;
-    setSending(true);
-    const result = await moveTask(session.token, row.id, to);
-    setSending(false);
-    setMovingTask(null);
-    // Something is missing, such as its day: Edit task opens with the new place chosen
-    if (result === "form") {
-      void navigate(`/${locale}/admin/tasks/edit`, { state: { id: row.id, moveTo: to } });
-      return;
-    }
-    setNotice(result === "failed" ? "notMoved" : result);
-    if (result === "sent") {
-      setOpen((now) => (now.includes(to) ? now : [...now, to]));
-      await read();
-    }
-  }
-  const taskProps = (place: Place) => ({
-    place,
-    tasks: data.work[place].tasks,
-    waiting: data.work[place].waiting.filter((row) => row.type === "task"),
-    items: tasksAt(place),
-    onOrder: orderTasks,
-    onRemove: ({ id, title }: ContentRow) => setRemoving({ id, title, story: false }),
-    // A family task is on no planet and stays with the others
-    moves:
-      place === "family"
-        ? []
-        : COMPETENCIES.filter((to) => to !== place).map((to) => ({
-            label: t.moveTo.replace("{planet}", t.names[to]),
-            onMove: (id: string) => askToMoveTask(id, to),
-          })),
+  const { askToMove, sendTask, taskProps, dropOn } = usePlanetMoves({
+    data,
+    setMoving,
+    change,
+    setMovingTask,
+    setSending,
+    navigate,
+    setNotice,
+    setOpen,
+    read,
+    setRemoving,
     dragged,
-    onDrag: setDragged,
+    setDragged,
   });
-
-  const dropOn = (to: { planet: Planet; level?: Level }) =>
-    dragged && !dragged.stays && canDrop(dragged.list, to)
-      ? () => {
-          const planet = COMPETENCIES.find((item) => item === to.planet);
-          if (taskPlaceOf(dragged.list) && planet) askToMoveTask(dragged.id, planet);
-          else askToMove(dragged.list, dragged.id, { planet: to.planet, level: to.level });
-          setDragged(null);
-        }
-      : undefined;
 
   const count: Record<Planet, number> = {
     quran: data.planets.quran.length,
@@ -491,6 +429,126 @@ export function PlanetList({ data, onChange, read }: PlanetListProps) {
       )}
     </>
   );
+}
+
+type UsePlanetMovesProps = {
+  data: Data;
+  setMoving: Dispatch<SetStateAction<Moving | null>>;
+  change: (next: Data, save: (token: string) => Promise<ApiResult<unknown>>) => void;
+  setMovingTask: Dispatch<SetStateAction<MovingTask | null>>;
+  setSending: Dispatch<SetStateAction<boolean>>;
+  navigate: NavigateFunction;
+  setNotice: Dispatch<
+    SetStateAction<"saved" | "failed" | "removed" | "sent" | "inUse" | "notMoved" | null>
+  >;
+  setOpen: Dispatch<
+    SetStateAction<("quran" | "arabic" | "faith" | "character" | "story" | "family")[]>
+  >;
+  read: () => Promise<void>;
+  setRemoving: Dispatch<SetStateAction<Removing | null>>;
+  dragged: Dragged | null;
+  setDragged: Dispatch<SetStateAction<Dragged | null>>;
+};
+
+/** Moving lessons and tasks: by drag, with the arrows, or to a place. */
+function usePlanetMoves({
+  data,
+  setMoving,
+  change,
+  setMovingTask,
+  setSending,
+  navigate,
+  setNotice,
+  setOpen,
+  read,
+  setRemoving,
+  dragged,
+  setDragged,
+}: UsePlanetMovesProps) {
+  const { dict, locale } = useI18n();
+  const t = dict.contentAdmin.planets;
+
+  /** Asks before an item of the list `from` moves to another level, planet or both. */
+  function askToMove(from: string, id: string, to: { planet: Planet; level?: Level }) {
+    const shelf = shelfOf(from);
+    if (!shelf || shelf.planet === "story") return;
+    const item = data.planets[shelf.planet].find((lesson) => lesson.id === id);
+    if (!item) return;
+    setMoving({
+      item,
+      moveTo: to.planet === shelf.planet ? undefined : to.planet,
+      level: to.level,
+    });
+  }
+
+  /** The published tasks of a place, in order. */
+  const tasksAt = (place: Place) =>
+    data.planets.tasks.filter((item) =>
+      data.work[place].tasks.some((row) => row.id === item.contentId),
+    );
+  /** A place's tasks in a new order; the other places' keep theirs. */
+  function orderTasks(ids: string[]) {
+    const next = ids.values();
+    const { tasks } = data.planets;
+    const order = tasks.map(({ id }) => (ids.includes(id) ? (next.next().value ?? id) : id));
+    change({ ...data, planets: { ...data.planets, tasks: sorted(tasks, order) } }, (token) =>
+      savePlanetOrder(token, "tasks", ids),
+    );
+  }
+  function askToMoveTask(id: string, to: Competency) {
+    const item = data.planets.tasks.find((task) => task.id === id);
+    const row = PLACES.flatMap((place) => data.work[place].tasks).find(
+      (task) => task.id === item?.contentId,
+    );
+    if (row) setMovingTask({ row, to });
+  }
+  async function sendTask({ row, to }: MovingTask) {
+    const session = getSession();
+    if (session.status !== "signed-in") return;
+    setSending(true);
+    const result = await moveTask(session.token, row.id, to);
+    setSending(false);
+    setMovingTask(null);
+    // Something is missing, such as its day: Edit task opens with the new place chosen
+    if (result === "form") {
+      void navigate(`/${locale}/admin/tasks/edit`, { state: { id: row.id, moveTo: to } });
+      return;
+    }
+    setNotice(result === "failed" ? "notMoved" : result);
+    if (result === "sent") {
+      setOpen((now) => (now.includes(to) ? now : [...now, to]));
+      await read();
+    }
+  }
+  const taskProps = (place: Place) => ({
+    place,
+    tasks: data.work[place].tasks,
+    waiting: data.work[place].waiting.filter((row) => row.type === "task"),
+    items: tasksAt(place),
+    onOrder: orderTasks,
+    onRemove: ({ id, title }: ContentRow) => setRemoving({ id, title, story: false }),
+    // A family task is on no planet and stays with the others
+    moves:
+      place === "family"
+        ? []
+        : COMPETENCIES.filter((to) => to !== place).map((to) => ({
+            label: t.moveTo.replace("{planet}", t.names[to]),
+            onMove: (id: string) => askToMoveTask(id, to),
+          })),
+    dragged,
+    onDrag: setDragged,
+  });
+
+  const dropOn = (to: { planet: Planet; level?: Level }) =>
+    dragged && !dragged.stays && canDrop(dragged.list, to)
+      ? () => {
+          const planet = COMPETENCIES.find((item) => item === to.planet);
+          if (taskPlaceOf(dragged.list) && planet) askToMoveTask(dragged.id, planet);
+          else askToMove(dragged.list, dragged.id, { planet: to.planet, level: to.level });
+          setDragged(null);
+        }
+      : undefined;
+  return { askToMove, sendTask, taskProps, dropOn };
 }
 
 type PlanetCardProps = {

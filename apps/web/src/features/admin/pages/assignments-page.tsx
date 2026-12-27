@@ -32,12 +32,14 @@ import {
 // child from have no API yet: the dialog takes the two account ids, and the School filter is drawn
 // but cannot be used. Search and the two orders work on the list the API returns.
 
+/** Reads the teachers and their children. */
 export async function loader(): Promise<Data> {
   const session = getSession();
   if (session.status !== "signed-in") throw new Response("", { status: 401 });
   return { assignments: await listAssignments(session.token) };
 }
 
+/** Which teacher each child has. */
 export function Component() {
   const { assignments } = useLoaderData<Data>();
   const { dict, locale } = useI18n();

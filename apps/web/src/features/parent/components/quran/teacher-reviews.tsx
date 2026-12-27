@@ -16,9 +16,7 @@ import { usePlace } from "./quran-rows";
 /** How many reviews show before "Show all". */
 const REVIEWS_SHOWN = 3;
 
-/**
- * What the teacher said about each recording, the newest first. Before any review it still shows, with what will appear here.
- */
+/** What the teacher said about each recording, newest first. */
 export function TeacherReviews({ reviews }: { reviews: Review[] }) {
   const { dict, locale } = useI18n();
   const t = dict.quranProgress;

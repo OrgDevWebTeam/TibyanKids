@@ -17,14 +17,12 @@ const loaders: Record<Locale, () => Promise<Dictionary>> = {
   en: () => import("@/shared/i18n/dictionaries/en.json").then((m) => m.default),
 };
 
-/**
- * Loader of the `/:locale` route. Loading the language before the route renders means a language
- * switch never shows an empty page. A first segment that is not a language gets one added.
- */
+/** Loads the language before the page shows. */
 export async function loadLocale({
   params,
   request,
 }: Pick<LoaderFunctionArgs, "params" | "request">): Promise<LocaleData | Response> {
+  // So that a language switch never shows an empty page
   const locale = params.locale ?? "";
   if (!hasLocale(locale)) {
     const { pathname, search } = new URL(request.url);

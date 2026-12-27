@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { AlertBanner, Button, Dialog, Skeleton } from "@tibyan/ui";
-import { field } from "./customer-actions";
+import { field } from "@/features/admin/components/customers/action-fields";
 import { getPlanSettings } from "@/features/admin/utils/plan-settings";
 import {
   getParentPlan,
@@ -8,33 +8,28 @@ import {
   type ParentPlan,
   type PlanPreview,
 } from "@/features/admin/utils/parent-plan-api";
-import { type PlanSettings } from "@/features/admin/utils/plan-types";
+import type { PlanSettings } from "@/features/admin/utils/plan-types";
 import { ReauthDialog } from "./reauth-dialog";
 import { formatAmount, type AccountRow } from "@/features/admin/utils/subscriptions";
 import { fill } from "@/shared/utils/auth-rules";
 import { FOCUS_RING } from "@/shared/components/frame-look";
 import { hasPicked, longDay, picksOf } from "@/shared/utils/plans";
-import {
-  MINUTES_STEP,
-  PLANETS,
-  type Cycle,
-  type Picked,
-  type Plan,
-  type PlanChoice,
-  type PlanKey,
-} from "@/shared/api/subscription-api";
+import type { Cycle, Picked, Plan, PlanChoice, PlanKey } from "@/shared/api/subscription-api";
 import { useI18n } from "@/shared/i18n/locale-data";
+import { CustomParts } from "./manage-plan-fields";
 
 // Changing or cancelling one parent's plan. Nothing is charged or given back here: before the
 // password the admin reads until when the plan is open, and what the parent pays then.
 
 const MAX_MONTHS = 24;
+
 const dot = " · ";
 
 type Ready =
   | { kind: "plan"; body: { plan: PlanChoice; months: number; seen: string }; preview: PlanPreview }
   | { kind: "cancel"; when: "now" | "period_end"; seen: string };
 
+/** The dialog that changes a family's plan. */
 export function ManagePlan({
   row,
   token,
@@ -138,6 +133,7 @@ export function ManagePlan({
   );
 }
 
+/** The changes of a family's plan, and what each one asks. */
 function ManageForm({
   parent,
   settings,
@@ -297,57 +293,14 @@ function ManageForm({
             </label>
           </div>
           {custom && (
-            <>
-              <fieldset>
-                <legend>{t.planetMinutes}</legend>
-                <p className="mb-2 text-xs font-medium text-ink-muted">{t.planetMinutesHelp}</p>
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-                  {PLANETS.map((planet) =>
-                    number(
-                      words.custom.planets[planet],
-                      String(picked.planets[planet] ?? 0),
-                      (text) => {
-                        const planets = { ...picked.planets, [planet]: Number(text) };
-                        // 0: the planet is not in the plan
-                        if (!planets[planet]) delete planets[planet];
-                        pick({ ...picked, planets });
-                      },
-                      [0, limits.customMinutes[1]],
-                      undefined,
-                      MINUTES_STEP,
-                    ),
-                  )}
-                </div>
-              </fieldset>
-              <div className="grid gap-4 sm:grid-cols-3">
-                {number(words.custom.childrenLabel, children, setChildren, limits.children)}
-                {number(
-                  words.custom.oneToOneLabel,
-                  String(picked.oneToOne),
-                  (text) => pick({ ...picked, oneToOne: Number(text) }),
-                  limits.oneToOne,
-                )}
-                {number(
-                  words.custom.groupLabel,
-                  String(picked.groupSessions),
-                  (text) => pick({ ...picked, groupSessions: Number(text) }),
-                  limits.groupSessions,
-                )}
-              </div>
-              <div className="flex flex-wrap gap-x-5">
-                {(["teacherReview", "levelUp"] as const).map((name) => (
-                  <label key={name} className="flex min-h-9 items-center gap-2 font-medium">
-                    <input
-                      type="checkbox"
-                      className={"size-4 accent-primary " + FOCUS_RING}
-                      checked={picked[name]}
-                      onChange={(e) => pick({ ...picked, [name]: e.target.checked })}
-                    />
-                    {words.custom[name]}
-                  </label>
-                ))}
-              </div>
-            </>
+            <CustomParts
+              number={number}
+              picked={picked}
+              pick={pick}
+              limits={limits}
+              children={children}
+              setChildren={setChildren}
+            />
           )}
           {number(
             t.months,

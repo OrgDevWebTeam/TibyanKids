@@ -69,11 +69,9 @@ export function DraftCard({ row, onDelete }: { row: ContentRow; onDelete: () => 
   );
 }
 
-/**
- * Continue editing: the form the draft was made in, filled in. A story and its tasks open
- * Building a Story; a task, Faith or Manners, Add content. Quran and Arabic have no form yet.
- */
+/** Goes on with a draft in the form it was made in. */
 function ContinueLink({ row }: { row: ContentRow }): ReactNode {
+  // Quran and Arabic have no form yet
   const { dict, locale } = useI18n();
   const d = dict.contentAdmin.drafts;
   const label = d.continueLabel.replace("{title}", row.title);

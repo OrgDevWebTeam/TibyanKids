@@ -16,6 +16,7 @@ const PICTURES = import.meta.glob<string>("@/assets/landing/home/*.webp", {
   query: "?url",
   import: "default",
 });
+/** The address of a picture. */
 const picture = (name: string) => PICTURES[`/src/assets/landing/home/${name}.webp`];
 
 type View = "desk" | "ph";
@@ -107,6 +108,7 @@ export function AgeHomes() {
 
 type ScreenProps = { view: View; locale: Locale; alt: string; scroll: string };
 
+/** A picture of the child's home at this age. */
 function HomeScreen({ band, view, locale, alt, scroll }: ScreenProps & { band: Band["id"] }) {
   const name = `${PREFIX[band]}-${locale}-${view}`;
   if (band === "explorer")
@@ -197,6 +199,7 @@ function PathScreen({ name, view, locale, alt, scroll }: ScreenProps & { name: s
   );
 }
 
+/** One layer of the picture. */
 function Layer({
   className,
   src,

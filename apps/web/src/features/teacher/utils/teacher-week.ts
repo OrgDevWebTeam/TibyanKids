@@ -22,6 +22,7 @@ export const GRID_WEEKDAYS: Weekday[] = [1, 2, 3, 4, 5, 6, 0];
 
 /** A cell of the grid: "weekday:hour", such as "1:9" for Monday 9:00. */
 export type Cell = `${Weekday}:${number}`;
+/** One name for a day and hour. */
 export const cellOf = (weekday: Weekday, hour: number): Cell => `${weekday}:${hour}`;
 
 /** The grid's hours a window covers completely. */
@@ -85,10 +86,7 @@ export function bookedCells<B extends Booking>(bookings: B[]): Map<Cell, B> {
 
 const TOUCH_MS = 15 * 60_000;
 
-/**
- * The hours of the week shown that a one-off session (a group session) touches: the teacher is busy
- * then, in that week only.
- */
+/** The hours that a group session takes in this week only. */
 export function oneOffCells<S extends { startsAt: string; endsAt: string }>(
   sessions: S[],
   days: CalendarDay[],
@@ -128,10 +126,7 @@ export type Occurrence<B extends Booking = Booking> = { booking: B; day: Calenda
 /** The days with lessons in the coming week, soonest first, each with its lessons by time. */
 export type LessonDay<B extends Booking = Booking> = { day: CalendarDay; lessons: Occurrence<B>[] };
 
-/**
- * Each weekly lesson on the next day it falls on (today while it has not ended yet), soonest
- * first, grouped by day. A weekly lesson falls once in any 7 days, so this is the coming week.
- */
+/** The lessons of the coming week, grouped by day. */
 export function upcomingDays<B extends Booking>(bookings: B[], now: ZonedNow): LessonDay<B>[] {
   const occurrences = bookings
     .map((booking) => {

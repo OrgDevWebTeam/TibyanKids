@@ -15,6 +15,7 @@ const DARK_QUERY = "(prefers-color-scheme: dark)";
 let chosenTheme: Theme | undefined;
 const listeners = new Set<() => void>();
 
+/** The theme the visitor chose. */
 function savedTheme(): Theme | undefined {
   try {
     const value = localStorage.getItem(STORAGE_KEY);
@@ -25,6 +26,7 @@ function savedTheme(): Theme | undefined {
   }
 }
 
+/** The theme of the device. */
 function deviceTheme(): Theme {
   return typeof matchMedia === "function" && matchMedia(DARK_QUERY).matches ? "dark" : "light";
 }
@@ -34,6 +36,7 @@ export function readTheme(): Theme {
   return chosenTheme ?? savedTheme() ?? deviceTheme();
 }
 
+/** Listens for changes of the theme. */
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   // Until the visitor chooses, follow the device when its setting changes.
@@ -45,6 +48,7 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+/** Changes the theme and keeps it. */
 function setTheme(next: Theme): void {
   chosenTheme = next;
   try {

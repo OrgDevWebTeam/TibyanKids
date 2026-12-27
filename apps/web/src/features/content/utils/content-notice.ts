@@ -7,6 +7,7 @@ import { type ParentNotification } from "@/shared/api/notifications-api";
 /** Ola's icons: x for rejected, a tick for approved, a triangle for a report, a globe for live. */
 export type ContentNoticeIcon = "rejected" | "approved" | "reported" | "live" | "other";
 
+/** Which icon a notice gets. */
 export function contentNoticeIcon(type: ParentNotification["type"]): ContentNoticeIcon {
   switch (type) {
     case "content_rejected":
@@ -22,10 +23,7 @@ export function contentNoticeIcon(type: ParentNotification["type"]): ContentNoti
   }
 }
 
-/**
- * The line under the sentence: the API's line, with the reviewer's first note before it on a
- * rejected notice ("The question gives the answer away. Edit it, then resend it to review.").
- */
+/** The line under the notice, with the reviewer's first note when it was sent back. */
 export function contentNoticeLine(
   item: ParentNotification,
   locale: "ar" | "en",
@@ -36,10 +34,7 @@ export function contentNoticeLine(
   return line ? `${note} ${line}` : note;
 }
 
-/**
- * Where a notice leads in the workspace: an approved one to In review, under Approved; the others
- * to the content in the Content editor (its id travels in the link's state). None without content.
- */
+/** The page a notice opens; none without content. */
 export function contentNoticeTarget(
   item: ParentNotification,
 ): { page: string; id?: string } | undefined {

@@ -56,11 +56,9 @@ export type PlanetMeta = {
 /** The versions still being worked on, as the API's new-version check counts them. */
 const OPEN = ["draft", "in_review", "approved", "rejected"];
 
-/**
- * Whether a newer version is already in Drafts or In review. False when the versions could not be
- * read: Send to review then finds out.
- */
+/** Whether a newer version is already on its way. */
 export async function hasOpenVersion(token: string, id: string) {
+  // False when it could not be read: sending to review then finds out
   const versions = await apiRequest<{ versions: { status: string }[] }>(
     `/api/v1/content/${encodeURIComponent(id)}/versions`,
     { token },
@@ -70,7 +68,9 @@ export async function hasOpenVersion(token: string, id: string) {
 
 export type LoadedPlanet = { form: PlanetForm; planet: Planet; meta: PlanetMeta };
 
+/** Both languages, empty where nothing is saved. */
 const words = (value: Both): Words => ({ en: value?.en ?? "", ar: value?.ar ?? "" });
+/** The value, when it is one of the list. */
 const oneOf = <T extends string>(list: readonly T[], value: string | null | undefined) =>
   list.find((item) => item === value) ?? null;
 

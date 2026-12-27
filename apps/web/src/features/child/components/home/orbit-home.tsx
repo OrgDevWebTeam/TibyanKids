@@ -9,24 +9,23 @@ import {
   useState,
 } from "react";
 import rocketUrl from "@/assets/home/rocket.webp";
-import { type Pet } from "@/features/child/utils/pet-choice";
-import { PlanetArt } from "@/features/child/components/placement/planet-art";
+import type { Pet } from "@/features/child/utils/pet-choice";
 import "@/features/child/styles/welcome.css";
 import { formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { flightPath, fly } from "@/features/child/utils/flight";
 import { HomeBottom, HomeSky, MissionsPopup, type TodaysCount } from "./home-parts";
 import {
-  HOME_PLANETS,
   type HomePlanet,
   PLANET_COLOR,
   homePlanet,
   setHomePlanet,
 } from "@/features/child/utils/home-world";
 import { screenSize, useOrbitScale } from "@/features/child/utils/orbit-size";
-import { type Size } from "@/features/child/utils/planet-map";
-import { type PlanetProgress } from "@/features/child/utils/planet-progress";
+import type { Size } from "@/features/child/utils/planet-map";
+import type { PlanetProgress } from "@/features/child/utils/planet-progress";
 import "./orbit-home.css";
+import { OrbitStops, type Flight } from "./orbit-stops";
 
 // The Space home of ages 9–11 (Figma "Child World · 6–8", section "5· home space 9-11"), in Phone
 // landscape (844×390), Tablet (1024×768) and Desktop (1440×1024), English and Arabic: the five
@@ -39,15 +38,6 @@ import "./orbit-home.css";
 // child's lesson ("Lesson 3 of 5") and names the planet's mission of today. A planet with nothing
 // today says so, and one whose mission has no screen yet says "Soon". A planet that is all done
 // keeps a solid ring (Completed).
-
-/** The planets' places: 72° apart, clockwise from the front of the orbit (90°). */
-const BASE_ANGLE: Record<HomePlanet, number> = {
-  arabic: 90,
-  manners: 162,
-  faith: 234,
-  quran: 306,
-  story: 18,
-};
 
 /** The Continue card's gap after the chosen planet's ring (Phone landscape, Tablet, Desktop). */
 const CARD_GAP: Record<Size, number> = { phone: 8, tablet: 12, desktop: 16 };
@@ -80,12 +70,10 @@ type OrbitHomeProps = TodaysCount & {
   progress: PlanetProgress;
 };
 
-/** `start` and `end`: the rocket's size by each planet, against the one it is drawn at. */
-type Flight = { to: HomePlanet; d: string; color: string; start: number; end: number };
-
 /** The rocket's size at the front of the orbit ("CW/Brand rocket"), before its scale. */
 const ROCKET = { width: 39.38, height: 76.8 };
 
+/** The planets around the sun, for the oldest children. */
 export function OrbitHome({
   childId,
   childName,
@@ -100,9 +88,7 @@ export function OrbitHome({
   progress,
 }: OrbitHomeProps) {
   const { dict, locale } = useI18n();
-  const t = dict.spaceHome;
   const rtl = locale === "ar";
-  const words = dict.placement.welcome.words;
   const [home, setHome] = useState<HomePlanet>(() => homePlanet(childId));
   const [selected, setSelected] = useState<HomePlanet>();
   const [flight, setFlight] = useState<Flight>();
@@ -245,72 +231,16 @@ export function OrbitHome({
           </>
         )}
 
-        <ul aria-label={t.planetsLabel} className="contents">
-          {HOME_PLANETS.map((planet) => {
-            const isSelected = selected === planet;
-            const isTarget = flight?.to === planet;
-            const parked = home === planet && !flight;
-            const completed = progress[planet] === 100;
-            return (
-              <li
-                key={planet}
-                data-planet={planet}
-                data-selected={isSelected || undefined}
-                data-target={isTarget || undefined}
-                className="cw-orbit-planet"
-                style={
-                  {
-                    "--base": `${BASE_ANGLE[planet]}deg`,
-                    "--color": PLANET_COLOR[planet],
-                  } as CSSProperties
-                }
-              >
-                {completed && !isSelected && !isTarget && (
-                  <span aria-hidden="true" className="cw-orbit-done" />
-                )}
-                {(isSelected || isTarget) && (
-                  <>
-                    <span aria-hidden="true" className="cw-orbit-glow" />
-                    <span aria-hidden="true" className="cw-orbit-ring" />
-                  </>
-                )}
-                <span aria-hidden="true" className="cw-orbit-art">
-                  <PlanetArt
-                    planet={planet === "story" ? "future" : planet}
-                    rtl={rtl}
-                    glow={PLANET_COLOR[planet]}
-                    words={planet === "story" ? undefined : words[planet]}
-                  />
-                </span>
-                <span className="cw-orbit-tag">
-                  <span aria-hidden="true" className="cw-orbit-tag-dot" />
-                  {t.planets[planet]}
-                </span>
-                <span aria-hidden="true" className="cw-orbit-rocket-spot" />
-                {parked && (
-                  <span aria-hidden="true" className="cw-orbit-rocket">
-                    <span className="cw-orbit-rocket-pad" />
-                    <img src={rocketUrl} alt="" width={96} height={186} />
-                  </span>
-                )}
-                {completed && (
-                  <span id={`${cardId}-${planet}`} hidden>
-                    {t.planetProgress.replace("{percent}", "100%")}
-                  </span>
-                )}
-                <button
-                  type="button"
-                  className="cw-orbit-hit"
-                  aria-label={t.planets[planet]}
-                  aria-describedby={completed ? `${cardId}-${planet}` : undefined}
-                  aria-expanded={isSelected}
-                  aria-controls={isSelected ? cardId : undefined}
-                  onClick={() => (isSelected ? setSelected(undefined) : choose(planet))}
-                />
-              </li>
-            );
-          })}
-        </ul>
+        <OrbitStops
+          selected={selected}
+          flight={flight}
+          home={home}
+          progress={progress}
+          rtl={rtl}
+          cardId={cardId}
+          setSelected={setSelected}
+          choose={choose}
+        />
 
         {selected && !flight && (
           <ContinueCard
@@ -345,16 +275,9 @@ type ContinueCardProps = {
   placeAt?: (card: HTMLDivElement) => CSSProperties | undefined;
 };
 
-/**
- * "Continue (appears beside the tapped planet)": Glass/Child · Surface, 178 / 206 / 254px wide
- * (Phone landscape, Tablet, Desktop), 8 / 12 / 16px after the chosen planet's ring: on its right,
- * or on its left in Arabic, where it covers the rocket's edge as in the AR frames. When there is
- * no room it goes to the other side (past the rocket in English). Its top is 100px (phone) or
- * 20px (tablet) above the planet's place on the orbit; on desktops it is centred 2px under it.
- * On desktops the planet's name is its title. The line and a Fun "Continue" button (152 / 180 /
- * 220px); focus goes to the button. Offsets are desktop px, scaled with the planet.
- */
+/** The card beside the chosen planet, with "Continue". */
 export function ContinueCard({ id, planet, stage, rtl, stop, placeAt }: ContinueCardProps) {
+  // It goes to the other side when there is no room
   const { dict, locale } = useI18n();
   const t = dict.today;
   const home = dict.spaceHome;

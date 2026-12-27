@@ -2,12 +2,9 @@ import { type CSSProperties, type RefObject, useEffect, useRef, useState } from 
 import { Rocket } from "@/features/landing/components/landing-art";
 import { type Text, prefersReducedMotion, SECTIONS, type SectionId } from "./landing-header";
 
-/**
- * How far down the page the visitor is (0 to 1), as --lp-progress on the page, for the progress
- * bar and the rail; the direction of the last scroll; and the section in the middle of the screen.
- * Written straight to the style, so scrolling never re-renders the page.
- */
+/** How far down the page the visitor is, and which section is in the middle. */
 export function useScrollState(root: RefObject<HTMLElement | null>) {
+  // Written straight to the style, so scrolling never renders the page again
   const [current, setCurrent] = useState<SectionId>();
   const [goingUp, setGoingUp] = useState(false);
   const [scrolling, setScrolling] = useState(false);
@@ -63,13 +60,9 @@ export function useScrollState(root: RefObject<HTMLElement | null>) {
   return { current, goingUp, scrolling };
 }
 
-/**
- * The section links (menu, rail, skip link and buttons) scroll to their section (smoothly, as in
- * the design) and move the keyboard there, without the browser's own jump: that one writes
- * "#section" into the address and makes a history entry, which the router then scrolled back to the
- * top. So the address stays the page's own. A "#section" typed into the address is dropped too.
- */
+/** Scrolls to a section and moves the keyboard there. */
 export function useSectionLinks() {
+  // The browser's own jump adds "#section" to the history, and the router then went back to the top
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
       const modified = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
@@ -100,10 +93,7 @@ export function useSectionLinks() {
   }, []);
 }
 
-/**
- * The journey rail (from 1240px wide): a glass line with a dot per section and a rocket that
- * travels down the page with the visitor. Each dot sits where its section reaches the top.
- */
+/** The line beside the page: a dot for each section, and a rocket at the visitor's place. */
 export function Rail({
   t,
   current,

@@ -29,10 +29,7 @@ import { CARD, CardHeading, SUBTITLE } from "./planet-form-look";
 /** The lavender panel inside a card (Ola's "Story mission", "Second mission", "Story planet"). */
 export const PANEL = "flex flex-col gap-4 rounded-card bg-secondary/40 p-3.5";
 
-/**
- * Ola's step bar: done steps get a green tick, steps still missing something a red mark, the open
- * one a lavender cell. On phones only the open step shows, with a bar for each step (574-229117).
- */
+/** The steps of the story, with what is done and what is missing. */
 export function StoryStepper({
   step,
   done,

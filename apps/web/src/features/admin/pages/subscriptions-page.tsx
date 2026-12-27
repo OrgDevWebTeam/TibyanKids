@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { AlertBanner, Button, buttonClasses } from "@tibyan/ui";
 import { PageTitle } from "@/shared/components/page-title";
-import { field } from "@/features/admin/components/customer-actions";
 import {
   readFilters,
   searchAccounts,
@@ -11,7 +10,7 @@ import {
   type AccountPage,
   type AccountRow,
 } from "@/features/admin/utils/subscriptions";
-import { CloseIcon, InboxIcon, SearchIcon } from "@/shared/components/dashboard-icons";
+import { CloseIcon, InboxIcon } from "@/shared/components/dashboard-icons";
 import { FOCUS_RING } from "@/shared/components/frame-look";
 import { formatNumber, plural } from "@/shared/i18n/format";
 import { useSession } from "@/shared/session/session-store";
@@ -19,17 +18,21 @@ import { Denied } from "@/features/admin/components/denied";
 import { ManagePlan } from "@/features/admin/components/manage-plan";
 import {
   size,
-  dash,
   dot,
   colon,
   card,
   useText,
 } from "@/features/admin/components/subscriptions/subscription-look";
 import { Accounts } from "@/features/admin/components/subscriptions/subscription-table";
+import {
+  PlanTotals,
+  SubscriptionFilters,
+} from "@/features/admin/components/subscriptions/subscription-filters";
 
 // Parents and their plans, and a window to change or cancel each. No payment is taken or given back
 // here. The type and the page are in the address. The search is not, because it can be a name or an email.
 
+/** The subscriptions, for admins only. */
 export function Component() {
   const { t, admin } = useText();
   const session = useSession();
@@ -45,6 +48,7 @@ export function Component() {
   );
 }
 
+/** The families' subscriptions, with the totals and the filters. */
 function Subscriptions({ token }: { token: string }) {
   const { pathname, search: address } = useLocation();
   const navigate = useNavigate();
@@ -148,58 +152,27 @@ function Subscriptions({ token }: { token: string }) {
         </div>
       </header>
       {!failed && !empty && (
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {types.map((name) => (
-            <div key={name} className={card + " p-4"}>
-              <dt className="font-bold">{nameOf(name)}</dt>
-              <dd className="text-sm text-ink-muted">
-                {totals ? plural(locale, totals.types[name] ?? 0, t.accounts) : dash}
-              </dd>
-              {paying && name !== "free" && (
-                <dd className="text-sm font-bold text-success">
-                  {t.paying.replace("{count}", n(paying.types[name] ?? 0))}
-                </dd>
-              )}
-            </div>
-          ))}
-        </dl>
+        <PlanTotals
+          types={types}
+          nameOf={nameOf}
+          totals={totals}
+          locale={locale}
+          t={t}
+          paying={paying}
+          n={n}
+        />
       )}
-      <div className="grid gap-3 text-sm font-bold sm:grid-cols-[4fr_minmax(11rem,1fr)]">
-        <label>
-          {admin.customers.search}
-          <span className="relative block">
-            <SearchIcon className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" />
-            <input
-              className={field + " !px-10"}
-              type="search"
-              autoComplete="off"
-              maxLength={100}
-              dir="auto"
-              placeholder={t.search}
-              value={search}
-              onChange={(e) => {
-                write(e.target.value);
-                if (page > 1) open({}, true);
-              }}
-            />
-          </span>
-        </label>
-        <label>
-          {t.type}
-          <select
-            className={field}
-            value={type}
-            onChange={(e) => open({ type: e.target.value as AccountFilters["type"] })}
-          >
-            <option value="">{t.all}</option>
-            {types.map((name) => (
-              <option key={name} value={name}>
-                {nameOf(name)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      <SubscriptionFilters
+        admin={admin}
+        t={t}
+        search={search}
+        write={write}
+        page={page}
+        open={open}
+        type={type}
+        types={types}
+        nameOf={nameOf}
+      />
       {type && (
         <p className="flex">
           <span className="inline-flex items-center gap-1 rounded-full border border-primary bg-secondary ps-4 pe-1 text-sm font-bold text-on-secondary">

@@ -14,11 +14,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 import { type Notice, names } from "./assignment-parts";
 
-/**
- * Assign dialog: the teacher, "Assign to" (one child; a class has no API yet) and the child. When
- * the API refuses, the design's Conflict box says why and Assign waits for a change. "Change"
- * opens it for a row's child: the new teacher is assigned first, then the old assignment ends.
- */
+/** Gives a child a teacher. */
 export function AssignDialog({
   replacing,
   onClose,
@@ -28,6 +24,7 @@ export function AssignDialog({
   onClose: () => void;
   onDone: (next: Notice) => void;
 }) {
+  // On "Change", the new teacher is assigned before the old assignment ends
   const { dict } = useI18n();
   const t = dict.admin.assignments;
   const d = t.dialog;

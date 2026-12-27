@@ -1,4 +1,5 @@
 /** PayPal's mark on its white tile, as beside the PayPal choice in the design (section 12B). */
+/** PayPal's logo. */
 export function PayPalMark() {
   return (
     <span

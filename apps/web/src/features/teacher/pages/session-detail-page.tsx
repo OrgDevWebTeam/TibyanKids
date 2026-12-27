@@ -39,6 +39,7 @@ import { SubmitCard } from "@/features/teacher/components/submit-card";
 
 type Data = { bookings: ApiResult<TeacherBooking[]>; past: ApiResult<PastLesson[]> };
 
+/** Reads the teacher's sessions. */
 export async function loader(): Promise<Data> {
   const session = getSession();
   if (session.status !== "signed-in") throw new Response("", { status: 401 });
@@ -64,6 +65,7 @@ function titleSource(booking: TeacherBooking, date: string): TitleSource {
   return booking.topic ? "parent" : "none";
 }
 
+/** One session. */
 export function Component() {
   const { bookings, past } = useLoaderData<Data>();
   const chosen = useLocation().state as Chosen;
@@ -171,8 +173,7 @@ function SessionCard({
   );
 }
 
-/** An upcoming or live session: its title (set or edited here), and Join. */
-/** "Set it from Layla's level (Quran: Level 1) and biggest gap: Al-Ikhlas · ayah 3." */
+/** A hint for the title, from the child's level and what they find hard. */
 function useTitleHint(booking: TeacherBooking, name: string): string | undefined {
   const { dict, locale } = useI18n();
   const t = dict.teacher.sessions;
@@ -197,6 +198,7 @@ function useTitleHint(booking: TeacherBooking, name: string): string | undefined
   return undefined;
 }
 
+/** A session that is still ahead. */
 function UpcomingSession({ booking }: { booking: TeacherBooking }) {
   // Only bookings with a next lesson come here
   const next = booking.nextLesson!;

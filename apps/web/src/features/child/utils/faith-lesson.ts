@@ -17,10 +17,7 @@ export function askedInOrder(lesson: FaithLesson): FaithQuestion[] {
   return [...lesson.questions].sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity) || 0);
 }
 
-/**
- * The place to open a lesson on: the kept one, or the first question not answered yet when the child
- * went further on another device.
- */
+/** Where to open the lesson: the kept place, or the first question not answered. */
 export function faithPlace(
   childId: string,
   lesson: FaithLesson,

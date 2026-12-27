@@ -46,6 +46,7 @@ export function Steps({ now }: { now: 1 | 3 }) {
   );
 }
 
+/** The payment worked. */
 export function Success({ answer }: { answer: BillingAnswer }) {
   const { dict, locale } = useI18n();
   const t = dict.subscription;

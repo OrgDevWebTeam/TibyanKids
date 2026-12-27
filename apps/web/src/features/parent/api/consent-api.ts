@@ -16,16 +16,13 @@ export type ConsentChild = { id: string; status: "pending_consent" | "active" | 
 
 const consentPath = "/api/v1/consents";
 
-/**
- * Records the parent's decision for one child (POST /consents). A child already in that state
- * (409: granted twice, or nothing to withdraw) counts as done: another tab may have got there
- * first.
- */
+/** Records the parent's decision for one child. */
 export async function recordConsent(
   token: string,
   childId: string,
   status: ConsentDecision,
 ): Promise<ApiResult<void>> {
+  // 409 counts as done: another tab may have got there first
   const result = await apiRequest<unknown>(consentPath, {
     method: "POST",
     token,
@@ -79,16 +76,13 @@ export type FamilyChoice =
   | { state: "accepted"; since?: string; waiting: string[] }
   | { state: "not-accepted" };
 
-/**
- * Works out the family's choice from what the API records per child. A family without children has
- * no record yet, so `answer` carries the choice until a child is added. A later withdrawal counts
- * over the consent given at sign-up.
- */
+/** The family's choice, from what the API keeps for each child. */
 export function familyChoice(
   children: ConsentChild[],
   latest: ReadonlyMap<string, ConsentRecord | undefined>,
   answer: FamilyAnswer = {},
 ): FamilyChoice {
+  // Without children there is no record yet, so `answer` carries the choice
   const current = children.filter((child) => child.status !== "archived");
   const active = current.filter((child) => child.status === "active");
   const pending = current.filter((child) => child.status === "pending_consent");
@@ -106,16 +100,13 @@ export function familyChoice(
   return { state: withdrawn ? "not-accepted" : "unanswered" };
 }
 
-/**
- * Records one decision for the whole family: granting asks for every child still waiting, and
- * withdrawing for every child who has it. The requests run together; the first failure is
- * returned, and the children it did not reach keep their state, so trying again finishes the rest.
- */
+/** Records one decision for every child it concerns. */
 export async function recordFamilyConsent(
   token: string,
   children: ConsentChild[],
   status: ConsentDecision,
 ): Promise<ApiResult<void>> {
+  // The first failure is returned; trying again finishes the rest
   const from = status === "granted" ? "pending_consent" : "active";
   const results = await Promise.all(
     children

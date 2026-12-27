@@ -27,6 +27,7 @@ function withoutName(sentence: string, childName: string): string {
   return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 
+/** What the notice says below its title. */
 function details(
   item: ParentNotification,
   childName: string,

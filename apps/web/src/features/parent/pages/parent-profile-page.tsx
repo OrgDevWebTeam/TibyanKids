@@ -22,6 +22,7 @@ import { SecurityCard } from "@/shared/components/security-card";
 // lead, 15/12); only a family that has not accepted sees a way to do it. The account comes from GET /families/me (docs/contracts/parent-settings.md); until
 // it does, the header and details show what sign-in gave.
 
+/** The parent's own profile. */
 export function Component() {
   const { dict, locale } = useI18n();
   const p = dict.parentProfile;
@@ -142,10 +143,7 @@ export function Component() {
   );
 }
 
-/**
- * Only for a family that has not accepted (an account from before the sign-up form asked): the status
- * and "Review and accept", which opens the terms, where they accept. Accepted, there is no card.
- */
+/** Asks an older account to accept the terms. */
 function AcceptPolicyCard() {
   const { dict, locale } = useI18n();
   const { consent } = useDashboard();

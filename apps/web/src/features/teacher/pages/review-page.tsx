@@ -1,4 +1,4 @@
-import { AlertBanner, Skeleton, StatusBadge } from "@tibyan/ui";
+import { AlertBanner, Skeleton } from "@tibyan/ui";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLoaderData, useLocation } from "react-router";
 import { LoadFailed } from "@/shared/components/load-failed";
@@ -22,6 +22,7 @@ import { VoiceRecorder } from "@/features/teacher/components/voice-recorder";
 import { useDraft } from "@/features/teacher/utils/review-draft";
 import { QuranCards } from "@/features/teacher/components/quran-cards";
 import { type Reason, ReviewActions } from "@/features/teacher/components/review-actions";
+import { ReviewHeader } from "@/features/teacher/components/review-header";
 
 // Recitation review (Figma "Teacher dashboard", 11 · Recitation review). The teacher reads what
 // the AI found in one recited ayah and decides (POST /teacher/notes/:id/decision), with a note
@@ -30,6 +31,7 @@ import { type Reason, ReviewActions } from "@/features/teacher/components/review
 
 type Data = { ayat: Ayah[] };
 
+/** Reads the recitation and the ayat. */
 export async function loader(): Promise<Data> {
   const session = getSession();
   if (session.status !== "signed-in") throw new Response("", { status: 401 });
@@ -37,12 +39,9 @@ export async function loader(): Promise<Data> {
   return { ayat: ayat.ok ? ayat.data : [] };
 }
 
-/**
- * The recording chosen in the list, kept in the history entry (`location.state`), read fresh from
- * the API: another teacher may have reviewed it meanwhile. Undefined while it loads. `reload`
- * reads it again (after a decision).
- */
+/** The recording chosen in the list, read again. */
 function useChosenNote(loaded: Data) {
+  // Another teacher may have reviewed it meanwhile
   const noteId = (useLocation().state as { noteId?: string } | null)?.noteId;
   const [note, setNote] = useState<ApiResult<NoteDetail>>();
   const [version, setVersion] = useState(0);
@@ -81,6 +80,7 @@ function useFocusAreas(childId: string | undefined): FocusArea[] {
   return focus;
 }
 
+/** Hears one recitation and answers it. */
 export function Component() {
   const loaded = useLoaderData<Data>();
   const { ayat } = loaded;
@@ -157,27 +157,7 @@ export function Component() {
       {/* Above the planets, which sit behind the cards. */}
       <div className="relative z-10 flex flex-col gap-6">
         {back}
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex min-w-0 items-center gap-4">
-            <span
-              aria-hidden="true"
-              className="grid size-12 shrink-0 place-items-center rounded-full bg-secondary text-lg font-bold text-on-secondary lg:size-14"
-            >
-              {name.charAt(0)}
-            </span>
-            <div className="flex min-w-0 flex-col gap-1">
-              <h1 className="text-2xl leading-9 font-bold text-ink">{title}</h1>
-              <p className="text-sm leading-5 font-medium text-ink-muted">
-                {level ? fill(t.subtitle, { child, level }) : name}
-              </p>
-            </div>
-          </div>
-          <div className="shrink-0 self-start">
-            <StatusBadge tone={open ? "warning" : "success"}>
-              {open ? t.waiting : t.reviewed}
-            </StatusBadge>
-          </div>
-        </header>
+        <ReviewHeader name={name} title={title} level={level} child={child} open={open} />
 
         {open && !item.child && (
           <AlertBanner tone="info" title={dict.teacher.reviews.shared}>

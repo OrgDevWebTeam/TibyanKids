@@ -14,6 +14,7 @@ import { useChildLoginCode } from "@/features/parent/hooks/use-child-login-code"
 // ("New code in 01:00:00", and when it changes). A code works once, for an hour: when it was used or
 // the clock reaches zero a new one takes its place. Closing the pop-up does not end the code.
 
+/** The child's QR code in a dialog. */
 export function ChildQrDialog({
   child,
   open,

@@ -12,11 +12,7 @@ const VERSE_FONT = "font-[Amiri_Quran,Amiri,'Noto_Naskh_Arabic',serif]";
 const BOX =
   "mx-auto max-w-full rounded-3xl border-[1.71px] border-[rgb(255_255_255/0.16)] bg-[#120c2b] px-4 py-1.5 text-center text-[#f3f0ff] tablet:rounded-[34px] tablet:px-7 tablet:py-3 desktop:py-4";
 
-/**
- * "Verse": an ayah, on bg/reading in a glass border, centred. Its surah and number are over it when
- * the child reads it (`named`). On tablets and desktops it is larger than the design's 28/32px, so a
- * child sees the harakat and the dagger alif well.
- */
+/** An ayah, with its surah and number when the child reads it. */
 export function Verse({ ayah, named }: { ayah: PlacementAyah; named: boolean }) {
   const { dict, locale } = useI18n();
   return (
@@ -53,6 +49,7 @@ export function Letters({ text }: { text: string }) {
   );
 }
 
+/** Whether the text has Arabic letters. */
 const isArabic = (text: string) => /[\u0620-\u064a]/.test(text);
 
 type ChoicesProps = {
@@ -61,13 +58,9 @@ type ChoicesProps = {
   onSelect: (id: string) => void;
 };
 
-/**
- * Learning/Letter tile (the Arabic test): a chunky tile with a darker bottom edge. Selected is the
- * violet face, border and edge with a check badge in the corner. The tile has no RTL variant, so
- * it is laid out left to right (the badge stays on the right) and the word keeps its own
- * direction. Sizes: Phone landscape, Tablet, Desktop.
- */
+/** The letters to choose from. */
 export function LetterTiles({ question, choice, onSelect }: ChoicesProps) {
+  // Laid out left to right in both languages: the badge stays on the right
   const { locale } = useI18n();
   // Four choices keep to one row, down to a tablet held upright (768px): the tiles follow its width.
   // Whole words are smaller than letters, and follow it too.
@@ -112,16 +105,7 @@ export function LetterTiles({ question, choice, onSelect }: ChoicesProps) {
   );
 }
 
-/**
- * The word choices of "Placement · Quran" (Learning/Word tile): the letter tile's look, a face with
- * a 6px darker edge under it, side by side and centred, each up to 130 (phone), 220 (tablet) or
- * 280px (desktop) wide. Selected is the violet face, border and edge with a check badge 8px from
- * the top end corner. Its 3px border is the 2px one and a 1px inset ring, so selecting never
- * changes a tile's width. Amiri Quran is the design's font for these Arabic words; a number keeps
- * the interface's. The design's words are short; a longer one wraps inside its tile, so the line height is tighter than the design's 41/54/68px, which
- * is for one line: the tile keeps the design's height from its min-height. Sizes: Phone
- * landscape, Tablet, Desktop.
- */
+/** The words to choose from. */
 export function WordChoices({ question, choice, onSelect }: ChoicesProps) {
   const { locale } = useI18n();
   return (

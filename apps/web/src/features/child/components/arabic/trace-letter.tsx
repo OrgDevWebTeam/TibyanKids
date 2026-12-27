@@ -30,12 +30,9 @@ function strokePath(points: readonly Point[]): string {
   return line.join("") + (points.length === 1 ? "h0.01" : "");
 }
 
-/**
- * "Letter tracing": the letter's dashed outline fills in yellow under the child's finger, which can
- * lift and go on (a dot is a stroke of its own). Without a pointer, the button in the panel (it
- * shows when it has the focus) does the step.
- */
+/** The child draws the letter with a finger. */
 export function TraceLetter({ letter, done, onTraced, locked = false }: TraceLetterProps) {
+  // Without a pointer, the button in the panel does the step
   const { dict } = useI18n();
   const t = dict.arabicPlanet;
   const maskId = `ap-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;

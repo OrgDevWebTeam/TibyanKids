@@ -1,6 +1,7 @@
 import { useSession } from "@/shared/session/session-store";
 import { AuditWorkspace } from "@/features/admin/components/audit/audit-workspace";
 
+/** The audit log. */
 export function Component() {
   const session = useSession();
   return (

@@ -33,18 +33,21 @@ export type AuthFieldError =
   | "confirmMismatch"
   | "policyRequired";
 
+/** What is wrong with the name. */
 export function nameError(value: string): AuthFieldError | undefined {
   const name = value.trim();
   if (name === "") return "nameRequired";
   return name.length > NAME_MAX_LENGTH ? "nameTooLong" : undefined;
 }
 
+/** What is wrong with the email. */
 export function emailError(value: string): AuthFieldError | undefined {
   const email = value.trim();
   if (email === "") return "emailRequired";
   return EMAIL_PATTERN.test(email) ? undefined : "emailInvalid";
 }
 
+/** What is wrong with the password. */
 export function passwordError(value: string): AuthFieldError | undefined {
   if (value === "") return "passwordRequired";
   return value.length < PASSWORD_MIN_LENGTH ? "passwordTooShort" : undefined;
@@ -58,6 +61,7 @@ export function newPasswordError(value: string): AuthFieldError | undefined {
   return SPECIAL_CHARACTER.test(value) ? undefined : "passwordNoSpecial";
 }
 
+/** Whether both passwords are the same. */
 export function confirmError(value: string, password: string): AuthFieldError | undefined {
   if (value === "") return "confirmRequired";
   return value === password ? undefined : "confirmMismatch";
@@ -66,6 +70,7 @@ export function confirmError(value: string, password: string): AuthFieldError | 
 /** 0 when empty, 1 too short, 2 okay, 3 strong: three kinds of character or 12 characters. */
 export type PasswordStrength = 0 | 1 | 2 | 3;
 
+/** How strong the password is. */
 export function passwordStrength(value: string): PasswordStrength {
   if (value === "") return 0;
   if (value.length < PASSWORD_MIN_LENGTH) return 1;
@@ -73,10 +78,7 @@ export function passwordStrength(value: string): PasswordStrength {
   return kinds.length >= 3 || value.length >= 12 ? 3 : 2;
 }
 
-/**
- * A display name made from an email address, for when the API gives none. The part before "@",
- * without digits, split at dots, dashes and underscores, first two words.
- */
+/** A name made from an email address, when the API gives none. */
 export function nameFromEmail(email: string): string {
   const local = email.trim().split("@")[0] ?? "";
   const words = local
@@ -93,10 +95,7 @@ export function fill(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);
 }
 
-/**
- * The digits of a typed or pasted code, as plain 0–9: Arabic-Indic (٠–٩) and Persian (۰–۹) digits
- * count too, as in the design file, and anything else (spaces, dashes) is dropped.
- */
+/** The digits of a typed code; Arabic and Persian digits count too. */
 export function codeDigits(text: string): string {
   return text
     .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x660))

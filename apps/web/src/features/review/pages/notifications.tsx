@@ -21,6 +21,7 @@ const action =
   "inline-flex min-h-11 items-center gap-2 rounded-control px-3 font-bold text-primary hover:bg-secondary disabled:opacity-50 " +
   FOCUS_RING;
 
+/** The reviewer's notifications. */
 export function Component() {
   const { dict, locale } = useI18n();
   const navigate = useNavigate();

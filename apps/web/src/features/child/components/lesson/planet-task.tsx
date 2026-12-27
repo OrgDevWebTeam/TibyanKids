@@ -37,6 +37,7 @@ type LessonEndProps = Omit<ComponentProps<typeof Celebration>, "headingRef" | "p
   lessonId?: string;
 };
 
+/** The end of a lesson: its task, then the celebration. */
 export function LessonEnd({ planet, lessonId, ...celebration }: LessonEndProps) {
   const { childId, pet } = celebration;
   /** undefined while the API is asked; null when there is no task, or after it. */
@@ -100,6 +101,7 @@ type PlanetTaskProps = {
   onContinue: () => void;
 };
 
+/** The family task that belongs to the lesson. */
 function PlanetTask({ planet, pet, task, headingRef, onContinue }: PlanetTaskProps) {
   const { dict, locale } = useI18n();
   const t = dict.planetTask;

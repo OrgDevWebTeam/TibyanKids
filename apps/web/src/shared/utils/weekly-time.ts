@@ -54,6 +54,7 @@ const WEEKDAYS: Record<string, Weekday> = {
 // One for each time zone: a calendar month reads hundreds of instants, and making one is slow.
 const formats = new Map<string, Intl.DateTimeFormat>();
 
+/** How dates are read in a time zone, made once for each. */
 function formatIn(timeZone: string): Intl.DateTimeFormat {
   let format = formats.get(timeZone);
   if (!format) {
@@ -89,12 +90,14 @@ export function dayAsDate({ year, month, day }: CalendarDay): Date {
   return new Date(Date.UTC(year, month - 1, day, 12));
 }
 
+/** The day so many days later. */
 export function addDays(day: CalendarDay, count: number): CalendarDay {
   const date = dayAsDate(day);
   date.setUTCDate(date.getUTCDate() + count);
   return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
 }
 
+/** The day of the week. */
 export function weekdayOf(day: CalendarDay): Weekday {
   return dayAsDate(day).getUTCDay() as Weekday;
 }
@@ -106,12 +109,10 @@ export function daysBetween(from: CalendarDay, to: CalendarDay): number {
   );
 }
 
+/** Whether both are the same day. */
 export const sameDay = (a: CalendarDay, b: CalendarDay) => daysBetween(a, b) === 0;
 
-/**
- * The next day a weekly lesson falls on: today while it has not ended yet, otherwise the next
- * time that weekday comes; never before its first lesson (`startsOn`, the date the parent picked).
- */
+/** The next day a weekly lesson falls on, never before its first. */
 export function nextLessonDay(
   lesson: { weekday: Weekday; end: string; startsOn?: string | null },
   now: ZonedNow,
@@ -136,15 +137,13 @@ export function instantOf(day: CalendarDay, minute: number, timeZone: string): n
   return wall - offsetAt(wall - offsetAt(wall));
 }
 
+/** A day as text. */
 export const isoDay = ({ year, month, day }: CalendarDay) =>
   `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
-/**
- * The times a child can book with a teacher on one of the family's days, earliest first and still
- * ahead. The slots repeat every week at the teacher's hour, so one can be on another day for the
- * family, and its hour moves when the clocks change in one country only.
- */
+/** The free times of a teacher on one of the family's days. */
 export function freeTimesOn(teacher: Openings, day: CalendarDay, now: Date): FreeTime[] {
+  // In another zone a time can be on another day, and moves when the clocks change
   const { timeZone, familyTimeZone, freeSlots } = teacher;
   const from = instantOf(day, 0, familyTimeZone);
   const to = instantOf(addDays(day, 1), 0, familyTimeZone);
@@ -179,13 +178,9 @@ export const BOOK_AHEAD_DAYS = 90;
 
 const HOUR_MS = 60 * MINUTE_MS;
 
-/**
- * The hours a parent can ask for on one of the family's days (Pick another time): every whole hour
- * still ahead, as the API takes it, except those in which the teacher is busy (a lesson takes the
- * whole hour from its start). They are whole hours on the teacher's clock, like the teacher's free
- * times, so a family half an hour away reads 4:30. The teacher accepts or declines the time.
- */
+/** The hours a parent can ask for on a day, without those the teacher is busy. */
 export function hoursOn(teacher: Openings, busy: FreeTime[], day: CalendarDay, now: Date) {
+  // Whole hours on the teacher's clock: half an hour away they read 4:30
   const { timeZone, familyTimeZone } = teacher;
   const from = instantOf(day, 0, familyTimeZone);
   const to = instantOf(addDays(day, 1), 0, familyTimeZone);
@@ -220,6 +215,7 @@ export function minutesUntil(slot: DaySlot, now: ZonedNow): number {
   return daysBetween(now.today, slot.day) * DAY_MINUTES + slot.start - now.minute;
 }
 
+/** The first day of the month. */
 export const firstOfMonth = (day: CalendarDay): CalendarDay => ({ ...day, day: 1 });
 
 /** The first day of the month before or after. */
@@ -228,10 +224,7 @@ export function nextMonth(month: CalendarDay, step: 1 | -1): CalendarDay {
   return { year: Math.floor(index / 12), month: (index % 12) + 1, day: 1 };
 }
 
-/**
- * The month's days as weeks, with empty places before the 1st and after the last. Weeks start on
- * Monday, or on the weekday given (0 = Sunday).
- */
+/** The month's days as weeks, with empty places around them. */
 export function monthWeeks(
   month: CalendarDay,
   startsOn: Weekday = 1,

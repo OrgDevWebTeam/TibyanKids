@@ -245,6 +245,7 @@ const CURVE = {
   here: { ltr: [-69.57, 0, 65.8], rtl: [46.2, 0, -43.19] },
 };
 
+/** Where the planet's name goes on the map. */
 function mapWords(planet: PlanetName, state: MapState): Words | undefined {
   if (planet === "quran") return state === "rest" ? QURAN_REST : QURAN_RINGED;
   if (planet === "faith") return FAITH_WORDS;
@@ -268,6 +269,7 @@ function mapArt(planet: PlanetName, state: MapState): Art {
   };
 }
 
+/** Where the planet stands on the map. */
 function mapTransform(planet: PlanetName, state: MapState, rtl: boolean): string {
   const place = ON_MAP[planet][state];
   const { x, y } = rtl ? place.rtl : place.ltr;
@@ -312,12 +314,9 @@ function CurvedWords({
   );
 }
 
-/**
- * Where a piece goes: Figma gives the top left of a rotated layer's bounds, so the piece is
- * centred on the middle of those bounds and turned there. Figma turns counter-clockwise for a
- * positive angle, CSS clockwise.
- */
+/** Where a piece of the picture goes. */
 function place({ x, y, w, h, rotation }: Piece): CSSProperties {
+  // Figma turns the other way than CSS, around the middle of the layer
   const angle = (Math.abs(rotation) * Math.PI) / 180;
   const cos = Math.abs(Math.cos(angle));
   const sin = Math.abs(Math.sin(angle));
@@ -346,11 +345,7 @@ type PlanetArtProps = {
   onMap?: MapState;
 };
 
-/**
- * The art, drawn so its planet image's centre is at its parent's origin (the ring's centre on the
- * journey map), and scaled by the `--cw-art-scale` of the orbit (the planet image's size in the
- * frame over 240px), or by the map's own sizes with `onMap`. Decorative.
- */
+/** The planet's picture, centred on its ring. */
 export function PlanetArt({ planet, words, rtl, glow, onMap }: PlanetArtProps) {
   const art = onMap ? mapArt(planet, onMap) : ART[planet];
   const centreX = art.image.x + IMAGE / 2;

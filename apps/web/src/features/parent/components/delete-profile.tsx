@@ -16,6 +16,7 @@ import { DashboardDialog } from "@/shared/components/dashboard-dialog";
 /** Keeps a name in its own direction inside a sentence of the other language. */
 const isolate = (text: string) => `⁨${text}⁩`;
 
+/** Deletes the child's profile, after the password. */
 export function DeleteProfile({ child }: { child: ChildDetails }) {
   const { dict } = useI18n();
   const t = dict.dashboard.deleteProfile;

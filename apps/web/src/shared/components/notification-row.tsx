@@ -99,12 +99,7 @@ const BUBBLE = {
   brand: "bg-[rgb(91_46_255/0.12)] text-primary",
 };
 
-/**
- * PD/Notification item: 16px radius, 14px by 16px, 12px gaps. Unread: a brand tint at 5%, a bold
- * title and an 8px brand dot after the text, level with the title's first line. The same row on the
- * Notifications page (the history) and in the bell's dropdown, where the design gives the age
- * instead of the time.
- */
+/** One notification, with a dot while it is unread. */
 export function NotificationRow({
   item,
   today = false,

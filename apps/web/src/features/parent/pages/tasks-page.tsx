@@ -2,33 +2,30 @@ import { AlertBanner, Button, EmptyState, Skeleton } from "@tibyan/ui";
 import { useState } from "react";
 import { PageTitle } from "@/shared/components/page-title";
 import { fill } from "@/shared/utils/auth-rules";
-import { EyeIcon, InfoIcon } from "@/shared/components/dashboard-icons";
+import { InfoIcon } from "@/shared/components/dashboard-icons";
 import {
   dayProgress,
   familyTasksOf,
   pendingFromEarlier,
   splitPending,
-  stillOpen,
   tasksOf,
   todaysMissions,
 } from "@/shared/utils/mission-day";
 import { dayKey, weekLabel, weekProgress, weekStart } from "@/features/parent/utils/mission-week";
 import type { FamilyMission } from "@/shared/api/missions-api";
 import { TaskCard } from "@/features/parent/components/task-card";
-import { TaskRow } from "@/features/parent/components/task-row";
 import { useChildMissions } from "@/features/parent/hooks/use-child-missions";
 import { formatDate, formatNumber, plural } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { useNameAmongSeveral, useSelectedChild } from "@/features/parent/utils/dashboard-context";
-import { HOME_LINK } from "@/features/parent/components/home-card";
 import { RecommendedActions } from "@/features/parent/components/recommended-actions";
 import {
-  CARD,
   WeekSwitcher,
   ValueCard,
   WeekCard,
   ValueLoop,
 } from "@/features/parent/components/task-week";
+import { PendingTasks, TodayTasks } from "@/features/parent/components/task-sections";
 
 // Family tasks (Figma "Parent Dashboard", section 2), with the parent's observation (P03,
 // FR-FAM-002): how a family task works, then today's timeline (today's progress, observations
@@ -39,11 +36,13 @@ import {
 // family tasks suggested to the parents that day (Mohammad, 25/12), which count in none of the
 // progress, and the last weekly report's ideas.
 
+/** The tasks of the chosen child. */
 export function Component() {
   const child = useSelectedChild();
   return <ChildTasks key={child.id} childId={child.id} childName={child.name} />;
 }
 
+/** The child's tasks, day by day. */
 function ChildTasks({ childId, childName }: { childId: string; childName: string }) {
   const { dict, locale } = useI18n();
   const t = dict.familyTasks;
@@ -192,80 +191,30 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
           )}
 
           {pending.length > 0 && (
-            <section
-              aria-labelledby="pending-observations"
-              className={`flex flex-col gap-4 ${CARD}`}
-            >
-              <div className="flex items-start gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-link">
-                  <EyeIcon />
-                </span>
-                <div className="flex min-w-0 flex-1 flex-col">
-                  <h2 id="pending-observations" className="text-lg leading-6 font-bold text-ink">
-                    {t.pendingTitle}
-                  </h2>
-                  <p className="text-caption text-ink-muted">{pendingSub}</p>
-                </div>
-                <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-warning-tint px-2 py-1 text-caption leading-none font-extrabold text-warning">
-                  {formatNumber(locale, stillOpen(pending))}
-                </span>
-              </div>
-              {(showRest ? pending : latest).map((mission) => (
-                <TaskRow
-                  key={mission.id}
-                  t={t}
-                  locale={locale}
-                  mission={mission}
-                  childName={nameShown}
-                  meta={pendingMeta(mission)}
-                  headingLevel={3}
-                  onObserve={observe}
-                  onFinish={finish}
-                  plain
-                />
-              ))}
-              {!showRest && rest.length > 0 && (
-                <div className="border-t border-line pt-4">
-                  <button
-                    type="button"
-                    aria-expanded={false}
-                    onClick={() => setShowRest(true)}
-                    className={HOME_LINK}
-                  >
-                    {restDay
-                      ? plural(locale, rest.length, t.moreFrom).replace("{day}", weekday(restDay))
-                      : plural(locale, rest.length, t.moreEarlier)}
-                  </button>
-                </div>
-              )}
-            </section>
+            <PendingTasks
+              pendingSub={pendingSub}
+              pending={pending}
+              showRest={showRest}
+              latest={latest}
+              nameShown={nameShown}
+              pendingMeta={pendingMeta}
+              observe={observe}
+              finish={finish}
+              rest={rest}
+              setShowRest={setShowRest}
+              restDay={restDay}
+            />
           )}
 
           {/* Always there, so a day without a planned task says so (25/12). */}
           {current && missions.length > 0 && (
-            <section aria-labelledby="tasks-today" className="flex flex-col gap-4">
-              <h2 id="tasks-today" className="leading-6 font-bold text-ink-muted">
-                {t.todayHeading}
-              </h2>
-              {today.length === 0 && (
-                <p className={`${CARD} leading-6 font-medium text-ink-muted`}>{t.todayEmpty}</p>
-              )}
-              {/* In the day's order, as in the design: the morning's first. */}
-              {[...today]
-                .sort((one, other) => one.assignedAt.localeCompare(other.assignedAt))
-                .map((mission) => (
-                  <TaskCard
-                    key={mission.id}
-                    t={t}
-                    locale={locale}
-                    mission={mission}
-                    childName={nameShown}
-                    onObserve={observe}
-                    onFinish={finish}
-                    onAddNote={addNote}
-                  />
-                ))}
-            </section>
+            <TodayTasks
+              today={today}
+              nameShown={nameShown}
+              observe={observe}
+              finish={finish}
+              addNote={addNote}
+            />
           )}
 
           {state.status === "ready" && (
@@ -295,10 +244,7 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
   );
 }
 
-/**
- * The rail's "How observations help" (Figma: an info-tint card, 24px padding, 16px gap): the info
- * icon and a Label heading in info text, then Body Small.
- */
+/** How the parent's answers help. */
 function ObservationsHelp({ childName }: { childName: string }) {
   const { dict } = useI18n();
   const t = dict.familyTasks.observationsHelp;

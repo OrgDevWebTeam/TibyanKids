@@ -31,6 +31,7 @@ type Row = {
   submittedAt: string | null;
   unavailable: boolean;
 };
+/** The content that waits for a review. */
 export function Component() {
   const f = useFilters();
   const { data, t, locale, placeholder } = useRecords<Pager & { ageBands: string[]; items: Row[] }>(

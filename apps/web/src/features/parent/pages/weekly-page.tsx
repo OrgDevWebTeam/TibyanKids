@@ -69,11 +69,13 @@ async function loadWeek(token: string, childId: string, period?: Period): Promis
   return { ok: true, data: { report: report.data, overview: overview.data } };
 }
 
+/** The weekly report of the chosen child. */
 export function Component() {
   const child = useSelectedChild();
   return <WeeklyReport key={child.id} childId={child.id} />;
 }
 
+/** One week of the child, in words and numbers. */
 function WeeklyReport({ childId }: { childId: string }) {
   const { dict, locale } = useI18n();
   const t = dict.weekly;

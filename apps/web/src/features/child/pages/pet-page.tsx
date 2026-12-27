@@ -25,6 +25,7 @@ import { getSession } from "@/shared/session/session-store";
 
 type PetData = { childId: string; chosen?: Pet; summary: ChildSummary };
 
+/** Reads the child's pet and points. */
 export async function loader({ params }: LoaderFunctionArgs): Promise<PetData | Response> {
   const session = getSession();
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
@@ -56,6 +57,7 @@ const ART_SIZE: Record<Pet, string> = {
   bird: "h-[108px] w-[72px] tablet:h-[210px] tablet:w-[140px] desktop:h-[285px] desktop:w-[190px]",
 };
 
+/** Where the child chooses a pet. */
 export function Component() {
   const data = useLoaderData<PetData>();
   const { dict, locale } = useI18n();

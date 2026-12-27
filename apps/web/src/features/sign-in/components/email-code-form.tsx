@@ -21,12 +21,7 @@ type EmailCodeProps = {
   onAnnounce: (text: string) => void;
 };
 
-/**
- * G04 (Figma "tibyan v2", "signup-verify"): the four-digit code emailed at sign-up. The boxes are
- * always left to right; typing moves on, Backspace moves back, a pasted or autofilled code fills
- * them all, and Arabic-Indic digits count. A new code can be asked for after 30 seconds, or at once
- * when the API refuses the code (5 wrong tries, or older than 10 minutes).
- */
+/** G04 — the code emailed at sign-up. */
 export function EmailCodeForm({
   t,
   email,
@@ -36,6 +31,7 @@ export function EmailCodeForm({
   onChangeEmail,
   onAnnounce,
 }: EmailCodeProps) {
+  // A new code after 30 seconds, or at once when the API refuses the code
   const formRef = useRef<HTMLFormElement>(null);
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
   const [digits, setDigits] = useState<string[]>(() => Array<string>(EMAIL_CODE_LENGTH).fill(""));

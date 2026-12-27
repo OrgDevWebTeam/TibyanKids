@@ -37,6 +37,7 @@ type Props = {
   onUploading: (uploading: boolean) => void;
 };
 
+/** The recording of a lesson: send, watch or replace it. */
 export function RecordingCard({
   lesson,
   childName,

@@ -13,6 +13,7 @@ export const STEP_LINES: Record<LessonStep["kind"], string> = {
   meaning: "arabic-meaning",
 };
 
+/** What a step of the lesson is called. */
 export function stepName(step: LessonStep, t: ReturnType<typeof useI18n>["dict"]["arabicPlanet"]) {
   if (step.kind === "meet") return t.meetPanel.replace("{letter}", step.letter.letter);
   if (step.kind === "word") return t.readPanel.replace("{word}", step.word.word);

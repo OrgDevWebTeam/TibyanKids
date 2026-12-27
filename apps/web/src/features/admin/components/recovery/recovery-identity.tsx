@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { AlertBanner, Button } from "@tibyan/ui";
 import { LockIcon } from "@/shared/components/dashboard-icons";
-import { field } from "@/features/admin/components/customer-actions";
+import { field } from "@/features/admin/components/customers/action-fields";
 import {
   type CheckKey,
   type RecoveryCase,
@@ -14,6 +14,7 @@ import {
   Tag,
 } from "./recovery-parts";
 
+/** The questions that show the account is the caller's. */
 export function Identity({
   found,
   busy,
@@ -223,6 +224,7 @@ export function Identity({
   );
 }
 
+/** The new email, and the code sent to it. */
 export function NewEmail({
   found,
   busy,

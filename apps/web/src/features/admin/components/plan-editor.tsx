@@ -1,6 +1,6 @@
 import { useId } from "react";
-import { lessPercent, limitLabel } from "@/features/admin/utils/plan-settings";
-import { LINE_RULES, PLANETS, SWITCHES, type LineRule } from "@/features/admin/utils/plan-types";
+import { limitLabel } from "@/features/admin/utils/plan-settings";
+import { LINE_RULES, SWITCHES, type LineRule } from "@/features/admin/utils/plan-types";
 import {
   emptyItem,
   parsed,
@@ -10,25 +10,22 @@ import {
 import type { PlanText } from "@/features/admin/utils/subscriptions";
 import { fill } from "@/shared/utils/auth-rules";
 import { CloseIcon, PlusIcon, TrashIcon } from "@/shared/components/dashboard-icons";
-import { formatMoney } from "@/shared/utils/money";
 import { formatNumber } from "@/shared/i18n/format";
 import { CardFrame, type CardLook } from "@/features/parent/components/subscription/plan-card";
 import {
   type Editing,
-  DOLLAR,
   PERCENT,
-  TEXT,
   INLINE,
   SMALL_BUTTON,
   ICON_BUTTON,
   useWords,
-  Wrong,
   useNumberProblem,
   Words,
   Amount,
   Switch,
 } from "./plan-fields";
-import { FIRST_MINUTES, LimitRow, LimitAmount } from "./plan-limits";
+import { LimitRow, LimitAmount, MinutesRow } from "./plan-limits";
+import { PriceFields } from "./plan-price-fields";
 
 // A plan's card that is changed where it stands (docs/contracts/admin-plans.md): every word, number
 // and switch on it is a field. What is allowed always comes from the API.
@@ -45,6 +42,7 @@ type PlanEditorProps = {
   onDelete?: (() => void) | undefined;
 };
 
+/** One plan's card with every value open to change. */
 export function PlanEditor({
   name,
   plan,
@@ -54,7 +52,7 @@ export function PlanEditor({
   onChange,
   onDelete,
 }: PlanEditorProps) {
-  const { t, words, locale } = useWords();
+  const { t, locale } = useWords();
   const { language, limits, kinds, wrong } = editing;
   const { id, items } = plan;
   const heading = useId();
@@ -110,50 +108,16 @@ export function PlanEditor({
           onChange={(tagline) => onChange({ tagline })}
         />
       </div>
-      <div className="space-y-1">
-        <p className="flex flex-wrap items-baseline gap-x-1.5">
-          {free ? (
-            <span className="text-[2.5rem] leading-12 font-extrabold text-ink">
-              {formatMoney(locale, 0, false)}
-            </span>
-          ) : (
-            <span
-              dir="ltr"
-              className="inline-flex items-baseline text-[2.5rem] leading-12 font-extrabold text-ink"
-            >
-              {DOLLAR}
-              <input
-                id={`${id}.price`}
-                aria-label={t.fields.monthlyCents}
-                aria-invalid={wrong[`${id}.price`] ? true : undefined}
-                aria-describedby={wrong[`${id}.price`] ? `${id}.price-error` : undefined}
-                inputMode="decimal"
-                autoComplete="off"
-                maxLength={7}
-                value={plan.price}
-                style={{ width: `${Math.max(2, plan.price.length) + 0.6}ch` }}
-                className={`px-1 ${TEXT}`}
-                onChange={(event) => onChange({ price: event.target.value })}
-              />
-            </span>
-          )}
-          <span className="text-sm leading-6 font-medium text-ink-muted">{words.per.monthly}</span>
-        </p>
-        <Wrong id={`${id}.price-error`}>{wrong[`${id}.price`] && priceProblem}</Wrong>
-        {free ? (
-          <p className="text-xs leading-5 font-medium text-ink-muted">{t.freeHelp}</p>
-        ) : (
-          percent !== undefined &&
-          percent > 0 &&
-          cents !== undefined && (
-            <p className="text-sm font-bold text-success">
-              {fill(t.parentsPay, {
-                amount: formatMoney(locale, lessPercent(cents, percent), false),
-              })}
-            </p>
-          )
-        )}
-      </div>
+      <PriceFields
+        free={free}
+        id={id}
+        wrong={wrong}
+        plan={plan}
+        onChange={onChange}
+        priceProblem={priceProblem}
+        percent={percent}
+        cents={cents}
+      />
       <ul aria-label={t.limits.title} className="divide-y divide-line border-t border-line pt-4">
         {LINE_RULES.map((rule) => (
           <LimitRow
@@ -180,38 +144,7 @@ export function PlanEditor({
             />
           </LimitRow>
         ))}
-        <LimitRow
-          label={
-            <p className="text-sm leading-5 font-medium text-ink">{t.limits.fields.minutes}</p>
-          }
-        >
-          <ul className="space-y-2">
-            {PLANETS.map((planet) => (
-              <li key={planet} className="flex flex-wrap items-center justify-between gap-x-3">
-                <span aria-hidden="true" className="text-sm leading-5 text-ink-muted">
-                  {words.custom.planets[planet]}
-                </span>
-                <Amount
-                  field={`${id}.limits.minutes.${planet}`}
-                  label={fill(t.limits.planetMinutes, { planet: words.custom.planets[planet] })}
-                  value={plan.limits.minutes[planet]}
-                  range={limits.minutes}
-                  step={5}
-                  first={FIRST_MINUTES}
-                  editing={editing}
-                  onChange={(value) =>
-                    onChange({
-                      limits: {
-                        ...plan.limits,
-                        minutes: { ...plan.limits.minutes, [planet]: value },
-                      },
-                    })
-                  }
-                />
-              </li>
-            ))}
-          </ul>
-        </LimitRow>
+        <MinutesRow id={id} plan={plan} limits={limits} editing={editing} onChange={onChange} />
         <li className="space-y-1 py-2">
           {SWITCHES.map((field) => (
             <Switch

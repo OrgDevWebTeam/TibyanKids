@@ -49,6 +49,7 @@ type ApiCompleted = {
 /** A recorded story: the mission it gave, if any, and the XP it just earned (0 for nothing new). */
 export type CompletedStory = { mission?: AssignedMission; xp: number };
 
+/** The story's task as the pages use it. */
 const toMission = (mission: ApiStoryMission): StoryMission => ({
   title: mission.title,
   description: mission.description ?? "",
@@ -84,10 +85,7 @@ export async function getStoryJourney(
   };
 }
 
-/**
- * POST /children/:id/stories/:storyId/complete — records that the child finished the story and
- * answers with the mission it gave, if any, and its XP. Repeating it changes nothing.
- */
+/** Records that the child finished the story, and gives its mission and XP. */
 export async function completeStory(
   token: string,
   childId: string,

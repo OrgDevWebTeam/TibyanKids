@@ -6,6 +6,7 @@ import type { Dictionary } from "@/shared/i18n/locale-data";
 // The API writes plans and coupons into the log as short codes: "family, monthly, active, +2 months".
 // Here they are said in the admin's language. A part this version does not know stays as it is.
 
+/** A plan's change in words. */
 export function planWords(text: string, dict: Dictionary) {
   const { subscriptions, audit } = dict.admin;
   const p = audit.planChange;

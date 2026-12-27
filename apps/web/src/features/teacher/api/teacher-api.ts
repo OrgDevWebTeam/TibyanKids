@@ -21,6 +21,7 @@ export type ApiChild = {
   arabicLevel?: number | null;
 };
 
+/** A child as the teacher's pages use it. */
 export function toChild({ id, name, nickname }: ApiChild): TeacherChild {
   return nickname ? { id, name, nickname } : { id, name };
 }

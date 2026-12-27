@@ -11,6 +11,7 @@ import { getSession } from "@/shared/session/session-store";
 // "and its files are removed. You can't undo this.", Cancel and Delete draft. A story goes with its
 // draft missions (docs/contracts/content-drafts.md).
 
+/** Asks before a draft is deleted. */
 export function DeleteDraftDialog({
   draft,
   onClose,

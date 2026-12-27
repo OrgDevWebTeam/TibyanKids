@@ -45,6 +45,7 @@ const STARTING_MS = 15 * 60 * 1000;
 type Inbox = { items: TeacherNotification[]; next: string | null };
 type Data = { inbox: ApiResult<Inbox>; names: Map<string, string> };
 
+/** Reads the teacher's notifications. */
 export async function loader(): Promise<Data> {
   const session = getSession();
   if (session.status !== "signed-in") throw new Response("", { status: 401 });
@@ -58,6 +59,7 @@ export async function loader(): Promise<Data> {
   };
 }
 
+/** The teacher's notifications. */
 export function Component() {
   const data = useLoaderData<Data>();
   const { dict } = useI18n();
@@ -210,10 +212,7 @@ function KindIcon({ kind }: { kind: TeacherNoticeKind }) {
   }
 }
 
-/**
- * One notice: the icon, the heading and its line, the time ("Now", "4:12 PM", "Yesterday",
- * "Tue 1 Dec") and, while unread, a tint and a dot. Opening it marks it read.
- */
+/** One notice; opening it marks it read. */
 function NoticeRow({
   item,
   today,

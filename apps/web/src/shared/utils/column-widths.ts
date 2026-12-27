@@ -24,5 +24,6 @@ export function readWidths(saved: string | null, columns?: number): ColumnWidths
 export const resized = (widths: ColumnWidths, index: number, width: number): ColumnWidths =>
   widths.map((old, i) => (i === index ? Math.max(MIN_COLUMN, Math.round(width)) : old));
 
+/** All the columns together. */
 export const totalWidth = (widths: ColumnWidths) =>
   widths.reduce<number>((sum, width) => sum + (width ?? UNKNOWN_COLUMN), 0);

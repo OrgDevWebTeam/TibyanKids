@@ -30,6 +30,7 @@ type StreakData = {
   rewards: Rewards;
 };
 
+/** Reads the child's days in a row. */
 export async function loader({ params }: LoaderFunctionArgs): Promise<StreakData | Response> {
   const session = getSession();
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
@@ -56,6 +57,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<StreakData
 const CARD_STEPS_MS = [2400, 2500, 2600, 2700, 2800] as const;
 const MILESTONE_STEPS_MS = [3000, 3100, 3200, 3350, 3500] as const;
 
+/** Celebrates the days in a row. */
 export function Component() {
   const { childId, girl, pet, rewards } = useLoaderData<StreakData>();
   const { dict, locale } = useI18n();

@@ -27,12 +27,7 @@ type MissionCardProps = {
   note?: string;
 };
 
-/**
- * A mission (Figma section "6 · Mission flow", CW/Mission card): Glass/Child · Surface, its art in
- * its planet's colour, the title and the line under it, and its button in the same colour with
- * the Fun button's dark label (#1A1238). Done ("Checked"): the card takes a 12% tint of the colour
- * and the button becomes a 40px check mark.
- */
+/** One mission with its button, in its planet's colour. */
 function MissionCard({ title, subtitle, planet, icon, done, action, note }: MissionCardProps) {
   const { dict } = useI18n();
   // A mission on no planet takes the violet of the design's habit mission.
@@ -92,10 +87,7 @@ function MissionCard({ title, subtitle, planet, icon, done, action, note }: Miss
   );
 }
 
-/**
- * A mission of the planner: its button starts it, and it is done when the API says the child
- * finished it. A mission with no screen yet says "Soon".
- */
+/** A mission of the planner; "Soon" when it has no screen yet. */
 export function MissionRow({ row }: { row: PlanRow }) {
   const { dict, locale } = useI18n();
   const t = dict.today;

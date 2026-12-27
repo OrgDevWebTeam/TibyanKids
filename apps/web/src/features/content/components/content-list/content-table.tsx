@@ -165,6 +165,7 @@ export function ContentTable({
   );
 }
 
+/** One content item of the table. */
 function Row({ row }: { row: ContentRow }) {
   const text = useRowText(row);
   const declined = row.status === "rejected" && row.rejection;
@@ -203,6 +204,7 @@ function Row({ row }: { row: ContentRow }) {
   );
 }
 
+/** One content item on a phone. */
 function RowCard({ row }: { row: ContentRow }) {
   const text = useRowText(row);
   return (
@@ -265,11 +267,9 @@ export function EditButton({ to, id, label }: { to: string; id: string; label: s
   );
 }
 
-/**
- * Edit, until the item is published: then a lock. Planets Content edits what is published, which
- * makes a new version for the reviewer.
- */
+/** Opens the item to edit; a lock once it is published. */
 function EditLink({ row }: { row: ContentRow }): ReactNode {
+  // What is published is changed in Planets Content, which makes a new version
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.content;
   if (row.status === "published") {

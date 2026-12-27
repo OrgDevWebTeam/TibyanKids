@@ -1,6 +1,7 @@
 import { useSession } from "@/shared/session/session-store";
 import { Flags } from "@/features/admin/components/support-flags/flag-list";
 
+/** The support flags, for admins only. */
 export function Component() {
   const session = useSession();
   if (

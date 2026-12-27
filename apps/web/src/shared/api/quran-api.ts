@@ -55,20 +55,18 @@ export type RecitationCheck =
 /** The level the checker is strict at; the app sends it until the session engine decides it. */
 export type RecitationLevel = "beginner" | "intermediate" | "advanced";
 
-/**
- * The checker's level for a child's Quran level (0–5), as the API counts it for the level-up
- * (apps/api/src/features/quran/services/levelUp.js, recitationLevelFor): 0–1 beginner, 2–3 intermediate, 4–5
- * advanced. A child without a level yet is a beginner. Sending "beginner" for every child kept
- * the pronunciation check (policy v1) off and children from level 2 up from ever levelling up.
- */
+/** The checker's level for a child's Quran level. */
 export function recitationLevel(quranLevel: number | undefined): RecitationLevel {
+  // As levelUp.js counts it: "beginner" for everyone kept children from ever levelling up
   if (quranLevel === undefined || quranLevel <= 1) return "beginner";
   if (quranLevel <= 3) return "intermediate";
   return "advanced";
 }
 
+/** The address of one child. */
 const childPath = (childId: string) => `/api/v1/children/${encodeURIComponent(childId)}`;
 
+/** A Quran session as the pages use it. */
 export function toSession(session: QuranSession): QuranSession {
   const { id, surah, ayatInSurah, status, currentAyah, forTeacher } = session;
   const firstAyah = session.firstAyah ?? 1;
@@ -112,10 +110,7 @@ export async function listAyat(token: string): Promise<ApiResult<Ayah[]>> {
     : result;
 }
 
-/**
- * Starts a session of a surah, resumes where an unfinished one stopped, or gives back the one
- * running (POST /children/:id/quran-sessions). 409 when a session of another surah is running.
- */
+/** Starts a session of a surah, or goes on with the one that is running. */
 export async function startQuranSession(
   token: string,
   childId: string,
@@ -149,11 +144,7 @@ type UploadedAttempt = {
   attempt?: { _id: string; result: { decision: AiDecision; findings: AiFinding[] } };
 };
 
-/**
- * Uploads one recording of the ayah to be checked (POST /children/:id/recitation-attempts).
- * `clientAttemptId` is made once per recording, so sending it again is the same attempt. With
- * `sessionId`, a recording that cannot be checked counts as a try in that session.
- */
+/** Uploads one recording of the ayah to be checked. */
 export async function uploadRecitation(
   token: string,
   childId: string,
@@ -166,6 +157,7 @@ export async function uploadRecitation(
     sessionId?: string;
   },
 ): Promise<ApiResult<RecitationCheck>> {
+  // clientAttemptId is made once for a recording, so sending it again is the same attempt
   const form = new FormData();
   form.set("clientAttemptId", recording.clientAttemptId);
   if (recording.sessionId) form.set("sessionId", recording.sessionId);
@@ -226,11 +218,7 @@ export function toRecitationCheck(result: ApiResult<UploadedAttempt>): ApiResult
   };
 }
 
-/**
- * Counts a checked attempt in the session, which moves it on or not (POST .../attempts). `xp` is
- * what the session earned when this attempt completed it, and 0 otherwise; `ayahXp` is the ayah's
- * own, the first time it is right.
- */
+/** Counts a checked attempt, which moves the session on or not. */
 export async function countAttempt(
   token: string,
   childId: string,
@@ -260,10 +248,7 @@ export type WordTiming = { startMs: number; endMs: number };
 /** The reference recitation of one ayah: where it plays from, and its words in order. */
 export type Recitation = { url: string; words: WordTiming[] };
 
-/**
- * The reference recitation of one ayah (GET /api/v1/quran/ayat/:surah/:ayah), or null while the API
- * serves none (its REFERENCE_AUDIO_DIR is not set).
- */
+/** The reference recitation of an ayah, or none when the API has none. */
 export async function getReferenceAudio(
   token: string,
   surah: number,
@@ -276,11 +261,7 @@ export async function getReferenceAudio(
   return { ok: true, data: toRecitation(result.data.ayah) };
 }
 
-/**
- * The pet's welcome with the child's name (GET /children/:id/name-clip), or null when there is none
- * yet: the API then makes it for the next visit. Any failure is null too: the welcome goes on
- * without the name.
- */
+/** The welcome with the child's name, or none: the API then makes it for the next visit. */
 export async function getNameClip(
   token: string,
   childId: string,

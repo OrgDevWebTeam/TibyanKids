@@ -31,10 +31,7 @@ const HOME: Record<ApiPlanet, HomePlanet> = {
   story: "story",
 };
 
-/**
- * Reads the planets' progress: GET /api/v1/children/:id/planet-progress
- * (docs/contracts/child-dashboard.md). There is none when the read fails.
- */
+/** Reads how far the child is on each planet; none when it fails. */
 export async function loadPlanetProgress(
   token: string,
   childId: string,

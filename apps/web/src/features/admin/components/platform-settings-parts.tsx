@@ -1,8 +1,17 @@
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject, Dispatch, SetStateAction } from "react";
 import type { Setting, SettingKey, SettingValue } from "@/features/admin/utils/settings";
 import { FOCUS_RING } from "@/shared/components/frame-look";
 import { formatNumber, formatTemplate, plural } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
+import { Link } from "react-router";
+import { AlertBanner, Button } from "@tibyan/ui";
+import { shortId } from "@/features/admin/utils/audit-format";
+import {
+  CheckIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  ShieldCheckIcon,
+} from "@/shared/components/dashboard-icons";
 
 export const dot = " · ",
   colon = ": ",
@@ -16,6 +25,7 @@ function offsetOf(zone: string) {
   return (name ?? "").replace("GMT", "UTC");
 }
 
+/** The settings' words, and a value as a person reads it. */
 export function useText() {
   const { dict, locale } = useI18n();
   const t = dict.admin.settings;
@@ -88,6 +98,7 @@ export function Field({ badge, children }: { badge?: ReactNode; children: ReactN
   );
 }
 
+/** A setting that is on or off. */
 export function Toggle({
   id,
   setting,
@@ -145,3 +156,165 @@ export function Toggle({
     </div>
   );
 }
+
+type SettingsTopProps = {
+  status: RefObject<HTMLDivElement | null>;
+  done: { setting: string; auditId: string }[] | undefined;
+  failure: string | undefined;
+  wrong: SettingKey[];
+};
+
+/** The title, and whether something was saved or is wrong. */
+export function SettingsTop({ status, done, failure, wrong }: SettingsTopProps) {
+  const { t, locale } = useText();
+  const count = (n: number, forms: typeof t.unsaved) => plural(locale, n, forms);
+  return (
+    <div ref={status} tabIndex={-1} className="outline-none empty:hidden">
+      {done && (
+        <AlertBanner tone="success" title={t.savedTitle}>
+          {count(done.length, t.savedCount)}{" "}
+          {done.map(({ auditId }, i) => (
+            <span key={auditId}>
+              {i > 0 && comma[locale]}
+              <Link className={link} to={`/${locale}/admin/audit`} state={{ auditId }}>
+                <bdi>{shortId(auditId)}</bdi>
+              </Link>
+            </span>
+          ))}
+        </AlertBanner>
+      )}
+      {failure && <AlertBanner tone="danger">{failure}</AlertBanner>}
+      {wrong.length > 0 && (
+        <AlertBanner tone="danger" title={count(wrong.length, t.fixBefore)}>
+          {t.check} {wrong.map((key) => t.labels[key]).join(comma[locale])}
+        </AlertBanner>
+      )}
+    </div>
+  );
+}
+
+type SettingsNavProps = {
+  active: "email" | "general" | "site" | "payments" | "learning" | "safety" | "security" | "launch";
+  activate: Dispatch<
+    SetStateAction<
+      "email" | "general" | "site" | "payments" | "learning" | "safety" | "security" | "launch"
+    >
+  >;
+};
+
+/** The sections of the page. */
+export function SettingsNav({ active, activate }: SettingsNavProps) {
+  const { t } = useText();
+  return (
+    <nav aria-labelledby="settings-sections" className={panel + " lg:sticky lg:top-24"}>
+      <h2 id="settings-sections" className="mb-2 text-sm font-medium text-ink-muted">
+        {t.sectionsTitle}
+      </h2>
+      <ul className="flex flex-wrap gap-1 text-sm font-bold lg:flex-col">
+        {SECTIONS.map((section) => (
+          <li key={section}>
+            <button
+              type="button"
+              aria-current={active === section ? "true" : undefined}
+              className={
+                "w-full rounded-control px-3 py-2 text-start hover:bg-surface-muted aria-[current]:bg-secondary aria-[current]:text-on-secondary " +
+                FOCUS_RING
+              }
+              onClick={() => {
+                activate(section);
+                const heading = document.getElementById("section-" + section);
+                heading?.focus({ preventScroll: true });
+                heading?.scrollIntoView({ block: "center" });
+              }}
+            >
+              {t.sections[section]}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+type UnsavedSettingsProps = {
+  dirty: boolean;
+  wrong: SettingKey[];
+  keys: SettingKey[];
+  risky: SettingKey[];
+  busy: boolean;
+  draft: Dispatch<SetStateAction<Partial<Record<SettingKey, SettingValue>>>>;
+  fail: Dispatch<SetStateAction<string | undefined>>;
+  save: () => Promise<void>;
+};
+
+/** How many changes wait, with undo and save. */
+export function UnsavedSettings({
+  dirty,
+  wrong,
+  keys,
+  risky,
+  busy,
+  draft,
+  fail,
+  save,
+}: UnsavedSettingsProps) {
+  const { t, locale } = useText();
+  const count = (n: number, forms: typeof t.unsaved) => plural(locale, n, forms);
+  return (
+    <div
+      className={
+        "flex flex-wrap items-center gap-3 rounded-card border bg-surface p-4 text-sm font-bold " +
+        (dirty ? "border-primary" : "border-line")
+      }
+    >
+      <p role="status" className="me-auto flex items-center gap-2">
+        {wrong.length ? (
+          <span className="flex items-center gap-2 text-danger">
+            <CircleAlertIcon className="size-5" />
+            {count(wrong.length, t.needFixing)}
+          </span>
+        ) : dirty ? (
+          <>
+            <ShieldCheckIcon className="size-5 text-ink-muted" />
+            {count(keys.length, t.unsaved)}
+            {risky.length > 0 && dot + count(risky.length, t.needReauth)}
+          </>
+        ) : (
+          <span className="flex items-center gap-2 text-success">
+            <CircleCheckIcon className="size-5" />
+            {t.allSaved}
+          </span>
+        )}
+      </p>
+      <Button
+        variant="ghost"
+        disabled={!dirty || busy}
+        onClick={() => {
+          draft({});
+          fail(undefined);
+        }}
+      >
+        {t.discard}
+      </Button>
+      <Button disabled={!dirty || busy || wrong.length > 0} onClick={() => void save()}>
+        <CheckIcon className="size-5" />
+        {t.save}
+      </Button>
+    </div>
+  );
+}
+
+export const SECTIONS = [
+  "general",
+  "site",
+  "email",
+  "payments",
+  "learning",
+  "safety",
+  "security",
+  "launch",
+] as const;
+
+export const panel = "min-w-0 rounded-card border border-line bg-surface p-5";
+
+export const link = "font-bold text-primary underline " + FOCUS_RING;

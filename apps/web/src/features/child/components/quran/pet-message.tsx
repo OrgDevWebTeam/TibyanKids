@@ -92,6 +92,7 @@ export function PetMessage({
 
 type BubbleProps = { lead: ReactNode; title: string; body?: string; children?: ReactNode };
 
+/** What the pet says. */
 function Bubble({ lead, title, body, children }: BubbleProps) {
   return (
     // A new message pops in again.
@@ -111,6 +112,7 @@ function Bubble({ lead, title, body, children }: BubbleProps) {
 
 const WAVE = [8, 14, 22, 12, 26, 18, 10, 20, 28, 14, 8, 16];
 
+/** The moving bars while the child is heard. */
 function Waveform() {
   return (
     <span aria-hidden="true" className="qp-wave cw-wave">

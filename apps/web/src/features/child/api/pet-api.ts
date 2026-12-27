@@ -15,16 +15,13 @@ export async function savePet(
   return result;
 }
 
-/**
- * The child's pet, from `saved` (what the API has: null before a choice, undefined when it did not
- * answer). The API's pet wins and is kept on this device. A pet chosen here before the API kept
- * them is sent to it, so the child is not asked again.
- */
+/** The child's pet: the API's, else the one kept on this device. */
 export function syncPet(
   token: string,
   childId: string,
   saved: string | null | undefined,
 ): Pet | undefined {
+  // A pet chosen before the API kept them is sent to it, so the child is not asked again
   const here = chosenPet(childId);
   if (isPet(saved)) {
     if (saved !== here) choosePet(childId, saved);

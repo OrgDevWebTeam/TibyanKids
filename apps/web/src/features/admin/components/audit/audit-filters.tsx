@@ -12,6 +12,7 @@ import { SearchIcon } from "@/shared/components/dashboard-icons";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { type Params, RESULTS } from "./audit-params";
 
+/** The filters of the audit log. */
 export function Filters({
   params,
   onChange,

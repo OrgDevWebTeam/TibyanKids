@@ -18,6 +18,7 @@ const FOCUS = "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visi
 const WAIT_MS = 300;
 const DOT = " · ";
 
+/** Puts the values in the {slots} of a text. */
 const fill = (text: string, values: Record<string, string>) =>
   text.replace(/\{(\w+)\}/g, (whole, name: string) => values[name] ?? whole);
 
@@ -57,6 +58,7 @@ function Choice<T extends string>({
   );
 }
 
+/** Who gets the news. */
 export function EmailAudience({
   token,
   emails,
@@ -166,6 +168,7 @@ export function EmailAudience({
   );
 }
 
+/** Finds people by name and adds them. */
 function PeoplePicker({
   token,
   kind,

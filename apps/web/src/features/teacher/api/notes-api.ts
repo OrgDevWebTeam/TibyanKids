@@ -81,6 +81,7 @@ type ApiNote = Omit<
   child?: ApiChild | null;
 };
 
+/** A recitation as the pages use it. */
 export function toNote(note: ApiNote): TeacherNote {
   const { id, childId, source, surah, ayah, status, decisions, createdAt } = note;
   return {
@@ -179,10 +180,7 @@ export async function getNote(token: string, noteId: string): Promise<ApiResult<
   return result.ok ? { ok: true, data: toNoteDetail(result.data.note) } : result;
 }
 
-/**
- * The mistake codes a child keeps making (GET /teacher/children/:id, profile.repeatedErrors), for
- * the review's focus areas. Empty when the child has no profile yet.
- */
+/** The mistakes a child keeps making; none without a profile. */
 export async function repeatedErrorCodes(
   token: string,
   childId: string,
@@ -238,12 +236,9 @@ export async function noteVoice(token: string, noteId: string): Promise<ApiResul
   return result.ok ? { ok: true, data: result.data.blob } : result;
 }
 
-/**
- * The address of a note's recording, good for a few minutes (POST .../recording-link, then GET
- * /api/v1/recordings?token=). 404 while the platform keeps recordings away from teachers
- * (TEACHER_RECORDING_ACCESS) or the recording has expired.
- */
+/** The address of a recording, good for a few minutes. */
 export async function recordingUrl(token: string, noteId: string): Promise<ApiResult<string>> {
+  // 404 while the platform keeps recordings away from teachers, or once it has expired
   const result = await apiRequest<{ token: string }>(
     `${BASE}/notes/${encodeURIComponent(noteId)}/recording-link`,
     { method: "POST", token },

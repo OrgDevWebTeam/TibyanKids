@@ -10,10 +10,7 @@ import {
 /** The widest button Google draws. */
 const MAX_WIDTH = 400;
 
-/**
- * Google's own button, drawn in the element that gets `holder`, in the page's language. `isReady`
- * and `isOn` stay false without our client id, `isReady` also or when Google's script cannot load. One button a page.
- */
+/** Google's own button, drawn in the page's language; one on a page. */
 export function useGoogleButton(onCredential: (credential: string) => void) {
   const { locale } = useI18n();
   const holder = useRef<HTMLDivElement>(null);

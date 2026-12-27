@@ -31,16 +31,9 @@ function channels(hex: string): string {
 
 type NightSkyProps = { className?: string; scroll?: "page" | "section"; theme?: Theme };
 
-/**
- * The night sky behind the sign-in pages, the landing page and the Child World, as in the design
- * file: stars that twinkle and drift slowly (deeper stars drift faster), and a shooting star every
- * 7 to 16 seconds. With reduced motion it draws one still frame. Decorative only.
- *
- * With `scroll` it has fewer stars, and on the screen they move up more slowly than the page as it
- * scrolls: "page" is one sky that stays behind the whole page, "section" is inside one section. In
- * the light `theme` the stars are soft violet, and none of them shoots.
- */
+/** The night sky with its twinkling and shooting stars. */
 export function NightSky({ className = "auth-sky", scroll, theme = "dark" }: NightSkyProps) {
+  // With reduced motion it draws one still frame
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const day = useRef(false);
   const redraw = useRef(() => {});

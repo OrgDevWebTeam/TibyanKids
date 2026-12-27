@@ -11,14 +11,7 @@ import { LanguageSwitcher } from "./language-switcher";
 const ICON_BUTTON =
   "grid size-11 place-items-center rounded-control text-on-secondary hover:bg-background focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
-/**
- * Top bar on every page (Navigation/Website header): the logo as a home link (the landing page,
- * or with a session the dashboard, the staff's pages or the child's day), the language
- * switcher (X01) and, for a visitor without a session, "Log in" and "Start free". On phones the
- * switcher and the actions sit behind a menu button. The design's page links (Programs, How it
- * works, Pricing, About) come with their pages. The logo follows the page's colour mode, and a page
- * with both modes gives `onThemeChange`: then a button switches them.
- */
+/** The top bar: the logo, the language, the theme, and "Log in" and "Start free" for visitors. */
 export function SiteHeader({
   theme,
   onThemeChange,

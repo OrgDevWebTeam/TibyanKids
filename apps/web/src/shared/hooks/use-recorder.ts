@@ -17,14 +17,12 @@ export function recordingType(
   return ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find(isSupported) ?? "";
 }
 
-/**
- * onAutoStop: the recording stopped on its own at `maxSeconds`, with what was recorded, or null when
- * nothing was.
- */
+/** Records the microphone. */
 export function useRecorder(
   onAutoStop: (audio: Blob | null) => void,
   maxSeconds = MAX_RECORDING_SECONDS,
 ) {
+  // onAutoStop: it stopped by itself at maxSeconds, with what was recorded or null
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const timer = useRef<number | undefined>(undefined);

@@ -24,13 +24,9 @@ export type ObservationAnswer = {
 /** What adding a note came to; "closed": the 24 hours are over, or it already has one. */
 export type AddNoteResult = "saved" | "closed" | "failed";
 
-/**
- * A child's missions and the parent's observations (P03, FR-FAM-002), for Family Tasks and the
- * dashboard's Today's tasks. `savedText` is announced to screen readers after an answer is saved.
- * Without `week` these are the latest missions; with it (any day of the week, YYYY-MM-DD), that
- * week's.
- */
+/** A child's missions and the parent's answers. */
 export function useChildMissions(childId: string, savedText: string, week?: string) {
+  // Without `week` the latest missions; with it, that week's
   const [state, setState] = useState<MissionsState>({ status: "loading" });
   const [announcement, setAnnouncement] = useState("");
 

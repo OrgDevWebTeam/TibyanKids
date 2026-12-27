@@ -17,12 +17,7 @@ export const CARD = `${SHELL} ${EDGE} gap-4 p-6`;
 const BUBBLE =
   "grid size-10 shrink-0 place-items-center rounded-full bg-[rgb(91_46_255/0.12)] text-primary";
 
-/**
- * "Report pending" (Figma `251:15727`): 640px wide and centred, space/8 inside, space/3 between; the
- * moon (`298:32175`, 140px), the heading and its line, and one dot per day of the last 7 with the
- * active ones filled ("4 of 7 days gathered"), from the child's status. The dots wait for the status and
- * stay out if it fails.
- */
+/** The report is not ready yet, with the days gathered so far. */
 export function ReportPending({ childId }: { childId: string }) {
   const { dict, locale } = useI18n();
   const t = dict.weekly;

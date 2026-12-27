@@ -49,6 +49,7 @@ export type Kind = "lesson" | "story" | "task" | "quran_task" | "activity";
 export type Entry = { _id: string; code: string; name: { ar: string; en: string } };
 // The content levels by name, as the API gives them (docs/contracts/child-level.md)
 export const levels = ["beginner", "intermediate", "advanced"];
+/** A choice from a list, with its title. */
 export function Select({
   title,
   value,
@@ -103,6 +104,7 @@ export function useDayRefresh(delay: number | undefined, reload: () => void) {
     };
   }, [delay, reload]);
 }
+/** Reads a list of the review pages. */
 export function useList<T>(path: string) {
   const { token } = useReview();
   const t = useI18n().dict.reviewAdmin;
@@ -135,6 +137,7 @@ export function useList<T>(path: string) {
   ) : null;
   return { data, reload, placeholder, token, t };
 }
+/** Says that nothing was found. */
 export function Empty({ children }: { children?: ReactNode }) {
   const t = useI18n().dict.reviewAdmin;
   return <p className={panel + " text-center text-ink-muted"}>{children ?? t.emptyResults}</p>;

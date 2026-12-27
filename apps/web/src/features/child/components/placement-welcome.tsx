@@ -19,6 +19,7 @@ type PlacementWelcomeProps = {
   onStart: () => void;
 };
 
+/** The page before the placement test. */
 export function PlacementWelcome({ onStart }: PlacementWelcomeProps) {
   const { dict, locale } = useI18n();
   const t = dict.placement.welcome;

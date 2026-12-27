@@ -44,6 +44,7 @@ export const AVATAR_IDS = [
 
 export type AvatarId = (typeof AVATAR_IDS)[number];
 
+/** Whether it is one of the avatars. */
 export function isAvatarId(value: unknown): value is AvatarId {
   return AVATAR_IDS.some((id) => id === value);
 }
@@ -137,6 +138,7 @@ type ApiChildDetails = {
   journeyWeek?: unknown;
 };
 
+/** A child as the pages use it. */
 function toChildDetails(child: ApiChildDetails): ChildDetails {
   return {
     id: child.id,
@@ -214,14 +216,12 @@ export async function updateChild(
   return result.ok ? { ok: true, data: toChildDetails(result.data.child) } : result;
 }
 
-/**
- * Deletes a child and everything kept about them, for good (DELETE /children/:id, BE-13). The API
- * asks for the child's name again, so a slip of the finger deletes nothing.
- */
+/** Deletes a child for good. */
 export async function deleteChild(
   token: string,
   child: Pick<ChildDetails, "id" | "name">,
 ): Promise<ApiResult<void>> {
+  // The API asks for the name again, so a slip of the finger deletes nothing
   const result = await apiRequest<unknown>(`/api/v1/children/${encodeURIComponent(child.id)}`, {
     method: "DELETE",
     token,
@@ -230,6 +230,7 @@ export async function deleteChild(
   return result.ok ? { ok: true, data: undefined } : result;
 }
 
+/** The address of the child's photo. */
 const photoPath = (childId: string) => `/api/v1/children/${encodeURIComponent(childId)}/photo`;
 
 /** The child's photo, or null when they have none (GET /children/:id/photo). */
@@ -242,10 +243,7 @@ export async function getChildPhoto(
   return result.error.kind === "not-found" ? { ok: true, data: null } : result;
 }
 
-/**
- * Saves or replaces the child's photo (PUT /children/:id/photo). Only an active child, one with
- * the parent's consent, can have one (403).
- */
+/** Saves the child's photo; only with the parent's consent (403). */
 export async function saveChildPhoto(
   token: string,
   childId: string,
@@ -273,6 +271,7 @@ export function toPinCheck(result: ApiResult<unknown>): PinCheck {
   return "failed";
 }
 
+/** The address of the child's PIN. */
 const pinPath = (childId: string) => `/api/v1/children/${encodeURIComponent(childId)}/pin`;
 
 /** Checks a child's PIN on the server; the browser never keeps it. */

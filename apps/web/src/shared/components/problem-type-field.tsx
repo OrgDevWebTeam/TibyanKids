@@ -22,6 +22,7 @@ type ProblemTypeFieldProps<T extends string> = {
   onChange: (type: T) => void;
 };
 
+/** What kind of problem it is. */
 export function ProblemTypeField<T extends string>({
   types,
   label,

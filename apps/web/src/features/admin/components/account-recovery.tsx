@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertBanner, Button, Dialog, Skeleton } from "@tibyan/ui";
-import { CloseIcon } from "@/shared/components/dashboard-icons";
+import { AlertBanner, Skeleton } from "@tibyan/ui";
 import { apiRequest, type ApiError } from "@/shared/api/client";
-import { shortId } from "@/features/admin/utils/audit-format";
 import { changed } from "./support-flags";
 import {
   type RecoveryCase,
@@ -10,17 +8,18 @@ import {
   type Act,
   base,
   link,
-  dot,
   useText,
   reachable,
 } from "@/features/admin/components/recovery/recovery-parts";
 import { Steps, Start } from "@/features/admin/components/recovery/recovery-steps";
 import { Identity, NewEmail } from "@/features/admin/components/recovery/recovery-identity";
 import { Review, Completed, Details } from "@/features/admin/components/recovery/recovery-review";
+import { RecoveryHeader, StopDialog } from "@/features/admin/components/recovery/recovery-header";
 
 // Account recovery for a parent (docs/contracts/admin-account-recovery.md). The API decides every
 // step; this only shows the case it sends back.
 
+/** Helps a parent who lost their email, step by step. */
 export function AccountRecovery({
   token,
   userId,
@@ -109,41 +108,16 @@ export function AccountRecovery({
   const account = data.account;
   return (
     <>
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 [overflow-wrap:anywhere]">
-          <h1 className="text-[2rem] font-bold">{t.title}</h1>
-          <p className="text-sm text-ink-muted">
-            <bdi>{account.name ?? shortId(account.id)}</bdi>
-            {dot}
-            {admin.audit.roles.parent}
-            {/* One of the questions, so not in front of the administrator while they ask it */}
-            {(done || furthest > 1) && (
-              <>
-                {dot}
-                <bdi>{account.email}</bdi>
-              </>
-            )}
-            {(open || done) && (
-              <>
-                {dot}
-                {t.case} <bdi>{found.reference}</bdi>
-              </>
-            )}
-          </p>
-        </div>
-        {found?.status === "active" ? (
-          <Button variant="ghost" disabled={busy} onClick={() => stop(true)}>
-            <CloseIcon className="size-5" />
-            {t.stop}
-          </Button>
-        ) : (
-          !done && (
-            <Button variant="ghost" onClick={back}>
-              {t.backToUser}
-            </Button>
-          )
-        )}
-      </header>
+      <RecoveryHeader
+        account={account}
+        done={done}
+        furthest={furthest}
+        open={open}
+        found={found}
+        busy={busy}
+        stop={stop}
+        back={back}
+      />
       <Steps at={shown} />
       {problem && (
         <AlertBanner tone="danger">
@@ -188,34 +162,7 @@ export function AccountRecovery({
         )}
         {(open || done) && <Details found={found} />}
       </div>
-      {stopping && (
-        <Dialog
-          open
-          title={t.stop}
-          closeLabel={admin.customers.cancel}
-          onClose={() => stop(false)}
-          actions={
-            <>
-              <Button variant="ghost" onClick={() => stop(false)}>
-                {t.keep}
-              </Button>
-              <Button
-                disabled={busy}
-                onClick={() =>
-                  void act("/stop").then(() => {
-                    stop(false);
-                    go(1);
-                  })
-                }
-              >
-                {t.stop}
-              </Button>
-            </>
-          }
-        >
-          {t.stopHelp}
-        </Dialog>
-      )}
+      {stopping && <StopDialog stop={stop} busy={busy} act={act} go={go} />}
     </>
   );
 }

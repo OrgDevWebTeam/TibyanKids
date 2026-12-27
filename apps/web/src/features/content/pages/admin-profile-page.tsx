@@ -58,13 +58,10 @@ type Where = {
   logOutBody: string;
 };
 const WhereContext = createContext<Where | undefined>(undefined);
+/** Where the profile is read and saved. */
 const useBase = () => use(WhereContext)?.base ?? ME;
 
-/**
- * The content admin's Settings: the same page as the reviewer's (features/review/pages/settings.tsx), with
- * the details, the email, the password, the language and the theme, and no notification switches.
- * It replaced Ola's Admin profile (Mousa, 2026-12-27).
- */
+/** The content admin's settings, the same page as the reviewer's. */
 export function Component() {
   const { dict } = useI18n();
   const t = dict.contentAdmin.profile;
@@ -79,10 +76,7 @@ export function Component() {
   );
 }
 
-/**
- * The page itself. The reviewer's Settings (Mohammad, 2026-12-26: email, password, language and
- * theme) use it too: Ola drew none, so it follows the content admin's.
- */
+/** The settings page of the content admin and the reviewer. */
 export function AdminProfile(where: Where) {
   return (
     <WhereContext value={where}>
@@ -91,6 +85,7 @@ export function AdminProfile(where: Where) {
   );
 }
 
+/** The admin's own profile. */
 function ProfilePage() {
   const { dict, locale } = useI18n();
   const where = use(WhereContext)!;
@@ -322,12 +317,9 @@ type EditFormProps = {
   onSaved: (account: ContentAdminAccount, changed: boolean, email?: string) => void;
 };
 
-/**
- * The Editing frame (571-209391): full name, email, the site language and the theme, then Cancel
- * and Save changes. The language and the theme apply as soon as they are chosen; Save is for the
- * name, and a new email opens its pop-up (the password, then the code sent to the new address).
- */
+/** Edits the name, the email, the language and the theme. */
 function EditForm({ account, keep, onCancel, onSaved }: EditFormProps) {
+  // The language and the theme apply at once; a new email asks for the password and a code
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.profile;
   const p = dict.parentProfile;

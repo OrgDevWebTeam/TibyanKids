@@ -10,11 +10,7 @@ export type Shown = Missing | PlanetMissing | StoryMissing | "category";
 
 type Named = keyof ReturnType<typeof useI18n>["dict"]["contentAdmin"]["add"]["missing"];
 
-/**
- * Ola's "Fix 3 things" banner and its list: "Arabic title, planet, and day and date." With `one`,
- * only the app's language shows, so the names do not say which language. `family`: a family task, whose
- * text is for the parents.
- */
+/** What still has to be filled in. */
 export function FixBanner({
   shown,
   one = false,
@@ -24,6 +20,7 @@ export function FixBanner({
   one?: boolean;
   family?: boolean;
 }) {
+  // With one language showing, the names do not say which language
   const { dict, locale } = useI18n();
   const t = dict.contentAdmin.add;
   if (shown.length === 0) return null;

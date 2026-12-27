@@ -18,23 +18,18 @@ export const CHEER_ENDS_AFTER = 400 + 3000;
 export const isDoneForChild = (mission: FamilyMission) =>
   mission.childDoneAt === undefined ? mission.status === "completed" : mission.childDoneAt !== null;
 
-/**
- * The child's list: a mission closed with "Not yet", or not done in time, is not there any more. What
- * is suggested to the parent never is.
- */
+/** The missions the child sees; not those closed or meant for the parent. */
 export const childMissions = (missions: FamilyMission[]) =>
   missions.filter(
     (mission) => !mission.forParent && (mission.status === "pending" || isDoneForChild(mission)),
   );
 
-/**
- * How many are done, for "1 / 2". Undefined while the API cannot say it for every one of them, so
- * the button never shows a number that is too low.
- */
+/** How many missions are done; none when the API cannot say it for each. */
 export function countDone(done: (boolean | undefined)[]): number | undefined {
   return done.includes(undefined) ? undefined : done.filter(Boolean).length;
 }
 
+/** The name under which the seen tasks are kept. */
 const seenKey = (childId: string) => `tibyan-missions-done:${childId}`;
 
 /** The missions the child has seen done on this device; null on the first visit. */
@@ -59,6 +54,7 @@ type Steps = {
 
 export type MissionFlow = ReturnType<typeof useMissionFlow>;
 
+/** The tasks that became done, celebrated one by one. */
 export function useMissionFlow(childId: string, given: FamilyMission[], meals?: Meals) {
   const done = given.filter(isDoneForChild).map((mission) => mission.id);
   const [fresh] = useState(() => newlyDone(done, readSeen(childId)));

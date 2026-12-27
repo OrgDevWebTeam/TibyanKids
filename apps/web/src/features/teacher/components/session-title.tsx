@@ -12,6 +12,7 @@ import { CHIP, Detail } from "./session-parts";
 /** Who set the session's title: the parent when booking, the teacher, or nobody yet. */
 export type TitleSource = "parent" | "you" | "none";
 
+/** Where the session's title comes from. */
 function SourceChip({ source }: { source: TitleSource }) {
   const t = useI18n().dict.teacher.sessions;
   if (source === "parent") {
@@ -30,10 +31,7 @@ function SubjectChip({ subject }: { subject: Subject }) {
   return <span className={`${CHIP} ${tone}`}>{names[subject]}</span>;
 }
 
-/**
- * Session title: who set it, the title, and Edit title. With no title yet the form is open, with
- * the hint that the parent left it to the teacher. `lesson` is given only where it can change.
- */
+/** The session's title, who set it, and a way to change it. */
 export function TitleDetail({
   title,
   subject = null,

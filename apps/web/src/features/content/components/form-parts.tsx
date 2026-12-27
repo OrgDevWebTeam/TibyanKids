@@ -41,6 +41,7 @@ export function FieldNote({
   );
 }
 
+/** The id of the text that explains the field. */
 export const noteOf = (id: string, error?: string, hint?: string) =>
   error ? `${id}-error` : hint ? `${id}-hint` : undefined;
 

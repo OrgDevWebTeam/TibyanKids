@@ -25,6 +25,7 @@ const listeners = new Set<Listener>();
 // the QR could hold the one that no longer works.
 const asking = new Map<string, ReturnType<typeof createChildLogin>>();
 
+/** Asks for a login code, once at a time. */
 function askForCode(token: string, childId: string) {
   const sent = asking.get(childId);
   if (sent) return sent;

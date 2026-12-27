@@ -16,6 +16,7 @@ export function toSettings({ locale, timeZone }: TeacherSettings): TeacherSettin
   return { locale, timeZone };
 }
 
+/** Reads the teacher's settings. */
 export async function getSettings(token: string): Promise<ApiResult<TeacherSettings>> {
   const result = await apiRequest<SettingsResponse>(`${BASE}/settings`, { token });
   return result.ok ? { ok: true, data: toSettings(result.data.settings) } : result;

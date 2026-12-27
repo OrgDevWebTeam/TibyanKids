@@ -2,9 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { AlertBanner, Button, Skeleton } from "@tibyan/ui";
 import { PageTitle } from "@/shared/components/page-title";
-import { field } from "@/features/admin/components/customer-actions";
 import {
-  NAMED,
   dayProblem,
   getRevenue,
   growth,
@@ -23,27 +21,26 @@ import { formatAmount } from "@/features/admin/utils/subscriptions";
 import {
   ChartColumnIcon,
   ChevronDownIcon,
-  CircleAlertIcon,
   CreditCardIcon,
   InboxIcon,
   UserIcon,
   UsersIcon,
 } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING } from "@/shared/components/frame-look";
 import { formatNumber, plural } from "@/shared/i18n/format";
-import { useI18n } from "@/shared/i18n/locale-data";
 import { useSession } from "@/shared/session/session-store";
 import { Denied } from "@/features/admin/components/denied";
 import { RevenueChart } from "@/features/admin/components/revenue-chart";
 import { RevenuePayments } from "@/features/admin/components/revenue-payments";
+import { PeriodChoice, link, useText } from "@/features/admin/components/revenue-period";
 
 // What the platform received (docs/contracts/admin-revenue.md). The period is in the
 // address. All the numbers of a page come from one answer, for the period it names.
 
 const dash = "—",
   dot = " · ";
+
 const panel = "min-w-0 rounded-card border border-line bg-surface p-5";
-const link = "font-bold text-primary underline " + FOCUS_RING;
+
 const CARDS = [
   ["revenue", CreditCardIcon],
   ["newUsers", UserIcon],
@@ -51,11 +48,7 @@ const CARDS = [
   ["payments", ChartColumnIcon],
 ] as const;
 
-function useText() {
-  const { dict, locale } = useI18n();
-  return { t: dict.admin.revenue, admin: dict.admin, locale };
-}
-
+/** The revenue, for admins only. */
 export function Component() {
   const { t, admin } = useText();
   const session = useSession();
@@ -71,6 +64,7 @@ export function Component() {
   );
 }
 
+/** What the platform received in the chosen days. */
 function RevenuePage({ token }: { token: string }) {
   const { t, admin, locale } = useText();
   const { pathname, search: address } = useLocation();
@@ -134,65 +128,15 @@ function RevenuePage({ token }: { token: string }) {
           {subtitle}
         </p>
       </header>
-      <div className="flex flex-wrap items-end gap-3 text-sm font-bold">
-        {(["from", "to"] as const).map((side) => {
-          const wrong =
-            problem === "reversed" || problem === "long"
-              ? side === "to"
-              : problem === "future" && !!today && days[side] > today;
-          return (
-            <div key={side} className="w-full sm:w-44">
-              <label>
-                {t[side]}
-                <input
-                  type="date"
-                  className={field + (wrong ? " !border-danger" : "")}
-                  value={days[side]}
-                  max={today}
-                  aria-invalid={wrong || undefined}
-                  aria-describedby={wrong ? "revenue-date-error" : undefined}
-                  onChange={(e) => enter(side, e.target.value)}
-                />
-              </label>
-            </div>
-          );
-        })}
-        <div className="ms-auto flex flex-wrap items-center gap-2">
-          {(custom || choice.period !== "all") && (
-            <button
-              type="button"
-              className={link + " me-2"}
-              onClick={() => open({ period: "all" })}
-            >
-              {t.showAll}
-            </button>
-          )}
-          {NAMED.map((period) => (
-            <button
-              key={period}
-              type="button"
-              aria-pressed={named === period}
-              className={
-                "rounded-full border border-ink-muted bg-surface px-5 py-3 aria-pressed:border-primary aria-pressed:bg-secondary aria-pressed:text-on-secondary " +
-                FOCUS_RING
-              }
-              onClick={() => open({ period })}
-            >
-              {t.periods[period]}
-            </button>
-          ))}
-        </div>
-        {problem && (
-          <p
-            id="revenue-date-error"
-            role="alert"
-            className="flex w-full items-center gap-1 text-danger"
-          >
-            <CircleAlertIcon className="size-4" />
-            {t[problem]}
-          </p>
-        )}
-      </div>
+      <PeriodChoice
+        problem={problem}
+        today={today}
+        days={days}
+        enter={enter}
+        choice={choice}
+        open={open}
+        named={named}
+      />
       {failed && (
         <AlertBanner tone="danger" title={t.error}>
           {t.errorHelp}{" "}
@@ -318,6 +262,7 @@ function Trend({ data, name }: { data: Revenue; name: keyof Values }) {
   );
 }
 
+/** No payment in these days. */
 function Empty({ data, all }: { data: Revenue; all: () => void }) {
   const { t, locale } = useText();
   const early = data.openedOn !== null && data.range.to < data.openedOn;

@@ -100,6 +100,7 @@ const ARABIC_IDS = ["أ", "ب", "ج", "د", "هـ", "و"];
 const shownId = (id: string, locale: string) =>
   locale === "ar" ? (ARABIC_IDS[id.charCodeAt(0) - 97] ?? id) : id;
 
+/** The choices of a question, and the right one. */
 export function ChoicesEditor({
   value,
   onChange,

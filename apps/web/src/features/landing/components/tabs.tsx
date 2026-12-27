@@ -10,6 +10,7 @@ type Props<Id extends string> = {
   className: string;
 };
 
+/** The id of a tab. */
 export const tabId = (panel: string, id: string) => `${panel}-tab-${id}`;
 
 /** A row of tabs: the arrow keys follow the reading direction, Home and End go to the ends. */

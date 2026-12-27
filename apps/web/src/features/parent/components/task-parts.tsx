@@ -173,6 +173,7 @@ export function NoteBox({ t, locale, id, note, tooLong, disabled, onChange }: No
   );
 }
 
+/** Opens the note's field. */
 export function AddNoteButton({ t, onClick }: { t: Text; onClick: () => void }) {
   return (
     <button

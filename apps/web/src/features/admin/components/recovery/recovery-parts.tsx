@@ -52,6 +52,7 @@ export const dot = " · ",
   slash = " / ",
   point = ". ";
 
+/** The words of a recovery, with its dates. */
 export function useText() {
   const { dict, locale } = useI18n();
   const date = (at: string) =>
@@ -72,6 +73,7 @@ export function reachable(found: RecoveryCase | null | undefined): number {
   return found.newEmail ? 3 : 2;
 }
 
+/** A small coloured label with an icon. */
 export function Tag({ tone, children }: { tone: "info" | "success"; children: ReactNode }) {
   const Icon = tone === "info" ? LoaderCircleIcon : ShieldCheckIcon;
   return (

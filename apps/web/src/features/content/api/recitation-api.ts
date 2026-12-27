@@ -49,12 +49,14 @@ const PROBLEMS: readonly UploadProblem[] = [
 
 const SURAHS = "/api/v1/content/reference-surahs";
 
+/** Reads which surahs have a reference recitation. */
 export function listReferenceSurahs(
   token: string,
 ): Promise<ApiResult<{ surahs: ReferenceSurahRow[] }>> {
   return apiRequest(SURAHS, { token });
 }
 
+/** Reads one surah's recitations. */
 export function getReferenceSurah(
   token: string,
   surah: number,
@@ -62,6 +64,7 @@ export function getReferenceSurah(
   return apiRequest(`${SURAHS}/${surah}`, { token });
 }
 
+/** Sends the recitation of one ayah. */
 export function uploadReferenceAyah(
   token: string,
   surah: number,

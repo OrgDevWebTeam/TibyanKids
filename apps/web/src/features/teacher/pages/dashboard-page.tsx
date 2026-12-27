@@ -47,6 +47,7 @@ import { noteLine } from "@/features/teacher/utils/note-line";
 
 type Data = { dashboard: ApiResult<TeacherDashboard>; ayat: Ayah[] };
 
+/** Reads the teacher's day. */
 export async function loader(): Promise<Data> {
   const session = getSession();
   if (session.status !== "signed-in") throw new Response("", { status: 401 });
@@ -82,6 +83,7 @@ const SHADOW = "shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,tra
 const CHIP =
   "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-sm leading-5 font-medium whitespace-nowrap";
 
+/** The admin's first page: how the platform is doing. */
 export function Component() {
   const { dashboard, ayat } = useLoaderData<Data>();
   const { dict, locale } = useI18n();
@@ -201,6 +203,7 @@ function CardHeader({
   );
 }
 
+/** Says that a card has nothing. */
 function Empty({ children }: { children: ReactNode }) {
   return <p className="leading-6 font-medium text-ink-muted">{children}</p>;
 }

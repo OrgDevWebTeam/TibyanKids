@@ -16,13 +16,10 @@ type AudioButtonProps = {
   onHeard?: () => void;
 };
 
+/** The full address of a sound. */
 const address = (src: string) => (src.startsWith("/") ? apiUrl(src) : src);
 
-/**
- * Learning/Audio button: says the step's sound when it opens (once `start` is true), then Pause,
- * Play and Play again. The browser may block a sound the child did not ask for: the button then
- * waits on Play.
- */
+/** Plays the step's sound: by itself at first, then when pressed. */
 export function AudioButton({
   src,
   start = true,
@@ -30,6 +27,7 @@ export function AudioButton({
   onPlaying,
   onHeard,
 }: AudioButtonProps) {
+  // The browser may block a sound the child did not ask for: the button then waits on Play
   const { dict } = useI18n();
   const t = dict.arabicPlanet;
   const sources = typeof src === "string" ? [src] : src;

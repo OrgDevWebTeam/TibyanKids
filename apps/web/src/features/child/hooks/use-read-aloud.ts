@@ -28,10 +28,7 @@ type ReadAloudOptions = {
 /** The pet's last words on a reading show this long at least, as the lesson's praise does. */
 const PRAISE_MS = 1400;
 
-/**
- * Reading a word or a sentence aloud: records it, sends it to the AI check, and says what the pet
- * says after it (read-word.ts). Three tries, then the child moves on.
- */
+/** Records a reading, sends it to the check, and says what the pet answers. */
 export function useReadAloud({
   childId,
   stage,

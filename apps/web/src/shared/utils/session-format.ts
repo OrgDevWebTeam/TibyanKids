@@ -20,11 +20,9 @@ export const isolate = (name: string) => `⁨${name}⁩`;
 export const nameList = (locale: Locale, names: string[]) =>
   new Intl.ListFormat(locale, { type: "conjunction" }).format(names.map(isolate));
 
-/**
- * A teacher's two initials, as the design's avatars show them. A zero-width non-joiner keeps two
- * Arabic initials from joining into a word.
- */
+/** A teacher's two initials. */
 export function initials(name: string): string {
+  // A zero-width non-joiner keeps two Arabic letters from joining into a word
   return name
     .trim()
     .split(/\s+/)
@@ -40,6 +38,7 @@ const timeAsDate = (minute: number) =>
 
 const TIME: Intl.DateTimeFormatOptions = { ...UTC, hour: "numeric", minute: "2-digit" };
 
+/** How times are written. */
 function timeFormat(locale: Locale): Intl.DateTimeFormat {
   return new Intl.DateTimeFormat(locale === "ar" ? "ar-u-nu-latn" : locale, TIME);
 }
@@ -77,10 +76,7 @@ export function shortDay(locale: Locale, day: CalendarDay): string {
   return `${formatDate(locale, date, { ...UTC, weekday: "short" })} ${number} ${month}`;
 }
 
-/**
- * The chosen date in the calendar: "Thu 10 Dec" in English and "10 ديسمبر" in Arabic, as the
- * design's two languages write it.
- */
+/** The chosen day in the calendar, as each language writes it. */
 export function pickedDay(locale: Locale, day: CalendarDay): string {
   if (locale !== "ar") return shortDay(locale, day);
   const { day: number, month } = dateTile(locale, day);
@@ -148,10 +144,7 @@ export function zoneName(locale: Locale, template: string, timeZone: string, now
   return isolate(fill(template, { city, offset: zoneOffset(timeZone, now) }));
 }
 
-/**
- * When something happened, in the time zone: whether it was today, its day ("Wed 2 Dec") and its
- * time ("6:05 PM"), for lines such as "Sent today, 4:12 PM".
- */
+/** When something happened: whether it was today, the day and the time. */
 export function happenedAt(
   locale: Locale,
   iso: string,

@@ -15,10 +15,7 @@ import { useLoaded, Failed } from "./placement-look";
 
 const LANGUAGES = ["en", "ar"] as const;
 
-/**
- * The item as the child sees it (features/child/pages/placement-page.tsx), in either language. The choices are in
- * the order written; read aloud cannot be pressed.
- */
+/** The item as the child sees it, in either language. */
 export function PlacementPreview({ token, id }: { token: string; id: string }) {
   const { dict, locale } = useI18n();
   const t = dict.placementAdmin.preview;

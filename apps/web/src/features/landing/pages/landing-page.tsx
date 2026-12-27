@@ -21,11 +21,9 @@ import { Footer } from "@/features/landing/components/landing-footer";
 // from the file, on purpose: its example prices (the plans come from the API), and the footer's
 // Company column and Help centre (Osama, 27/12). Its contact details are the ones saved in Settings.
 
-/**
- * Sections and cards rise in as they scroll into view (at once with reduced motion). Looked for
- * again after a language switch, so a card the new language draws afresh is never left hidden.
- */
+/** Sections rise in as they scroll into view. */
 function useReveal(root: RefObject<HTMLElement | null>, locale: string) {
+  // Looked for again after a language switch, so that no new card stays hidden
   useEffect(() => {
     const items = root.current?.querySelectorAll<HTMLElement>(".lp-reveal:not([data-in])") ?? [];
     if (prefersReducedMotion() || !("IntersectionObserver" in window)) {
@@ -47,6 +45,7 @@ function useReveal(root: RefObject<HTMLElement | null>, locale: string) {
   }, [root, locale]);
 }
 
+/** The landing page. */
 export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.landing;

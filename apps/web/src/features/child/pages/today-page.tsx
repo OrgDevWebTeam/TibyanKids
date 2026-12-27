@@ -71,6 +71,7 @@ type TodayData =
     }
   | { error: ApiError };
 
+/** Reads the child's day. */
 export async function loader({ params }: LoaderFunctionArgs): Promise<TodayData | Response> {
   const session = getSession();
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
@@ -122,6 +123,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<TodayData 
 const SHEET =
   "w-full max-w-[480px] rounded-[28px] border border-[rgb(255_255_255/0.16)] bg-[rgb(30_22_69/0.88)] p-6 shadow-[0_24px_48px_rgb(5_3_19/0.5)] backdrop-blur-xl";
 
+/** The child's home, by age. */
 export function Component() {
   const data = useLoaderData<TodayData>();
   const { dict } = useI18n();
@@ -159,6 +161,7 @@ type DayProps = {
   reminder: ReturnType<typeof useChildLesson>;
 };
 
+/** The planets and tasks of the day. */
 function Day({ data, reminder }: DayProps) {
   const { dict, locale } = useI18n();
   const navigate = useNavigate();

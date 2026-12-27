@@ -46,11 +46,7 @@ const PAGE_PATHS: Partial<Record<PageKey, string>> = {
 
 const ROW = `relative flex min-h-14 w-full items-center gap-3 rounded-control px-3 py-2 text-start ${FOCUS_RING}`;
 
-/**
- * Admin shell sidebar: "Platform console" and "Operations and security" over a divider, then the
- * pages (56px rows, radius/md, 12px between the icon and Body). The current page is a secondary
- * pill with a 3px primary bar at its start.
- */
+/** The admin's menu. */
 export function AdminSidebar({
   collapsed = false,
   newReports,

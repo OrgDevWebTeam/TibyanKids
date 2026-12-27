@@ -112,6 +112,7 @@ const timeOn = (items: PlanItem[], planet: string) =>
       kind ?? "",
     ),
   );
+/** Whether the line is about minutes. */
 const isTime = ({ kind }: PlanItem) => /^(unlimited_)?minutes/.test(kind ?? "");
 
 /** The planets with less time in the smaller plan: the line now, and the one there if it has one. */
@@ -216,10 +217,7 @@ export function picksOf(plan: Plan | undefined): Picked {
 export const hasPicked = ({ planets, oneToOne, groupSessions }: Picked) =>
   Object.keys(planets).length > 0 || oneToOne > 0 || groupSessions > 0;
 
-/**
- * The custom plan's price in cents, as the API works it out. `planets` to `levelUp` are for one
- * child. Each amount is a month's, except `billed`, one payment's.
- */
+/** The custom plan's price in cents, as the API works it out. */
 export function customPrice(
   rates: CustomRates,
   picked: Picked,
@@ -338,4 +336,5 @@ export const priceParts = (locale: Locale, t: Words, plan: Plan) => ({
 export const yearlySaving = (plan: { monthlyCents: number }, yearlyCents: number) =>
   plan.monthlyCents * 12 - yearlyCents;
 
+/** A number in the page's language. */
 export const count = (locale: Locale, value: number) => formatNumber(locale, value);

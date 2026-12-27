@@ -27,6 +27,7 @@ export function levelLine(t: Strings, surah: number, note: NoteDetail, short = f
   return fill(short ? t.juzAmmaLevelShort : t.juzAmmaLevel, { level });
 }
 
+/** The title of a card. */
 export function CardTitle({ id, children }: { id: string; children: ReactNode }) {
   return (
     <h2 id={id} className="text-lg leading-7 font-bold text-ink">
@@ -76,6 +77,7 @@ export function ListenCard({
   );
 }
 
+/** One fact with its label. */
 export function Fact({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">

@@ -37,6 +37,7 @@ import { useBilling, useSubscriptionHome } from "./parts";
 
 type Offer = Catalog["plans"][number];
 
+/** The plans a family can choose. */
 export function PlanPicker() {
   const { dict, locale } = useI18n();
   const t = dict.subscription;
@@ -223,6 +224,7 @@ type PlanCardProps = {
   onAsk: () => void;
 };
 
+/** One plan with its button. */
 function PlanCard({ offer, cycle, stopping, checkout, onAsk }: PlanCardProps) {
   const { dict, locale } = useI18n();
   const t = dict.subscription;

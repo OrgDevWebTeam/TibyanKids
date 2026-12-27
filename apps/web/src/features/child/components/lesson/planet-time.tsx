@@ -38,11 +38,9 @@ export const useStepDone = () => useContext(StepDone);
 
 const Today = createContext<TimeToday | undefined>(undefined);
 
-/**
- * The seconds left on this planet today, counted down here between two answers of the API, and only
- * while the planet is on the screen. null: the plan has no limit. undefined: not known yet.
- */
+/** The seconds left on this planet today. */
 export function useTimeLeft(stopped: boolean): number | null | undefined {
+  // null: the plan has no limit; undefined: not known yet
   const today = useContext(Today);
   const [left, setLeft] = useState(() => secondsLeftOf(today));
   const ms = useRef<number>(undefined);
@@ -77,10 +75,7 @@ export function useTimeLeft(stopped: boolean): number | null | undefined {
 /** The last minute: the clock's edge turns yellow. */
 const LAST_SECONDS = 60;
 
-/**
- * The time left on this planet today. It runs while the child is here and stops when they leave. A
- * plan without a limit has no clock.
- */
+/** The time left on this planet today; none without a limit. */
 export function PlanetClock({ inline = false }: { inline?: boolean }) {
   const { dict } = useI18n();
   const left = useTimeLeft(false);

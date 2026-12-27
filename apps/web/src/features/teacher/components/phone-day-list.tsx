@@ -22,10 +22,7 @@ import { formatDate } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { type OpenLesson, BookedLabel } from "./availability-parts";
 
-/**
- * Phone (under the tablet size): a day picker, then that day's hours as a list. Tapping an hour
- * turns it on or off; a booked hour opens its sheet, and so does a group session's.
- */
+/** The hours of one day, on phones. */
 export function PhoneDayList({
   days,
   edited,

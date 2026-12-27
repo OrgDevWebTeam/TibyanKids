@@ -42,12 +42,12 @@ export const PET_SHIP_ART: Record<Pet, { quiet: string; waving: string }> = {
 /** Where the choices are kept: child id to pet. */
 export const PETS_STORAGE_NAME = "tibyan.pets.v1";
 
+/** Whether it is one of the pets. */
 export function isPet(value: unknown): value is Pet {
   return typeof value === "string" && (PETS as readonly string[]).includes(value);
 }
 
-// Storage can be missing or full (private windows, blocked site data): every access is guarded,
-// and the child is asked again next time.
+/** The pets chosen on this device. */
 function readChoices(): Record<string, unknown> {
   try {
     const value = JSON.parse(localStorage.getItem(PETS_STORAGE_NAME) ?? "{}") as unknown;

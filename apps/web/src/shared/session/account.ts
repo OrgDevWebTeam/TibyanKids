@@ -53,6 +53,7 @@ export const ADMIN_CODE_LENGTH = 6;
  */
 export type AdminCodeProblem = "wrong" | "expired" | "again" | "rate-limited" | "unsent" | "failed";
 
+/** Why the admin's code was not accepted. */
 export function toAdminCodeProblem({ kind, code }: ApiError): AdminCodeProblem {
   if (code === "wrong_code") return "wrong";
   if (code === "code_expired") return "expired";
@@ -82,12 +83,9 @@ export async function resendAdminCode(challenge: string): Promise<AdminCodeProbl
   return result.ok ? undefined : toAdminCodeProblem(result.error);
 }
 
-/**
- * The account behind a refused log in whose password was right but whose email is not verified yet
- * (403 `email_not_verified`). Its token only checks the emailed code, sends a new one or changes
- * the address, until the email is verified.
- */
+/** The account whose email is not verified yet. */
 export function unverifiedAccount(result: ApiResult<unknown>): SignedInAccount | undefined {
+  // Its token only checks the code, sends a new one or changes the email
   if (result.ok || result.error.code !== "email_not_verified") return undefined;
   const { token, user } = (result.error.body ?? {}) as Partial<AuthResponse>;
   return token && user ? toSignedIn({ token, user }) : undefined;
@@ -99,6 +97,7 @@ export function unverifiedAccount(result: ApiResult<unknown>): SignedInAccount |
  */
 export type ClosedAccount = "suspended" | "deactivated";
 
+/** Whether the account is suspended or closed. */
 export function closedAccount(code: string | undefined): ClosedAccount | undefined {
   if (code === "account_suspended") return "suspended";
   return code === "account_deactivated" ? "deactivated" : undefined;
@@ -127,6 +126,7 @@ export const EMAIL_CODE_LENGTH = 4;
  */
 export type EmailCodeCheck = "verified" | "wrong" | "locked" | "expired" | "failed";
 
+/** What came of the emailed code. */
 export function toEmailCodeCheck(result: ApiResult<unknown>): EmailCodeCheck {
   if (result.ok) return "verified";
   const { status, body } = result.error;
@@ -151,6 +151,7 @@ export async function verifyEmailCode(token: string, code: string): Promise<Emai
 /** What asking for a new code did: sent, or the email was verified already. */
 export type EmailCodeResend = "sent" | "verified" | "failed";
 
+/** What came of asking for a new code. */
 export function toEmailCodeResend(result: ApiResult<unknown>): EmailCodeResend {
   if (result.ok) return "sent";
   return result.error.status === 409 ? "verified" : "failed";
@@ -172,6 +173,7 @@ export async function resendEmailCode(token: string): Promise<EmailCodeResend> {
  */
 export type EmailChange = "changed" | "changed-unsent" | "taken" | "rate-limited" | "failed";
 
+/** What came of changing the email. */
 export function toEmailChange(result: ApiResult<unknown>): EmailChange {
   if (result.ok) return "changed";
   if (result.error.status === 503) return "changed-unsent";
@@ -199,6 +201,7 @@ export const RESET_CODE_LENGTH = 6;
  */
 export type ResetCodeRequest = "sent" | "rate-limited" | "failed";
 
+/** What came of asking for a new password. */
 export function toResetCodeRequest(result: ApiResult<unknown>): ResetCodeRequest {
   if (result.ok) return "sent";
   return result.error.kind === "rate-limited" ? "rate-limited" : "failed";
@@ -219,6 +222,7 @@ export async function requestPasswordReset(email: string): Promise<ResetCodeRequ
  */
 export type PasswordReset = "changed" | "refused" | "rate-limited" | "failed";
 
+/** What came of the new password. */
 export function toPasswordReset(result: ApiResult<unknown>): PasswordReset {
   if (result.ok) return "changed";
   if (result.error.kind === "rate-limited") return "rate-limited";
@@ -227,10 +231,7 @@ export function toPasswordReset(result: ApiResult<unknown>): PasswordReset {
   return "failed";
 }
 
-/**
- * Sets a new password with the emailed code (POST /auth/reset-password). No token comes back, and
- * every older session ends: the parent then logs in with the new password.
- */
+/** Sets a new password with the emailed code; every older session ends. */
 export async function resetPassword(
   email: string,
   code: string,
@@ -243,10 +244,7 @@ export async function resetPassword(
   return toPasswordReset(result);
 }
 
-/**
- * Creates a parent account and its family (POST /api/v1/auth/register). The API then emails a
- * four-digit code to verify the address; until then, the account cannot be used.
- */
+/** Creates a parent's account; the API then emails a code. */
 export async function register(parent: NewParent): Promise<ApiResult<SignedInAccount>> {
   const result = await apiRequest<AuthResponse>("/api/v1/auth/register", {
     method: "POST",

@@ -10,6 +10,7 @@ const KEY = "tibyan.custom-plan.v1";
 const ownerOf = (userId: string, plan: Plan | undefined) =>
   `${userId}?${plan ? planToSearch(choiceOf(plan)) : ""}`;
 
+/** Keeps the custom plan until the family comes back. */
 export function keepDraft(userId: string, plan: Plan | undefined, draft: PlanChoice) {
   try {
     sessionStorage.setItem(KEY, JSON.stringify([ownerOf(userId, plan), planToSearch(draft)]));
@@ -18,6 +19,7 @@ export function keepDraft(userId: string, plan: Plan | undefined, draft: PlanCho
   }
 }
 
+/** The custom plan that was kept. */
 export function keptDraft(userId: string, plan: Plan | undefined): PlanChoice | undefined {
   try {
     const [owner, draft] = JSON.parse(sessionStorage.getItem(KEY) ?? "[]") as string[];

@@ -14,6 +14,7 @@ export const LOOKS: Record<CouponState, string> = {
   off: "bg-surface-muted text-ink-muted",
 };
 
+/** The names of the plans in one line. */
 export const joined = (items: Coupon["plans"], locale: "en" | "ar") =>
   items.map(({ name }) => name[locale]).join(locale === "ar" ? "، " : ", ");
 

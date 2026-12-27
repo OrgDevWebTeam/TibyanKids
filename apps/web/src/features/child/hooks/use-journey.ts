@@ -8,11 +8,7 @@ import {
 } from "@/features/child/utils/journey-state";
 import { type StoryJourney, completeStory } from "@/features/child/api/story-api";
 
-/**
- * The lesson journey of one child and story, for both of its looks (section 5's and the Manners
- * planet's): its state, kept so coming back resumes it, recording the finished story, and the
- * focus moving to each new screen's heading.
- */
+/** The journey of one child and story, kept so that coming back resumes it. */
 export function useJourney(childId: string, journey: StoryJourney) {
   const session = useSession();
   const [state, dispatch] = useReducer(journeyReducer, undefined, () =>

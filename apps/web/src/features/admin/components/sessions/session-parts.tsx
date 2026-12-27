@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { AlertBanner, Skeleton } from "@tibyan/ui";
 import { ResizableTable } from "@/shared/components/resizable-table";
 import { pageList, pageRange } from "@/features/admin/utils/audit-format";
-import { field } from "@/features/admin/components/customer-actions";
+import { field } from "@/features/admin/components/customers/action-fields";
 import { Avatar, FOCUS_RING } from "@/shared/components/frame-look";
 import { PlayIcon, ChevronBackIcon, ChevronForwardIcon } from "@/shared/components/dashboard-icons";
 import { openMeet } from "@/shared/utils/open-meet";
@@ -60,6 +60,7 @@ const control =
   "rounded-control p-2 font-bold text-primary disabled:opacity-40 aria-current:bg-secondary " +
   FOCUS_RING;
 
+/** Reads an address again when asked. */
 export function useData<T>(url: string, token: string) {
   const [revision, set] = useState(0);
   const [loaded, save] = useState<{ url: string; revision: number; data: T | null }>();
@@ -84,6 +85,7 @@ export function useData<T>(url: string, token: string) {
   };
 }
 
+/** The session's state. */
 export function Badge({ row }: { row: Item }) {
   const t = useI18n().dict.admin.sessionMonitor;
   return (
@@ -170,16 +172,14 @@ export function ChildrenCount({ row, onOpen }: { row: Item; onOpen: () => void }
   );
 }
 
+/** Scrolls to the parents and moves the focus there. */
 export const showParents = () => {
   const heading = document.getElementById("session-parents");
   heading?.scrollIntoView({ block: "start" });
   heading?.focus({ preventScroll: true });
 };
 
-/**
- * The parents who booked, never the children: totals, a search and pages, so a group of a hundred
- * families reads as easily as one of three. A session has at most 100 seats, so they come at once.
- */
+/** The parents who booked, never the children, with a search and pages. */
 export function Parents({ row, token, jump }: { row: Item; token: string; jump: boolean }) {
   const { dict, locale } = useI18n();
   const { sessionMonitor: t, customers, audit } = dict.admin;
@@ -310,10 +310,7 @@ export function Parents({ row, token, jump }: { row: Item; token: string; jump: 
   );
 }
 
-/**
- * The one way into a session: Open its Google Meet while it is live or still to come, View the
- * teacher's recording once it is over, and nothing when it was cancelled.
- */
+/** Opens the session's Google Meet, or its recording once it is over. */
 export function SessionLink({ row, token }: { row: Item; token: string }) {
   const { dict } = useI18n();
   const t = dict.admin.sessionMonitor;

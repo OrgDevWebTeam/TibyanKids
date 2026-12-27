@@ -1,12 +1,9 @@
 import { type ApiResult } from "@/shared/api/client";
 import { type Room } from "@/shared/api/sessions-api";
 
-/**
- * Opens a lesson's Google Meet link in a new tab, for Join; false when the API did not give it. The
- * tab opens in the tap itself, so the browser does not block it as a pop-up; the link goes in once
- * the API gives it. A new tab keeps this page, and its session, where it is.
- */
+/** Opens the lesson's Google Meet in a new tab; false when there is no link. */
 export async function openMeet(askRoom: () => Promise<ApiResult<Room>>): Promise<boolean> {
+  // The tab opens in the tap itself, so the browser does not block it
   const tab = window.open("", "_blank");
   const result = await askRoom();
   if (!result.ok) {

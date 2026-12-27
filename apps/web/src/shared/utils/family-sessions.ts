@@ -58,12 +58,9 @@ export type ChildAnswers = {
 /** The lesson length the API uses when no child has a teacher to say it. */
 const DEFAULT_MINUTES = 30;
 
-/**
- * Puts the children's answers together, or says why it cannot. A child the API refuses (403: no
- * active consent) or no longer finds (404) simply has no teachers or lessons; any other failure
- * fails the page, so it never shows a part of the family as the whole.
- */
+/** Puts the children's answers together, or says why it cannot. */
 export function mergeFamily(answers: ChildAnswers[]): FamilySessions | undefined {
+  // 403 and 404 mean no lessons; any other failure fails the page, never a part shown as the whole
   const teachers = new Map<string, FamilyTeacher>();
   const bookings: Booking[] = [];
   let bookingMinutes: number | undefined;
@@ -148,10 +145,7 @@ export const canCancel = (lesson: Pick<UpcomingLesson, "until">) =>
  */
 export const JOIN_OPENS_MINUTES = 15;
 
-/**
- * Whether Join can open the lesson now: the teacher has saved its link, and it starts in 15 minutes
- * or less. Its next day is today only until it ends, so a lesson under way can be joined too.
- */
+/** Whether Join can open the lesson now: it has a link and starts in 15 minutes. */
 export const canJoin = (lesson: Pick<UpcomingLesson, "booking" | "until">) =>
   lesson.booking.hasMeetingLink === true && lesson.until <= JOIN_OPENS_MINUTES;
 
@@ -161,16 +155,13 @@ const MINUTE_MS = 60_000;
 export const minutesTo = (instant: string, now: Date) =>
   Math.floor((Date.parse(instant) - now.getTime()) / MINUTE_MS);
 
-/**
- * When the lesson falls next. The API's `nextLesson` is used when there is one, so a lesson
- * cancelled for one date shows the date after it (docs/contracts/lessons.md), in the family's time
- * zone; without it, the next day is worked out from the weekday and the hour, in the teacher's.
- */
+/** When the lesson falls next. */
 function nextOf(
   booking: Booking,
   now: Date,
   familyTimeZone: string,
 ): Omit<UpcomingLesson, "booking"> {
+  // The API's nextLesson first, so a lesson cancelled for one date shows the date after it
   const next = booking.nextLesson;
   if (next) {
     const start = zonedNow(new Date(next.startsAt), familyTimeZone);
@@ -193,10 +184,7 @@ function nextOf(
   };
 }
 
-/**
- * The lessons by the next date they fall on, soonest first. Without the family's time zone (no child
- * has a teacher any more) each is shown in its own.
- */
+/** The lessons by their next date, soonest first. */
 export function upcomingFirst(
   bookings: Booking[],
   now: Date,
@@ -211,10 +199,7 @@ export function upcomingFirst(
 export const cancelClosesAt = (startsAt: string) =>
   Date.parse(startsAt) - CANCEL_CLOSES_MINUTES * MINUTE_MS;
 
-/**
- * The moment Cancel closes for each lesson (15 minutes before it starts), the soonest still to come,
- * so the page can look again right then (Dev note · Cancel session availability).
- */
+/** When Cancel closes next, so that the page looks again right then. */
 export function nextCancelClose(bookings: Booking[], now: Date): Date | undefined {
   const closes = bookings
     .map((booking) => booking.nextLesson?.startsAt)
@@ -243,10 +228,7 @@ export function soonestFirst(teachers: FamilyTeacher[], now: Date): FamilyTeache
   );
 }
 
-/**
- * The family's sessions after a booking: the new lesson, and its time no longer free with that
- * teacher for any child, nor with any teacher for that child (as the API counts them).
- */
+/** The family's sessions after a booking: that time is no longer free. */
 export function withBooking(family: FamilySessions, booking: Booking): FamilySessions {
   const left = (slots: FreeSlot[]) =>
     slots.filter((slot) => slot.weekday !== booking.weekday || slot.start !== booking.start);

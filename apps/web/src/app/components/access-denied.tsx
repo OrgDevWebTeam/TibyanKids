@@ -2,12 +2,9 @@ import { EmptyState, buttonClasses } from "@tibyan/ui";
 import { Link } from "react-router";
 import { useI18n } from "@/shared/i18n/locale-data";
 
-/**
- * X06 — "no permission" (403). Shows a general message that reveals nothing about the page or
- * its data. Not used yet: area pages show it once the API can answer a permission check
- * (ADR-0006).
- */
+/** X06 — "no permission", without a word about the page or its data. */
 export function AccessDenied() {
+  // Not used yet: area pages show it once the API answers a permission check (ADR-0006)
   const { dict, locale } = useI18n();
 
   return (

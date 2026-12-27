@@ -37,6 +37,7 @@ const FILTER_KEYS = ["track", "step", "ageBand", "status", "q"] as const;
 const NEW_KINDS = EDITOR_KINDS.filter((kind) => kind !== "reading_prompt");
 const SELECT = `min-h-12 w-full rounded-control border-2 border-control bg-surface px-3 text-ink ${FOCUS_RING}`;
 
+/** The placement items, with their filters. */
 export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.placementAdmin;
@@ -214,6 +215,7 @@ export function Component() {
   );
 }
 
+/** One filter of the list. */
 function FilterSelect({
   label,
   value,
@@ -245,10 +247,7 @@ function FilterSelect({
   );
 }
 
-/**
- * The items: a table on wider screens, cards on phones. Each opens the version being worked on, else
- * the published one.
- */
+/** The items: a table on wide screens, cards on phones. */
 export function ItemList({
   rows,
   base,

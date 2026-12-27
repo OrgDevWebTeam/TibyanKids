@@ -38,11 +38,13 @@ export const INLINE = `min-w-0 rounded-lg border border-control bg-surface text-
 export const SMALL_BUTTON = `inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-bold text-primary hover:bg-secondary disabled:text-ink-disabled ${FOCUS_RING}`;
 export const ICON_BUTTON = `grid size-9 shrink-0 place-items-center rounded-lg text-ink-muted hover:bg-surface-muted hover:text-danger disabled:text-ink-disabled ${FOCUS_RING}`;
 
+/** The words of the plans page. */
 export const useWords = () => {
   const { dict, locale } = useI18n();
   return { t: dict.admin.plans, words: dict.subscription, locale };
 };
 
+/** What is wrong with a field. */
 export function Wrong({ id, children }: { id: string; children: string | undefined }) {
   return children ? (
     <p id={id} className="text-xs leading-5 font-bold text-danger">
@@ -219,6 +221,7 @@ export function Amount({
   );
 }
 
+/** A switch with its label. */
 export function Switch({
   label,
   checked,

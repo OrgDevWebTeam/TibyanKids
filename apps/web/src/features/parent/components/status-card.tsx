@@ -35,6 +35,7 @@ export function useChildStatus(childId: string): State {
   return state;
 }
 
+/** How the child is doing on each planet. */
 export function StatusCard({ childId }: { childId: string }) {
   const { dict, locale } = useI18n();
   const t = dict.dashboard.status;

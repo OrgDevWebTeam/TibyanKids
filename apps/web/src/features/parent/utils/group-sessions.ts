@@ -20,11 +20,9 @@ export type FamilyGroupSession = Omit<GroupSession, "enrolled" | "inPlan"> & {
 
 export type ChildGroupAnswer = { childId: string; sessions: ApiResult<GroupSession[]> };
 
-/**
- * The children's lists as one, soonest first. As in `mergeFamily`, a child the API refuses (403) or
- * no longer finds (404) has none, and any other failure fails the list.
- */
+/** The children's lists as one, soonest first. */
 export function mergeGroupSessions(answers: ChildGroupAnswer[]): FamilyGroupSession[] | undefined {
+  // A child the API refuses (403) or does not find (404) has none; any other failure fails the list
   const found = new Map<string, FamilyGroupSession>();
   for (const { childId, sessions } of answers) {
     if (!sessions.ok) {

@@ -20,11 +20,7 @@ import { type OpenLesson, Sheet, SheetFact } from "./availability-parts";
 
 const DOT = "·";
 
-/**
- * The booked session sheet: who booked, when, the Google Meet link (Save link, or Save changes once
- * there is one) and Cancel session. A link must be a Google Meet one; the API also refuses a link
- * another lesson uses.
- */
+/** One booked session: who, when, its link, and Cancel. */
 export function BookedSessionSheet({
   lesson,
   zone,

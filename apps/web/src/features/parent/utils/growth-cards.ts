@@ -49,6 +49,7 @@ const DOMAIN_DARK =
   "in-data-[theme=dark]:[--growth-fill:var(--growth-fill-dark)] in-data-[theme=dark]:[--growth-text:var(--growth-text-dark)] in-data-[theme=dark]:[--growth-tint:var(--growth-tint-dark)]";
 export const DOMAIN = `${DOMAIN_LIGHT} ${DOMAIN_DARK}`;
 
+/** The planet's colours, in light and dark. */
 export function domainColours(name: PlanetBar): CSSProperties {
   const { light, dark } = GROWTH_COLOURS[name];
   return {
@@ -63,11 +64,9 @@ export function domainColours(name: PlanetBar): CSSProperties {
 
 export type GrowthChip = "notAssessed" | "emerging" | "growing" | "strong";
 
-/**
- * The chip of a domain card. The design names three stages; the API gives a level from 0 to 5, so
- * 0–1 is Emerging, 2–3 Growing and 4–5 Strong. No evidence yet is its own state, never a low level.
- */
+/** The stage of a planet: Emerging, Growing or Strong. */
 export function growthChip(domain?: Pick<GrowthDomain, "status" | "level">): GrowthChip {
+  // No evidence yet is its own state, never a low level
   if (!domain || domain.status === "not_assessed" || domain.level === null) return "notAssessed";
   if (domain.level <= 1) return "emerging";
   if (domain.level <= 3) return "growing";

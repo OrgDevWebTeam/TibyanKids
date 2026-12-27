@@ -21,6 +21,7 @@ export type PasswordAccount = Pick<
   "email" | "joinedAt" | "passwordChangedAt" | "passwordUnset"
 >;
 
+/** Changes the password. */
 export function SecurityCard<A extends PasswordAccount>({
   account,
   keep,
@@ -136,11 +137,9 @@ type PasswordFormProps = {
 
 type PasswordField = "current" | "next" | "confirm";
 
-/**
- * Change password, in its own component so it starts empty every time. The new password follows
- * the sign-up rules. The answer's token replaces the session's: every older one stops working.
- */
+/** Changes the password. */
 function PasswordForm({ id, busy, onBusy, onClose, onChanged }: PasswordFormProps) {
+  // The answer's token replaces the session's: every older one stops working
   const { dict } = useI18n();
   const t = dict.parentProfile.passwordDialog;
   const errors = dict.auth.errors;

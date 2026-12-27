@@ -15,12 +15,9 @@ export const DEFAULT_USUAL: UsualHours = { from: 9 * 60, to: 17 * 60, days: [1, 
 export const FROM_HOURS = GRID_HOURS.map((hour) => hour * 60);
 export const TO_HOURS = GRID_HOURS.map((hour) => (hour + 1) * 60);
 
-/**
- * The usual hours the saved weekly hours show: the start and end that most days share, and those
- * days, Monday first. Null without hours. The API keeps no usual hours of its own, so the folded
- * card reads them from what is saved.
- */
+/** The hours that most days share; none without hours. */
 export function usualHoursOf(windows: TeachingWindow[]): UsualHours | null {
+  // The API keeps none of its own, so they are read from the saved week
   const days = new Map<string, Set<Weekday>>();
   for (const window of windows) {
     const key = `${toMinute(window.start)}-${toMinute(window.end)}`;
@@ -46,16 +43,13 @@ export function keepOrder(from: number, to: number): number {
   return to > from ? to : Math.min(from + 60, 24 * 60);
 }
 
-/**
- * The grid after applying usual hours: on each chosen day, the hours inside the range are available
- * and the others are off. A booked hour stays available; the lessons whose hours fell outside the
- * range come back, so the page can ask about them (Remove a booked hour?).
- */
+/** Puts the usual hours on the chosen days. */
 export function applyUsualHours<B extends { id: string }>(
   edited: ReadonlySet<Cell>,
   booked: ReadonlyMap<Cell, B>,
   usual: UsualHours,
 ): { cells: Set<Cell>; outside: B[] } {
+  // A booked hour stays, and the lessons outside the hours come back to be asked about
   const cells = new Set(edited);
   const outside = new Map<string, B>();
   for (const day of usual.days) {
@@ -73,10 +67,7 @@ export function applyUsualHours<B extends { id: string }>(
 
 const MEET = /^(?:https?:\/\/)?meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})\/?$/i;
 
-/**
- * The Google Meet link the API takes ("https://meet.google.com/abc-defg-hij") from what the teacher
- * typed, with or without "https://", as the design's example writes it. Null for anything else.
- */
+/** The Google Meet link in what the teacher typed; none for anything else. */
 export function toMeetUrl(text: string): string | null {
   const code = MEET.exec(text.trim())?.[1];
   return code ? `https://meet.google.com/${code.toLowerCase()}` : null;

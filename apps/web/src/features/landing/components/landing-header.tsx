@@ -12,6 +12,7 @@ import type { Theme } from "@/shared/utils/theme";
 
 export type Text = Dictionary["landing"];
 
+/** Whether the visitor asked for less movement. */
 export const prefersReducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** The logo goes home; already on the landing page, that is back to the top. */
@@ -48,11 +49,7 @@ type HeaderProps = {
   current?: SectionId;
 };
 
-/**
- * The header: clear at the very top, a soft blur once the opening passes under it, and past the
- * opening solid in the page's mode, with the logo to match. The language switch shows "ع" or "EN" on
- * narrow screens and the full name from 640px.
- */
+/** The landing page's header: clear at the top, solid below the opening. */
 export function Header({ t, theme, onThemeChange, current }: HeaderProps) {
   const { dict, locale } = useI18n();
   const [open, setOpen] = useState(false);

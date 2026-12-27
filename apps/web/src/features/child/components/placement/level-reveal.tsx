@@ -14,6 +14,7 @@ import "./level-reveal.css";
 /** Where the trails meet in the 1440×1024 frame: the flash's centre, 16px under the number's. */
 const MEET = { x: 720, y: 528 };
 
+/** A point on a circle. */
 const at = (degrees: number, radius: number) => {
   const angle = (degrees * Math.PI) / 180;
   return `${(MEET.x + radius * Math.cos(angle)).toFixed(1)} ${(MEET.y + radius * Math.sin(angle)).toFixed(1)}`;
@@ -46,10 +47,7 @@ export function XpBolt({ className }: { className: string }) {
   );
 }
 
-/**
- * "XP reward (neon · count-up)": the XP just earned, above what is revealed. Left to right in both
- * directions, as in the Arabic frames. With reduced motion the full number shows at once.
- */
+/** The XP just earned, counting up. */
 export function XpBadge({
   xp,
   steps = COUNT_STEPS_MS,
@@ -87,10 +85,7 @@ export function XpBadge({
   );
 }
 
-/**
- * The light trails that meet on what is revealed. The celebrations use them too, in their planet's
- * colours (--cw-reveal-light and --cw-reveal-halo). The meeting point is 50% 51.5625% of the box.
- */
+/** The light trails around what is revealed. */
 export function RevealTrails({ className }: { className: string }) {
   return (
     <svg
@@ -133,6 +128,7 @@ type LevelRevealProps = {
   next: string;
 };
 
+/** Shows the level the child starts at. */
 export function LevelReveal({ level, xp, heading, next }: LevelRevealProps) {
   const { dict } = useI18n();
   const t = dict.placement;

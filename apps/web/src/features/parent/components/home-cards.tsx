@@ -102,13 +102,9 @@ type Latest = {
   reply: TeacherMessage | null;
 };
 
-/**
- * The teacher's latest message about the child, of all the child's teachers, with what that
- * teacher teaches (GET /children/:id/teachers/:teacherId/profile, docs/contracts/teacher-profile.md)
- * and the parent's reply to it. Showing an unread message marks it read (PATCH …/messages/read):
- * "New" shows this time and not the next.
- */
+/** The latest message of all the child's teachers. */
 function useLatestMessage(childId: string) {
+  // Showing it marks it read: "New" shows this time and not the next
   const [latest, setLatest] = useState<Latest | null>(null);
   useEffect(() => {
     const session = getSession();
@@ -150,10 +146,7 @@ function useLatestMessage(childId: string) {
   return { latest, replied };
 }
 
-/**
- * Teacher message: the teacher, what they teach, when, "New" until the parent has seen it, the
- * message with its voice, and the parent's one reply (Reply opens the box in the card).
- */
+/** The teacher's message, with the parent's one reply. */
 export function TeacherMessageCard({ childId }: { childId: string }) {
   const { dict, locale } = useI18n();
   const t = dict.dashboard.teacherCard;
@@ -210,6 +203,7 @@ export function TeacherMessageCard({ childId }: { childId: string }) {
   );
 }
 
+/** Whether the planet has a card. */
 const isGrowthCard = (domain: string): domain is GrowthCard =>
   (GROWTH_CARDS as readonly string[]).includes(domain);
 

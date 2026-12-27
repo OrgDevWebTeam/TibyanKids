@@ -10,6 +10,7 @@ type DialogDemoLabels = {
   close: string;
 };
 
+/** A dialog to try. */
 export function DialogDemo({ labels }: { labels: DialogDemoLabels }) {
   const [open, setOpen] = useState(false);
 
@@ -46,6 +47,7 @@ type PinPadDemoLabels = {
   done: string;
 };
 
+/** A number pad to try. */
 export function PinPadDemo({ labels }: { labels: PinPadDemoLabels }) {
   const [entered, setEntered] = useState(false);
 

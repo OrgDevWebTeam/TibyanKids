@@ -24,6 +24,7 @@ import { button, link } from "@/features/review/components/controls";
 const TABS = ["in_review", "approved", "live", "all"] as const;
 type Tab = (typeof TABS)[number];
 
+/** The placement items that wait for a review. */
 export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.placementAdmin;

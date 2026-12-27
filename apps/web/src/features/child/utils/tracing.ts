@@ -80,5 +80,6 @@ export function leftAfter(points: readonly Point[], from: Point, to: Point): Poi
   });
 }
 
+/** Whether enough of the letter was drawn. */
 export const isTraced = (total: number, left: number): boolean =>
   total > 0 && (total - left) / total >= ENOUGH;

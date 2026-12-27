@@ -13,10 +13,7 @@ type Billing = "monthly" | "yearly";
 /** Every plan is sold in US dollars. */
 const SIGN = "$";
 
-/**
- * The plans, as the API sells them: the designer's names, prices and "[CONFIRM]" lines are only
- * examples. A platform admin changes them, so none of them is written here.
- */
+/** The plans, as the API sells them. */
 export function Plans() {
   const { dict, locale } = useI18n();
   const t = dict.landing.plans;
@@ -97,6 +94,7 @@ export function Plans() {
   );
 }
 
+/** The plans side by side. */
 function Cards({ plans, billing }: { plans: PublicPlans; billing: Billing }) {
   const { dict, locale } = useI18n();
   const t = dict.landing.plans;
@@ -180,6 +178,7 @@ type CardProps = {
   recommended?: boolean;
 };
 
+/** One plan, its price and what it gives. */
 function PlanCard(props: CardProps) {
   const { name, amount, full, discount, per, billed, equal, yearly, lines, recommended } = props;
   const { dict, locale } = useI18n();

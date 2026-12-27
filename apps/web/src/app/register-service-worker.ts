@@ -1,4 +1,5 @@
 /** Registers /sw.js in production builds only, so development never serves stale files. */
+/** Turns on the app's service worker, on the real site only. */
 export function registerServiceWorker() {
   if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
 

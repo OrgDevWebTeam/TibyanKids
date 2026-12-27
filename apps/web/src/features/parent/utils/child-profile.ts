@@ -118,10 +118,7 @@ export function childChanges(child: ChildDetails, values: ChildFormValues): Chil
   return changes;
 }
 
-/**
- * Whether the parent typed the child's name to confirm deleting them. The design shows the name in
- * capitals ("Type LAYLA to confirm"), so the letters' case does not count.
- */
+/** Whether the parent typed the child's name; capitals do not matter. */
 export function confirmsName(typed: string, name: string): boolean {
   const same = (text: string) => text.trim().toLocaleLowerCase();
   return name.trim() !== "" && same(typed) === same(name);

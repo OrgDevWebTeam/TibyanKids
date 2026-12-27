@@ -4,11 +4,10 @@ import { type ReactNode, useId, useState } from "react";
 import { useI18n } from "@/shared/i18n/locale-data";
 import type { ApiResult } from "@/shared/api/client";
 import type { Subject } from "@/shared/api/teacher-profile";
-import { ChoiceChip } from "./choice-chip";
 import { type FamilyTeacher, forChild } from "@/shared/utils/family-sessions";
 import { SessionDialog } from "@/shared/components/session-dialog";
 import { fill, formatTime, isolate, shortDay, zoneLabel } from "@/shared/utils/session-format";
-import { type Booking, type NewBooking, PARENT_NOTE_MAX_LENGTH } from "@/shared/api/sessions-api";
+import type { Booking, NewBooking } from "@/shared/api/sessions-api";
 import {
   BOOK_AHEAD_DAYS,
   type CalendarDay,
@@ -22,9 +21,13 @@ import {
   zonedNow,
 } from "@/shared/utils/weekly-time";
 import { type T, Calendar } from "./booking-calendar";
-
-/** A child the session can be for. */
-export type BookableChild = { id: string; name: string };
+import {
+  ChildChoice,
+  HourChoice,
+  SubjectChoice,
+  NoteField,
+  type BookableChild,
+} from "./pick-time-fields";
 
 export type BookFn = (childId: string, slot: NewBooking) => Promise<ApiResult<Booking>>;
 
@@ -35,6 +38,7 @@ function bookingError(t: T, result: ApiResult<Booking>): ReactNode {
   return result.error.kind === "conflict" ? t.confirm.taken : t.confirm.failed;
 }
 
+/** The chosen time as a booking. */
 const slotFor = (
   teacher: FamilyTeacher,
   { slot, at }: FreeTime,
@@ -84,10 +88,7 @@ type PickProps = {
   onClose: (booked: boolean) => void;
 };
 
-/**
- * The booking pop-up (760px): the calendar beside the time and the child. From Book, the teacher's
- * free times; from Pick another time, every hour of the day.
- */
+/** The dialog where a session is booked. */
 export function PickTimeDialog(props: PickProps) {
   const titleId = useId();
   const { teacher } = props;
@@ -103,6 +104,7 @@ export function PickTimeDialog(props: PickProps) {
   );
 }
 
+/** Chooses the day, the hour and the subject of a session. */
 function PickTime({
   teacher: anyChild,
   mode,
@@ -217,33 +219,14 @@ function PickTime({
 
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           {mode === "free" ? (
-            <fieldset className="flex flex-col gap-4">
-              <legend className="mb-4 leading-6 font-bold text-ink">
-                {fill(tp.freeTimes, { day: shortDay(locale, day) })}
-              </legend>
-              {dayTimes.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {dayTimes.map(({ time, busy }) => (
-                    <ChoiceChip
-                      key={time.at}
-                      name={`${radioName}-time`}
-                      label={
-                        busy
-                          ? fill(tp.busyTime, { time: formatTime(locale, time.start) })
-                          : formatTime(locale, time.start)
-                      }
-                      checked={!busy && time === chosen}
-                      disabled={busy}
-                      tick={false}
-                      onChange={() => setStart(time.start)}
-                    />
-                  ))}
-                </div>
-              )}
-              {times.length === 0 && (
-                <p className="text-sm leading-[22px] font-medium text-ink-muted">{tp.noTimes}</p>
-              )}
-            </fieldset>
+            <ChildChoice
+              day={day}
+              dayTimes={dayTimes}
+              radioName={radioName}
+              chosen={chosen}
+              setStart={setStart}
+              times={times}
+            />
           ) : (
             <div className="flex flex-col gap-2">
               {hours.length > 0 ? (
@@ -293,77 +276,24 @@ function PickTime({
           <p className="text-sm leading-[22px] font-medium text-ink-muted">
             {fill(tp.timeZone, { zone: zoneLabel(locale, teacher.familyTimeZone, now) })}
           </p>
-          <fieldset className="flex flex-col gap-4">
-            <legend className="mb-4 leading-6 font-bold text-ink">{tp.sessionFor}</legend>
-            <div className="flex flex-wrap gap-2">
-              {kids.map((kid) => (
-                <ChoiceChip
-                  key={kid.id}
-                  name={`${radioName}-child`}
-                  label={kid.name}
-                  checked={kid.id === childId}
-                  tick={false}
-                  onChange={() => setChildId(kid.id)}
-                />
-              ))}
-            </div>
-          </fieldset>
+          <HourChoice kids={kids} radioName={radioName} childId={childId} setChildId={setChildId} />
           {givesBoth && (
-            <fieldset
-              className="flex flex-col gap-2"
-              aria-describedby={subjectMissing ? `${radioName}-subject-error` : undefined}
-            >
-              <legend className="mb-4 leading-6 font-bold text-ink">{tp.subject}</legend>
-              <div className="flex flex-wrap gap-2">
-                {anyChild.subjects.map((item) => (
-                  <ChoiceChip
-                    key={item}
-                    name={`${radioName}-subject`}
-                    label={t.subjects[item]}
-                    checked={item === chosenSubject}
-                    tick={false}
-                    onChange={() => {
-                      setChosenSubject(item);
-                      setSubjectMissing(false);
-                    }}
-                  />
-                ))}
-              </div>
-              {subjectMissing && (
-                <p
-                  id={`${radioName}-subject-error`}
-                  role="alert"
-                  className="text-sm leading-[22px] font-medium text-danger"
-                >
-                  {tp.subjectMissing}
-                </p>
-              )}
-            </fieldset>
-          )}
-          <div className="flex flex-col gap-2">
-            <label htmlFor={`${radioName}-note`} className="leading-6 font-bold text-ink">
-              {tp.note}{" "}
-              <span className="text-sm font-medium text-ink-muted">{t.confirm.optional}</span>
-            </label>
-            <textarea
-              id={`${radioName}-note`}
-              rows={3}
-              dir="auto"
-              maxLength={PARENT_NOTE_MAX_LENGTH}
-              placeholder={tp.notePlaceholder}
-              aria-describedby={`${radioName}-note-hint`}
-              disabled={busy}
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              className="field-sizing-content min-h-24 resize-none rounded-control border-2 border-control bg-surface p-4 leading-6 font-medium text-ink placeholder:text-ink-muted hover:border-control-hover focus:border-primary focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            <SubjectChoice
+              subjectMissing={subjectMissing}
+              radioName={radioName}
+              anyChild={anyChild}
+              chosenSubject={chosenSubject}
+              setChosenSubject={setChosenSubject}
+              setSubjectMissing={setSubjectMissing}
             />
-            <p
-              id={`${radioName}-note-hint`}
-              className="text-sm leading-[22px] font-medium text-ink-muted"
-            >
-              {fill(tp.noteHint, { teacher: isolate(teacherName) })}
-            </p>
-          </div>
+          )}
+          <NoteField
+            radioName={radioName}
+            busy={busy}
+            note={note}
+            setNote={setNote}
+            teacherName={teacherName}
+          />
         </div>
       </div>
 

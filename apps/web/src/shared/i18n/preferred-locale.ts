@@ -19,10 +19,7 @@ export function pickLocale(saved: string | null, languages: readonly string[]): 
   return knownLocale(saved, languages) ?? DEFAULT_LOCALE;
 }
 
-/**
- * The language a page was in, for screens shown when the language itself may have failed to load:
- * the first segment of the path (/ar or /en), else the saved choice. Undefined when neither says.
- */
+/** The language of the address, else the saved choice; none when neither says. */
 export function pageLocale(pathname: string, saved: string | null): Locale | undefined {
   const first = pathname.split("/")[1];
   if (first && hasLocale(first)) return first;

@@ -8,7 +8,6 @@ import { type VoiceVersion, lineText, usePetVoice } from "@/features/child/utils
 import { PET_SHIP_ART, type Pet } from "@/features/child/utils/pet-choice";
 import { localDay, takeDailyGreeting } from "@/features/child/utils/manners-planet-state";
 import { SpaceBackground } from "@/shared/components/space-background";
-import { HouseGlyph } from "./story-icons";
 import { keepStoryPlace, storyPlace } from "@/features/child/utils/story-place";
 import { formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
@@ -22,13 +21,14 @@ import {
   ChildLessonStatus,
 } from "@/features/child/components/child-lesson-bubble";
 import { useChildLesson } from "@/features/child/hooks/use-child-lesson";
-import { LessonVideo, PlaybackGlyph, useContentVideo } from "./lesson-video";
+import { LessonVideo, useContentVideo } from "./lesson-video";
 import { useVideoView } from "./video-view";
-import { LeaveDialog, MissionProgress, ResumeCard } from "./manners-planet";
+import { LeaveDialog, ResumeCard } from "./manners-planet";
 import { LessonEnd } from "./planet-task";
 import { PlanetClock, useStepDone } from "./planet-time";
 import "@/features/child/styles/arabic-planet.css";
 import { STEP_LINES, stepName, stepSound, StepHeading } from "./lesson-step-text";
+import { FilmButton } from "./film-button";
 
 /** The pet says hi for 3s, docks in the console (700ms), and the step opens 0.8s after that. */
 const DOCK_MS = 3000;
@@ -41,6 +41,7 @@ const SELECTED_MS = 600;
 /** How long the pet praises before the next step. */
 const PRAISE_MS = 1400;
 
+/** Waits for so many milliseconds. */
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 type PlanetLessonProps = {
@@ -90,11 +91,7 @@ type PlanetLessonProps = {
   onNext?: () => void;
 };
 
-/**
- * A planet's lesson in the cockpit of the Manners planet: the greeting or "Welcome back", its
- * steps one by one, then the celebration. The Arabic planet (section 7), the Faith planet
- * (section 8) and the Manners planet (section 13) share it, in their own colours.
- */
+/** A planet's lesson: the greeting, its steps, then the celebration. */
 export function PlanetLesson({
   planet,
   childId,
@@ -559,41 +556,18 @@ export function PlanetLesson({
         <bdi>{step ? plate(step) : video?.plate}</bdi>
       </p>
 
-      <div className="mp-console">
-        <button
-          type="button"
-          className="mp-home"
-          onClick={() => {
-            resumes.current = filmPlaying;
-            player.current?.pause();
-            leave.current?.showModal();
-          }}
-        >
-          <HouseGlyph className="mp-home-glyph" />
-          {m.home}
-        </button>
-        {/* "Welcome back" shows the progress on its card instead. */}
-        {opening !== "welcome-back" && !watching && (
-          <MissionProgress states={states} labels={labels} />
-        )}
-        {opening !== "welcome-back" && watching && (
-          <button
-            type="button"
-            className="ap-audio sp-play"
-            aria-label={
-              !film.url && !film.failed
-                ? dict.lessonVideo.loading
-                : filmPlaying
-                  ? dict.arabicPlanet.pause
-                  : dict.arabicPlanet.play
-            }
-            disabled={!film.url}
-            onClick={toggleFilm}
-          >
-            <PlaybackGlyph playback={filmPlaying ? "playing" : "waiting"} />
-          </button>
-        )}
-      </div>
+      <FilmButton
+        resumes={resumes}
+        filmPlaying={filmPlaying}
+        player={player}
+        leave={leave}
+        opening={opening}
+        watching={watching}
+        states={states}
+        labels={labels}
+        film={film}
+        toggleFilm={toggleFilm}
+      />
 
       <img
         className={docked ? "mp-pet" : "mp-pet is-centre"}

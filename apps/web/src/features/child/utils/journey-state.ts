@@ -33,6 +33,7 @@ export type JourneyAction =
   // "Start over" (the Manners planet's welcome back): the journey from its first step again.
   | { type: "restart" };
 
+/** The journey's first screen. */
 export function startJourney(hasChallenge: boolean): JourneyState {
   return { screen: "story", hasChallenge, completing: false, completeFailed: false };
 }
@@ -46,6 +47,7 @@ const AFTER: Record<JourneyScreen, JourneyScreen> = {
   complete: "complete",
 };
 
+/** The next screen after each action. */
 export function journeyReducer(state: JourneyState, action: JourneyAction): JourneyState {
   switch (action.type) {
     case "next":
@@ -92,6 +94,7 @@ export function stepState(step: JourneyStep, screen: JourneyScreen): "done" | "c
 // memory only: it goes with the tab, like the session, and nothing about the child is stored.
 const places = new Map<string, JourneyState>();
 
+/** The name a story's place is kept under. */
 const placeKey = (childId: string, storyId: string) => `${childId}:${storyId}`;
 
 /** The journey to resume for this child and story, or a new one. */
@@ -105,6 +108,7 @@ export function savedJourney(
   return saved ? { ...saved, hasChallenge, completing: false } : startJourney(hasChallenge);
 }
 
+/** Keeps where the child is in the story. */
 export function saveJourney(childId: string, storyId: string, state: JourneyState) {
   places.set(placeKey(childId, storyId), state);
 }

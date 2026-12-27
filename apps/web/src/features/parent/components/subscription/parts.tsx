@@ -28,10 +28,13 @@ export type BillingContext = {
   keep: (billing: Billing) => void;
 };
 
+/** The family's billing, shared by the subscription pages. */
 export const useBilling = () => useOutletContext<BillingContext>();
 
+/** The address of the subscription pages. */
 export const useSubscriptionHome = () => `/${useI18n().locale}/dashboard/subscription`;
 
+/** The card that is used first. */
 export const defaultMethod = (billing: Billing): PaymentMethod | undefined =>
   billing.methods.find((method) => method.isDefault);
 
@@ -46,6 +49,7 @@ type HeadingProps = {
   back?: { to: string; label: string };
 };
 
+/** The page's title, with the way back. */
 export function Heading({ title, intro, back }: HeadingProps) {
   return (
     <div className="flex flex-col items-start gap-4">
@@ -156,6 +160,7 @@ export const couponRows = (
       ]
     : [];
 
+/** Says that it did not work. */
 export function ActionFailed({ children }: { children?: ReactNode }) {
   const t = useI18n().dict.subscription;
   return <AlertBanner tone="danger">{children ?? t.overview.actionFailed}</AlertBanner>;

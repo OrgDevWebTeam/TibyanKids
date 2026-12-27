@@ -12,10 +12,7 @@ export type ChildLesson = {
 
 const MINUTE_MS = 60_000;
 
-/**
- * The child's lesson to remind them of now: from 15 minutes before it starts, as the API's reminder
- * and its room, until it ends. Cancelled dates are never `nextLesson`, so they give no reminder.
- */
+/** The lesson to remind the child of: from 15 minutes before it starts until it ends. */
 export function childLessonNow(bookings: RoomLesson[], now: Date): ChildLesson | undefined {
   return bookings
     .flatMap((booking) => {

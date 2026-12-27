@@ -58,8 +58,10 @@ export type PlanetForm = {
   mission: LessonMission;
 };
 
+/** No words in either language. */
 const noWords = (): Words => ({ en: "", ar: "" });
 
+/** A new question with empty choices. */
 export const newQuestion = (key: number, at: number | null = null): Question => ({
   key,
   prompt: noWords(),
@@ -106,19 +108,19 @@ export const PLANET_MISSING = [
 ] as const;
 export type PlanetMissing = (typeof PLANET_MISSING)[number];
 
+/** Whether nothing is written. */
 const blank = (text: string) => text.trim() === "";
+/** Whether both languages are written. */
 const whole = (words: Words) => !blank(words.en) && !blank(words.ar);
 
+/** Whether neither language is written. */
 const empty = (words: Words) => blank(words.en) && blank(words.ar);
 
 /** Nothing written in it yet. */
 export const questionBlank = (question: Question) =>
   empty(question.prompt) && question.choices.every(empty);
 
-/**
- * A question with its prompt, two choices or more and its correct answer in both languages. A choice
- * left empty is not sent.
- */
+/** Whether the question has its prompt, two choices and its answer, in both languages. */
 export function questionDone(question: Question) {
   const written = question.choices.filter((choice) => !empty(choice));
   const answer = question.choices[question.answer];
@@ -142,11 +144,9 @@ export function withoutChoice(question: Question, place: number): Question {
   return { ...question, choices, answer: Math.min(answer, choices.length - 1) };
 }
 
-/**
- * Everything the lesson needs before it goes to review. A video still uploading or being made
- * ready must finish first; the video itself is optional.
- */
+/** What the lesson still needs before its review. */
 export function planetProblems(form: PlanetForm, planet: Planet, videoBusy = false) {
+  // The video is optional, but one that is uploading must finish first
   const faith = planet === "faith";
   const { mission } = form;
   const missing: Record<PlanetMissing, boolean> = {
@@ -242,10 +242,7 @@ export function planetBody(form: PlanetForm, planet: Planet) {
   };
 }
 
-/**
- * Saves the lesson as a draft: creates it the first time, then changes it. A lesson `moved` from the
- * other planet loses that planet's card.
- */
+/** Saves the lesson as a draft: makes it the first time, then changes it. */
 export const savePlanet = (
   token: string,
   form: PlanetForm,
@@ -253,6 +250,7 @@ export const savePlanet = (
   id: string | null,
   moved = false,
 ) => {
+  // A lesson moved from the other planet loses that planet's card
   const oldCard = planet === "faith" ? "manners" : "faith";
   return saveContent(token, { ...planetBody(form, planet), ...(moved && { [oldCard]: null }) }, id);
 };

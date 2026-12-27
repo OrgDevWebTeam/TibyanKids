@@ -18,6 +18,7 @@ import { type Data, AvailabilityEditor } from "@/features/teacher/components/ava
 // page asks first (Remove a booked hour?); removing it cancels the lesson and the hour goes off
 // until the teacher saves.
 
+/** Reads the teacher's hours and sessions. */
 export async function loader(): Promise<Data> {
   const session = getSession();
   if (session.status !== "signed-in") throw new Response("", { status: 401 });
@@ -30,6 +31,7 @@ export async function loader(): Promise<Data> {
   return { availability, bookings, groups, past };
 }
 
+/** The hours a teacher can be booked. */
 export function Component() {
   const data = useLoaderData<Data>();
   if (!data.availability.ok || !data.bookings.ok || !data.groups.ok) return <LoadFailed />;

@@ -3,7 +3,8 @@ import { type KeyboardEvent, type RefObject, useEffect, useRef, useState } from 
 import { formatDay } from "@/features/parent/utils/weekly-insights";
 import { plural } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
-import { CalendarIcon, ChevronForwardIcon } from "@/shared/components/dashboard-icons";
+import { CalendarIcon } from "@/shared/components/dashboard-icons";
+import { MonthHeader, MonthGrid, toDate, addDays, DAY_MS, toDay } from "./range-calendar";
 
 // The design's "PD/Date range picker" (Figma "Parent Dashboard", "Weekly Reports · Picking dates"
 // and "Child Growth · Picking dates", 383:36590): the month with its arrows, Start and End, the
@@ -35,25 +36,21 @@ type Props = {
   align?: "start" | "end";
 };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** Days are read and written in UTC, so a day stays the same day in every time zone. */
-const toDate = (day: string) => new Date(`${day}T00:00:00Z`);
-const toDay = (date: Date) => date.toISOString().slice(0, 10);
-const addDays = (day: string, count: number) =>
-  toDay(new Date(toDate(day).getTime() + count * DAY_MS));
+/** How many days lie between two days. */
 const daysBetween = (from: string, to: string) =>
   Math.round((toDate(to).getTime() - toDate(from).getTime()) / DAY_MS);
+
+/** The first day of the month. */
 const monthOf = (day: string) => `${day.slice(0, 7)}-01`;
+
+/** The month so many months later. */
 function addMonths(month: string, count: number): string {
   const date = toDate(month);
   date.setUTCMonth(date.getUTCMonth() + count);
   return toDay(date);
 }
 
-/** A Sunday, to name the weekdays from. */
-const A_SUNDAY = "2026-11-01";
-
+/** A calendar where two days are chosen. */
 export function DateRangePicker({
   label,
   value,
@@ -194,29 +191,7 @@ export function DateRangePicker({
       aria-label={label}
       className={`z-30 flex w-full flex-col gap-4 rounded-3xl border border-[#eeebf7] bg-surface p-5 shadow-[0_8px_24px_color-mix(in_srgb,var(--tibyan-shadow)_16%,transparent)] in-data-[theme=dark]:border-line sm:absolute ${align === "start" ? "sm:start-0" : "sm:end-0"} sm:top-full sm:mt-2 sm:w-[336px]`}
     >
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          aria-label={t.previous}
-          disabled={!canPrevious}
-          onClick={() => turn(-1)}
-          className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/12 text-primary disabled:opacity-40"
-        >
-          <ChevronForwardIcon className="size-5 shrink-0 rotate-180" />
-        </button>
-        <p aria-live="polite" className="flex-1 text-center leading-[22px] font-bold text-ink">
-          {monthName}
-        </p>
-        <button
-          type="button"
-          aria-label={t.next}
-          disabled={!canNext}
-          onClick={() => turn(1)}
-          className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/12 text-primary disabled:opacity-40"
-        >
-          <ChevronForwardIcon />
-        </button>
-      </div>
+      <MonthHeader canPrevious={canPrevious} turn={turn} monthName={monthName} canNext={canNext} />
 
       <div className="flex gap-2">
         <div className="flex flex-1 flex-col gap-0.5 rounded-xl border border-primary bg-primary/12 px-3 py-2">
@@ -233,57 +208,16 @@ export function DateRangePicker({
         </div>
       </div>
 
-      <table
-        role="grid"
-        className="w-full border-separate border-spacing-y-1"
-        onKeyDown={onGridKey}
-      >
-        <thead>
-          <tr>
-            {Array.from({ length: 7 }, (_, index) => (
-              <th
-                key={index}
-                scope="col"
-                className="h-5 text-sm leading-5 font-medium text-ink-muted"
-              >
-                {weekday.format(toDate(addDays(A_SUNDAY, index)))}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {weeks.map((row, index) => (
-            <tr key={index}>
-              {Array.from({ length: 7 }, (_, column) => {
-                const day = row[column] ?? null;
-                if (!day) return <td key={column} />;
-                const on = chosen(day);
-                return (
-                  <td key={column} className="text-center">
-                    <button
-                      type="button"
-                      data-day={day}
-                      tabIndex={day === tabDay ? 0 : -1}
-                      disabled={!allowed(day)}
-                      aria-pressed={on}
-                      aria-label={formatDay(locale, day)}
-                      onClick={() => pick(day)}
-                      onFocus={() => setFocusDay(day)}
-                      className={`mx-auto grid size-10 place-items-center rounded-full disabled:opacity-35 ${
-                        on
-                          ? "bg-primary/12 text-base leading-6 font-bold text-primary"
-                          : "text-sm leading-[22px] font-medium text-ink hover:bg-primary/6"
-                      }`}
-                    >
-                      {Number(day.slice(8))}
-                    </button>
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <MonthGrid
+        onGridKey={onGridKey}
+        weekday={weekday}
+        weeks={weeks}
+        chosen={chosen}
+        tabDay={tabDay}
+        allowed={allowed}
+        pick={pick}
+        setFocusDay={setFocusDay}
+      />
 
       <p aria-live="polite" className="min-h-[22px] text-sm leading-[22px] font-medium text-ink">
         {spelled}
@@ -304,10 +238,7 @@ export function DateRangePicker({
   );
 }
 
-/**
- * The design's date field (Weekly report and Child growth): 64px tall, a calendar icon and a violet outline.
- * With `onOpen`, clicking it (or Enter, Space or Arrow down) opens the design's date picker.
- */
+/** The field that shows the dates and opens the calendar. */
 export function DateField({
   id,
   label,

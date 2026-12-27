@@ -9,11 +9,7 @@ import { SESSIONS_CARD } from "./sessions-header";
 /** Where Read and Reply lead: the note on Past sessions, and whether to open on its reply box. */
 export type NoteLink = { noteId: string; reply: boolean };
 
-/**
- * Teacher notes (Figma "Parent Dashboard", 14 · Sessions: Seat booked, 732:114793): how many notes
- * are new, the newest one, and Read and Reply, which open it on Past sessions. Only while there is
- * a new note. A long note stops after four lines here.
- */
+/** How many notes of the teacher are new, with the newest one. */
 export function TeacherNotesCard({
   notes,
   nameOf,

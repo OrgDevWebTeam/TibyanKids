@@ -29,10 +29,7 @@ export async function createChildLogin(
   return { ok: true, data: { code, expiresAt: new Date(Date.now() + left * 1000).toISOString() } };
 }
 
-/**
- * Signs the child in with the code from the QR (POST /api/v1/auth/child-login, no login). Every
- * refusal (used, expired, replaced, inactive) is a 401.
- */
+/** Signs the child in with the code from the QR; every refusal is a 401. */
 export async function signInChild(code: string): Promise<ApiResult<ChildSignIn>> {
   const result = await apiRequest<{
     token: string;
@@ -47,11 +44,9 @@ export async function signInChild(code: string): Promise<ApiResult<ChildSignIn>>
   };
 }
 
-/**
- * What the QR holds: the web app's child-login page with the code after a `#`. A browser never
- * sends what follows `#` to a server, so the code stays out of every log.
- */
+/** What the QR holds. */
 export function childLoginLink(origin: string, locale: Locale, code: string): string {
+  // A browser never sends what follows "#", so the code stays out of every log
   return `${origin}/${locale}/child-login#${encodeURIComponent(code)}`;
 }
 

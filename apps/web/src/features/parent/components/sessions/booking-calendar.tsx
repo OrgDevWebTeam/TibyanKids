@@ -29,12 +29,7 @@ type CalendarProps = {
   onDay: (day: CalendarDay) => void;
 };
 
-/**
- * PD/Date range picker (Range: Day): 336px, radius 24px, 20px padding, 16px gap. The month with
- * its arrows (36px, the bubble tint), the chosen date and time, the month's days (40px circles:
- * today ringed, the chosen day filled) and the chosen session. Book: only days with a free time.
- * Pick another time: any day still to come, up to 90 days ahead.
- */
+/** A month to choose the session's day from. */
 export function Calendar({
   t,
   locale,
@@ -47,6 +42,7 @@ export function Calendar({
   onMonth,
   onDay,
 }: CalendarProps) {
+  // Book: only days with a free time; Pick another time: any day up to 90 days ahead
   const tp = t.pick;
   const atFirstMonth = daysBetween(firstOfMonth(today), month) <= 0;
   const weekdays = Array.from({ length: 7 }, (_, index) =>

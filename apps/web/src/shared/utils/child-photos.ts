@@ -31,6 +31,7 @@ export function activeIds(kids: Pick<ChildDetails, "id" | "status">[]): string[]
   return kids.filter((kid) => kid.status === "active").map((kid) => kid.id);
 }
 
+/** Loads the children's photos. */
 export function useChildPhotos(
   kids: Pick<ChildDetails, "id" | "status" | "hasPhoto">[],
 ): ChildPhotos {

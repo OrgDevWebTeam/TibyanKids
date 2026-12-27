@@ -49,11 +49,7 @@ type HomeBottomProps = TodaysCount & {
   onMissions: () => void;
 };
 
-/**
- * "Bottom bar · pet dock + streak + missions". The pet greets the child on the first visit only,
- * and cheers after a mission ("Great job!", then "Yum! +1 meal"). Its meals show once the API has
- * them.
- */
+/** The bottom of the home: the pet, the streak and the missions. */
 export function HomeBottom({
   childId,
   childName,
@@ -108,10 +104,7 @@ export function HomeBottom({
   );
 }
 
-/**
- * "Pet meals": beside the pet, the words and "2 / 3" over one bar for each of today's tasks. All eaten
- * ("Fed"): the edge and the count turn green.
- */
+/** The pet's meals: one for each task done today. */
 function PetMeals({ meals }: { meals: Meals }) {
   const { dict } = useI18n();
   const count = `${meals.eaten} / ${meals.total}`;
@@ -132,10 +125,7 @@ function PetMeals({ meals }: { meals: Meals }) {
   );
 }
 
-/**
- * "My streak (purple)": 40 / 52 / 56px high in world/streak/fill, the gold flame (flickering in
- * 0.9s, still with reduced motion), the days in a row and the words under them.
- */
+/** The days in a row, with a flame. */
 function Streak({ days }: { days: number }) {
   const { dict, locale } = useI18n();
   const t = dict.spaceHome;
@@ -159,10 +149,7 @@ const GLASS =
 const FOCUS_RING =
   "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
-/**
- * "Missions": a glass pill (56 / 52 / 40px, in a 44px tap target on phones) with list-checks,
- * the word and the count on coral: "1 / 2" done, or only how many there are.
- */
+/** Opens the missions, with how many are done. */
 function MissionsButton({
   count,
   done,
@@ -203,16 +190,9 @@ type MissionsPopupProps = Pick<TodaysCount, "count" | "flow"> & {
   children: ReactNode;
 };
 
-/**
- * "Today's missions" (Figma section "6 · Mission flow", step 1, "Mission pop-up · centred
- * modal"), opened from the missions button: Glass/Child · Surface in the middle of the screen over
- * the scrim (#08051A at 60%), 404 / 420 / 480px wide, fading and scaling in (0.96 → 1, 240ms). The
- * title, how many missions there are, ✕, and the day's missions. Closed by ✕, Escape or a tap on
- * the scrim. After a Done (steps 3 and 4) the bar comes over the scrim with "Great job!", then the
- * pop-up fades out (400ms) and the pet gets its meal. The dialog is the whole screen, so the bar
- * can be between the scrim and the panel.
- */
+/** Today's missions in a pop-up. */
 export function MissionsPopup({ ref, count, flow, bar, children }: MissionsPopupProps) {
+  // The dialog fills the screen, so the bar can stand between the scrim and the panel
   const { dict, locale } = useI18n();
   const t = dict.today;
   const titleId = useId();

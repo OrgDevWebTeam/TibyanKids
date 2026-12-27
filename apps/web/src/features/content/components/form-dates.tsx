@@ -18,11 +18,13 @@ import {
 } from "@/shared/utils/weekly-time";
 import { FieldNote, noteOf } from "./form-parts";
 
+/** A field's text as a day. */
 export const toDay = (value: string): CalendarDay => {
   const [year, month, day] = value.split("-").map(Number);
   return { year: year ?? 1970, month: month ?? 1, day: day ?? 1 };
 };
 
+/** A day as a field's text. */
 const toValue = ({ year, month, day }: CalendarDay) =>
   `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
@@ -39,10 +41,7 @@ const A_SUNDAY: CalendarDay = { year: 2026, month: 11, day: 1 };
 
 type MonthLabels = { previousMonth: string; nextMonth: string };
 
-/**
- * A month (Sunday first). Days before today cannot be chosen; today has a ring and each chosen day
- * is filled, as in the design's calendar.
- */
+/** A month to choose days from; not those before today. */
 function MonthCalendar({
   locale,
   today,
@@ -193,10 +192,7 @@ export function DateField({
   );
 }
 
-/**
- * One day or several: the month stays open, each press adds a day or takes it away, and the chosen
- * days are listed beside it, each with a button to take it away.
- */
+/** One day or several, chosen in an open month. */
 export function DaysField({
   locale,
   label,

@@ -9,6 +9,7 @@ import { formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { SIZES, type Size, type Params } from "./audit-params";
 
+/** The pages of the list, and how many rows each has. */
 export function Pager({
   events,
   params,
@@ -108,6 +109,7 @@ export function Pager({
   );
 }
 
+/** Says that loading failed, with a button to try again. */
 export function LoadError({ retry }: { retry: () => void }) {
   const { dict } = useI18n();
   const t = dict.admin.audit;

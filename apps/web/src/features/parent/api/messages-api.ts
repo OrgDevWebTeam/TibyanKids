@@ -25,9 +25,11 @@ type ApiMessage = {
   createdAt: string;
 };
 
+/** The address of the messages with a teacher. */
 const conversation = (childId: string, teacherId: string) =>
   `/api/v1/children/${encodeURIComponent(childId)}/teachers/${encodeURIComponent(teacherId)}/messages`;
 
+/** A message as the pages use it. */
 export function toMessage(message: ApiMessage): TeacherMessage {
   return {
     id: message.id,
@@ -80,10 +82,7 @@ export async function markRead(
   });
 }
 
-/**
- * The parent's one reply to a teacher's message (Ola, 14/12: the parent replies once): the
- * parent's first message after it, or null. `messages` are newest first.
- */
+/** The parent's one reply to a message, or none. */
 export function replyTo(
   messages: TeacherMessage[],
   message: TeacherMessage,

@@ -20,10 +20,7 @@ export function isEntering(): boolean {
   return firstPage;
 }
 
-/**
- * The home under a language: a child's day in child mode, else the account's own pages (the
- * dashboard, the teacher's or admin's pages); "" without a session, the landing page.
- */
+/** The home of whoever is signed in; the landing page without a session. */
 export function homePage(session: Session): string {
   if (session.status !== "signed-in") return "";
   return session.activeChild ? "today" : homeOf(session);

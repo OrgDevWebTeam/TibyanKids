@@ -63,6 +63,7 @@ function TakeRow({
   );
 }
 
+/** The item's voices: listen, make new ones, choose one. */
 export function VoicePanel({ item, onApproved }: { item: ArabicItem; onApproved: () => void }) {
   const a = useI18n().dict.contentAdmin.add.arabicItems;
   const [takes, setTakes] = useState<VoiceTake[] | null>(null);

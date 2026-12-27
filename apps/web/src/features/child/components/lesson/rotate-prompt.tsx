@@ -13,6 +13,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 const UPRIGHT_PHONE = "(orientation: portrait) and (max-width: 767px)";
 const SHOWN_FOR_MS = 10_000;
 
+/** Asks to turn the phone on its side. */
 export function RotatePrompt() {
   const { dict, locale } = useI18n();
   const t = dict.childMode;

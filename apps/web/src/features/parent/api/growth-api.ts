@@ -124,6 +124,7 @@ type ApiGrowth = {
   stories?: { line?: ApiWords; domain?: unknown; value?: ApiWords | null; trend?: unknown } | null;
 };
 
+/** Whether it is one of the periods. */
 const isPeriod = (value: unknown): value is GrowthPeriod =>
   GROWTH_PERIODS.includes(value as GrowthPeriod);
 

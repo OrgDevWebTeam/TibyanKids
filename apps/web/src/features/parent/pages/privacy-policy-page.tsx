@@ -17,6 +17,7 @@ import { useDashboard } from "@/features/parent/utils/dashboard-context";
 // The header's Back (Ghost button) keeps to one line; on phones the title beside it truncates.
 const BACK = `inline-flex min-h-11 shrink-0 items-center gap-2 rounded-control px-3 leading-button font-bold whitespace-nowrap text-on-secondary hover:bg-background ${FOCUS_RING}`;
 
+/** The privacy policy. */
 export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.terms;
@@ -41,13 +42,9 @@ export function Component() {
   );
 }
 
-/**
- * Consent bar: fixed at the bottom, the surface, 16px by 32px, a subtle border above, with the
- * family's status, 24px apart from Accept in an 880px row. Accept is only for an account from before
- * the sign-up form asked. Accepted, there is nothing to press: a parent cannot withdraw (team lead,
- * 15/12).
- */
+/** The family's status under the terms, with Accept for an older account. */
 function ConsentBar() {
+  // A parent cannot withdraw here (team lead, 15/12)
   const { dict } = useI18n();
   const t = dict.consent;
   const { consent } = useDashboard();

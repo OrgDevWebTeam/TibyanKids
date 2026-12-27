@@ -24,11 +24,7 @@ type Props<Value extends string> = {
   disabled?: boolean;
 };
 
-/**
- * One list of the filter. A select-only combobox: focus stays on the field; the arrows, Home and
- * End move, Enter or Space chooses, and Escape or Tab closes. The list (Menu: bg/raised, radius/lg,
- * 8px padding, 44px options) opens over the page.
- */
+/** One list of a filter. */
 export function FilterSelect<Value extends string>({
   label,
   any,
@@ -37,6 +33,7 @@ export function FilterSelect<Value extends string>({
   onChange,
   disabled = false,
 }: Props<Value>) {
+  // The focus stays on the field; the arrow keys move, Enter chooses, Escape closes
   const id = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);

@@ -1,10 +1,8 @@
 import { type DragEvent, useState } from "react";
 
-/**
- * What an element needs to take a dragged item, while `drop` is set. The innermost area takes it, so a
- * level inside a planet comes before the planet. Every drop also has a way in the item's ⋯ menu.
- */
+/** What an element needs to take a dragged item. */
 export function useDropArea(drop: (() => void) | undefined) {
+  // The innermost area takes it; every drop also has a way in the item's menu
   const [over, setOver] = useState(false);
   return {
     over: Boolean(drop) && over,

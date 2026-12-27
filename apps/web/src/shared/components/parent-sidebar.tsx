@@ -60,12 +60,7 @@ const PARENT_PAGES = [
 
 const PARENT_PAGE_ROW = `flex min-h-14 w-full items-center gap-3 rounded-control px-3 py-2 text-start ${FOCUS_RING}`;
 
-/**
- * Sessions, Notifications, Report, Subscription and Parent profile (PD/Sidebar items:
- * 56px, radius/md, 8px by 12px, 12px between the icon and Body). The current page is a
- * secondary pill with a 3px primary bar at its start, a bold label and a brand icon (Item ·
- * Sessions, State Current).
- */
+/** The family's pages in the menu. */
 function ParentPages() {
   const { dict, locale } = useI18n();
   const t = dict.dashboard;
@@ -120,12 +115,7 @@ function LockedChild({ child }: { child: SidebarChild }) {
   );
 }
 
-/**
- * PD/Sidebar's content: the children youngest first, the chosen child's menu open under its card,
- * "Add child" (only that, before the family has a child), a divider, then the family's pages.
- * A child's photo and name open that child's dashboard (Osama, 14/12); the arrow opens and folds
- * the menu, and on another child chooses them on the same page.
- */
+/** The parent's menu: the children, then the family's pages. */
 export function ParentSidebar({ kids, selectedId, onSelect, onShowQr, subscribe }: SidebarProps) {
   const { dict, locale } = useI18n();
   const t = dict.dashboard;
@@ -281,12 +271,7 @@ type DrawerProps = ThemeProps & {
   children: ReactNode;
 };
 
-/**
- * The sidebar on phones (States · Mobile menu open), opened from the top bar's menu button: 320px,
- * Elevation/4; the logo and the close button, then the language switch and the theme toggle
- * (which have no room in the phone's top bar), then the sidebar. A modal dialog, so focus stays
- * inside and Escape closes it.
- */
+/** The parent's menu on phones. */
 export function SidebarDrawer({
   id,
   label,

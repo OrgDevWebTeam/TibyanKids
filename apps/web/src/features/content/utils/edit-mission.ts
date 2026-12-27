@@ -43,11 +43,13 @@ export type MissionMeta = { code: string | null; publishedAt: string; inProgress
 
 export type LoadedMission = { form: MissionForm; meta: MissionMeta };
 
+/** The skill with this name. */
 const competency = (value: string | null | undefined): Competency | null =>
   COMPETENCIES.find((item) => item === value) ?? null;
 
 const LINK_PLANETS: readonly LinkPlanet[] = ["faith", "character", "future_skills"];
 
+/** What the task belongs to. */
 function linkOf({ link, domain }: ApiMission): TaskLink | null {
   if (link?.kind === "quran" || link?.kind === "arabic") return { kind: link.kind };
   if (link?.kind !== "content" || !link.contentRoot) return null;
@@ -83,16 +85,13 @@ export function missionFormOf(content: ApiMission): MissionForm {
   return content.domain ? form : asFamilyTask(form);
 }
 
-/**
- * Sends a published task to review for another planet: a new version that
- * differs only in its place. `inUse`: it already has a newer version. `form`: it cannot go as it is (an
- * older task with no day, say), so the author has to fill something in first.
- */
+/** Sends a published task to review for another planet. */
 export async function moveTask(
   token: string,
   id: string,
   planet: Competency,
 ): Promise<"sent" | "inUse" | "form" | "failed"> {
+  // `inUse`: it has a newer version; `form`: the author has to fill something in first
   const made = await startVersion(token, id);
   if (!made.ok) return made.error.status === 409 ? "inUse" : "failed";
   const moved = await apiRequest<unknown>(`/api/v1/content/${encodeURIComponent(made.data)}`, {

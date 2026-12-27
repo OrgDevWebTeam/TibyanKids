@@ -1,16 +1,17 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  type RefObject,
+  type Dispatch,
+  type SetStateAction,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Link, useBlocker } from "react-router";
 import { AlertBanner, Button, Dialog, Skeleton } from "@tibyan/ui";
 import { PageTitle } from "@/shared/components/page-title";
+import { changesOf, getPlanSettings, isChanged } from "@/features/admin/utils/plan-settings";
 import {
-  cardLines,
-  changesOf,
-  getPlanSettings,
-  isChanged,
-  lessPercent,
-} from "@/features/admin/utils/plan-settings";
-import {
-  CUSTOM,
   NO_EDITS,
   emptyPlan,
   isMoney,
@@ -22,9 +23,8 @@ import {
   type Edits,
 } from "@/features/admin/utils/plan-draft";
 import {
-  DISCOUNTS,
-  PLANETS,
-  PLANET_RATES,
+  type PLANETS,
+  type PLANET_RATES,
   type PlanOfferValues,
   type PlanSettings,
   type PlanValues,
@@ -32,43 +32,28 @@ import {
 } from "@/features/admin/utils/plan-types";
 import { ReauthDialog } from "@/features/admin/components/reauth-dialog";
 import { formatAmount } from "@/features/admin/utils/subscriptions";
-import {
-  AwardIcon,
-  ChevronBackIcon,
-  EyeIcon,
-  PencilIcon,
-  PlusIcon,
-} from "@/shared/components/dashboard-icons";
+import { AwardIcon, ChevronBackIcon, PlusIcon } from "@/shared/components/dashboard-icons";
 import { FOCUS_RING } from "@/shared/components/frame-look";
 import { formatMoney } from "@/shared/utils/money";
-import { customFrom, isRecommended, itemText } from "@/shared/utils/plans";
-import { type PlanLineKind } from "@/shared/api/subscription-api";
+import { customFrom, isRecommended } from "@/shared/utils/plans";
 import { formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession, useSession } from "@/shared/session/session-store";
 import {
-  Card,
   CustomCard,
   FREE_ICON,
   PLAN_ICONS,
-  columnsFor,
 } from "@/features/parent/components/subscription/plan-card";
 import { PlanChanges } from "@/features/admin/components/plan-changes";
-import { PlanEditor } from "@/features/admin/components/plan-editor";
-import {
-  Amount,
-  Switch,
-  Words,
-  type Editing,
-  type Language,
-} from "@/features/admin/components/plan-fields";
+import { Amount, type Editing, type Language } from "@/features/admin/components/plan-fields";
+import { EditOrPreview, PlanCards } from "@/features/admin/components/plans-preview";
+import { CustomPlan, Discounts } from "@/features/admin/components/custom-plan-section";
+import { UnsavedPlans } from "@/features/admin/components/unsaved-plans";
 
 // What the plans cost and give (docs/contracts/admin-plans.md). The cards parents see are changed
 // where they stand. One bar saves or undoes everything that was changed, with one password.
 
-const PANEL = "min-w-0 space-y-5 rounded-card border border-line bg-surface p-5 lg:p-6";
-const PERCENT = "%";
-
+/** The plans, for admins only. */
 export function Component() {
   const { dict, locale } = useI18n();
   const t = dict.admin.plans;
@@ -93,6 +78,7 @@ export function Component() {
   );
 }
 
+/** The plans, the custom plan and the discounts, saved together. */
 function Plans({ token }: { token: string }) {
   const { dict, locale } = useI18n();
   const t = dict.admin.plans;
@@ -109,19 +95,7 @@ function Plans({ token }: { token: string }) {
   // The changes were saved: what was typed goes when the saved values are here
   const stored = useRef(false);
   const page = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    let live = true;
-    void getPlanSettings(token).then((result) => {
-      if (!live) return;
-      if (stored.current) setEdits(NO_EDITS);
-      stored.current = false;
-      load(result.ok ? result.data : null);
-    });
-    return () => {
-      live = false;
-    };
-  }, [token, revision]);
+  useSavedPlans({ token, stored, setEdits, load, revision });
 
   const read = saved && readDraft(withEdits(saved.values, edits), saved.limits);
   const broken = !!read && Object.keys(read.wrong).length > 0;
@@ -273,68 +247,21 @@ function Plans({ token }: { token: string }) {
       <div role="status" className="empty:hidden">
         {done && <AlertBanner tone="success">{t.saved}</AlertBanner>}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="group" aria-label={t.view} className="inline-flex rounded-full bg-raised p-1">
-          {segment(
-            t.editView,
-            !preview,
-            () => setPreview(false),
-            <PencilIcon className="size-4" />,
-          )}
-          {segment(t.preview, preview, () => setPreview(true), <EyeIcon className="size-4" />)}
-        </div>
-        {!preview && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-bold text-ink-muted">{t.writeIn}</span>
-            <div
-              role="group"
-              aria-label={t.writeIn}
-              className="inline-flex rounded-full bg-raised p-1"
-            >
-              {(["en", "ar"] as const).map((item) =>
-                segment(t.languages[item], language === item, () => setLanguage(item)),
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-      <ul
-        aria-label={words.plans.list}
-        style={{ "--columns": columnsFor(plans.length) } as CSSProperties}
-        className="grid gap-x-4 gap-y-9 pt-3 @2xl:grid-cols-2 @min-[66rem]:grid-cols-[repeat(var(--columns),minmax(0,1fr))]"
-      >
-        {plans.map(({ plan, free, name, offer, look }) =>
-          preview ? (
-            <Card
-              key={plan.id}
-              {...look}
-              name={name}
-              tagline={offer.tagline[locale]}
-              mine={false}
-              price={formatMoney(locale, lessPercent(offer.monthlyCents, offer.discount), false)}
-              {...(offer.discount > 0
-                ? { full: formatMoney(locale, offer.monthlyCents, false), discount: offer.discount }
-                : {})}
-              per={words.per.monthly}
-              note={free ? words.plans.freeNote : words.plans.billedMonthly}
-              lines={cardLines(offer, kinds, free).map((item) =>
-                itemText(locale, words, { ...item, kind: item.kind as PlanLineKind | null }),
-              )}
-            />
-          ) : (
-            <PlanEditor
-              key={plan.id}
-              plan={plan}
-              free={free}
-              look={look}
-              name={name}
-              editing={editing}
-              onChange={(next) => setPlan(plan, next)}
-              onDelete={free ? undefined : () => remove(plan)}
-            />
-          ),
-        )}
-      </ul>
+      <EditOrPreview
+        segment={segment}
+        preview={preview}
+        setPreview={setPreview}
+        language={language}
+        setLanguage={setLanguage}
+      />
+      <PlanCards
+        plans={plans}
+        preview={preview}
+        kinds={kinds}
+        editing={editing}
+        setPlan={setPlan}
+        remove={remove}
+      />
       {!preview && (
         <Button
           type="button"
@@ -360,119 +287,28 @@ function Plans({ token }: { token: string }) {
         />
       ) : (
         <>
-          <section aria-label={now.custom.name[locale].trim() || t.custom} className={PANEL}>
-            <div className="max-w-md">
-              <Words
-                field={`${CUSTOM}.name`}
-                label={t.fields.name}
-                value={now.custom.name}
-                max={limits.name[1]}
-                editing={editing}
-                className="text-xl leading-7 font-extrabold rtl:leading-8"
-                onChange={(name) => setCustom({ name })}
-              />
-              <p className="px-0.5 text-sm text-ink-muted">{t.customHelp}</p>
-            </div>
-            {group(
-              words.custom.tracksLabel,
-              <ul className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-5">
-                {PLANETS.map((planet) => (
-                  <li
-                    key={planet}
-                    className="space-y-4 rounded-2xl border border-line bg-background p-4"
-                  >
-                    <h4 className="font-extrabold text-ink">{words.custom.planets[planet]}</h4>
-                    {PLANET_RATES.map((name) => rate(`${planet}.${name}`, t.rates[name]))}
-                  </li>
-                ))}
-              </ul>,
-            )}
-            {group(
-              t.rates.sessions,
-              <div className={columns}>
-                {rate("oneToOneCents")}
-                {rate("maxOneToOne")}
-                {rate("groupCents")}
-                {rate("maxGroup")}
-              </div>,
-            )}
-            {group(
-              t.rates.child,
-              <div className={columns}>
-                {rate("childCents")}
-                {rate("reviewCents")}
-                {rate("levelUpCents")}
-              </div>,
-            )}
-            {group(
-              t.rates.most,
-              <div className={columns}>
-                {rate("maxChildren")}
-                {rate("maxMinutes")}
-              </div>,
-            )}
-            <div className="max-w-sm border-t border-line pt-3">
-              <Switch
-                label={t.sold}
-                checked={!now.custom.hidden}
-                onChange={(shown) => setCustom({ hidden: !shown })}
-              />
-            </div>
-          </section>
-          <section aria-labelledby="longer" className={PANEL}>
-            <div>
-              <h2 id="longer" className="text-xl leading-7 font-extrabold">
-                {t.discounts}
-              </h2>
-              <p className="text-sm text-ink-muted">{t.discountsHelp}</p>
-            </div>
-            <div className="flex flex-wrap gap-x-10 gap-y-5">
-              {DISCOUNTS.map((name) =>
-                labelled(
-                  t.fields[name],
-                  <Amount
-                    field={name}
-                    label={t.fields[name]}
-                    value={now.discounts[name]}
-                    range={rangeOf(name, limits)}
-                    step={5}
-                    unit={PERCENT}
-                    editing={editing}
-                    onChange={(value) =>
-                      change({ discounts: { ...now.discounts, [name]: value ?? "" } })
-                    }
-                  />,
-                ),
-              )}
-            </div>
-          </section>
+          <CustomPlan
+            now={now}
+            limits={limits}
+            editing={editing}
+            setCustom={setCustom}
+            group={group}
+            rate={rate}
+            columns={columns}
+          />
+          <Discounts
+            labelled={labelled}
+            now={now}
+            limits={limits}
+            editing={editing}
+            change={change}
+          />
           <p className="rounded-control bg-info-tint p-3 text-sm font-medium text-info">
             {t.intro}
           </p>
         </>
       )}
-      {dirty && (
-        <section
-          aria-label={t.unsaved}
-          className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-card border border-primary bg-surface p-4 shadow-[0_12px_32px_-8px_color-mix(in_srgb,var(--tibyan-shadow)_45%,transparent)]"
-        >
-          {problem ? (
-            <p role="alert" className="text-sm font-bold text-danger">
-              {problem}
-            </p>
-          ) : (
-            <p className="text-sm font-bold text-ink">{t.unsaved}</p>
-          )}
-          <div className="ms-auto flex gap-2">
-            <Button type="button" variant="ghost" onClick={() => undo(true)}>
-              {t.undo}
-            </Button>
-            <Button type="button" onClick={() => save(read.values)}>
-              {t.save}
-            </Button>
-          </div>
-        </section>
-      )}
+      {dirty && <UnsavedPlans problem={problem} undo={undo} save={save} read={read} />}
       {asking && (
         <Confirm
           token={token}
@@ -531,6 +367,30 @@ function Plans({ token }: { token: string }) {
       </Dialog>
     </div>
   );
+}
+
+type UseSavedPlansProps = {
+  token: string;
+  stored: RefObject<boolean>;
+  setEdits: Dispatch<SetStateAction<Edits>>;
+  load: Dispatch<SetStateAction<PlanSettings | null | undefined>>;
+  revision: number;
+};
+
+/** Reads the saved plans, again after each change. */
+function useSavedPlans({ token, stored, setEdits, load, revision }: UseSavedPlansProps) {
+  useEffect(() => {
+    let live = true;
+    void getPlanSettings(token).then((result) => {
+      if (!live) return;
+      if (stored.current) setEdits(NO_EDITS);
+      stored.current = false;
+      load(result.ok ? result.data : null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [token, revision, stored, setEdits, load]);
 }
 
 type ConfirmProps = {

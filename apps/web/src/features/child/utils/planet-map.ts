@@ -47,12 +47,9 @@ const CLEAR: Record<
 /** The lower row's gap to the screen's edge when it stands between the pills. */
 const FLOOR = 12;
 
-/**
- * One of the planets' units in pixels: the largest that keeps the planets, their names and the
- * rocket's way between the two rows clear of one another (planet-map.test.ts tries many screens).
- * Up to 1.4, a ring of 249px, and more on a screen wider than 1920px.
- */
+/** How large the map can be while nothing on it touches. */
 function mapUnit(size: Size, width: number, height: number): number {
+  // planet-map.test.ts tries many screens
   const { nav, bar, pills, side, percent } = CLEAR[size];
   const rows = height - nav - 3 * percent - 4;
   // The lower row stands over the bottom bar or, on a low screen, between its pills
@@ -121,11 +118,9 @@ export const LINE: Record<Size, { stroke: number; gap: number }> = {
 /** The two planets of the lower row. */
 const LOWER: ReadonlySet<HomePlanet> = new Set(["arabic", "faith"]);
 
-/**
- * Where the rocket parks by a planet, on the side of the open middle: under the name of an upper
- * planet, over the ring of a lower one. So no flight crosses a planet, and the card has its room.
- */
+/** Where the rocket parks by a planet, on the side of the open middle. */
 export function parkSpot(planet: HomePlanet, spot: Spot, map: MapLayout): Point {
+  // So no flight crosses a planet, and the card has its room
   const unit = spot.ring / RING_UNITS;
   const half = map.rocket.height / 2;
   return {
@@ -136,11 +131,7 @@ export function parkSpot(planet: HomePlanet, spot: Spot, map: MapLayout): Point 
   };
 }
 
-/**
- * The rocket's way through the open middle: the 9–11 curve, flatter to pass between the two rows.
- * It bends up, away from the lower planets, and more between two upper ones, to pass over them;
- * between the two lower ones it bends down a little, away from Quran.
- */
+/** The rocket's way through the open middle of the map. */
 export function mapFlight(
   from: Point,
   to: Point,
@@ -173,10 +164,7 @@ export function edgeLine(from: Spot, to: Spot, gap: number) {
   };
 }
 
-/**
- * Where the card goes: after the ring (on the left in Arabic), or the other side when no room, and
- * over the bottom bar.
- */
+/** Where the card goes: after the ring, or on the other side when there is no room. */
 export function cardPlace(
   spot: Spot,
   card: { width: number; height: number },

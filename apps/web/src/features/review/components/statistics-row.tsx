@@ -6,6 +6,7 @@ import { rowButton, sub } from "./controls";
 import { keys, type Task, type Filters, topOf } from "./statistics-types";
 import { colors, percent } from "./statistics-chart";
 
+/** The task's code, planet and age in one line. */
 export const meta = (task: Task, t: ReturnType<typeof useI18n>["dict"]["reviewAdmin"]) =>
   [
     task.code,
@@ -15,6 +16,7 @@ export const meta = (task: Task, t: ReturnType<typeof useI18n>["dict"]["reviewAd
     .filter(Boolean)
     .join(" · ");
 
+/** The answers of one task in short. */
 export function TaskRow({ task, filters }: { task: Task; filters: Filters }) {
   const { dict, locale } = useI18n();
   const t = dict.reviewAdmin;

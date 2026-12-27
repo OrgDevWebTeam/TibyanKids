@@ -4,10 +4,12 @@
 // is running, if any.
 let chosen: number | undefined;
 
+/** Remembers the surah the child chose. */
 export function openQuran(surah: number) {
   chosen = surah;
 }
 
+/** The surah the child chose. */
 export function chosenSurah(): number | undefined {
   return chosen;
 }

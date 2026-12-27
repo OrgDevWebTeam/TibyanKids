@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 
-/**
- * Tells screen readers that a new page opened. In a single-page app the browser does not load a
- * new document, so without this they announce nothing after a navigation (WCAG 4.1.3).
- */
+/** Tells screen readers that a new page opened. */
 export function RouteAnnouncer() {
+  // In a single-page app the browser does not announce it itself (WCAG 4.1.3)
   const { pathname } = useLocation();
   const previousPathname = useRef(pathname);
   const [message, setMessage] = useState("");

@@ -32,6 +32,7 @@ type LayoutData = {
   unread: number;
 };
 
+/** Sends away everyone who is not a content admin, and reads the counts. */
 export async function loader({ params }: LoaderFunctionArgs): Promise<LayoutData | Response> {
   const session = getSession();
   const target = areaRedirect("content", session);
@@ -51,6 +52,7 @@ type ContentOutlet = {
   bellRead: number;
 };
 
+/** What the frame shares with its pages. */
 export function useContentFrame(): ContentOutlet {
   return useOutletContext<ContentOutlet>();
 }
@@ -60,6 +62,7 @@ export function shouldRevalidate({ currentUrl, nextUrl }: ShouldRevalidateFuncti
   return currentUrl.pathname !== nextUrl.pathname;
 }
 
+/** The frame of the content pages. */
 export function Component() {
   const data = useLoaderData<LayoutData>();
   const session = useSession();

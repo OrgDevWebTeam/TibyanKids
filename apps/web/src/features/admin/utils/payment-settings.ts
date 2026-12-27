@@ -41,6 +41,7 @@ export type PaymentDraft = {
 export type PaymentProblem = "missing" | "shape" | "email";
 
 const KEY = /^[\w-]{20,200}$/;
+/** Whether payments go through PayPal. */
 export const usesPayPal = (mode: PaymentMode) => mode === "sandbox" || mode === "live";
 
 /** Where PayPal sends its messages. null: it cannot reach this address, such as a laptop's. */
@@ -49,6 +50,7 @@ export function webhookUrl(apiBase: string, origin: string): string | null {
   return url.protocol === "https:" ? url.href : null;
 }
 
+/** What is missing or wrong in the payment account. */
 export function problemsOf(saved: PaymentAccount, draft: PaymentDraft) {
   const id = draft.clientId.trim();
   const secret = draft.clientSecret.trim();
@@ -64,6 +66,7 @@ export function problemsOf(saved: PaymentAccount, draft: PaymentDraft) {
   return problems;
 }
 
+/** The company's fields, empty where nothing is saved. */
 export const companyOf = (saved: PaymentAccount) =>
   Object.fromEntries(
     COMPANY_FIELDS.map((field) => [field, saved.company?.[field] ?? ""]),
@@ -83,6 +86,7 @@ export const movesAccount = (saved: PaymentAccount, draft: PaymentDraft) =>
   (draft.clientId.trim() !== (saved.clientId ?? "") ||
     (saved.mode !== "off" && saved.mode !== draft.mode));
 
+/** The payment account as the API takes it. */
 export const bodyOf = (saved: PaymentAccount, draft: PaymentDraft) => ({
   version: saved.version,
   mode: draft.mode,
@@ -99,6 +103,7 @@ export const bodyOf = (saved: PaymentAccount, draft: PaymentDraft) => ({
 });
 
 const path = "/api/v1/admin/payments";
+/** Reads the payment account. */
 export const getPaymentAccount = (token: string) => apiRequest<PaymentAccount>(path, { token });
 /** Asks PayPal whether it knows the keys. Nothing is saved. */
 export const checkPaymentAccount = (token: string, body: ReturnType<typeof bodyOf>) =>

@@ -13,12 +13,7 @@ import {
 } from "./form-basics";
 import { ViewFrame } from "./view-frame";
 
-/**
- * Forgot password, 1 (Figma "Login and sign up", "forgot-email · Reset your password"): the email
- * the code goes to. The API answers the same whether or not it has an account, so the next screen
- * always comes. The design sends a link; the API sends a six-digit code (Osama, 14/12: the API's
- * way), so the words say "code".
- */
+/** Forgot password, 1: the email the code goes to. */
 export function ForgotEmailForm({
   t,
   initialEmail,
@@ -28,6 +23,7 @@ export function ForgotEmailForm({
   initialEmail: string;
   onSent: (email: string) => void;
 }) {
+  // The API answers the same with or without an account, so the next screen always comes
   const f = t.forgot;
   const formRef = useRef<HTMLFormElement>(null);
   const [email, setEmail] = useState(initialEmail);

@@ -36,6 +36,7 @@ type LearningCompleteData = {
   xpToday: number;
 };
 
+/** Reads what the child did today. */
 export async function loader({
   params,
 }: LoaderFunctionArgs): Promise<LearningCompleteData | Response> {
@@ -67,6 +68,7 @@ export async function loader({
   };
 }
 
+/** Celebrates that today's learning is done. */
 export function Component() {
   const { childId, day, girl, pet, xp, xpToday } = useLoaderData<LearningCompleteData>();
   const { dict, locale } = useI18n();
@@ -103,10 +105,7 @@ export function Component() {
   );
 }
 
-/**
- * "XP hero": the bolt, the number and "XP", left to right in both directions, as in the Arabic
- * frames. With reduced motion the total shows at once.
- */
+/** The XP of today, counting up. */
 function XpCount({ xp, today }: { xp: number; today: number }) {
   const { dict, locale } = useI18n();
   const [step, setStep] = useState(() =>

@@ -24,10 +24,7 @@ export const CARD =
 // and a 20px chevron in primary.
 const PILL = `grid size-12 shrink-0 place-items-center rounded-full border-[1.5px] border-[var(--tibyan-border)] text-primary transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:text-ink-disabled disabled:hover:bg-transparent ${FOCUS_RING}`;
 
-/**
- * The week switcher (Figma "Date switcher", 8px gap): the pills around the week in Label (16/24
- * bold). Next stops at this week, since later weeks have no missions yet.
- */
+/** Goes to the week before or after. */
 export function WeekSwitcher({
   label,
   canGoNext,
@@ -39,6 +36,7 @@ export function WeekSwitcher({
   onPrevious: () => void;
   onNext: () => void;
 }) {
+  // Next stops at this week: later weeks have no missions yet
   const t = useI18n().dict.familyTasks.week;
 
   return (
@@ -62,10 +60,7 @@ export function WeekSwitcher({
   );
 }
 
-/**
- * The rail's "This week's value" (#178): a heart, the value, and how many of its missions were done
- * in a Manners (coral) chip, with the line under the name when the API sends one.
- */
+/** The week's value, and how many of its missions were done. */
 export function ValueCard({ value }: { value: WeeklyValue }) {
   const { dict, locale } = useI18n();
   const t = dict.familyTasks.value;
@@ -104,13 +99,7 @@ export function ValueCard({ value }: { value: WeeklyValue }) {
   );
 }
 
-/**
- * The rail's "This week" (Figma: a card, 24px padding, 16px gap, H6 heading): the week's days in
- * 36px circles, each over its initial in Caption (12px between), in seven equal columns so they
- * fit the 340px rail and a 360px phone (fixed 8px gaps ran 10px out of the card). Today is ringed in
- * primary with how many of its missions are answered, a day all answered has a success check, and
- * a day without missions a dash. A day partly answered (not drawn in the design) shows its count.
- */
+/** The days of the week, with the tasks answered on each. */
 export function WeekCard({ title, days }: { title: string; days: WeekDay[] }) {
   const { dict, locale } = useI18n();
   const t = dict.familyTasks.week;

@@ -12,12 +12,7 @@ export const WORD_TRIES = 3;
 /** A reading's outcome: checked, unclear, or not sent at all ("failed", not a try). */
 export type Reading = WordCheck | { kind: "failed" };
 
-/**
- * After a reading: what the pet says, the tries so far, and whether the word (or sentence) is done.
- * `nextLine` is what the pet says when the child moves on after the last try. When the check marked
- * what was not heard as written, the pet asks the child to look at it and says the item again
- * (`itemLine`, its own clip).
- */
+/** What the pet says after a reading, and whether the word is done. */
 export function afterReading(
   triesBefore: number,
   reading: Reading,

@@ -33,11 +33,9 @@ export function PlaybackGlyph({ playback }: { playback: Playback }) {
   );
 }
 
-/**
- * The video of a story or lesson, played from memory: the API gives it only with the token. With no
- * content id there is nothing to load.
- */
+/** Loads the video of a story or lesson. */
 export function useContentVideo(childId: string, contentId: string | undefined) {
+  // The API gives it only with the token, so it is played from memory
   const [url, setUrl] = useState<string>();
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -180,10 +178,7 @@ export function LessonVideo({
   );
 }
 
-/**
- * The ⋯ over the video and its one item, "Report content": the video pauses while they are open
- * and goes on after, as on a story (story-planet.tsx).
- */
+/** The menu over the video, with "Report content"; the video pauses meanwhile. */
 function ReportMenu({
   playerRef,
   contentId,

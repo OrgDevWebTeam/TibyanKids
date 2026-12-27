@@ -14,6 +14,7 @@ export type ChildSummary = {
   rewards?: Rewards;
 };
 
+/** Reads the child's details and points together. */
 export async function loadChildSummary(token: string, childId: string): Promise<ChildSummary> {
   const [details, rewards] = await Promise.all([
     getChildDetails(token, childId),

@@ -21,6 +21,7 @@ export type ArabicLevel = {
 
 const LEVELS = "/api/v1/content/arabic-levels";
 
+/** Reads the order of the Arabic lessons. */
 export function listArabicLevels(token: string): Promise<ApiResult<{ levels: ArabicLevel[] }>> {
   return apiRequest(LEVELS, { token });
 }

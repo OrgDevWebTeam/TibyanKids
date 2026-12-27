@@ -63,6 +63,7 @@ async function run(change: (token: string) => Promise<ApiResult<unknown>>): Prom
   return (await change(session.token)).ok;
 }
 
+/** The title of a plans page. */
 function PlansHead({ title, subtitle }: { title: string; subtitle: string }) {
   const { dict } = useI18n();
   return (
@@ -76,6 +77,7 @@ function PlansHead({ title, subtitle }: { title: string; subtitle: string }) {
   );
 }
 
+/** Says that loading failed, with a button to try again. */
 function LoadFailed({ onRetry }: { onRetry: () => void }) {
   const p = useI18n().dict.contentAdmin.add.plans;
   return (
@@ -92,6 +94,7 @@ function LoadFailed({ onRetry }: { onRetry: () => void }) {
   );
 }
 
+/** Whether the plan was saved or emptied. */
 function NoticeBanner({ notice, cleared }: { notice: Notice | null; cleared: string }) {
   const p = useI18n().dict.contentAdmin.add.plans;
   if (!notice) return null;
@@ -102,6 +105,7 @@ function NoticeBanner({ notice, cleared }: { notice: Notice | null; cleared: str
   );
 }
 
+/** Reads the Quran plans and the ayat. */
 const loadQuran = async (token: string) => {
   const [plans, ayat] = await Promise.all([listQuranPlans(token), listAyat(token)]);
   if (!plans.ok) return plans;
@@ -300,6 +304,7 @@ type QuranLevelProps = {
   onSaved: () => void;
 };
 
+/** How many ayat these days have. */
 const ayatIn = (days: readonly PlanDay[]) =>
   days.reduce((sum, day) => sum + day.toAyah - day.fromAyah + 1, 0);
 

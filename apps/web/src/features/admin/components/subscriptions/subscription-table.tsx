@@ -7,6 +7,7 @@ import { formatNumber } from "@/shared/i18n/format";
 import { size, gap, card, tool, useText } from "./subscription-look";
 import { Account } from "./subscription-account";
 
+/** The table of the subscriptions. */
 export function Accounts({
   data,
   page,

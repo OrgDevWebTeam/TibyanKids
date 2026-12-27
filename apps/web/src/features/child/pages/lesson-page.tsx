@@ -45,6 +45,7 @@ type StoryData = {
   time: TimeToday | undefined;
 };
 
+/** Reads the story and where the child stopped. */
 export async function loader({ params }: LoaderFunctionArgs): Promise<StoryData | Response> {
   const session = getSession();
   // The child area's own check runs beside this loader, not before it.
@@ -69,6 +70,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<StoryData 
   };
 }
 
+/** The story's journey, or that its time is over. */
 export function Component() {
   const { childId, pet, journey, time } = useLoaderData<StoryData>();
   const timeUp = time && closedBy(time);
@@ -115,6 +117,7 @@ export function Component() {
 
 type JourneyProps = { childId: string; pet: Pet; journey: StoryJourney };
 
+/** The story's screens, one after the other. */
 function Journey({ childId, pet, journey }: JourneyProps) {
   const lesson = useJourney(childId, journey);
   return (

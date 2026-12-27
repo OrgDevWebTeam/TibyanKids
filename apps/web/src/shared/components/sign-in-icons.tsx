@@ -3,6 +3,7 @@ import { type ReactNode } from "react";
 // Line icons from the design file (Lucide paths, 24×24, stroke = current colour). Decorative only:
 // every control that shows one also has a text label or an aria-label.
 
+/** One icon, drawn from its lines. */
 function Icon({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <svg
@@ -23,6 +24,7 @@ function Icon({ children, className }: { children: ReactNode; className?: string
 
 type IconProps = { className?: string };
 
+/** The mail icon. */
 export const MailIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <rect width="20" height="16" x="2" y="4" rx="2" />
@@ -30,6 +32,7 @@ export const MailIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The eye icon. */
 export const EyeIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
@@ -37,6 +40,7 @@ export const EyeIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The eye off icon. */
 export const EyeOffIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
@@ -46,6 +50,7 @@ export const EyeOffIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The alert icon. */
 export const AlertIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <circle cx="12" cy="12" r="10" />
@@ -54,6 +59,7 @@ export const AlertIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The done icon. */
 export const OkIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <circle cx="12" cy="12" r="10" />
@@ -77,6 +83,7 @@ export const ArrowBackIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The mail check icon. */
 export const MailCheckIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h8" />
@@ -93,6 +100,7 @@ export const KeyIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The rotate icon. */
 export const RotateIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
@@ -100,6 +108,7 @@ export const RotateIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The clock icon. */
 export const ClockIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <circle cx="12" cy="12" r="10" />
@@ -107,12 +116,14 @@ export const ClockIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The check icon. */
 export const CheckIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M20 6 9 17l-5-5" />
   </Icon>
 );
 
+/** The close icon. */
 export const CloseIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M18 6 6 18" />
@@ -120,6 +131,7 @@ export const CloseIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The hand icon. */
 export const HandIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2" />
@@ -129,6 +141,7 @@ export const HandIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The user icon. */
 export const UserIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
@@ -136,6 +149,7 @@ export const UserIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The map pin icon. */
 export const MapPinIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" />
@@ -143,12 +157,14 @@ export const MapPinIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The chevron down icon. */
 export const ChevronDownIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="m6 9 6 6 6-6" />
   </Icon>
 );
 
+/** The user plus icon. */
 export const UserPlusIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
@@ -158,6 +174,7 @@ export const UserPlusIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The party icon. */
 export const PartyIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M5.8 11.3 2 22l10.7-3.79" />
@@ -172,6 +189,7 @@ export const PartyIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The volume icon. */
 export const VolumeIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />
@@ -180,6 +198,7 @@ export const VolumeIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The volume off icon. */
 export const VolumeOffIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />
@@ -188,6 +207,7 @@ export const VolumeOffIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+/** The globe icon. */
 export const GlobeIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <circle cx="12" cy="12" r="10" />

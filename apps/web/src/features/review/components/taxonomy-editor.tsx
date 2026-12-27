@@ -6,6 +6,7 @@ import { ageLabel, levelsOf } from "@/features/content/utils/content-list";
 import { button, link, levels, controls } from "./controls";
 import type { Rule, Live, Data } from "./taxonomy-rules";
 
+/** Changes or adds an entry. */
 export function Editor({
   entry,
   toggle,
@@ -122,11 +123,7 @@ export function Editor({
   );
 }
 
-/**
- * Taxonomy's pen (Mohammad, 2026-12-26): a published piece's age band and level, nothing else. Its
- * competencies decide which ones it may have. A task or a story can have several age bands, a story
- * several levels, and a task no level.
- */
+/** Changes a published item's ages and level. */
 export function TagsEditor({
   item,
   title,
@@ -144,6 +141,7 @@ export function TagsEditor({
   close: () => void;
   done: () => void;
 }) {
+  // Its competencies decide which ones it may have
   const { dict, locale } = useI18n();
   const t = dict.reviewAdmin;
   const allowedBands = ageBands.filter((band) =>

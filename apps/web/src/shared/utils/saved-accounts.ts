@@ -11,9 +11,9 @@ const REMEMBER_KEY = "tibyan.remember";
 const MUTED_KEY = "tibyan.muted";
 const MAX_ACCOUNTS = 5;
 
-// Storage can be missing or full (private windows, blocked site data): every access is guarded,
-// and the page still works without it.
+/** A value kept on this device, or none. */
 function read(key: string): unknown {
+  // Storage can be missing or full: the page still works without it
   try {
     const value = localStorage.getItem(key);
     return value === null ? undefined : (JSON.parse(value) as unknown);
@@ -22,6 +22,7 @@ function read(key: string): unknown {
   }
 }
 
+/** Keeps a value on this device. */
 function write(key: string, value: unknown) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
@@ -30,6 +31,7 @@ function write(key: string, value: unknown) {
   }
 }
 
+/** Whether a kept account is whole. */
 function isSavedAccount(value: unknown): value is SavedAccount {
   return (
     typeof value === "object" &&
@@ -45,12 +47,10 @@ export function savedAccounts(): SavedAccount[] {
   return Array.isArray(value) ? value.filter(isSavedAccount) : [];
 }
 
+/** Whether both emails are the same. */
 const sameEmail = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-/**
- * Saves an account at the top of the list (at most five) and returns it. The name is the one the
- * parent gave, if known; otherwise the one saved before, or one made from the email.
- */
+/** Saves an account at the top of the list, five at most. */
 export function saveAccount(email: string, name?: string): SavedAccount {
   const clean = email.trim();
   const accounts = savedAccounts();
@@ -84,6 +84,7 @@ export function rememberChoice(): boolean {
   return read(REMEMBER_KEY) !== false;
 }
 
+/** Keeps the "remember me" choice. */
 export function setRememberChoice(remember: boolean) {
   write(REMEMBER_KEY, remember);
 }
@@ -93,6 +94,7 @@ export function mutedChoice(): boolean {
   return read(MUTED_KEY) === true;
 }
 
+/** Keeps whether the sound is off. */
 export function setMutedChoice(muted: boolean) {
   write(MUTED_KEY, muted);
 }

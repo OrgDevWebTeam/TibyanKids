@@ -37,11 +37,7 @@ export function missionText(row: PlanRow, locale: Locale, t: TodayDict) {
   };
 }
 
-/**
- * What starts a mission: the Quran session for an ayah of the app's surahs (FE-01), the
- * Arabic planet for its day, the lesson journey for a story. Undefined when the mission has no
- * screen yet.
- */
+/** What starts a mission; nothing when it has no screen yet. */
 export function missionStart(row: PlanRow, locale: Locale, go: (path: string) => void) {
   if (row.kind === "ayah") return quranStart(row.surah, locale, go);
   if (row.kind === "arabic") return () => go(`/${locale}/arabic`);
@@ -84,12 +80,7 @@ function quranStart(surah: number, locale: Locale, go: (path: string) => void) {
 /** The surah the Quran planet opens on without a Quran mission today: the design's Al-Ikhlas. */
 const DEFAULT_SURAH = 112;
 
-/**
- * What a planet offers: its first mission of today that has a screen, else its first mission. The
- * Quran planet always opens (a running session goes on, else the design's surah), and so do the
- * Arabic, Faith and Manners planets, on the child’s next lesson; the others have nothing to open without a
- * mission.
- */
+/** What a planet offers now: its mission, or its next lesson. */
 export function planetStop(
   planet: HomePlanet,
   rows: PlanRow[],

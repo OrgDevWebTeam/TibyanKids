@@ -17,11 +17,7 @@ type CodeBoxesProps = {
   invalid?: boolean;
 };
 
-/**
- * The emailed code's boxes (G04 and the forgotten password): always left to right; typing moves
- * on, Backspace moves back, a pasted or autofilled code fills them all, and Arabic-Indic digits
- * count.
- */
+/** The boxes of an emailed code. */
 export function CodeBoxes({
   digits,
   onDigits,
@@ -32,6 +28,7 @@ export function CodeBoxes({
   describedBy,
   invalid,
 }: CodeBoxesProps) {
+  // Always left to right; a pasted code fills them all, and Arabic digits count
   const length = digits.length;
 
   function fillCode(start: number, text: string) {

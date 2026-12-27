@@ -6,6 +6,7 @@ import type { Locale } from "./config";
  */
 export const ARABIC_NUMBERING: "latn" | "arab" = "latn";
 
+/** The language for numbers and dates. */
 function intlLocale(locale: Locale): string {
   return locale === "ar" ? `ar-u-nu-${ARABIC_NUMBERING}` : locale;
 }
@@ -52,10 +53,7 @@ export function plural(locale: Locale, count: number, forms: PluralForms): strin
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/**
- * How long ago a date was, in the page language and its largest whole unit: "today",
- * "yesterday", "3 weeks ago", "3 months ago" ("قبل 3 أشهر"). Dates after `now` count as today.
- */
+/** How long ago a date was, in its largest unit. */
 export function formatSince(locale: Locale, date: Date, now: Date): string {
   const format = new Intl.RelativeTimeFormat(intlLocale(locale), { numeric: "auto" });
   const days = Math.max(0, Math.floor((now.getTime() - date.getTime()) / DAY_MS));
@@ -67,10 +65,7 @@ export function formatSince(locale: Locale, date: Date, now: Date): string {
 
 const MINUTE_MS = 60 * 1000;
 
-/**
- * How long ago something happened, to the hour within a day: "now", "5 minutes ago", "2 hours
- * ago" ("قبل ساعتين"), then as `formatSince`.
- */
+/** How long ago something happened, to the hour within a day. */
 export function formatAgo(locale: Locale, date: Date, now: Date): string {
   const format = new Intl.RelativeTimeFormat(intlLocale(locale), { numeric: "auto" });
   const minutes = Math.max(0, Math.floor((now.getTime() - date.getTime()) / MINUTE_MS));

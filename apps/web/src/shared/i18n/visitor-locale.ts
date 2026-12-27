@@ -2,12 +2,9 @@ import { apiUrl } from "@/shared/api/client";
 import { DEFAULT_LOCALE, hasLocale, type Locale } from "./config";
 import { knownLocale, savedLocale } from "./preferred-locale";
 
-/**
- * The language of an address that names none: what this person chose or their browser speaks, then
- * the platform's default language (Platform Admin, Settings). Without an answer in two seconds, the
- * one built in, so the page always opens.
- */
+/** The language of an address that names none: chosen, the browser's, or the platform's. */
 export async function visitorLocale(): Promise<Locale> {
+  // Without an answer in two seconds the built-in one, so the page always opens
   const known = knownLocale(savedLocale(), navigator.languages);
   if (known) return known;
   try {

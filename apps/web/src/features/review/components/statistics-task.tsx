@@ -20,6 +20,7 @@ import { meta } from "./statistics-row";
 
 type One = { task: Task; total: number; outcomes: Outcomes; answers: Answer[]; timeZone: string };
 
+/** The answers of one task, by choice and by day. */
 export function TaskAnswers({ id, filters }: { id: string; filters: Filters }) {
   const range = new URLSearchParams(
     Object.entries({ from: filters.from, to: filters.to }).filter(([, v]) => v),

@@ -8,18 +8,16 @@ import {
   Records,
 } from "@/features/review/components/moderation-list";
 import { panel, Select, field, rowButton, sub } from "@/features/review/components/controls";
-import {
-  type Page,
-  Badge,
-  Reporter,
-  ReportDetail,
-} from "@/features/review/components/report-detail";
+import { type Page, ReportDetail } from "@/features/review/components/report-detail";
+import { Badge, Reporter } from "@/features/review/components/report-parts";
 
+/** One report, or the list of them. */
 export function Component() {
   const id = (useLocation().state as { id?: string } | null)?.id;
   return id ? <ReportDetail key={id} id={id} /> : <Reports />;
 }
 
+/** The reports about content. */
 function Reports() {
   const f = useFilters(true);
   const { data, t, locale, placeholder } = useRecords<Page>(

@@ -26,10 +26,7 @@ type TaskRowProps = ObserveProps & {
   plain?: boolean;
 };
 
-/**
- * A task on the dashboard home (Today's tasks and Pending observations): a short row when done,
- * and the open task with its tip and the one-tap observation (no confirm button in the design).
- */
+/** One task: short when done, with its question when open. */
 export function TaskRow({
   t,
   locale,

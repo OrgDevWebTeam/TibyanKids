@@ -13,6 +13,7 @@ import { AutomaticList, ClosedAccounts } from "@/features/admin/components/email
 // Emails (docs/contracts/admin-emails.md): news to the
 // people who turned it on, offers with a coupon, messages to chosen people, and the email about a suspended or deactivated account once more.
 
+/** The emails the platform sends. */
 export function Component() {
   const { dict } = useI18n();
   const t = dict.admin.emails;
@@ -31,6 +32,7 @@ export function Component() {
   );
 }
 
+/** The news and the automatic emails. */
 function News({ token }: { token: string }) {
   const { dict } = useI18n();
   const t = dict.admin.emails;

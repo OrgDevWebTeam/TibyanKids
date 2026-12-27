@@ -11,6 +11,7 @@ import { AGES, ageRange } from "@/features/landing/utils/ages";
 import { FooterLinks } from "@/features/landing/components/footer-links";
 import { type Text, scrollToTop } from "./landing-header";
 
+/** The foot of the landing page. */
 export function Footer({ t, theme }: { t: Text; theme: Theme }) {
   const { dict, locale } = useI18n();
   const dark = theme === "dark";

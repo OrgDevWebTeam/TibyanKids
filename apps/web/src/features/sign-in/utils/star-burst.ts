@@ -2,11 +2,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const GLINT_PATH = "M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z";
 const TONES = 6;
 
-/**
- * A small burst of stars around an element, as in the design file (a success, or switching between
- * log in and sign up). The stars go into `layer`, a fixed full-page element inside the dark scene,
- * and remove themselves. With reduced motion they only fade.
- */
+/** A small burst of stars around an element. */
 export function burstAround(
   layer: HTMLElement | null,
   target: Element | null,

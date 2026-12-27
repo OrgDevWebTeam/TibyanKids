@@ -4,12 +4,9 @@
 /** What is read of the day's plan (GET /today): the API says what was finished today. */
 type PlanPart = { done?: boolean };
 
-/**
- * Whether the whole plan of today is finished: its ayat and its lessons. The real-life missions of
- * the family do not count (Osama, 17/12). An empty plan, or an item the API does not answer for, is
- * not a finished day.
- */
+/** Whether the whole plan of today is finished. */
 export function isLearningDone(rows: readonly PlanPart[]): boolean {
+  // The family's missions do not count (Osama, 17/12), and an empty plan is not a finished day
   return rows.length > 0 && rows.every((row) => row.done === true);
 }
 
@@ -24,15 +21,13 @@ function readDays(): Record<string, unknown> {
     : {};
 }
 
-/**
- * Whether the child comes back to the Space home with the day's plan finished, not celebrated yet
- * on this device. Without storage it never shows: it would stand before the home every time.
- */
+/** Whether to celebrate the finished plan now. */
 export function shouldShowLearningDone(
   childId: string,
   day: string,
   rows: readonly PlanPart[],
 ): boolean {
+  // Without storage never: it would stand before the home every time
   if (!isLearningDone(rows)) return false;
   try {
     const days = readDays();

@@ -30,6 +30,7 @@ const LINK_EXAMPLE = "https://meet.google.com/abc-defg-hij";
 
 type T = Dictionary["teacher"]["sessions"]["group"];
 
+/** The problem in words. */
 const problemText = (t: T, tooLate: string, answer: GroupAnswer) =>
   ({
     "link-taken": t.linkTaken,
@@ -62,6 +63,7 @@ function useAsk(onDone: () => void) {
   return { busy, error, ask };
 }
 
+/** The buttons of a dialog. */
 const Actions = ({ children }: { children: ReactNode }) => (
   <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">{children}</div>
 );
@@ -83,6 +85,7 @@ export function CreateGroupDialog({
   );
 }
 
+/** The form of a new group session. */
 function CreateForm({
   titleId,
   timeZone,
@@ -258,6 +261,7 @@ export function GroupLinkDialog({ session, onClose }: Pop & { session?: TeacherG
   );
 }
 
+/** The session's meeting link. */
 function LinkForm({
   session,
   titleId,
@@ -322,6 +326,7 @@ export function CancelGroupDialog({ session, onClose }: Pop & { session?: Teache
   );
 }
 
+/** Asks before a group session is cancelled. */
 function CancelBody({
   session,
   titleId,

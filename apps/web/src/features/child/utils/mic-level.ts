@@ -30,11 +30,9 @@ export function frameDbfs(samples: ArrayLike<number>): number {
   return rms > 0 ? Math.max(20 * Math.log10(rms), -120) : -120;
 }
 
-/**
- * The frames after the first sound. The frames before it are only the microphone starting, and the
- * first one with sound is only partly full: kept, they would make steady noise look like speech.
- */
+/** The levels after the first sound. */
 function afterFirstSound(levels: readonly number[]): readonly number[] {
+  // Before it the microphone is only starting, which would make noise look like speech
   const first = levels.findIndex((level) => level > NOTHING_DBFS);
   return first === -1 ? [] : levels.slice(first + 1);
 }
@@ -54,10 +52,7 @@ export function heardSpeech(all: readonly number[], frameSeconds = FRAME_SECONDS
   return speech.length * frameSeconds >= SPEECH_SECONDS;
 }
 
-/**
- * What the whole check says. Without speech, sound around as loud as speech is noise ("too much
- * noise"); anything quieter is "no sound".
- */
+/** What the check heard: speech, noise or nothing. */
 export function judgeLevels(levels: readonly number[], frameSeconds = FRAME_SECONDS): MicVerdict {
   if (heardSpeech(levels, frameSeconds)) return "heard";
   const heard = afterFirstSound(levels);

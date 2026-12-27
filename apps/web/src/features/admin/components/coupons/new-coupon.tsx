@@ -1,22 +1,17 @@
 import { useId, useState, type ReactNode } from "react";
 import { Button } from "@tibyan/ui";
-import {
-  COUPON_UNITS,
-  newCode,
-  readCoupon,
-  type CouponDraft,
-  type CouponList,
-} from "@/features/admin/utils/coupons";
+import { readCoupon, type CouponDraft, type CouponList } from "@/features/admin/utils/coupons";
 import { fill } from "@/shared/utils/auth-rules";
-import { SparklesIcon } from "@/shared/components/dashboard-icons";
 import { FOCUS_RING } from "@/shared/components/frame-look";
 import { formatNumber, plural } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { Amount, type NumberFields } from "@/features/admin/components/plan-fields";
 import { PERCENT, DOT, PANEL, FIELD, joined } from "./coupon-look";
+import { CouponCode, CouponDuration } from "./coupon-fields";
 
 type Values = ReturnType<typeof readCoupon>["values"];
 
+/** The form of a coupon. */
 export function NewCoupon({
   draft,
   list,
@@ -163,28 +158,7 @@ export function NewCoupon({
         {row(
           t.code,
           <>
-            <div className="flex flex-wrap gap-2">
-              <input
-                aria-label={t.code}
-                aria-invalid={badCode ? true : undefined}
-                aria-describedby={badCode ? `${id}-code` : undefined}
-                dir="ltr"
-                autoComplete="off"
-                maxLength={limits.code[1]}
-                value={draft.code}
-                className={`${FIELD} w-56 border-2 border-dashed text-center text-base! font-extrabold! tracking-widest uppercase`}
-                onChange={(event) => set({ code: event.target.value.toUpperCase() })}
-              />
-              <Button
-                type="button"
-                variant="secondary"
-                className="min-h-10! text-sm!"
-                onClick={() => set({ code: newCode() })}
-              >
-                <SparklesIcon className="size-4" />
-                {t.generate}
-              </Button>
-            </div>
+            <CouponCode badCode={badCode} id={id} limits={limits} draft={draft} set={set} />
             {badCode && (
               <p id={`${id}-code`} className="text-xs font-bold text-danger">
                 {fill(t.codeHelp, {
@@ -213,32 +187,7 @@ export function NewCoupon({
           t.duration,
           <div className="flex flex-wrap items-start gap-2">
             {draft.count !== null && (
-              <>
-                <Amount
-                  field="coupon.duration"
-                  label={t.duration}
-                  value={draft.count}
-                  range={limits.duration}
-                  editing={editing}
-                  onChange={(count) => set({ count: count ?? "" })}
-                />
-                <select
-                  aria-label={t.unit}
-                  className={`${FIELD} h-9 px-2`}
-                  value={draft.unit}
-                  onChange={(event) =>
-                    set({
-                      unit: COUPON_UNITS.find((unit) => unit === event.target.value) ?? draft.unit,
-                    })
-                  }
-                >
-                  {COUPON_UNITS.map((unit) => (
-                    <option key={unit} value={unit}>
-                      {t.unitNames[unit]}
-                    </option>
-                  ))}
-                </select>
-              </>
+              <CouponDuration draft={draft} limits={limits} editing={editing} set={set} />
             )}
             {toggle(t.noEndButton, draft.count === null, () =>
               set({ count: draft.count === null ? "1" : null }),

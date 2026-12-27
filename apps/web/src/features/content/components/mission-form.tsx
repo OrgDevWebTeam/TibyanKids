@@ -1,28 +1,28 @@
-import { TextField } from "@tibyan/ui";
 import { useEffect, useState } from "react";
 import {
-  AGE_BANDS,
   MOST_DAYS,
   type LinkPlanet,
   type Missing,
   type MissionForm,
   type TaskLink,
-  COMPETENCIES,
-  onPlanet,
   planetOf,
 } from "@/features/content/utils/add-content";
-import { LEVELS, ageLabel, bandsOf, levelsOf } from "@/features/content/utils/content-list";
-import { type PlanetItem, type Planets, listPlanets } from "@/features/content/utils/planet-order";
+import { ageLabel, bandsOf, levelsOf } from "@/features/content/utils/content-list";
+import { type Planets, listPlanets } from "@/features/content/utils/planet-order";
 import { CalendarIcon, SproutIcon } from "@/shared/components/dashboard-icons";
-import { type CalendarDay } from "@/shared/utils/weekly-time";
+import type { CalendarDay } from "@/shared/utils/weekly-time";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
-import { FormSelect } from "./form-parts";
-import { ChoiceCard, ToggleChips } from "./form-choices";
+import { ChoiceCard } from "./form-choices";
 import { DaysField } from "./form-dates";
-import { Sides } from "./form-languages";
 import { CARD, CardHeading } from "./planet-form-look";
-import { Competencies } from "./story-form";
+import {
+  MissionDetails,
+  MissionPlanet,
+  MissionContent,
+  MissionWho,
+  type Related,
+} from "./mission-sections";
 
 // The Task form (Mohammad, 2026-12-21; no design from Ola for this version): what the child does,
 // how it is completed, who gets it on which planet and when. A family task (2026-12-25) is only
@@ -35,6 +35,7 @@ type Props = {
   shown: readonly Missing[];
 };
 
+/** The fields of a family task. */
 export function MissionCards({
   form,
   set,
@@ -48,148 +49,22 @@ export function MissionCards({
   const t = dict.contentAdmin.add;
   const w = t.when;
   const link = useRelated(form.link);
-  const { names } = dict.contentAdmin.planets;
   const planet = planetOf(form);
   const family = planet === "family";
   const f = t.familyTask;
   return (
     <>
-      <section className={CARD} aria-labelledby="mission-details">
-        <CardHeading
-          id="mission-details"
-          title={family ? f.details : t.details}
-          sub={family ? f.detailsSub : t.detailsSub}
-        />
-        <Sides>
-          {(lang) => {
-            const en = lang === "en";
-            const p = t.panels[lang];
-            const dir = en ? "ltr" : "rtl";
-            return (
-              <>
-                <TextField
-                  id={`mission-title-${lang}`}
-                  label={p.missionTitle}
-                  value={en ? form.title : form.arabicTitle}
-                  dir={dir}
-                  maxLength={200}
-                  onChange={({ target }) =>
-                    set(en ? { title: target.value } : { arabicTitle: target.value })
-                  }
-                  error={shown.includes(en ? "title" : "arabicTitle") ? p.titleError : undefined}
-                  className="min-h-16!"
-                />
-                <TextField
-                  id={`mission-task-${lang}`}
-                  label={family ? p.parentTask : p.task}
-                  value={en ? form.taskText : form.arabicTask}
-                  dir={dir}
-                  maxLength={500}
-                  onChange={({ target }) =>
-                    set(en ? { taskText: target.value } : { arabicTask: target.value })
-                  }
-                  hint={family ? p.parentTaskHint : p.taskHint}
-                  error={
-                    shown.includes(en ? "taskText" : "arabicTask")
-                      ? family
-                        ? p.parentTaskError
-                        : p.taskError
-                      : undefined
-                  }
-                  className="min-h-16!"
-                />
-              </>
-            );
-          }}
-        </Sides>
-      </section>
+      <MissionDetails family={family} form={form} set={set} shown={shown} />
 
       {!family && (
         <>
-          <section className={CARD} aria-labelledby="mission-planet">
-            <CardHeading id="mission-planet" title={t.taskPlanet.title} sub={t.taskPlanet.sub} />
-            <FormSelect
-              label={t.taskPlanet.label}
-              placeholder={t.taskPlanet.placeholder}
-              value={planet}
-              options={[
-                ...COMPETENCIES.map((value) => ({ value, label: names[value] })),
-                // Only a task linked to a story is on the Story planet
-                ...(planet === "future_skills" ? [{ value: planet, label: names.story }] : []),
-              ]}
-              onChange={(value) => {
-                if (value !== "future_skills") set(onPlanet(form, value));
-              }}
-              disabled={form.link !== null}
-              hint={form.link ? t.taskPlanet.linkedHint : t.taskPlanet.hint}
-              error={shown.includes("planet") ? t.taskPlanet.error : undefined}
-            />
-          </section>
+          <MissionPlanet planet={planet} set={set} form={form} shown={shown} />
 
-          <section className={CARD} aria-labelledby="mission-related">
-            <CardHeading id="mission-related" title={t.related.title} sub={t.related.sub} />
-            <FormSelect
-              label={t.related.label}
-              value={link.value}
-              options={link.options}
-              onChange={(value) => {
-                const item = link.items.find((other) => other.value === value);
-                if (!item) return;
-                // A lesson opens only to its own age band, so its task goes to the same children
-                set({
-                  link: item.link,
-                  ...(item.ages ? { ages: item.ages, level: item.level } : {}),
-                });
-              }}
-              hint={form.link ? t.related.linkedHint : t.related.noneHint}
-            />
-          </section>
+          <MissionContent link={link} set={set} form={form} />
         </>
       )}
 
-      <section className={CARD} aria-labelledby="mission-who">
-        <CardHeading id="mission-who" title={t.who.title} sub={family ? f.whoSub : t.who.sub} />
-        <ToggleChips
-          legend={t.age}
-          all={t.who.all}
-          options={AGE_BANDS.map((value) => ({ value, label: ageLabel(value, locale) }))}
-          chosen={form.ages}
-          onChange={(ages) => set({ ages: AGE_BANDS.filter((band) => ages.includes(band)) })}
-          disabled={form.link?.kind === "content"}
-          hint={form.link?.kind === "content" ? t.who.linkedHint : undefined}
-          error={shown.includes("age") ? t.who.error : undefined}
-        />
-        <FormSelect
-          label={t.who.level}
-          value={form.level ?? "all"}
-          options={[
-            { value: "all" as const, label: t.who.allLevels },
-            ...LEVELS.map((value) => ({ value, label: dict.contentAdmin.content.levels[value] })),
-          ]}
-          onChange={(value) => set({ level: value === "all" ? null : value })}
-          disabled={form.link?.kind === "content"}
-          hint={
-            form.link?.kind === "content"
-              ? t.who.linkedLevelHint
-              : family
-                ? f.levelHint
-                : t.who.levelHint
-          }
-        />
-        {!family && (
-          <Competencies
-            chosen={form.competencies}
-            // The planet it is on is always one of them
-            onChange={(competencies) =>
-              set({
-                competencies: COMPETENCIES.filter(
-                  (item) => item === form.planet || competencies.includes(item),
-                ),
-              })
-            }
-          />
-        )}
-      </section>
+      <MissionWho family={family} form={form} set={set} shown={shown} />
 
       <section className={CARD} aria-labelledby="mission-schedule">
         <CardHeading id="mission-schedule" title={w.title} sub={family ? f.whenSub : w.sub} />
@@ -240,14 +115,7 @@ const LISTED: readonly [keyof Planets & ("faith" | "character" | "story"), LinkP
   ["story", "future_skills"],
 ];
 
-type Related = {
-  value: string;
-  label: string;
-  link: TaskLink | null;
-  ages?: PlanetItem["ageBand"][];
-  level?: PlanetItem["level"];
-};
-
+/** The link as the value of its field. */
 const valueOf = (link: TaskLink | null) =>
   !link ? "none" : link.kind === "content" ? link.id : link.kind;
 

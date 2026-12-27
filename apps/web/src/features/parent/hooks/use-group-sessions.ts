@@ -21,10 +21,7 @@ export type GroupSessionsState =
 
 const SIGNED_OUT = { ok: false, error: { kind: "unauthorized" } } as const;
 
-/**
- * The family's group sessions, with taking seats, giving them back and joining. A family with no
- * active child sees all of them, for nobody.
- */
+/** The family's group sessions, with taking and giving back seats. */
 export function useGroupSessions(kids: { id: string; status: string }[]) {
   const [state, setState] = useState<GroupSessionsState>({ status: "loading" });
   const childIds = kids

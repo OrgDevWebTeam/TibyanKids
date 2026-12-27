@@ -1,26 +1,10 @@
-import { Button, buttonClasses } from "@tibyan/ui";
-import { type ReactNode, useEffect, useId, useState } from "react";
-import { Link, Navigate } from "react-router";
+import { useEffect, useId, useState } from "react";
+import { Navigate } from "react-router";
 import { fill } from "@/shared/utils/auth-rules";
-import {
-  BookOpenIcon,
-  CheckIcon,
-  GraduationCapIcon,
-  HeartIcon,
-  PlayIcon,
-  SparklesIcon,
-} from "@/shared/components/dashboard-icons";
-import { FOCUS_RING } from "@/shared/components/frame-look";
 import { keepDraft, keptDraft } from "@/features/parent/utils/custom-draft";
 import { formatDiscount, formatMoney } from "@/shared/utils/money";
-import { FIRST_MINUTES, customPrice, hasPicked, picksOf, planToSearch } from "@/shared/utils/plans";
-import {
-  type Cycle,
-  type Picked,
-  type Planet,
-  MINUTES_STEP,
-  PLANETS,
-} from "@/shared/api/subscription-api";
+import { customPrice, hasPicked, picksOf, planToSearch } from "@/shared/utils/plans";
+import { type Cycle, type Picked, type Planet, MINUTES_STEP } from "@/shared/api/subscription-api";
 import { formatNumber, plural } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { useSession } from "@/shared/session/session-store";
@@ -30,20 +14,19 @@ import {
   useBilling,
   useSubscriptionHome,
 } from "@/features/parent/components/subscription/parts";
+import { PlanetChoice, CustomPrice } from "@/features/parent/components/subscription/custom-parts";
+import {
+  EXTRAS,
+  Group,
+  Choice,
+  Stepper,
+} from "@/features/parent/components/subscription/custom-fields";
 
 // Build your own plan (Figma "Parent Dashboard", section 12, Custom plan): every planet, the time on
 // it, the sessions and the extras are picked by themselves, for each child. The price follows each
 // choice, worked out from the API's rates. What is paid is always the API's own number.
 
-const PLANET_ICONS: Record<Planet, typeof BookOpenIcon> = {
-  quran: BookOpenIcon,
-  arabic: GraduationCapIcon,
-  faith: HeartIcon,
-  character: SparklesIcon,
-  story: PlayIcon,
-};
-const EXTRAS = ["teacherReview", "levelUp"] as const;
-
+/** Builds a plan of the family's own. */
 export function Component() {
   const { dict, locale } = useI18n();
   const words = dict.subscription;
@@ -109,49 +92,12 @@ export function Component() {
           aria-label={t.title}
           className={`${CARD_CLASS} lg:p-8 [&>*+*]:border-t [&>*+*]:border-line [&>*+*]:pt-6`}
         >
-          <Group
-            label={t.tracksLabel}
-            hint={`${t.tracksHint} ${fill(t.profileHint, { price: money(rates.childCents) })}`}
-            columns=""
-          >
-            {PLANETS.map((planet) => {
-              const minutes = picked.planets[planet];
-              const { planetCents, minutesCents } = rates.planets[planet];
-              return (
-                <div key={planet} className="flex flex-col gap-3">
-                  <Choice
-                    type="checkbox"
-                    Icon={PLANET_ICONS[planet]}
-                    checked={minutes !== undefined}
-                    onChange={() =>
-                      setMinutes(planet, minutes ? undefined : Math.min(FIRST_MINUTES, mostMinutes))
-                    }
-                  >
-                    <span className="grow">{t.planets[planet]}</span>
-                    <span className="text-sm font-medium text-ink-muted">
-                      {fill(t.planetPrice, {
-                        price: money(planetCents),
-                        more: money(minutesCents),
-                      })}
-                    </span>
-                  </Choice>
-                  {minutes !== undefined && (
-                    <div className="ps-4 sm:ps-17">
-                      <Stepper
-                        label={fill(t.minutesLabel, { planet: t.planets[planet] })}
-                        value={minutes}
-                        text={plural(locale, minutes, t.minutes)}
-                        min={MINUTES_STEP}
-                        max={mostMinutes}
-                        step={MINUTES_STEP}
-                        onChange={(value) => setMinutes(planet, value)}
-                      />
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </Group>
+          <PlanetChoice
+            rates={rates}
+            picked={picked}
+            setMinutes={setMinutes}
+            mostMinutes={mostMinutes}
+          />
           {sessions.map(({ name, label, cents, most }) => (
             <Stepper
               key={name}
@@ -210,222 +156,18 @@ export function Component() {
           </Group>
         </section>
 
-        <section aria-labelledby={`${id}-price`} className={`${CARD_CLASS} xl:sticky xl:top-24`}>
-          <h2 id={`${id}-price`} className="text-xl leading-7 font-bold text-ink rtl:leading-8">
-            {t.yourPrice}
-          </h2>
-          <dl className="flex flex-col gap-3 rounded-2xl bg-background p-4 text-sm leading-6 font-medium text-ink-muted">
-            <PriceRow amount={formatMoney(locale, rates.childCents)}>{t.profileRow}</PriceRow>
-            {price.planets.map(({ planet, minutes, cents }) => (
-              <PriceRow key={planet} amount={formatMoney(locale, cents)}>
-                {fill(t.planetRow, {
-                  planet: t.planets[planet],
-                  minutes: plural(locale, minutes, t.minutes),
-                })}
-              </PriceRow>
-            ))}
-            {picked.oneToOne > 0 && (
-              <PriceRow amount={formatMoney(locale, price.oneToOne)}>
-                {plural(locale, picked.oneToOne, t.oneToOneCount)}
-              </PriceRow>
-            )}
-            {picked.groupSessions > 0 && (
-              <PriceRow amount={formatMoney(locale, price.groupSessions)}>
-                {plural(locale, picked.groupSessions, t.groupCount)}
-              </PriceRow>
-            )}
-            {EXTRAS.filter((name) => picked[name]).map((name) => (
-              <PriceRow key={name} amount={formatMoney(locale, price[name])}>
-                {t[name]}
-              </PriceRow>
-            ))}
-            <PriceRow amount={formatMoney(locale, price.oneChild)} className="font-bold text-ink">
-              {t.oneChild}
-            </PriceRow>
-            {/* Every child has the same, so the price of one is there again for each. */}
-            {children > 1 &&
-              Array.from({ length: children }, (_, index) => (
-                <PriceRow key={index} amount={formatMoney(locale, price.oneChild)}>
-                  {fill(t.childRow, { number: formatNumber(locale, index + 1) })}
-                </PriceRow>
-              ))}
-            {children > 1 && (
-              <PriceRow amount={formatMoney(locale, price.subtotal)} className="font-bold text-ink">
-                {fill(t.allChildren, {
-                  children: plural(locale, children, words.features.children),
-                })}
-              </PriceRow>
-            )}
-            {discount > 0 && (
-              <PriceRow
-                amount={formatMoney(locale, -price.saved)}
-                className="rounded-lg bg-secondary px-3 py-2 text-on-secondary"
-              >
-                {fill(t.discountRow, {
-                  months: plural(locale, months, t.discountMonths),
-                  discount: formatDiscount(locale, discount),
-                })}
-              </PriceRow>
-            )}
-          </dl>
-          {/* The new price is read out after each choice. */}
-          <div role="status" aria-atomic="true" className="flex flex-col gap-1">
-            <p className="flex items-baseline gap-1">
-              <span className="text-4xl leading-11 font-extrabold text-ink">
-                {formatMoney(locale, price.total)}
-              </span>
-              <span className="text-sm leading-6 font-medium text-ink-muted">
-                {words.per.monthly}
-              </span>
-            </p>
-            <p className="text-sm leading-6 font-medium text-ink-muted">
-              {months === 1
-                ? t.billedMonthly
-                : fill(t.billed, {
-                    amount: formatMoney(locale, price.billed),
-                    months: plural(locale, months, t.months),
-                  })}
-            </p>
-          </div>
-          {ready ? (
-            <Link to={to} className={buttonClasses("primary", "md", true)}>
-              {t.continue}
-            </Link>
-          ) : (
-            <Button fullWidth disabled>
-              {t.continue}
-            </Button>
-          )}
-          <p className="text-xs leading-5 font-medium text-ink-muted">
-            {ready ? t.updatesLive : t.pickTrack}
-          </p>
-        </section>
+        <CustomPrice
+          id={id}
+          rates={rates}
+          price={price}
+          picked={picked}
+          children={children}
+          discount={discount}
+          months={months}
+          ready={ready}
+          to={to}
+        />
       </div>
     </>
-  );
-}
-
-type GroupProps = { label: string; hint?: string; columns: string; children: ReactNode };
-
-function Group({ label, hint, columns, children }: GroupProps) {
-  return (
-    // A fieldset draws its legend over its own border, so the line above is this box's
-    <div>
-      <fieldset>
-        <legend className="mb-3 leading-6 font-bold text-ink">{label}</legend>
-        {hint && <p className="-mt-2 mb-3 text-sm leading-6 font-medium text-ink-muted">{hint}</p>}
-        <div className={`grid gap-3 ${columns}`}>{children}</div>
-      </fieldset>
-    </div>
-  );
-}
-
-type ChoiceProps = {
-  type: "checkbox" | "radio";
-  name?: string;
-  Icon?: typeof BookOpenIcon;
-  checked: boolean;
-  onChange: () => void;
-  children: ReactNode;
-};
-
-/** A tile to tick, or one of several to choose from. */
-function Choice({ type, name, Icon, checked, onChange, children }: ChoiceProps) {
-  return (
-    // The border is drawn inside (a ring), so a chosen tile keeps its size.
-    <label className="relative flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl bg-surface px-4 py-3 leading-6 font-bold text-ink inset-ring inset-ring-[var(--tibyan-border)] hover:bg-surface-muted has-checked:bg-background has-checked:inset-ring-2 has-checked:inset-ring-primary has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus">
-      <input type={type} name={name} checked={checked} onChange={onChange} className="sr-only" />
-      {Icon && (
-        <span
-          aria-hidden="true"
-          className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-primary"
-        >
-          <Icon className="size-5" />
-        </span>
-      )}
-      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">{children}</span>
-      <span
-        aria-hidden="true"
-        className={`grid size-6 shrink-0 place-items-center border-2 ${
-          type === "radio" ? "rounded-full" : "rounded-lg"
-        } ${checked ? "border-primary bg-primary text-on-primary" : "border-control bg-surface"}`}
-      >
-        {checked && <CheckIcon className="size-4" />}
-      </span>
-    </label>
-  );
-}
-
-type StepperProps = {
-  label: string;
-  hint?: string;
-  value: number;
-  text: string;
-  min: number;
-  max: number;
-  step?: number;
-  onChange: (value: number) => void;
-};
-
-function Stepper({ label, hint, value, text, min, max, step: by = 1, onChange }: StepperProps) {
-  const t = useI18n().dict.subscription.custom;
-  const id = useId();
-
-  const step = (change: number, sign: string, name: string) => {
-    // Never past the end, also when it was lowered since the family bought its plan
-    const next = change < 0 ? Math.min(max, value + change) : value + change;
-    const off = next < min || next > max;
-    return (
-      // At the limit it stays focusable, so the keyboard does not lose its place.
-      <button
-        type="button"
-        aria-label={fill(name, { label })}
-        aria-disabled={off || undefined}
-        onClick={() => {
-          if (!off) onChange(next);
-        }}
-        className={`grid size-11 shrink-0 place-items-center rounded-full border border-[var(--tibyan-border)] bg-surface text-xl leading-none font-bold text-ink hover:bg-surface-muted aria-disabled:cursor-not-allowed aria-disabled:text-ink-disabled aria-disabled:hover:bg-surface ${FOCUS_RING}`}
-      >
-        <span aria-hidden="true">{sign}</span>
-      </button>
-    );
-  };
-
-  return (
-    <div
-      role="group"
-      aria-labelledby={id}
-      aria-describedby={hint && `${id}-hint`}
-      className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3"
-    >
-      <div className="flex max-w-md flex-col gap-1">
-        <p id={id} className="leading-6 font-bold text-ink">
-          {label}
-        </p>
-        {hint && (
-          <p id={`${id}-hint`} className="text-sm leading-6 font-medium text-ink-muted">
-            {hint}
-          </p>
-        )}
-      </div>
-      <div className="flex items-center gap-2 rounded-full border border-line bg-background p-1.5">
-        {step(-by, "−", t.less)}
-        <span aria-live="polite" className="min-w-24 text-center leading-6 font-bold text-ink">
-          {text}
-        </span>
-        {step(by, "+", t.more)}
-      </div>
-    </div>
-  );
-}
-
-type PriceRowProps = { amount: string; className?: string; children: ReactNode };
-
-function PriceRow({ amount, className = "", children }: PriceRowProps) {
-  return (
-    <div className={`flex items-baseline justify-between gap-3 ${className}`}>
-      <dt>{children}</dt>
-      <dd className={`shrink-0 font-bold ${className ? "" : "text-ink"}`}>{amount}</dd>
-    </div>
   );
 }

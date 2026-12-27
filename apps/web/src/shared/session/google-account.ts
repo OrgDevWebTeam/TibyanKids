@@ -33,6 +33,7 @@ const PROBLEM_BY_CODE: Partial<Record<string, GoogleProblem>> = {
   google_unavailable: "unavailable",
 };
 
+/** What came of signing in with Google. */
 export function toGoogleLogin(result: ApiResult<GoogleAnswer>): GoogleLogin {
   if (result.ok) {
     return { kind: "signed-in", signedIn: toSignedIn(result.data), email: result.data.user.email };

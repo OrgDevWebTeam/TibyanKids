@@ -43,6 +43,7 @@ type ReportPageProps<T extends string> = {
   noteFor?: (type: T | "") => { title: string; body: string } | undefined;
 };
 
+/** The page where a problem is reported. */
 export function ReportPage<T extends string>(props: ReportPageProps<T>) {
   const { words: t, home } = props;
   const [sent, setSent] = useState<SentReport>();
@@ -67,6 +68,7 @@ export function ReportPage<T extends string>(props: ReportPageProps<T>) {
   );
 }
 
+/** The report's fields. */
 function ReportForm<T extends string>({
   words: t,
   types,
@@ -252,6 +254,7 @@ function ReportForm<T extends string>({
   );
 }
 
+/** What happens with a report. */
 function HowItWorks({ t }: { t: Dictionary["report"]["how"] }) {
   return (
     <section
@@ -288,6 +291,7 @@ function HowItWorks({ t }: { t: Dictionary["report"]["how"] }) {
   );
 }
 
+/** The report was sent. */
 function SentCard({
   t,
   home,

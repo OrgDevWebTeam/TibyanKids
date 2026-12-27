@@ -24,6 +24,7 @@ import { GoogleConfirm } from "./google-confirm";
 
 const CODE_LENGTH = 6;
 const RESEND_SECONDS = 30;
+/** A code with nothing typed. */
 const emptyCode = () => Array<string>(CODE_LENGTH).fill("");
 
 const LINK = `min-h-11 rounded-sm px-1 leading-6 font-bold text-link underline underline-offset-4 hover:no-underline disabled:text-ink-disabled disabled:no-underline ${FOCUS_RING}`;
@@ -39,6 +40,7 @@ type ChangeEmailProps = {
   initialEmail?: string;
 };
 
+/** Changes the account's email, with the password and a code. */
 export function ChangeEmail({
   open,
   account,
@@ -123,6 +125,7 @@ function Steps({
   );
 }
 
+/** The title of one step. */
 function StepHeader({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <>

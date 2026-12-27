@@ -17,11 +17,7 @@ import { CircleXIcon, ClockIcon, UserIcon, VideoIcon } from "./session-icons";
 import { SubjectTag } from "./subject-tag";
 import { type CalendarDay } from "@/shared/utils/weekly-time";
 
-/**
- * The date tile of a session card (PD/Session card: Date): 64px, radius/lg, 8px padding, the
- * bubble tint (primary at 12%); the weekday in brand Label Small, the day in H4, the month in Body
- * Small.
- */
+/** The day of a session in a small tile. */
 export function DateTile({ locale, day }: { locale: Locale; day: CalendarDay }) {
   const tile = dateTile(locale, day);
   return (
@@ -88,21 +84,7 @@ type SessionCardProps = {
 export const DANGER_GHOST =
   "inline-flex h-10 min-w-11 items-center justify-center rounded-button px-3 leading-5 font-bold text-danger hover:bg-danger-tint active:bg-danger-tint disabled:cursor-not-allowed disabled:text-action-disabled-text disabled:hover:bg-transparent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
-/**
- * A one-to-one session (PD/Session card, One-to-one): the date tile, then the session, its
- * teacher, its hour and its child, then Join and Cancel session with the 15-minute rule under it
- * (Join locked). Once cancelled, a Cancelled tag and Book again (Cancelled). 16px
- * padding, radius/xl, border/subtle; on phones the buttons go under the rest, full width.
- *
- * Join opens the lesson's Google Meet link in a new tab, from 15 minutes before the lesson until it
- * ends, once the teacher has saved the link; before that it is locked (Join locked). The title is
- * the lesson's topic ("Surah Al-Fil · recitation"), or "Teacher will choose" while it is left to the
- * teacher (Confirm booking's Title). The design also writes the Meet link on the card; the API gives
- * it only to Join, around the lesson, so it is left out.
- *
- * Cancel is a real disabled button from 15 minutes before the lesson, with its rule right under it
- * (Dev note · Cancel session availability).
- */
+/** A one-to-one session, with Join and Cancel. */
 export function SessionCard({
   t,
   locale,
@@ -119,6 +101,7 @@ export function SessionCard({
   onJoin,
   bookAgain,
 }: SessionCardProps) {
+  // Both follow the 15-minute rule; the Meet link comes only with Join
   const ruleId = useId();
   const dayName = (date: string) => {
     const [year = 0, month = 0, dayOfMonth = 0] = date.split("-").map(Number);

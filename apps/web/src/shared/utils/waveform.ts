@@ -1,4 +1,5 @@
 /** "0:42", or "--:--" while the length is not known. */
+/** Seconds as minutes and seconds. */
 export function clock(seconds: number) {
   if (!Number.isFinite(seconds) || seconds < 0) return "--:--";
   const whole = Math.floor(seconds);
@@ -19,14 +20,12 @@ export function peaksOf(samples: Float32Array, bars: number): number[] {
   return peaks.map((peak) => peak / top);
 }
 
-/**
- * The waveform and the length of a recording, or null when Web Audio cannot decode it (the browser
- * may still play it). What a browser records does not say its own length, so it is read here.
- */
+/** The waveform and the length of a recording, or none. */
 export async function readWaveform(
   blob: Blob,
   bars: number,
 ): Promise<{ peaks: number[]; seconds: number } | null> {
+  // What a browser records does not say its own length
   try {
     const context = new OfflineAudioContext(1, 1, 44100);
     const decoded = await context.decodeAudioData(await blob.arrayBuffer());

@@ -7,17 +7,12 @@ import { localizedPath } from "@/shared/i18n/paths";
 import { rememberLocale } from "@/shared/i18n/preferred-locale";
 import { getSession } from "@/shared/session/session-store";
 import { ChildBell } from "./child-bell";
-import { ChildMenu, FOCUS_RING, GLASS } from "./child-menu";
+import { ChildMenu } from "./child-menu";
+import { FOCUS_RING, GLASS } from "./child-menu-parts";
 import { type ChildSummary } from "@/features/child/utils/child-summary";
 import { type ChildLessonReminder } from "@/features/child/hooks/use-child-lesson";
 
-/**
- * The top bar of the Child World screens (Figma "Child World · 6–8", Home nav bar and CW/Mobile
- * nav bar): the child's picture, name and level in a glass pill at the start, which opens the menu
- * with the way out; the XP, the bell and the language switch at the end. Controls are 40px (in 44px
- * tap targets) on a phone, 48 on a tablet and 56 on a desktop. The level and the XP show when the
- * API gave them.
- */
+/** The top bar of the child's pages: the menu, the XP, the bell and the language. */
 export function ChildWorldBar({
   reminder,
   summary = {},

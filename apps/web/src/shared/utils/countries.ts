@@ -24,10 +24,7 @@ export const COUNTRY_CODES = [
 
 export type CountryOption = { value: string; label: string };
 
-/**
- * The countries for a dropdown, named in the page's language by the browser (no library), in
- * that language's alphabetical order.
- */
+/** The countries in the page's language and alphabetical order. */
 export function countryOptions(locale: string): CountryOption[] {
   const names = new Intl.DisplayNames([locale], { type: "region" });
   const collator = new Intl.Collator(locale);

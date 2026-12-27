@@ -9,6 +9,7 @@ import { type Subject } from "./bookings-api";
 // over the teacher uploads its recording.
 
 const BASE = "/api/v1/teacher/group-sessions";
+/** The address of a group session. */
 const sessionPath = (id: string) => `${BASE}/${encodeURIComponent(id)}`;
 
 export type AgeBand = "6-8" | "9-11" | "12-14";
@@ -50,6 +51,7 @@ type ApiGroupSession = Omit<TeacherGroupSession, "children" | "meetingUrl"> & {
   needsRecording?: boolean;
 };
 
+/** A group session as the pages use it. */
 const toGroupSession = (api: ApiGroupSession): TeacherGroupSession => ({
   id: api.id,
   title: api.title,

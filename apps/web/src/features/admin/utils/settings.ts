@@ -51,6 +51,7 @@ export const ACCOUNT_SITES: Partial<Record<SettingKey, string[]>> = {
   facebookUrl: ["facebook.com", "fb.com"],
 };
 
+/** Whether a link is an account on one of these sites. */
 function isAccount(link: string, sites: string[]): boolean {
   if (!URL.canParse(link)) return false;
   const { protocol, hostname, pathname, port, username, password } = new URL(link);
@@ -96,6 +97,7 @@ export function changedKeys({ settings }: SavedSettings, drafts: Drafts): Settin
 export type Problem =
   "email" | "account" | "phone" | "tooShort" | "days" | "range" | "address" | "googleId";
 
+/** What is wrong with the changed settings. */
 export function problemsIn(
   saved: SavedSettings,
   drafts: Drafts,
@@ -123,6 +125,7 @@ export function problemsIn(
   return problems;
 }
 
+/** The changed settings that ask for the password. */
 export const needsPassword = ({ settings }: SavedSettings, keys: SettingKey[]): SettingKey[] =>
   keys.filter((key) => settings[key].risk);
 

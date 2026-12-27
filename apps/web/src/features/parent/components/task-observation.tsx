@@ -69,6 +69,7 @@ type ObservationFieldsProps = {
   saveOnTap?: boolean;
 };
 
+/** What the parent saw while the task was done. */
 export function ObservationFields({
   t,
   locale,

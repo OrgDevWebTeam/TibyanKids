@@ -52,11 +52,7 @@ type TopBarProps = ThemeProps & {
   familyPhone?: boolean;
 };
 
-/**
- * PD/Top bar. Desktop: 72px, the logo (back to the dashboard home), the language switch, the
- * theme toggle, notifications and the profile menu. Phone: 64px, the menu button, the logo, the
- * language, notifications and the profile.
- */
+/** The bar on top of the parent's pages. */
 export function ParentTopBar({
   parentName,
   bell,

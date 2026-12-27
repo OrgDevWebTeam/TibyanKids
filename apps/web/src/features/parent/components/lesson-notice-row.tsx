@@ -20,13 +20,9 @@ type Props = {
   onRead?: () => void;
 };
 
-/**
- * "Session starting" (Figma "Parent Dashboard", 14 · Sessions, "Session link notification"): the
- * brand at 12%, 16px radius, 12px padding and gaps, the title (Label Small) over its details, and
- * Join this session. Join asks the API for the teacher's Google Meet link and opens it in a new
- * tab; while the teacher has saved none, it is locked and the details say so.
- */
+/** A session that is about to start, with Join. */
 export function LessonNoticeRow({ item, lesson, childName, now, wide = false, onRead }: Props) {
+  // Locked while the teacher has saved no link
   const { dict, locale } = useI18n();
   const t = dict.notifications.lesson;
   const [joining, setJoining] = useState(false);

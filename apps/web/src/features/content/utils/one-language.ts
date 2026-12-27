@@ -15,12 +15,15 @@ import { type EditorForm } from "./story-editor";
 /** One text of a form in both languages, and the most characters the API keeps of it. */
 export type Pair = { en: string; ar: string; max: number };
 
+/** Whether nothing is written. */
 const blank = (text: string) => text.trim() === "";
+/** The other language. */
 const otherOf = (lang: Locale): Locale => (lang === "en" ? "ar" : "en");
 
 /** Translations we already have: a text in the written language, and each way it was translated. */
 export type Known = Map<string, string[]>;
 
+/** Keeps a translation, so it is not asked for twice. */
 export function remember(known: Known, source: string, translation: string) {
   if (blank(source) || blank(translation)) return;
   const all = known.get(source.trim()) ?? [];
@@ -32,11 +35,9 @@ export const untranslated = (pairs: readonly Pair[], lang: Locale, known: Known)
   ...new Set(pairs.map((pair) => pair[lang].trim()).filter((text) => text && !known.has(text))),
 ];
 
-/**
- * The other language of every text. A translation that belongs to its text stays, so a reviewer's
- * correction is kept; a changed text gets its own, or none when we have none.
- */
+/** The other language of every text. */
 export function filled(pairs: readonly Pair[], lang: Locale, known: Known): Pair[] {
+  // A translation that still belongs to its text stays, so a reviewer's correction is kept
   const other = otherOf(lang);
   return pairs.map((pair) => {
     const ways = known.get(pair[lang].trim()) ?? [];
@@ -61,6 +62,7 @@ const taker = (pairs: readonly Pair[]) => {
   let at = 0;
   return () => pairs[at++] ?? { en: "", ar: "", max: 0 };
 };
+/** Only the two texts. */
 const plain = ({ en, ar }: Pair) => ({ en, ar });
 
 export const MISSION_WORDS: FormWords<MissionForm> = {
@@ -112,10 +114,12 @@ export const PLANET_WORDS: FormWords<PlanetForm> = {
   },
 };
 
+/** The task's texts in both languages. */
 const missionPairs = (mission: StoryMission): Pair[] => [
   { en: mission.title, ar: mission.arabicTitle, max: 200 },
   { en: mission.does, ar: mission.arabicDoes, max: 500 },
 ];
+/** The task with these texts. */
 const missionWith = <Kind extends StoryMission>(mission: Kind, take: () => Pair): Kind => {
   const title = take();
   const does = take();
@@ -226,17 +230,14 @@ export type Completed<Form> = { ok: true; form: Form } | { ok: false; both: bool
 /** At most this many texts go in one request (the API's limit). */
 const MOST_TEXTS = 200;
 
-/**
- * One language for a form. `one` is false while both languages must be written. `check` runs the
- * form's own checks for the language that shows, and `complete` gives the form with its other
- * language, or says why not: `both` languages show now, or the server did not answer.
- */
+/** Lets the author write one language, and translates the other. */
 export function useOneLanguage<Form>(
   lang: Locale,
   words: FormWords<Form>,
   start: Form,
   setForm: (change: (form: Form) => Form) => void,
 ) {
+  // `both`: the two languages show now, as the translation did not come
   const [both, setBoth] = useState<"off" | "half" | null>(
     halfWritten(words.read(start), lang) ? "half" : null,
   );

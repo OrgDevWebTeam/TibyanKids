@@ -111,8 +111,10 @@ export function changesOf(before: PlanValues, after: PlanValues) {
   };
 }
 
+/** Whether anything was changed. */
 export const isChanged = ({ customName, customHidden, ...lists }: ReturnType<typeof changesOf>) =>
   customName || customHidden || Object.values(lists).some((list) => list.length > 0);
 
+/** Reads the plans with their limits. */
 export const getPlanSettings = (token: string) =>
   apiRequest<PlanSettings>("/api/v1/admin/plans", { token });

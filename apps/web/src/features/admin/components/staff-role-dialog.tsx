@@ -9,7 +9,12 @@ import {
   Skeleton,
 } from "@tibyan/ui";
 import { useI18n } from "@/shared/i18n/locale-data";
-import { staffRoles, field, type Customer, type Outcome } from "./customer-actions";
+import { type Outcome } from "./customer-actions";
+import {
+  staffRoles,
+  field,
+  type Customer,
+} from "@/features/admin/components/customers/action-fields";
 import { type Role, dot, arrow, columns, rules, useLabels, useDetail } from "./staff-parts";
 
 /** A check mark with the day a parent agreed to something, or that nothing is recorded. */
@@ -38,6 +43,7 @@ export function Agreed({ at, version }: { at?: string | null; version?: string |
   );
 }
 
+/** Gives a staff member another role. */
 export function RoleDialog({
   token,
   self,

@@ -54,6 +54,7 @@ export type Data = {
   pastGroups: ApiResult<PastGroupSession[]>;
 };
 
+/** Reads the teacher's sessions. */
 export async function loader(): Promise<Data> {
   const session = getSession();
   if (session.status !== "signed-in") throw new Response("", { status: 401 });
@@ -65,6 +66,7 @@ export async function loader(): Promise<Data> {
   return { bookings, groups, pastGroups };
 }
 
+/** The teacher's sessions and groups. */
 export function Component() {
   const { bookings: result, groups, pastGroups } = useLoaderData<Data>();
   const { dict, locale } = useI18n();

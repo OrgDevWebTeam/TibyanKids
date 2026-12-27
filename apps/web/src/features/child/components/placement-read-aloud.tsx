@@ -32,13 +32,9 @@ const UNCLEAR_TEXT: Record<UnclearReason, UnclearText | null> = {
   no_microphone: null,
 };
 
-/**
- * The button under a word or an ayah to read (placement test): "Let’s read aloud", then Stop, with the
- * Quran planet's recorder. At the item's time the reading stops by itself and what was recorded is
- * sent. A recording that was not a reading comes back with why, said gently; after three, or with
- * the microphone off, the child can go on without it, so the test never keeps them.
- */
+/** Records the child reading a word or an ayah. */
 export function ReadAloud({ item, checking, onRead, onWithoutMic }: ReadAloudProps) {
+  // After three tries that were not a reading, the child can go on without it
   const { dict } = useI18n();
   const t = dict.placement;
   const [recording, setRecording] = useState(false);

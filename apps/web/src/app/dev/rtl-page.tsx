@@ -50,6 +50,7 @@ const SAMPLES: Record<
   },
 };
 
+/** A titled part of the test page. */
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3">

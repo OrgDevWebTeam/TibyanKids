@@ -53,6 +53,7 @@ type MenuProps = {
   buttonClassName: string;
 };
 
+/** The bell and its latest notifications. */
 export function NotificationsMenu({
   kids,
   unread = 0,

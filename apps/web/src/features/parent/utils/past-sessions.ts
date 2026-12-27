@@ -3,11 +3,9 @@ import { type PastSession } from "@/shared/api/past-sessions-api";
 
 export type FamilyPast = { sessions: PastSession[]; familyTimeZone: string };
 
-/**
- * Every child's past sessions together, newest first, or undefined when one could not be read. A
- * child the API refuses (no active consent) or no longer finds simply has none.
- */
+/** Every child's past sessions together, or none when one could not be read. */
 export function mergePast(answers: ApiResult<FamilyPast>[]): FamilyPast | undefined {
+  // A child the API refuses or does not find simply has none
   const sessions: PastSession[] = [];
   let familyTimeZone: string | undefined;
   for (const answer of answers) {

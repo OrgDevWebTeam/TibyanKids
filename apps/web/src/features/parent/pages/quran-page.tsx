@@ -32,6 +32,7 @@ import { TeacherReviews } from "@/features/parent/components/quran/teacher-revie
 // and what the teacher said about each recording: text, a voice or both, only what was sent. The
 // reviews card shows even before any review, so the parent knows what it is for (Osama, 15/12).
 
+/** The Quran progress of the chosen child. */
 export function Component() {
   const child = useSelectedChild();
   return <QuranProgressTab key={child.id} childId={child.id} />;
@@ -40,6 +41,7 @@ export function Component() {
 /** Whether the plan sends no recording to a teacher. What was sent before still shows. */
 const useNoReview = () => useDashboard().plan?.limits.teacherReview === false;
 
+/** Reads the child's Quran progress. */
 function QuranProgressTab({ childId }: { childId: string }) {
   const { dict } = useI18n();
   const noReview = useNoReview();
@@ -93,6 +95,7 @@ function QuranProgressTab({ childId }: { childId: string }) {
   );
 }
 
+/** The surahs, the recitations and what waits for a teacher. */
 function Progress({ progress }: { progress: QuranProgress }) {
   const { dict, locale } = useI18n();
   const t = dict.quranProgress;

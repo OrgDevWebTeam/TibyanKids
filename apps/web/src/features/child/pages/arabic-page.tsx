@@ -76,6 +76,7 @@ type ArabicData =
   /** Today's minutes on this planet are used up. */
   | { timeUp: Closed; childId: string; pet: Pet };
 
+/** Reads the child's Arabic lesson. */
 export async function loader({ params }: LoaderFunctionArgs): Promise<ArabicData | Response> {
   const session = getSession();
   if (session.status !== "signed-in") return redirect(`/${params.locale}/sign-in`);
@@ -113,6 +114,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<ArabicData
   };
 }
 
+/** The Arabic planet, or that its time is over. */
 export function Component() {
   const data = useLoaderData<ArabicData>();
   const { dict, locale } = useI18n();
@@ -202,6 +204,7 @@ function LevelDone({ childName, girl, pet }: Pick<PlanetProps, "childName" | "gi
   );
 }
 
+/** The steps of one Arabic lesson. */
 function ArabicPlanet({
   lesson,
   gender,

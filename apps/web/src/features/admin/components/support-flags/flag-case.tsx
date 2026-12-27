@@ -1,27 +1,23 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { AlertBanner, Button, Dialog, Skeleton } from "@tibyan/ui";
-import {
-  AssignmentFields,
-  flagsPath,
-  useFlagsData,
-  changed,
-} from "@/features/admin/components/support-flags";
+import { flagsPath, useFlagsData, changed } from "@/features/admin/components/support-flags";
 import {
   CustomerActions,
-  field,
   usersPath,
-  type Customer,
   type Outcome,
 } from "@/features/admin/components/customer-actions";
-import { Avatar } from "@/shared/components/frame-look";
-import { CircleAlertIcon, CheckIcon, PauseIcon } from "@/shared/components/dashboard-icons";
+import { field, type Customer } from "@/features/admin/components/customers/action-fields";
+import { CircleAlertIcon, CheckIcon } from "@/shared/components/dashboard-icons";
 import { apiRequest } from "@/shared/api/client";
-import { type Result, link, panel, dot, useLabels, Account, Chip } from "./flag-parts";
+import { type Result, link, panel, dot, useLabels, Chip } from "./flag-parts";
+import { FlaggedAccount, WhyFlagged } from "./case-details";
+import { CaseNotes } from "./case-notes";
+import { CaseResult, CaseOwner, CaseActions } from "./case-actions";
 
+/** One flag: the account, the notes and the actions. */
 export function Case({ id, token, self }: { id: string; token: string; self: string }) {
-  const { roleOf, t, c, s, locale, audit, name, adminName, author, reasonOf, date, recovery } =
-    useLabels();
+  const { roleOf, t, c, s, locale, audit, name, adminName, author, reasonOf, date } = useLabels();
   const base = flagsPath + "/" + id;
   const { data, reload } = useFlagsData<Result>(base, token);
   const [busy, send] = useState(false);
@@ -160,262 +156,36 @@ export function Case({ id, token, self }: { id: string; token: string; self: str
       {!resolving && warning}
       <div className="grid items-start gap-5 text-sm lg:grid-cols-[minmax(0,2.3fr)_minmax(270px,1fr)]">
         <div className="min-w-0 space-y-5">
-          <section className={panel}>
-            <div className="flex justify-between gap-2">
-              <h2 className="text-lg font-bold">{t.flagged}</h2>
-              {user && (
-                <Link
-                  className={link}
-                  to={
-                    "/" +
-                    locale +
-                    "/admin/users/" +
-                    (target.role === "parent" ? "customers" : "staff")
-                  }
-                  state={{ accountDetail: user }}
-                >
-                  {t.openUser}
-                </Link>
-              )}
-            </div>
-            <div className="flex items-center gap-3">
-              {target.name && <Avatar name={target.name} size="top" letters={2} />}
-              <div>
-                <div className="font-bold">
-                  <Account target={target} />
-                </div>
-                {role}
-              </div>
-              {target.status && (
-                <span
-                  className={
-                    "ms-auto rounded-md px-2 py-1 " +
-                    (target.status === "active"
-                      ? "bg-success-tint text-success"
-                      : "bg-surface-muted")
-                  }
-                >
-                  {c[target.status]}
-                </span>
-              )}
-            </div>
-          </section>
-          <section className={panel}>
-            <h2 className="text-lg font-bold">{t.why}</h2>
-            {flag.automatic ? (
-              <>
-                <p>{t.sharedLogin}</p>
-                {flag.places && (
-                  <ul className="divide-y divide-line rounded-control border border-line">
-                    {flag.places.map((place, i) => (
-                      <li key={i} className="flex flex-wrap justify-between gap-2 p-3">
-                        <span className="font-bold">
-                          {place.country ? countries.of(place.country) : t.unknownCountry}
-                          {place.timeZone && (
-                            <bdi className="block text-xs font-medium text-ink-muted">
-                              {place.timeZone}
-                            </bdi>
-                          )}
-                        </span>
-                        {date(place.at)}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <p className="text-ink-muted">{t.sharedLoginHelp}</p>
-              </>
-            ) : (
-              <p className="whitespace-pre-wrap" dir="auto">
-                {flag.description}
-              </p>
-            )}
-            <details>
-              <summary className="cursor-pointer text-primary">
-                {t.audit}
-                {dot}
-                {data.events.length}
-              </summary>
-              <bdi>{flag.reference}</bdi>
-              {data.events.map((ev, i) => (
-                <p key={i}>
-                  {audit.actions[ev.action as keyof typeof audit.actions]}
-                  {dot}
-                  {date(ev.createdAt)}
-                </p>
-              ))}
-            </details>
-          </section>
-          <section className={panel}>
-            <h2 className="text-lg font-bold">{t.notes}</h2>
-            {!flag.notes.length && <p className="text-ink-muted">{t.noNotes}</p>}
-
-            {flag.notes.map((note, i) => (
-              <article key={i} className="flex gap-3">
-                <Avatar name={name(note.author)} size="top" letters={2} />
-                <div>
-                  <strong>
-                    {name(note.author)}
-                    {dot}
-                    {date(note.at)}
-                  </strong>
-                  <p className="whitespace-pre-wrap" dir="auto">
-                    {note.text}
-                  </p>
-                </div>
-              </article>
-            ))}
-            {!resolution && mine && (
-              <form className="grid gap-3" onSubmit={(e) => submit(e, "/notes")}>
-                <label className="font-bold">
-                  {t.note}
-                  <textarea
-                    placeholder={t.private}
-                    aria-label={t.note}
-                    className={field}
-                    name="text"
-                    maxLength={2000}
-                    required
-                  />
-                </label>
-                <Button
-                  className="justify-self-start"
-                  type="submit"
-                  disabled={busy}
-                  variant="secondary"
-                >
-                  {t.note}
-                </Button>
-              </form>
-            )}
-          </section>
+          <FlaggedAccount user={user} target={target} role={role} />
+          <WhyFlagged flag={flag} countries={countries} data={data} />
+          <CaseNotes flag={flag} resolution={resolution} mine={mine} submit={submit} busy={busy} />
         </div>
         <div className="min-w-0 space-y-5">
           {resolution ? (
-            <section className={panel}>
-              <h2 className="text-lg font-bold text-success">{t.resolved}</h2>
-              <strong dir="auto">
-                {Object.hasOwn(t.outcomes, resolution.outcome)
-                  ? t.outcomes[resolution.outcome as keyof typeof t.outcomes]
-                  : resolution.outcome}
-              </strong>
-              <p className="whitespace-pre-wrap">{resolution.note}</p>
-              <p>
-                {t.by}
-                {dot}
-                {name(resolution.by)}
-                {dot}
-                {date(resolution.at)}
-              </p>
-            </section>
+            <CaseResult resolution={resolution} />
           ) : !mine ? (
-            <section className={panel}>
-              <h2 className="text-lg font-bold">{free ? t.assign : t.manage}</h2>
-              {free ? (
-                <>
-                  <p>{t.not_assigned}</p>
-                  <Button
-                    className="w-full"
-                    disabled={busy}
-                    onClick={() => void mutate("", { owner: self })}
-                  >
-                    {t.take}
-                  </Button>
-                  <form
-                    className="grid gap-3"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void mutate("", { owner: new FormData(e.currentTarget).get("owner") });
-                    }}
-                  >
-                    <label>
-                      {t.other}
-                      <select className={field} name="owner" required defaultValue="">
-                        <option value="" disabled>
-                          {t.selectAdmin}
-                        </option>
-                        {data.owners
-                          .filter((o) => o.id !== self)
-                          .map((o) => (
-                            <option key={o.id} value={o.id}>
-                              {adminName(o)}
-                            </option>
-                          ))}
-                      </select>
-                    </label>
-                    <Button variant="secondary" type="submit" disabled={busy}>
-                      {t.assign}
-                    </Button>
-                  </form>
-                </>
-              ) : (
-                <AlertBanner
-                  tone="info"
-                  title={t.handledBy + " " + (flag.owner ? adminName(flag.owner) : "")}
-                >
-                  {t.not_owner}
-                </AlertBanner>
-              )}
-            </section>
+            <CaseOwner
+              free={free}
+              busy={busy}
+              mutate={mutate}
+              self={self}
+              data={data}
+              flag={flag}
+            />
           ) : (
-            <section className={panel}>
-              <h2 className="text-lg font-bold">{t.manage}</h2>
-              <form className="grid gap-4" onSubmit={(e) => submit(e, "")}>
-                <AssignmentFields flag={flag} owners={data.owners} />
-                <label>
-                  {c.status}
-                  <select
-                    className={field}
-                    name="start"
-                    defaultValue={flag.status}
-                    disabled={flag.status !== "open"}
-                  >
-                    {flag.status === "open" && <option value="open">{t.open}</option>}
-                    <option value="in_progress">{t.in_progress}</option>
-                  </select>
-                </label>
-                <Button variant="secondary" type="submit" disabled={busy}>
-                  {t.save}
-                </Button>
-              </form>
-              {user &&
-                user !== self &&
-                (target.status === "active" || target.status === "pending") && (
-                  <Button
-                    variant="secondary"
-                    className="w-full"
-                    disabled={busy}
-                    onClick={() => void confirmSuspension()}
-                  >
-                    <PauseIcon className="size-4" />
-                    {t.suspend}
-                  </Button>
-                )}
-              {user && target.role === "parent" && target.status === "active" && (
-                <Link
-                  className={"block text-center " + link}
-                  to={"/" + locale + "/admin/users/customers"}
-                  state={{
-                    accountDetail: user,
-                    recovery: true,
-                    flagId: flag.id,
-                  }}
-                >
-                  {recovery.open}
-                </Link>
-              )}
-              <Button
-                disabled={busy}
-                className="w-full"
-                onClick={() => {
-                  fail("");
-                  setMissing(false);
-                  resolve(true);
-                }}
-              >
-                <CheckIcon className="size-4" />
-                {t.withNote}
-              </Button>
-            </section>
+            <CaseActions
+              submit={submit}
+              flag={flag}
+              data={data}
+              busy={busy}
+              user={user}
+              self={self}
+              target={target}
+              confirmSuspension={confirmSuspension}
+              fail={fail}
+              setMissing={setMissing}
+              resolve={resolve}
+            />
           )}
           <section className={panel}>
             <h2 className="text-lg font-bold">{t.history}</h2>

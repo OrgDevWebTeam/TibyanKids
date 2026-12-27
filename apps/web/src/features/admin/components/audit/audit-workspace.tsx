@@ -30,6 +30,7 @@ import { EventDetail } from "./event-detail";
 import { ExportDialog } from "./export-dialog";
 
 type Data = { key: string; events: ApiResult<AuditPage | ChargePage>; filters: AuditFilters };
+/** The audit log: the filters, the list and one event's details. */
 export function AuditWorkspace() {
   const { dict, locale } = useI18n();
   const t = dict.admin.audit;

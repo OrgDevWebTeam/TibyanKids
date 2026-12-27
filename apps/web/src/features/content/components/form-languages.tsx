@@ -16,15 +16,13 @@ export function useSides(): { sides: readonly ("en" | "ar")[]; one: boolean } {
   return { one, sides: one ? [locale] : locale === "ar" ? ["ar", "en"] : ["en", "ar"] };
 }
 
-/**
- * The same fields in each language that shows: alone across the card, or in two frames.
- * `error` says where to put a problem that the form names once: on the side that must be written.
- */
+/** The same fields in each language that shows. */
 export function Sides({
   children,
 }: {
   children: (lang: "en" | "ar", side: { error: boolean }) => ReactNode;
 }) {
+  // `error` belongs on the side that must be written
   const { dict } = useI18n();
   const { sides, one } = useSides();
   if (one) {
@@ -54,10 +52,7 @@ export function LanguageNote({ why }: { why: "off" | "half" | null }) {
   );
 }
 
-/**
- * One language of a form (Aa English · ع العربية). Its labels are always in its own language,
- * whatever the app's language, as in the design; the Arabic one is written right to left.
- */
+/** One language of a form. */
 function LanguageFrame({
   lang,
   labels,
@@ -67,6 +62,7 @@ function LanguageFrame({
   labels: { name: string; badge: string; required: string };
   children: ReactNode;
 }) {
+  // Its labels are in that language, whatever the app's language
   return (
     <fieldset
       lang={lang}

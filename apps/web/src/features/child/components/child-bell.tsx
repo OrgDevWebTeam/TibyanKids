@@ -3,19 +3,14 @@ import { useEffect, useId, useRef, useState } from "react";
 import { BellIcon } from "@/shared/components/dashboard-icons";
 import { VideoIcon } from "@/shared/components/session-icons";
 import { useI18n } from "@/shared/i18n/locale-data";
-import { FOCUS_RING, GLASS } from "./child-menu";
+import { FOCUS_RING, GLASS } from "./child-menu-parts";
 import { ChildLessonStatus } from "./child-lesson-bubble";
 import { childLessonText } from "@/features/child/utils/child-lesson-text";
 import { type ChildLessonReminder } from "@/features/child/hooks/use-child-lesson";
 
-/**
- * The bell of the Child World bar ("Home nav bar": XP, notifications and language): a glass circle
- * the size of the child's chip that opens a small dropdown in the menu's glass. There is no child
- * inbox in the API yet (a child's login may not read /notifications, and the parent's would not
- * be the child's), so it has one notice, from the child's own lessons: the booked lesson about to
- * start, with Join, under a dot on the bell. Otherwise it says nothing is new.
- */
+/** The bell of the child's pages: the lesson that starts soon, or nothing new. */
 export function ChildBell({ reminder }: { reminder?: ChildLessonReminder | undefined }) {
+  // A child's login may not read /notifications, so only their own lessons show
   const { dict, locale } = useI18n();
   const t = dict.notifications;
   const [open, setOpen] = useState(false);

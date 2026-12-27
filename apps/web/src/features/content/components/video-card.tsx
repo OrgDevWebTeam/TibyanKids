@@ -51,6 +51,7 @@ export function uploadError(status: number | undefined, fileName: string): Video
 
 const MB = 1024 * 1024;
 
+/** The video: choose, watch or remove it. */
 export function VideoCard({
   state,
   error,

@@ -11,6 +11,7 @@ import { Success } from "@/features/parent/components/subscription/checkout-part
 // again before a pause ends. A family whose plan changes in place uses the pop-up on the plans page
 // instead. A card is typed into PayPal's own fields (card-form.tsx): its number never reaches the app.
 
+/** Reviews the chosen plan before paying. */
 export function Component() {
   const [params] = useSearchParams();
   const home = useSubscriptionHome();

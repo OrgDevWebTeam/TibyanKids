@@ -28,12 +28,9 @@ type PillStyle = "glass" | "outline";
 
 const PILL: Record<PillStyle, string> = { glass: GLASS, outline: OUTLINE };
 
-/**
- * A child's first letter (PD/Sidebar), or the parent's initials (PD/Top bar: Avatar, Initials).
- * The design shows the child's photo when there is one, never a generated avatar. A zero-width
- * non-joiner keeps two Arabic initials from joining into a word.
- */
+/** The first letters of a name. */
 export function initials(name: string, count: 1 | 2): string {
+  // A zero-width non-joiner keeps two Arabic letters from joining into a word
   const words = name.trim().split(/\s+/).filter(Boolean);
   return words
     .slice(0, count)
@@ -52,6 +49,7 @@ const AVATAR_SIZES = {
   line: "size-7 text-caption",
 };
 
+/** The person's picture, or their first letters. */
 export function Avatar({
   name,
   size,
@@ -78,11 +76,7 @@ export function Avatar({
   );
 }
 
-/**
- * Language switch: the globe and the other language, in a pill. `compact` is the family's phone top
- * bar: the globe alone in a light 32px circle (as the profile's), in a 40px target, the language's
- * name for assistive tech.
- */
+/** Switches the language; only the globe on the family's phones. */
 export function LanguagePill({ look = "glass", compact }: { look?: PillStyle; compact?: boolean }) {
   const { dict, locale } = useI18n();
   const { pathname, search, state } = useLocation();
@@ -166,6 +160,7 @@ export const GLASS_ON_DESKTOP =
 
 export const FAMILY_BELL_LOOK = `${BARE_ON_PHONE} lg:size-12 ${GLASS_ON_DESKTOP}`;
 
+/** The bell while nothing can be read yet. */
 export function QuietBell() {
   const { dict } = useI18n();
   return (

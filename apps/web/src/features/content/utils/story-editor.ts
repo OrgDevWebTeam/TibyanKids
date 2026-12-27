@@ -81,9 +81,11 @@ type ApiPackage = PackageRest & {
   };
 };
 
+/** Whether it is one of the skills. */
 const isCompetency = (value: string): value is Competency =>
   (COMPETENCIES as readonly string[]).includes(value);
 
+/** Reads one content item. */
 const getContent = (token: string, id: string) =>
   apiRequest<{ content: ApiContent }>(`/api/v1/content/${encodeURIComponent(id)}`, { token });
 
@@ -177,7 +179,9 @@ export async function loadStory(token: string, id: string): Promise<ApiResult<Lo
 export const EDITOR_MISSING = ["title", "missionTitle", "secondPlanet"] as const;
 export type EditorMissing = (typeof EDITOR_MISSING)[number];
 
+/** Whether nothing is written. */
 const blank = (text: string) => text.trim() === "";
+/** The text without spaces around it; nothing when empty. */
 const text = (value: string) => (blank(value) ? null : value.trim());
 
 /** The story's task is optional: it is there once something of it is written. */
@@ -191,6 +195,7 @@ export const hasTask = (form: EditorForm) =>
 export const hasSecond = (form: EditorForm) =>
   !blank(form.second.title) || !blank(form.second.arabicTitle);
 
+/** What is still missing. */
 export function editorProblems(form: EditorForm): EditorMissing[] {
   const missing: Record<EditorMissing, boolean> = {
     title: blank(form.title),
@@ -218,16 +223,14 @@ export function editorStoryBody(form: EditorForm) {
   };
 }
 
-/**
- * Saves the story, then its missions and their package. Both missions follow the story's age band
- * (the Tags), and one with nothing written any more is archived.
- */
+/** Saves the story, then its missions and their package. */
 export async function saveEditor(
   token: string,
   form: EditorForm,
   ids: StoryIds,
   rest: PackageRest,
 ): Promise<ApiResult<{ ids: StoryIds; savedAt: string }>> {
+  // A mission with nothing written any more is archived
   const story = await saveContent(token, editorStoryBody(form), ids.story);
   if (!story.ok) return story;
   const linked: StoryForm = {

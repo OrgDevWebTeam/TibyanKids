@@ -26,6 +26,7 @@ export type FamilyPlan = {
   lockedChildren?: string[];
 };
 
+/** Reads the family's plan. */
 export const getFamilyPlan = (token: string): Promise<ApiResult<FamilyPlan>> =>
   apiRequest<FamilyPlan>("/api/v1/families/me/plan", { token });
 
@@ -35,12 +36,10 @@ export const openChildren = <T extends { id: string }>(
   plan: FamilyPlan | undefined,
 ): T[] => kids.filter((kid) => !plan?.lockedChildren?.includes(kid.id));
 
+/** Whether the family has the free plan. */
 export const isFree = (plan: FamilyPlan | undefined) => plan?.plan.key === "free";
 
-/**
- * Whether a one-to-one session can be booked for one of these children. For a family with no child
- * yet: whether its plan has any.
- */
+/** Whether a one-to-one session can be booked for one of these children. */
 export const canBook = (plan: FamilyPlan | undefined, childIds: string[]) =>
   !plan ||
   (childIds.length > 0

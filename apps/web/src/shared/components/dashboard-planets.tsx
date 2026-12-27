@@ -379,6 +379,7 @@ export function planetPageFor(pathname: string): PlanetPage | undefined {
 
 const SPIN = "absolute motion-safe:animate-[spin_var(--spin)_linear_infinite_var(--turn,normal)]";
 
+/** The planets behind the page. */
 export function DashboardPlanets({ page }: { page: PlanetPage }) {
   return (
     // Behind the cards (the page sits above it, at z-10) and under the sticky top bar (z-30).

@@ -30,8 +30,10 @@ type ApiGroupSession = Omit<GroupSession, "teacherId" | "teacherName" | "enrolle
   teacher: { id: string; name: string | null };
 };
 
+/** The address of the child's group sessions. */
 const groupPath = (childId: string) =>
   `/api/v1/children/${encodeURIComponent(childId)}/group-sessions`;
+/** The address of one group session. */
 const sessionPath = (childId: string, sessionId: string) =>
   `${groupPath(childId)}/${encodeURIComponent(sessionId)}`;
 
@@ -43,6 +45,7 @@ export const listGroupSessions = (token: string, childId: string) =>
 export const listAllGroupSessions = (token: string) =>
   readGroupSessions(token, "/api/v1/families/me/group-sessions");
 
+/** Reads group sessions. */
 async function readGroupSessions(token: string, path: string): Promise<ApiResult<GroupSession[]>> {
   const result = await apiRequest<{ sessions: ApiGroupSession[] }>(path, { token });
   if (!result.ok) return result;
@@ -65,10 +68,8 @@ async function readGroupSessions(token: string, path: string): Promise<ApiResult
   };
 }
 
-/**
- * Takes a seat for the child (POST .../group-sessions/:id/enroll). 409: the session is full or has
- * started, or the child already has a seat or a lesson then. 404: it was cancelled.
- */
+// 409: full, started, or the child has a lesson then; 404: it was cancelled
+/** Takes a seat for the child. */
 export const takeSeat = (token: string, childId: string, sessionId: string) =>
   apiRequest<unknown>(`${sessionPath(childId, sessionId)}/enroll`, { method: "POST", token });
 

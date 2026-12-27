@@ -10,11 +10,7 @@ import { CardTitle } from "./recitation-parts";
 
 const FLAG_REASONS = ["verse_text", "reference_audio", "inappropriate", "other"] as const;
 
-/**
- * Flagging content: the teacher reports that the Quran content of this ayah is wrong (POST
- * /teacher/quran-reports). The report names the ayah only; children and parents never see it.
- * The button shows while the recording waits for a review, as in the design.
- */
+/** Reports that an ayah's content is wrong. */
 export function FlagContentCard({
   surah,
   surahLabel,
@@ -28,6 +24,7 @@ export function FlagContentCard({
   canFlag: boolean;
   onSent: () => void;
 }) {
+  // It names the ayah only; children and parents never see it
   const { dict } = useI18n();
   const t = dict.teacher.recitation.flag;
   const id = useId();
