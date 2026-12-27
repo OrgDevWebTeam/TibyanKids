@@ -51,7 +51,7 @@ export const ADMIN_CODE_LENGTH = 6;
 export type AdminCodeProblem = "wrong" | "expired" | "again" | "rate-limited" | "unsent" | "failed";
 
 /** Why the admin's code was not accepted. */
-export function toAdminCodeProblem({ kind, code }: ApiError): AdminCodeProblem {
+function toAdminCodeProblem({ kind, code }: ApiError): AdminCodeProblem {
   if (code === "wrong_code") return "wrong";
   if (code === "code_expired") return "expired";
   if (code === "sign_in_again") return "again";
@@ -98,7 +98,7 @@ export function closedAccount(code: string | undefined): ClosedAccount | undefin
 }
 
 /** What a new parent sends to register. */
-export type NewParent = {
+type NewParent = {
   name: string;
   email: string;
   password: string;
@@ -114,7 +114,7 @@ export type NewParent = {
 export const EMAIL_CODE_LENGTH = 4;
 
 /** What checking the emailed code did. It has 5 tries and lasts 10 minutes. */
-export type EmailCodeCheck = "verified" | "wrong" | "locked" | "expired" | "failed";
+type EmailCodeCheck = "verified" | "wrong" | "locked" | "expired" | "failed";
 
 /** What came of the emailed code. */
 export function toEmailCodeCheck(result: ApiResult<unknown>): EmailCodeCheck {
@@ -139,7 +139,7 @@ export async function verifyEmailCode(token: string, code: string): Promise<Emai
 }
 
 /** What asking for a new code did: sent, or the email was verified already. */
-export type EmailCodeResend = "sent" | "verified" | "failed";
+type EmailCodeResend = "sent" | "verified" | "failed";
 
 /** What came of asking for a new code. */
 export function toEmailCodeResend(result: ApiResult<unknown>): EmailCodeResend {
@@ -157,7 +157,7 @@ export async function resendEmailCode(token: string): Promise<EmailCodeResend> {
 }
 
 /** What changing the email before it is verified did. */
-export type EmailChange = "changed" | "changed-unsent" | "taken" | "rate-limited" | "failed";
+type EmailChange = "changed" | "changed-unsent" | "taken" | "rate-limited" | "failed";
 
 /** What came of changing the email. */
 export function toEmailChange(result: ApiResult<unknown>): EmailChange {
@@ -182,7 +182,7 @@ export async function changeEmail(token: string, email: string): Promise<EmailCh
 export const RESET_CODE_LENGTH = 6;
 
 /** What asking for a reset code did. "sent" only means the request was taken: the API never says who has an account. */
-export type ResetCodeRequest = "sent" | "rate-limited" | "failed";
+type ResetCodeRequest = "sent" | "rate-limited" | "failed";
 
 /** What came of asking for a new password. */
 export function toResetCodeRequest(result: ApiResult<unknown>): ResetCodeRequest {
@@ -200,7 +200,7 @@ export async function requestPasswordReset(email: string): Promise<ResetCodeRequ
 }
 
 /** What setting a new password did. A wrong, expired or used code gets the same answer, on purpose. */
-export type PasswordReset = "changed" | "refused" | "rate-limited" | "failed";
+type PasswordReset = "changed" | "refused" | "rate-limited" | "failed";
 
 /** What came of the new password. */
 export function toPasswordReset(result: ApiResult<unknown>): PasswordReset {

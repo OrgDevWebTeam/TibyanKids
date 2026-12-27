@@ -29,7 +29,7 @@ const toValue = ({ year, month, day }: CalendarDay) =>
   `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
 /** "Monday, 22 Dec 2025" and "الإثنين، 22 ديسمبر 2025", as the design writes the day. */
-export function fieldDay(locale: Locale, value: string) {
+function fieldDay(locale: Locale, value: string) {
   const date = dayAsDate(toDay(value));
   const part = (options: Intl.DateTimeFormatOptions) =>
     formatDate(locale, date, { timeZone: "UTC", ...options });

@@ -10,7 +10,7 @@ export type PlanRule =
 export type ArabicDayLevel = "letters" | "words" | "sentences";
 
 /** Today's portion of the Arabic planet: its level and how many items it brings. */
-export type ArabicDayItem = {
+type ArabicDayItem = {
   kind: "arabic";
   reasonRule: PlanRule;
   level: ArabicDayLevel;
@@ -18,7 +18,7 @@ export type ArabicDayItem = {
 };
 
 /** An ayah to recite: its text is the reference text the API serves (FR-QUR-009). */
-export type AyahItem = {
+type AyahItem = {
   kind: "ayah";
   reasonRule: PlanRule;
   surah: number;
@@ -28,7 +28,7 @@ export type AyahItem = {
 };
 
 /** A lesson, story or activity. Its fields are null when the content was removed. */
-export type ContentItem = {
+type ContentItem = {
   kind: "content";
   reasonRule: PlanRule;
   contentId: string;

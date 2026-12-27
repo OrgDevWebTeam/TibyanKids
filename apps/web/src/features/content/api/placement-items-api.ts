@@ -16,10 +16,10 @@ export const PLACEMENT_STATUSES = [
 export type PlacementStatus = (typeof PLACEMENT_STATUSES)[number];
 
 export type PlacementType = "question" | "passage" | "reading_prompt";
-export type PlacementTrackName = "arabic" | "quran";
+type PlacementTrackName = "arabic" | "quran";
 export const PLACEMENT_STEPS = ["letters", "words", "reading", "quran_circle", "passage"] as const;
-export type PlacementStepName = (typeof PLACEMENT_STEPS)[number];
-export type PlacementDifficulty = "easy" | "hard" | "spare";
+type PlacementStepName = (typeof PLACEMENT_STEPS)[number];
+type PlacementDifficulty = "easy" | "hard" | "spare";
 
 /** The code of the one reading prompt. */
 export const READING_PROMPT_CODE = "READING-PROMPT";
@@ -56,7 +56,7 @@ export type PassageBody = { surah: number; ayat: number[]; qalqala: string[]; ph
 export type PlacementBody = QuestionBody | PassageBody | Words;
 
 /** An approval given outside the app, by someone with no account (the seed's). */
-export type SignOff = { by: string; method: string; recordedBy: string; date: string };
+type SignOff = { by: string; method: string; recordedBy: string; date: string };
 
 /** One version of an item. */
 export type PlacementVersion = {
@@ -140,7 +140,7 @@ export type HistoryEvent = {
   fields: string[];
 };
 
-export type ItemProblems = {
+type ItemProblems = {
   submit: BankProblem[];
   publish: BankProblem[];
   archive: BankProblem[];

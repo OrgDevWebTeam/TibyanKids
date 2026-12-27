@@ -11,7 +11,7 @@ export function minutesOf(history: GrowthWeek[], domain: GrowthDomainName): numb
 export const chartTop = (minutes: number[]): number => Math.max(1, ...minutes) * 1.25;
 
 /** The most names under the chart and bars on a card, as on the design. */
-export const MAX_MARKS = 8;
+const MAX_MARKS = 8;
 
 /** Which of `count` points get a name or a bar: all of them, or 8 spread from first to last. */
 export function markedPoints(count: number, most: number = MAX_MARKS): number[] {

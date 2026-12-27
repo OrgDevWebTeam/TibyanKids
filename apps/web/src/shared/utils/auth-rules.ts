@@ -1,5 +1,5 @@
 /** The design asks for at least 8 characters (the API accepts 6 to 72). */
-export const PASSWORD_MIN_LENGTH = 8;
+const PASSWORD_MIN_LENGTH = 8;
 
 // A new password needs a capital in any alphabet and a special character, as the API checks (#115).
 const CAPITAL_LETTER = /\p{Lu}/u;
@@ -67,7 +67,7 @@ export function confirmError(value: string, password: string): AuthFieldError | 
 }
 
 /** 0 when empty, 1 too short, 2 okay, 3 strong: three kinds of character or 12 characters. */
-export type PasswordStrength = 0 | 1 | 2 | 3;
+type PasswordStrength = 0 | 1 | 2 | 3;
 
 /** How strong the password is. */
 export function passwordStrength(value: string): PasswordStrength {

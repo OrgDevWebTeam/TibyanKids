@@ -15,7 +15,7 @@ export type Competency = (typeof COMPETENCIES)[number];
 export { AGE_BANDS };
 
 /** Where a task is: its planet, or "family", a family task, which is on none. */
-export type TaskPlace = Competency | "family";
+type TaskPlace = Competency | "family";
 
 export type MissionForm = {
   title: string;

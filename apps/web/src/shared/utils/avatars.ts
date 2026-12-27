@@ -30,8 +30,8 @@ export function avatarImage(id: AvatarId): string {
   return IMAGES[id];
 }
 
-export const GIRL_AVATARS = AVATAR_IDS.filter((id) => id.startsWith("girl-"));
-export const BOY_AVATARS = AVATAR_IDS.filter((id) => id.startsWith("boy-"));
+const GIRL_AVATARS = AVATAR_IDS.filter((id) => id.startsWith("girl-"));
+const BOY_AVATARS = AVATAR_IDS.filter((id) => id.startsWith("boy-"));
 
 /** The avatars to offer: the ones that match the child's gender, or all of them. */
 export function avatarsFor(gender?: Gender): AvatarId[] {
@@ -41,7 +41,7 @@ export function avatarsFor(gender?: Gender): AvatarId[] {
 }
 
 /** "Girl avatar {n}" and "Boy avatar {n}": what a screen reader says for each. */
-export type AvatarLabels = { avatarGirl: string; avatarBoy: string };
+type AvatarLabels = { avatarGirl: string; avatarBoy: string };
 
 /** The avatars with their pictures and labels. */
 export function avatarChoices(

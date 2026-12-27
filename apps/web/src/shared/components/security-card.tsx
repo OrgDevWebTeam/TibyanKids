@@ -12,7 +12,7 @@ import { CARD, PHONE_PADDING, RAISED, TITLE, LINK } from "./settings-look";
 
 /** Safety and security. A parent from Google has no password to type, so theirs is set with an emailed code. */
 /** What the Security card needs of an account: the parent's or the content admin's. */
-export type PasswordAccount = Pick<
+type PasswordAccount = Pick<
   FamilyAccount,
   "email" | "joinedAt" | "passwordChangedAt" | "passwordUnset"
 >;

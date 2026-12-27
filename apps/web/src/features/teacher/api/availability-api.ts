@@ -17,7 +17,7 @@ export async function getAvailability(token: string): Promise<ApiResult<Availabi
 }
 
 /** What saving the weekly hours came to. */
-export type SaveAvailability =
+type SaveAvailability =
   | { status: "saved"; availability: Availability }
   /** Some weekly lessons fall outside the new hours: the API kept the old ones. */
   | { status: "lessons-outside"; bookings: TeacherBooking[] }

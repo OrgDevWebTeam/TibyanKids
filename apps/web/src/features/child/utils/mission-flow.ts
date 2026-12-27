@@ -4,13 +4,13 @@ import { type FamilyMission, type Meals } from "@/shared/api/missions-api";
 // The child's side of a mission. A parent confirms it, so the pet's "Great job!" comes on the next visit.
 
 /** great: the pet cheers. meal: the pet is fed. */
-export type Cheer = "great" | "meal";
+type Cheer = "great" | "meal";
 
 /** The frames' own "After delay": the check mark for 800ms, "Great job!" for 1200ms. */
-export const GREAT_AFTER = 800;
-export const MEAL_AFTER = 280 + 1200;
+const GREAT_AFTER = 800;
+const MEAL_AFTER = 280 + 1200;
 /** How long the last words stay (the design has no frame after them). */
-export const CHEER_ENDS_AFTER = 400 + 3000;
+const CHEER_ENDS_AFTER = 400 + 3000;
 
 /** Done for the child: the parent confirmed it, or its lesson is finished. "Not yet" is not done. */
 export const isDoneForChild = (mission: FamilyMission) =>

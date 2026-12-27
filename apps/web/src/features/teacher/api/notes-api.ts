@@ -24,7 +24,7 @@ export const WAITING_SOURCES: NoteSource[] = [
 export type Reading = { stage: "words" | "sentences"; text: string | null };
 
 /** The notes with no recording to judge, which the teacher only marks "noted". */
-export const NOTED_ONLY_SOURCES: NoteSource[] = ["unclear_audio", "incomplete_session"];
+const NOTED_ONLY_SOURCES: NoteSource[] = ["unclear_audio", "incomplete_session"];
 
 /** How many notes of these kinds are open, from the open notes of each kind. */
 const openCount = (open: NoteList["open"], sources: NoteSource[]) =>
@@ -113,7 +113,7 @@ export async function listNotes(
 export type AttemptDecision = "accepted" | "error" | "uncertain" | "poor_audio";
 
 /** What the AI found in one word of the recitation: codes and numbers only, never its text. */
-export type NoteFinding = { wordIndex: number; code: string; confidence: number };
+type NoteFinding = { wordIndex: number; code: string; confidence: number };
 
 /** One of the child's earlier tries of the same ayah, newest first. */
 export type EarlierAttempt = { at: string; decision: AttemptDecision | null; flags: number };

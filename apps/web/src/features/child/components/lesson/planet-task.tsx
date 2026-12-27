@@ -14,7 +14,7 @@ import "./planet-task.css";
 
 // The end of a lesson: a real-life task of that planet, then the celebration, at once when there is no task.
 
-export type TaskPlanet = "arabic" | "quran" | "faith" | "manners";
+type TaskPlanet = "arabic" | "quran" | "faith" | "manners";
 
 const ART: Record<TaskPlanet, string> = {
   arabic: yellowUrl,

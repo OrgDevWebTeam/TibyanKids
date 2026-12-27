@@ -48,7 +48,7 @@ export const planLabel = (
 ) => fill(t.planLabels[plan.cycle], { plan: planName(locale, t, plan) });
 
 /** "4 live sessions a month per child" */
-export const sessionsText = (locale: Locale, t: Words, plan: PlanOffer) =>
+const sessionsText = (locale: Locale, t: Words, plan: PlanOffer) =>
   plural(locale, plan.sessions, plan.perChild ? t.features.sessionsPerChild : t.features.sessions);
 
 /** "Up to 5 children", or a line as the platform admin wrote it: "Printed books: 3". */

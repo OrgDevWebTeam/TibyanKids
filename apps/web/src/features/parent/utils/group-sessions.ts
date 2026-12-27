@@ -16,7 +16,7 @@ export type FamilyGroupSession = Omit<GroupSession, "enrolled" | "inPlan"> & {
   overPlanIds: string[];
 };
 
-export type ChildGroupAnswer = { childId: string; sessions: ApiResult<GroupSession[]> };
+type ChildGroupAnswer = { childId: string; sessions: ApiResult<GroupSession[]> };
 
 /** The children's lists as one, soonest first. */
 export function mergeGroupSessions(answers: ChildGroupAnswer[]): FamilyGroupSession[] | undefined {

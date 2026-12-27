@@ -16,7 +16,7 @@ export type RecordingDuty = {
 
 type Times = { startsAt: string; endsAt: string };
 
-export type DueCheck = {
+type DueCheck = {
   /** The sessions whose recording is missing, the oldest first. */
   due: string[];
   lessonSoon: boolean;

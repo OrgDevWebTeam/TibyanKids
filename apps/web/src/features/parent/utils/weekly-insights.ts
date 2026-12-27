@@ -5,7 +5,7 @@ import { type ApiResult, apiRequest } from "@/shared/api/client";
 
 // The child's weekly report (BE-12, FE-12): facts only. "limited" is too little evidence for a conclusion.
 
-export type EvidenceStatus = "sufficient" | "limited";
+type EvidenceStatus = "sufficient" | "limited";
 
 export type WeeklyInsight = {
   id: string;

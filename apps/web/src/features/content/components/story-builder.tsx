@@ -37,7 +37,7 @@ import { VideoCard } from "./video-card";
 
 // The story's five steps. The author moves between them freely, and each move keeps the story as a draft.
 
-export type StoryBuilder = ReturnType<typeof useStoryBuilder>;
+type StoryBuilder = ReturnType<typeof useStoryBuilder>;
 
 /** The story being built, saved step by step. */
 export function useStoryBuilder(

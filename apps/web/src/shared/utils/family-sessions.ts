@@ -47,7 +47,7 @@ export type FamilySessions = {
 };
 
 /** One child's two answers. */
-export type ChildAnswers = {
+type ChildAnswers = {
   childId: string;
   teachers: ApiResult<ChildTeachers>;
   bookings: ApiResult<Booking[]>;

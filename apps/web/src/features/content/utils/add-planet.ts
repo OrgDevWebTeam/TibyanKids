@@ -11,10 +11,10 @@ export type { Level };
 export type Planet = "faith" | "character";
 
 export const FAITH_SOURCES = ["quran", "hadith"] as const;
-export type FaithSource = (typeof FAITH_SOURCES)[number];
+type FaithSource = (typeof FAITH_SOURCES)[number];
 
 export const MANNERS_PLACES = ["home", "school", "friends"] as const;
-export type MannersPlace = (typeof MANNERS_PLACES)[number];
+type MannersPlace = (typeof MANNERS_PLACES)[number];
 
 export type Words = { en: string; ar: string };
 
@@ -35,7 +35,7 @@ export const MOST_CHOICES = 4;
 export const MOST_QUESTIONS = 30;
 
 /** The mission the child gets once they finish the lesson. */
-export type LessonMission = { on: boolean; title: Words; does: Words };
+type LessonMission = { on: boolean; title: Words; does: Words };
 
 export type PlanetForm = {
   title: string;
@@ -82,7 +82,7 @@ export const EMPTY_PLANET: PlanetForm = {
 };
 
 /** What can be missing from a planet lesson, in the order the form shows it. */
-export const PLANET_MISSING = [
+const PLANET_MISSING = [
   "title",
   "arabicTitle",
   "source",
@@ -250,7 +250,7 @@ export const savePlanet = (
   return saveContent(token, { ...planetBody(form, planet), ...(moved && { [oldCard]: null }) }, id);
 };
 
-export type VideoStatus = "processing" | "ready" | "failed";
+type VideoStatus = "processing" | "ready" | "failed";
 export type SavedVideo = {
   fileName: string;
   size: number | null;

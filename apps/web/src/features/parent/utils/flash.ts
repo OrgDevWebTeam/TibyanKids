@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 /** A notice one page leaves for the next, such as "PayPal account added". */
-export type Flash = { title: string; body?: string };
+type Flash = { title: string; body?: string };
 
 // Not in the pages' state: the dashboard takes a page away while the next one loads.
 let left: Flash | undefined;

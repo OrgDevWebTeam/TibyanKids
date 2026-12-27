@@ -14,7 +14,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 
 // The frame of the content admin's pages: the sidebar with its 8 pages, and the drawer on phones.
 
-export const CONTENT_PAGES = [
+const CONTENT_PAGES = [
   { key: "content", path: "content", Icon: BookOpenIcon },
   { key: "planets", path: "planets-content", Icon: GlobeIcon },
   { key: "placement", path: "placement", Icon: ListChecksIcon },

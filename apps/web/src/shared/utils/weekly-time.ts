@@ -9,7 +9,7 @@ export type CalendarDay = { year: number; month: number; day: number };
 export type ZonedNow = { today: CalendarDay; weekday: Weekday; minute: number };
 
 /** A free start time on a given day: minutes after midnight. */
-export type DaySlot = { day: CalendarDay; weekday: Weekday; start: number };
+type DaySlot = { day: CalendarDay; weekday: Weekday; start: number };
 
 /** A time a child can book: the day and the minute the family reads, and the slot the API takes. */
 export type FreeTime = {

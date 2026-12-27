@@ -3,8 +3,7 @@ import { type ApiError } from "@/shared/api/client";
 import { type BillingAnswer, type PlanChoice, changePlan } from "@/shared/api/subscription-api";
 
 /** Why a purchase did not finish. "lost" is no answer yet: trying again is the same payment, not a second one. */
-export type PurchaseProblem =
-  "declined" | "lost" | "changed" | "coupon" | "pending" | "off" | "other";
+type PurchaseProblem = "declined" | "lost" | "changed" | "coupon" | "pending" | "off" | "other";
 
 /** Why the payment did not work. */
 export function problemOf(error: ApiError): PurchaseProblem {

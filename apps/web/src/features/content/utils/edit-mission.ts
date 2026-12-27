@@ -37,7 +37,7 @@ export type ApiMission = {
   arabic?: { title?: string | null; taskText?: string | null } | null;
 };
 
-export type MissionMeta = { code: string | null; publishedAt: string; inProgress: boolean };
+type MissionMeta = { code: string | null; publishedAt: string; inProgress: boolean };
 
 export type LoadedMission = { form: MissionForm; meta: MissionMeta };
 

@@ -130,11 +130,8 @@ const ART: Record<PlanetName, Art> = {
 
 const IMAGE = 240;
 
-/** The planet's own picture, without its words and glow. */
-export const planetImage = (planet: PlanetName) => ART[planet].image.src;
-
 /** How a planet is drawn on the journey map: "rest", "ring" (in progress or done) or "here" (the rocket is by it). */
-export type MapState = "rest" | "ring" | "here";
+type MapState = "rest" | "ring" | "here";
 
 type Shift = { x: number; y: number };
 

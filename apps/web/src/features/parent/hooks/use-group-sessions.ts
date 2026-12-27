@@ -14,7 +14,7 @@ import {
 } from "@/shared/api/group-sessions-api";
 import { type Room } from "@/shared/api/sessions-api";
 
-export type GroupSessionsState =
+type GroupSessionsState =
   | { status: "loading" }
   | { status: "failed" }
   | { status: "ready"; sessions: FamilyGroupSession[] };

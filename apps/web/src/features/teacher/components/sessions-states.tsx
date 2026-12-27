@@ -11,7 +11,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 // Reserved sessions' frame and states: the title, the tabs, then the list, its placeholder or its error.
 
 /** Which list of Reserved sessions a page shows. */
-export type SessionsTab = "upcoming" | "past";
+type SessionsTab = "upcoming" | "past";
 
 /** The page title and the tabs. Upcoming shows its count once the list is read. */
 export function SessionsHeader({

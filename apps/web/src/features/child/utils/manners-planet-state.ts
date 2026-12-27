@@ -3,7 +3,7 @@ import { JOURNEY_STEPS, type JourneyScreen, type JourneyState, stepState } from 
 // The Manners planet: the lesson journey of a manners story in the cockpit.
 
 /** What the planet opens on: welcome back, the greeting of the day, or the journey's step. */
-export type PlanetOpening = "welcome-back" | "greeting" | "steps";
+type PlanetOpening = "welcome-back" | "greeting" | "steps";
 
 /** A circle of CW/Mission progress: the design's done, current and not started. */
 export type ProgressState = "done" | "current" | "not-started";

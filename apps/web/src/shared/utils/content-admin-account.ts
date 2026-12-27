@@ -16,7 +16,7 @@ export type ContentAdminAccount = {
 };
 
 /** What PATCH /content-admin/me can change. */
-export type ContentAdminChanges = { name?: string; locale?: Locale };
+type ContentAdminChanges = { name?: string; locale?: Locale };
 
 type AccountResponse = { account: ContentAdminAccount };
 
@@ -25,7 +25,7 @@ export const ME = "/api/v1/content-admin/me";
 export const REVIEWER_ME = "/api/v1/reviewer/me";
 
 /** GET /content-admin/me (or the reviewer's). */
-export async function getContentAdminAccount(
+async function getContentAdminAccount(
   token: string,
   base = ME,
 ): Promise<ApiResult<ContentAdminAccount>> {

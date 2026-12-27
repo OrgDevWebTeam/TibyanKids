@@ -172,7 +172,7 @@ export async function loadStory(token: string, id: string): Promise<ApiResult<Lo
 }
 
 /** What stops the draft: the English titles, and a planet for a second task that has a title. */
-export const EDITOR_MISSING = ["title", "missionTitle", "secondPlanet"] as const;
+const EDITOR_MISSING = ["title", "missionTitle", "secondPlanet"] as const;
 export type EditorMissing = (typeof EDITOR_MISSING)[number];
 
 /** Whether nothing is written. */

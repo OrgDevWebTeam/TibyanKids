@@ -57,7 +57,7 @@ export async function logInWithGoogle(credential: string): Promise<GoogleLogin> 
 }
 
 /** What a new parent adds to their Google account to sign up. */
-export type NewGoogleParent = {
+type NewGoogleParent = {
   credential: string;
   name: string;
   policyVersion: string;

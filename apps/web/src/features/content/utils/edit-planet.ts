@@ -42,7 +42,7 @@ export type ApiPlanet = {
   video?: SavedVideo | null;
 };
 
-export type PlanetMeta = {
+type PlanetMeta = {
   code: string | null;
   publishedAt: string;
   video: SavedVideo | null;

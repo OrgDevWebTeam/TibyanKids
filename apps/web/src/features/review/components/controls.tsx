@@ -21,10 +21,6 @@ export const chip =
   "inline-block rounded-md border border-line bg-background px-2.5 py-1 text-xs font-bold whitespace-nowrap text-ink";
 /** The second line of a table's first cell: the code, who, how many. */
 export const sub = "block text-xs font-medium text-ink-muted";
-/** A table's header row and cells, as on Reported content. */
-export const tableLook =
-  "w-full min-w-[760px] text-start [&_td]:px-4 [&_td]:py-3 [&_td]:align-middle [&_th]:px-4 [&_th]:py-3 [&_th]:text-start";
-
 /** A list the API gives whole, shown a page at a time. A change of `reset` goes back to the first. */
 export function usePages<T>(rows: T[] | undefined, reset: string, size = 8) {
   const [page, setPage] = useState(1);

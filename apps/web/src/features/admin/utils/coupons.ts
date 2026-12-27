@@ -4,7 +4,7 @@ import { type PlanText } from "./subscriptions";
 // Coupons for one payment of a family (docs/contracts/admin-coupons.md).
 
 export const COUPON_UNITS = ["day", "week", "month", "year"] as const;
-export type CouponUnit = (typeof COUPON_UNITS)[number];
+type CouponUnit = (typeof COUPON_UNITS)[number];
 export const COUPON_STATES = ["live", "scheduled", "used_up", "expired", "off"] as const;
 export type CouponState = (typeof COUPON_STATES)[number];
 type PlanName = { key: string; name: PlanText };

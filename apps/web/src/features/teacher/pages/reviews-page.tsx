@@ -34,7 +34,7 @@ import { noteLine } from "@/features/teacher/utils/note-line";
 
 // Reviews: the recitations and Arabic readings the AI was not sure about, oldest first, and the reviewed ones.
 
-export type ReviewsTab = "waiting" | "reviewed";
+type ReviewsTab = "waiting" | "reviewed";
 
 /** The tab in the address: ?tab=reviewed, else Waiting. */
 function tabOf(url: string): ReviewsTab {

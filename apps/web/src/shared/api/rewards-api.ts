@@ -6,7 +6,7 @@ import { type ApiResult, apiRequest } from "./client";
 export { LEVEL_NAMES, type LevelName };
 
 /** One of the last 7 days. */
-export type RewardDay = { date: string; active: boolean };
+type RewardDay = { date: string; active: boolean };
 
 /** What the Child World's bars and the streak celebration show. */
 export type Rewards = {
@@ -27,7 +27,7 @@ export type Rewards = {
 };
 
 /** A level's name from the API; anything else reads as the first level. */
-export function levelNamed(name: string): LevelName {
+function levelNamed(name: string): LevelName {
   return LEVEL_NAMES.find((level) => level === name) ?? "beginner";
 }
 

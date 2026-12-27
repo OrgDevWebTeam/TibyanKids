@@ -10,7 +10,7 @@ import { type EditorForm } from "./story-editor";
 // The author writes one language and the API's translator the other. Both show only when that is not possible.
 
 /** One text of a form in both languages, and the most characters the API keeps of it. */
-export type Pair = { en: string; ar: string; max: number };
+type Pair = { en: string; ar: string; max: number };
 
 /** Whether nothing is written. */
 const blank = (text: string) => text.trim() === "";

@@ -45,7 +45,7 @@ type ApiCompleted = {
 };
 
 /** A recorded story: the mission it gave, if any, and the XP it just earned (0 for nothing new). */
-export type CompletedStory = { mission?: AssignedMission; xp: number };
+type CompletedStory = { mission?: AssignedMission; xp: number };
 
 /** The story's task as the pages use it. */
 const toMission = (mission: ApiStoryMission): StoryMission => ({

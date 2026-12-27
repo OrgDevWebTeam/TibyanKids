@@ -29,7 +29,7 @@ export type ArabicLetter = {
 };
 
 /** One of a word's letters, to spell it by its name. */
-export type SpelledLetter = { code: string; letter: string; name: Words; nameAudioUrl?: string };
+type SpelledLetter = { code: string; letter: string; name: Words; nameAudioUrl?: string };
 
 /** "What does this word mean?": a vowelled word and its possible meanings. */
 export type MeaningItem = {
@@ -55,7 +55,7 @@ export type ArabicWord = {
 };
 
 /** "Which word fills the gap?": the day's words, the sentence's own among them. */
-export type GapQuestion = { code: string; prompt: Words; choices: ArabicChoice[] };
+type GapQuestion = { code: string; prompt: Words; choices: ArabicChoice[] };
 
 /** A sentence once its gap is filled: what the child reads aloud, and what it means. */
 export type FilledSentence = { sentence: string; en: string };
@@ -101,10 +101,6 @@ async function listItems<T>(token: string, childId: string, stage: "letters" | "
   });
   return result.ok ? ({ ok: true, data: result.data.items } as const) : result;
 }
-
-/** The letters, in their order (GET /children/:id/arabic/items?stage=letters). */
-export const listLetters = (token: string, childId: string): Promise<ApiResult<ArabicLetter[]>> =>
-  listItems<ArabicLetter>(token, childId, "letters");
 
 /** The word meanings, without their answers (GET /children/:id/arabic/items?stage=meanings). */
 export const listMeanings = (token: string, childId: string): Promise<ApiResult<MeaningItem[]>> =>

@@ -28,7 +28,7 @@ export type FaithLesson = {
 };
 
 /** The planets whose lessons are questions. */
-export type QuestionPlanet = "faith" | "character";
+type QuestionPlanet = "faith" | "character";
 
 /** The address of a planet's lesson. */
 const lessonPath = (childId: string, planet: QuestionPlanet) =>

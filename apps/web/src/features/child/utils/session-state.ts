@@ -194,7 +194,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
 }
 
 /** How sure the checker must be to name a word on an unsure try. Under the decision bar, so never "wrong". */
-export const UNSURE_WORD = 0.8;
+const UNSURE_WORD = 0.8;
 
 /** How many ayat were read right, of those recited; none without any. */
 export function sessionScore(session: QuranSession): { right: number; total: number } | undefined {
@@ -215,7 +215,7 @@ export const SURE_HARAKA = 0.98;
 
 // All of the sure harakat, not only the likeliest (the user's choice, 2026-12-17)
 /** The words to practise after an unsure try. */
-export const suspectedWords = (findings: AiFinding[]): AiFinding[] =>
+const suspectedWords = (findings: AiFinding[]): AiFinding[] =>
   findings.filter(
     (finding) =>
       (finding.category === "memorization" && finding.confidence >= UNSURE_WORD) ||

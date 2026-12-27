@@ -12,7 +12,7 @@ import {
   signUpConsent,
 } from "@/features/parent/api/consent-api";
 
-export type FamilyConsentState =
+type FamilyConsentState =
   { status: "loading" } | { status: "failed" } | { status: "ready"; choice: FamilyChoice };
 
 // The account that accepted on the terms page in this sign-in: a family without children has nowhere to keep it.

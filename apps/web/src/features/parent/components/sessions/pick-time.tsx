@@ -29,7 +29,7 @@ import {
   type BookableChild,
 } from "./pick-time-fields";
 
-export type BookFn = (childId: string, slot: NewBooking) => Promise<ApiResult<Booking>>;
+type BookFn = (childId: string, slot: NewBooking) => Promise<ApiResult<Booking>>;
 
 /** What a failed booking tells the parent: a taken time (409) or anything else. */
 function bookingError(t: T, result: ApiResult<Booking>): ReactNode {

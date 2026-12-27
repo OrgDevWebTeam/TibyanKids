@@ -57,7 +57,7 @@ export function saveGate(state: GateState) {
   }
 }
 
-export type GateCheck = "accepted" | "wrong" | "rate-limited" | "failed";
+type GateCheck = "accepted" | "wrong" | "rate-limited" | "failed";
 
 /** Checks the parent's password with the API's sign-in. The session stays as it is. */
 export async function checkParentPassword(

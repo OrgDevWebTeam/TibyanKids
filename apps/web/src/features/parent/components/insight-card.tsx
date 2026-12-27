@@ -18,7 +18,7 @@ import { HOME_CARD, HOME_LINK, HomeCardHeader } from "./home-card";
 
 // This week's insight: the last finished week's report (BE-12) and the child's next goals.
 
-export type WeekInsight =
+type WeekInsight =
   | { status: "loading" }
   | { status: "failed" }
   | {

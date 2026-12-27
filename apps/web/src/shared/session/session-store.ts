@@ -9,7 +9,7 @@ export type Account = { userId: string; roles: Role[]; familyId: string | null }
 export type ActiveChild = { id: string; displayName: string };
 
 /** A parent is signed in. `activeChild` is set only in child mode. */
-export type SignedInSession = {
+type SignedInSession = {
   status: "signed-in";
   token: string;
   account: Account;

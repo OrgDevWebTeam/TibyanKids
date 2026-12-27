@@ -24,7 +24,7 @@ export type ApiError = {
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ApiError };
 
 /** What `apiRequest` sends besides the path. */
-export type ApiRequestOptions = {
+type ApiRequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   /** The signed-in account's bearer token. */
   token?: string;

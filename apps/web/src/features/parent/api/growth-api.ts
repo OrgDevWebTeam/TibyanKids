@@ -4,20 +4,20 @@ import { type ApiResult, apiRequest } from "@/shared/api/client";
 
 export type GrowthDomainName = "faith" | "quran" | "arabic" | "character" | "future_skills";
 
-export type Confidence = "low" | "medium" | "high";
+type Confidence = "low" | "medium" | "high";
 
 /** A competency's name comes in both interface languages. */
 export type NextGoal = { id: string; code: string; name: { ar: string; en: string } };
 
 /** What each card counts, in the design's order ("12 reading sessions · 3 new letters"). */
-export const CARD_COUNTS = {
+const CARD_COUNTS = {
   character: ["observations", "storyDecisions"],
   arabic: ["readingSessions", "newLetters"],
   future_skills: ["challenges", "projects"],
   faith: ["routines", "quranSessions"],
 } as const;
-export type CountName = (typeof CARD_COUNTS)[keyof typeof CARD_COUNTS][number];
-export type DomainCount = { name: CountName; count: number };
+type CountName = (typeof CARD_COUNTS)[keyof typeof CARD_COUNTS][number];
+type DomainCount = { name: CountName; count: number };
 
 export type GrowthDomain = {
   domain: GrowthDomainName;
@@ -35,7 +35,7 @@ export type GrowthDomain = {
   counts: DomainCount[];
 };
 
-export type GrowthEvidence = {
+type GrowthEvidence = {
   domain: GrowthDomainName;
   sourceType: string;
   /** When it happened, as an ISO date. */
@@ -43,7 +43,7 @@ export type GrowthEvidence = {
 };
 
 /** One domain in a point: the minutes a day the child was on its planet. */
-export type GrowthWeekDomain = { domain: GrowthDomainName; minutes: number };
+type GrowthWeekDomain = { domain: GrowthDomainName; minutes: number };
 
 /** One point of the growth history: the time on the planets, between two days in the family's time zone. */
 export type GrowthWeek = { from: string; to: string; domains: GrowthWeekDomain[] };
@@ -61,7 +61,7 @@ const GROWTH_STEPS: readonly GrowthStep[] = ["day", "week", "month"];
 type Words = { ar: string; en: string };
 
 /** Where a value is heading this week. */
-export type StoryTrend = "rising" | "steady" | "falling";
+type StoryTrend = "rising" | "steady" | "falling";
 
 /** This week's story decisions: one line, and the value they show with its trend. Null without a story. */
 export type StoryDecisions = {

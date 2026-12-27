@@ -3,12 +3,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 // The child's recitation, recorded in the browser. The microphone is released after each recording.
 
 /** A recording longer than this stops on its own: an ayah of the prototype takes a few seconds. */
-export const MAX_RECORDING_SECONDS = 60;
+const MAX_RECORDING_SECONDS = 60;
 
-export type StartResult = "recording" | "denied" | "unsupported";
+type StartResult = "recording" | "denied" | "unsupported";
 
 /** The first audio type this browser can record, or "" to let it choose. */
-export function recordingType(
+function recordingType(
   isSupported: (type: string) => boolean = (type) => MediaRecorder.isTypeSupported(type),
 ): string {
   return ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find(isSupported) ?? "";

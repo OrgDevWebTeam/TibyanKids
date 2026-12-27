@@ -4,7 +4,7 @@ import { MEET_LINK } from "@/features/teacher/api/lesson-api";
 
 // Create group session: what is still wrong with the form, and when the session starts.
 
-export type DraftProblem = "title" | "url" | "date" | "time" | "past" | "far" | "seats";
+type DraftProblem = "title" | "url" | "date" | "time" | "past" | "far" | "seats";
 
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME = /^(\d{2}):(\d{2})/;

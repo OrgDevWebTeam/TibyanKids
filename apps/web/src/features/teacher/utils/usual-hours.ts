@@ -12,7 +12,7 @@ export const DEFAULT_USUAL: UsualHours = { from: 9 * 60, to: 17 * 60, days: [1, 
 
 /** From: each hour of the grid. To: each hour after it, up to midnight. */
 export const FROM_HOURS = GRID_HOURS.map((hour) => hour * 60);
-export const TO_HOURS = GRID_HOURS.map((hour) => (hour + 1) * 60);
+const TO_HOURS = GRID_HOURS.map((hour) => (hour + 1) * 60);
 
 /** The hours that most days share; none without hours. */
 export function usualHoursOf(windows: TeachingWindow[]): UsualHours | null {

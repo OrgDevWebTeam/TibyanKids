@@ -161,7 +161,7 @@ export function noticePath(item: ParentNotification) {
       return "/notifications";
   }
 }
-export type ReviewContext = {
+type ReviewContext = {
   name: string | undefined;
   setCounts: (value: Counts) => void;
   token: string;

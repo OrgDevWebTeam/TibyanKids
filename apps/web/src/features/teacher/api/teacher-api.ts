@@ -27,7 +27,7 @@ export function toChild({ id, name, nickname }: ApiChild): TeacherChild {
 export type QuranReportReason = "verse_text" | "reference_audio" | "inappropriate" | "other";
 
 /** What sending a report came to: 409 means this teacher already has one open on the ayah. */
-export type ReportResult = "sent" | "already-reported" | "failed";
+type ReportResult = "sent" | "already-reported" | "failed";
 
 /** Reads the API's answer to a report. Pure, so it is easy to test. */
 export function toReportResult(result: ApiResult<unknown>): ReportResult {

@@ -19,7 +19,7 @@ export const COUNTRY_CODES = [
   "VN", "VU", "WF", "WS", "YE", "YT", "ZA", "ZM", "ZW",
 ] as const;
 
-export type CountryOption = { value: string; label: string };
+type CountryOption = { value: string; label: string };
 
 /** The countries in the page's language and alphabetical order. */
 export function countryOptions(locale: string): CountryOption[] {

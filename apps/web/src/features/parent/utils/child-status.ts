@@ -5,7 +5,7 @@ import { type ApiResult, apiRequest } from "@/shared/api/client";
 
 // The child's status at a glance (#176): the last 7 days in the family's time zone, and the XP per planet.
 
-export type DomainTrend = "improved" | "declined" | "steady";
+type DomainTrend = "improved" | "declined" | "steady";
 
 export type StatusBar = {
   domain: PlanetBar;

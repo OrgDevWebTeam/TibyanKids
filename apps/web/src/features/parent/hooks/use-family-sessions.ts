@@ -20,7 +20,7 @@ import {
   type Room,
 } from "@/shared/api/sessions-api";
 
-export type FamilySessionsState =
+type FamilySessionsState =
   { status: "loading" } | { status: "failed" } | { status: "ready"; family: FamilySessions };
 
 /** Every child's teachers and weekly lessons, with booking and cancelling. */

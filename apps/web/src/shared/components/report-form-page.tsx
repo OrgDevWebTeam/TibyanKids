@@ -23,7 +23,7 @@ import { ProblemTypeField, RequiredMark } from "./problem-type-field";
 
 // The Report page of a parent and of a teacher: the form, "How reporting works" and the thanks card.
 
-export type ReportWords<T extends string> = Omit<Dictionary["report"], "types"> & {
+type ReportWords<T extends string> = Omit<Dictionary["report"], "types"> & {
   types: Record<T, string>;
 };
 

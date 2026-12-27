@@ -37,7 +37,7 @@ export type FamilyAccount = {
 };
 
 /** What PATCH /families/me can change. The email has its own routes, below. */
-export type AccountChanges = {
+type AccountChanges = {
   name?: string;
   country?: string;
   locale?: Locale;
@@ -45,12 +45,12 @@ export type AccountChanges = {
 };
 
 /** What the edit form saves together. An empty country means none was chosen. */
-export type AccountDraft = { name: string; country: string };
+type AccountDraft = { name: string; country: string };
 
 type AccountResponse = { account: FamilyAccount };
 
 /** The answer to a password change: the token that replaces every older one. */
-export type PasswordChanged = { token: string; passwordChangedAt: string };
+type PasswordChanged = { token: string; passwordChangedAt: string };
 
 /** GET /families/me. */
 export async function getFamilyAccount(token: string): Promise<ApiResult<FamilyAccount>> {
@@ -106,7 +106,7 @@ export async function changePassword(
 }
 
 /** How the parent confirms that it is them: their password, or a new token from Google's button. */
-export type ParentProof = { password: string } | { credential: string };
+type ParentProof = { password: string } | { credential: string };
 
 /** DELETE /families/me (BE-13): the account, the family and the children's data, for good. */
 export async function deleteFamilyAccount(
@@ -192,7 +192,7 @@ export function accountChanges(account: FamilyAccount, draft: AccountDraft): Acc
 }
 
 /** Why a password change or deleting the account failed. A wrong password is 403: 401 means signed out. */
-export type PasswordProblem = "wrong" | "too-many" | "failed";
+type PasswordProblem = "wrong" | "too-many" | "failed";
 
 /** Why the password was not changed. */
 export function passwordProblem(error: ApiError): PasswordProblem {

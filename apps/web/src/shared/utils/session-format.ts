@@ -81,18 +81,13 @@ export function pickedDay(locale: Locale, day: CalendarDay): string {
   return `${number} ${month}`;
 }
 
-/** "Thursday" */
-export function weekdayName(locale: Locale, day: CalendarDay): string {
-  return formatDate(locale, dayAsDate(day), { ...UTC, weekday: "long" });
-}
-
 /** "December 2026" */
 export function monthTitle(locale: Locale, day: CalendarDay): string {
   return formatDate(locale, dayAsDate(day), { ...UTC, month: "long", year: "numeric" });
 }
 
 /** The time zone's offset from GMT, such as "GMT+3". */
-export function zoneOffset(timeZone: string, now: Date): string {
+function zoneOffset(timeZone: string, now: Date): string {
   const part = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "shortOffset" })
     .formatToParts(now)
     .find((item) => item.type === "timeZoneName");

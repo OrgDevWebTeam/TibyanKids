@@ -1,7 +1,7 @@
 // When the streak celebration shows, and its "This week" days. A missed day is never pointed at (rewards.md).
 
 /** The parts of the API's rewards used here; its week is the last 7 days, the last one today. */
-export type StreakDay = { date: string; active: boolean };
+type StreakDay = { date: string; active: boolean };
 export type Streak = { streak: number; activeToday: boolean; week: readonly StreakDay[] };
 
 /** Every seventh day of a streak has the gold flame: 7, 14, 21... */

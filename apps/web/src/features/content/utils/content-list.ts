@@ -34,7 +34,7 @@ export const ageLabel = (value: string, locale: "en" | "ar") => {
 };
 
 /** The competencies: the pillars a piece of content works on. */
-export const PILLARS = ["faith", "quran", "arabic", "character", "future_skills"] as const;
+const PILLARS = ["faith", "quran", "arabic", "character", "future_skills"] as const;
 export type Pillar = (typeof PILLARS)[number];
 
 /** The API's level names, shown as Beginner, Intermediate and Advanced. */
@@ -97,7 +97,7 @@ export type Filters = {
 };
 
 /** Why a reviewer sent the content back, and who did it. */
-export type Rejection = { notes: string[]; by: { name: string } | null; at: string };
+type Rejection = { notes: string[]; by: { name: string } | null; at: string };
 
 export type ContentRow = {
   id: string;

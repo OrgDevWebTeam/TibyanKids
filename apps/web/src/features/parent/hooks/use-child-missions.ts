@@ -10,7 +10,7 @@ import {
   type WeeklyValue,
 } from "@/shared/api/missions-api";
 
-export type MissionsState =
+type MissionsState =
   | { status: "loading" }
   | { status: "failed" }
   | { status: "ready"; missions: FamilyMission[]; weeklyValue?: WeeklyValue };

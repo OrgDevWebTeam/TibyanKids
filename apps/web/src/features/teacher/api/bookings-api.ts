@@ -120,7 +120,7 @@ export async function cancelLesson(token: string, bookingId: string): Promise<Ap
 }
 
 /** What the teacher gives when accepting a parent's request. */
-export type AcceptRequest = { title: string; url: string; note: string | null };
+type AcceptRequest = { title: string; url: string; note: string | null };
 
 /** What answering a request came to. */
 export type AnswerRequest =
@@ -162,7 +162,7 @@ export async function declineRequest(token: string, bookingId: string): Promise<
 }
 
 /** What saving a lesson's Google Meet link came to. */
-export type SaveMeetingLink =
+type SaveMeetingLink =
   | { status: "saved"; meetingUrl: string | null }
   /** Another lesson already uses this link: every lesson needs a link of its own. */
   | { status: "taken" }

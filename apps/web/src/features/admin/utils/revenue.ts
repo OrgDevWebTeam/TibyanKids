@@ -55,20 +55,12 @@ export function writeChoice(choice: Choice): string {
 export const getRevenue = (token: string, choice: Choice) =>
   apiRequest<Revenue>("/api/v1/admin/revenue" + writeChoice(choice), { token });
 
-export const RECORD_TYPES = [
-  "start",
-  "renewal",
-  "upgrade",
-  "switch",
-  "due",
-  "resume",
-  "refund",
-] as const;
+type RecordType = "start" | "renewal" | "upgrade" | "switch" | "due" | "resume" | "refund";
 /** A payment, or a refund with an amount below zero. */
 export type MoneyRecord = {
   id: string;
   at: string;
-  type: (typeof RECORD_TYPES)[number];
+  type: RecordType;
   amount: number;
   plan: string;
   /** What the plan was called when it was bought. */

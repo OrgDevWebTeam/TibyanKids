@@ -1,7 +1,7 @@
 // The lessons under way, kept on this device. Storage can be missing or full: then a lesson starts at step one.
 
 /** Where a child stopped: the step (from 0), the XP it gave so far and what the planet adds. */
-export type KeptPlace = { step: number; xp: number; [key: string]: unknown };
+type KeptPlace = { step: number; xp: number; [key: string]: unknown };
 
 /** The lessons kept on this device. */
 function readLessons(name: string): Record<string, unknown> {

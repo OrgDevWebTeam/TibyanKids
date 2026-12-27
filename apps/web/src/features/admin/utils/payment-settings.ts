@@ -12,7 +12,7 @@ export const COMPANY_FIELDS = [
   "address",
   "email",
 ] as const;
-export type CompanyField = (typeof COMPANY_FIELDS)[number];
+type CompanyField = (typeof COMPANY_FIELDS)[number];
 export type Company = Record<CompanyField, string>;
 export type PaymentAccount = {
   version: number;
@@ -41,7 +41,7 @@ export type PaymentProblem = "missing" | "shape" | "email";
 
 const KEY = /^[\w-]{20,200}$/;
 /** Whether payments go through PayPal. */
-export const usesPayPal = (mode: PaymentMode) => mode === "sandbox" || mode === "live";
+const usesPayPal = (mode: PaymentMode) => mode === "sandbox" || mode === "live";
 
 /** Where PayPal sends its messages. null: it cannot reach this address, such as a laptop's. */
 export function webhookUrl(apiBase: string, origin: string): string | null {

@@ -5,7 +5,7 @@ import { type ApiResult, apiRequest } from "@/shared/api/client";
 /** The policy the parent agrees to, as the API records it (Musa, 02/12). */
 export const POLICY_VERSION = "v1";
 
-export type ConsentDecision = "granted" | "withdrawn";
+type ConsentDecision = "granted" | "withdrawn";
 
 /** What the family's consent needs from a child. */
 export type ConsentChild = { id: string; status: "pending_consent" | "active" | "archived" };
@@ -54,7 +54,7 @@ export async function signUpConsent(token: string): Promise<ApiResult<string | u
 }
 
 /** A choice the API does not hold on a child yet (see `familyChoice`). */
-export type FamilyAnswer = {
+type FamilyAnswer = {
   /** The parent accepted on the terms page, in this sign-in. */
   acceptedNow?: boolean;
   /** ISO time: the parent consented for their children on the sign-up form. */

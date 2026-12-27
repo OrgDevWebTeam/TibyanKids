@@ -1,11 +1,11 @@
 // The microphone check before the first reading. Its numbers are the AI service's quality gate's (audio.py).
 
 /** Sound below this is not speech (MIN_SPEECH_DBFS). */
-export const SPEECH_DBFS = -50;
+const SPEECH_DBFS = -50;
 /** Speech is this much louder than the sound around it (MIN_SNR_DB). */
-export const ABOVE_AROUND_DB = 10;
+const ABOVE_AROUND_DB = 10;
 /** This much speech in all is enough (MIN_SPEECH_SECONDS). */
-export const SPEECH_SECONDS = 0.3;
+const SPEECH_SECONDS = 0.3;
 /** The length of one measured frame. */
 export const FRAME_SECONDS = 0.05;
 /** The check listens this long at most. */
@@ -16,7 +16,7 @@ const NOTHING_DBFS = -100;
 const AROUND_SECONDS = 1;
 
 /** What the check heard: speech, nothing, or only the noise around. */
-export type MicVerdict = "heard" | "silent" | "noisy";
+type MicVerdict = "heard" | "silent" | "noisy";
 
 /** The level of one frame of samples (-1 to 1), in dB below full scale; -120 for silence. */
 export function frameDbfs(samples: ArrayLike<number>): number {

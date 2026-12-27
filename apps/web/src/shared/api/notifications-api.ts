@@ -13,9 +13,9 @@ export const BILLING_NOTICES = [
   "payment_refunded",
   "plan_price_changing",
 ] as const;
-export type BillingNotice = (typeof BILLING_NOTICES)[number];
+type BillingNotice = (typeof BILLING_NOTICES)[number];
 
-export type NotificationType =
+type NotificationType =
   | "content_review_requested"
   | "content_review_comment"
   | "content_approval_undone"

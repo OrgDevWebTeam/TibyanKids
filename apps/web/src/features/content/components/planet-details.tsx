@@ -10,7 +10,7 @@ import { Sides } from "./form-languages";
 import { CARD, CardHeading, type Props } from "./planet-form-look";
 
 /** New and Edit planet content choose Faith or Manners in the details card. */
-export type CategoryChoice = {
+type CategoryChoice = {
   value: Planet | null;
   onChange: (planet: Planet) => void;
   /** A saved lesson keeps its planet. */

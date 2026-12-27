@@ -22,7 +22,7 @@ export function groupByDay(
 }
 
 /** How old a notice is: "10 min ago", "1 h ago", "Yesterday", then its date. Hours count only on the same day. */
-export type NoticeAge =
+type NoticeAge =
   { unit: "now" | "yesterday" | "date" } | { unit: "minutes" | "hours"; count: number };
 
 const MINUTE_MS = 60 * 1000;

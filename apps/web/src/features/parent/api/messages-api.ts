@@ -28,7 +28,7 @@ const conversation = (childId: string, teacherId: string) =>
   `/api/v1/children/${encodeURIComponent(childId)}/teachers/${encodeURIComponent(teacherId)}/messages`;
 
 /** A message as the pages use it. */
-export function toMessage(message: ApiMessage): TeacherMessage {
+function toMessage(message: ApiMessage): TeacherMessage {
   return {
     id: message.id,
     from: message.from,

@@ -10,7 +10,7 @@ export type MailSettings = {
   hasKey: boolean;
 };
 export type MailDraft = { from: string; apiKey: string };
-export type MailProblem = "email" | "key" | "missing";
+type MailProblem = "email" | "key" | "missing";
 
 const EMAIL = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
 const KEY = /^re_[\w-]{8,200}$/;

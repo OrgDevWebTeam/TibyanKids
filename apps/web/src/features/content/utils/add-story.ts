@@ -35,7 +35,7 @@ export type SecondMission = StoryTask & {
 };
 
 /** One choice of the challenge, in both languages (step 2). */
-export type StoryChoice = { text: string; arabicText: string };
+type StoryChoice = { text: string; arabicText: string };
 
 /** Step 2 · Challenge: optional, one question in both languages, two or three choices. */
 export type StoryChallenge = {
@@ -105,7 +105,7 @@ export const EMPTY_STORY: StoryForm = {
 };
 
 /** What a draft cannot be kept with. It never stops the author from moving between the steps. */
-export const STORY_MISSING = [
+const STORY_MISSING = [
   "title",
   "ages",
   "levels",
@@ -167,7 +167,7 @@ export function storyDraftProblems(form: StoryForm): StoryMissing[] {
 }
 
 /** What stops a story going to review (Ola's Preview, 233-244015), in the steps' order. */
-export const STORY_GAPS = [
+const STORY_GAPS = [
   "title",
   "arabicTitle",
   "ages",

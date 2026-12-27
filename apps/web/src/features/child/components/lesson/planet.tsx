@@ -11,7 +11,7 @@ const PLANET_COLOUR: Record<StoryDomain, string> = {
 };
 
 /** The planet's colour. */
-export const planetColour = (domain?: StoryDomain) =>
+const planetColour = (domain?: StoryDomain) =>
   PLANET_COLOUR[domain ?? "arabic"] ?? PLANET_COLOUR.arabic;
 
 /** The planet, drawn in the subject's colour. */

@@ -47,7 +47,7 @@ export type ChildFormValues = {
   gender: ChildGender | "";
 };
 
-export type ChildFormError = "required" | "tooLong" | "ageRange";
+type ChildFormError = "required" | "tooLong" | "ageRange";
 
 export type ChildFormErrors = Partial<Record<keyof ChildFormValues, ChildFormError>>;
 

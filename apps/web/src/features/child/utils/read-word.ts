@@ -3,7 +3,7 @@ import { type WordCheck } from "@/features/child/api/arabic-api";
 // Reading a word or sentence aloud. Accepted, not recognised or unclear: each is a try, and the third moves on.
 
 /** Readings of a word or a sentence before the child moves on (the API's TRIES). */
-export const WORD_TRIES = 3;
+const WORD_TRIES = 3;
 
 /** A reading's outcome: checked, unclear, or not sent at all ("failed", not a try). */
 export type Reading = WordCheck | { kind: "failed" };

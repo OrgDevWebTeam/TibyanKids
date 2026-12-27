@@ -7,7 +7,7 @@ import { type ApiResult } from "@/shared/api/client";
 import { DANGER_BUTTON, DashboardDialog } from "@/shared/components/dashboard-dialog";
 
 /** What the dialog says of the session. */
-export type CancelDetails = {
+type CancelDetails = {
   teacherName: string;
   /** "Quran · one-to-one"; left out while no subject was chosen. */
   subject?: string;

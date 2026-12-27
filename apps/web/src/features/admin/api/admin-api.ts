@@ -87,7 +87,7 @@ export function listAuditEvents(
 /** The most rows one export holds (MAX_EXPORT_ROWS in the API); newer events come first. */
 export const MAX_EXPORT_ROWS = 5000;
 
-export type AuditExport = ApiFile & {
+type AuditExport = ApiFile & {
   /** The file's name from the API, such as audit-events-2026-12-09.csv. */
   fileName: string;
   /** True when more events matched than one export holds. */

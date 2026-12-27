@@ -65,7 +65,7 @@ export type TeacherProfile = Omit<ProfileFields, "name"> & {
 };
 
 /** The soonest weekly time a child could book; weekday and start in the slot's time zone. */
-export type NextFreeSlot = {
+type NextFreeSlot = {
   weekday: number;
   start: string;
   timeZone: string;

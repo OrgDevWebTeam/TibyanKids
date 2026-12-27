@@ -44,8 +44,8 @@ export type Problem =
   | "year"
   | "chooseAges";
 
-export type ExperienceProblems = Partial<Record<keyof ExperienceDraft, Problem>>;
-export type QualificationProblems = Partial<Record<keyof QualificationDraft, Problem>>;
+type ExperienceProblems = Partial<Record<keyof ExperienceDraft, Problem>>;
+type QualificationProblems = Partial<Record<keyof QualificationDraft, Problem>>;
 export type DetailsProblems = Partial<Record<"name" | "yearsOfExperience" | "ageBands", Problem>>;
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;

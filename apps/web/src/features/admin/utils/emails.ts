@@ -24,7 +24,7 @@ export type SentNews = {
   createdAt: string;
 };
 /** An automatic email: how many of it went out in the days that are counted. */
-export type AutomaticKind =
+type AutomaticKind =
   | "verification"
   | "password_reset"
   | "staff_invite"

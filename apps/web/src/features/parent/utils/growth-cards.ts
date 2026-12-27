@@ -12,7 +12,7 @@ export type PlanetBar = (typeof PLANET_BARS)[number];
 
 /** Each domain's text, tint and fill, light and dark. Quran has its planet's violet. */
 type Colours = { text: string; tint: string; fill: string };
-export const GROWTH_COLOURS: Record<PlanetBar, { light: Colours; dark: Colours }> = {
+const GROWTH_COLOURS: Record<PlanetBar, { light: Colours; dark: Colours }> = {
   character: {
     light: { text: "#d46247", tint: "#ffe9e2", fill: "#f04828" },
     dark: { text: "#ffb49f", tint: "#5d2215", fill: "#ff7a59" },
@@ -55,7 +55,7 @@ export function domainColours(name: PlanetBar): CSSProperties {
   };
 }
 
-export type GrowthChip = "notAssessed" | "emerging" | "growing" | "strong";
+type GrowthChip = "notAssessed" | "emerging" | "growing" | "strong";
 
 /** The stage of a planet: Emerging, Growing or Strong. */
 export function growthChip(domain?: Pick<GrowthDomain, "status" | "level">): GrowthChip {

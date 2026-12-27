@@ -70,7 +70,7 @@ export const toLessonNote = (note: ApiLessonNote): LessonNote => ({
 });
 
 /** "New reply": the parent replied and the teacher has not read it. */
-export const hasNewReply = (note: LessonNote | null): boolean =>
+const hasNewReply = (note: LessonNote | null): boolean =>
   Boolean(note?.reply) && note?.replyReadAt === null;
 
 type ApiPastLesson = Omit<

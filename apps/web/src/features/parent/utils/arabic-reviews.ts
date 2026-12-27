@@ -4,10 +4,10 @@ import { type ApiResult, apiRequest } from "@/shared/api/client";
 type Reading = { id: string; stage: "words" | "sentences"; text: string | null };
 
 /** A reading that waits for a teacher. */
-export type WaitingReading = Reading & { recordedAt: string };
+type WaitingReading = Reading & { recordedAt: string };
 
 /** What a teacher said about a reading. */
-export type ReadingReview = Reading & {
+type ReadingReview = Reading & {
   decision: "correct" | "needs_practice" | "poor_audio";
   /** The recording it is about, for the teacher's voice. */
   attemptId?: string;

@@ -3,7 +3,7 @@ import { type ParentNotification } from "@/shared/api/notifications-api";
 // The content admin's notices: the icon of each kind, the line under it, and the page it opens.
 
 /** Ola's icons: x for rejected, a tick for approved, a triangle for a report, a globe for live. */
-export type ContentNoticeIcon = "rejected" | "approved" | "reported" | "live" | "other";
+type ContentNoticeIcon = "rejected" | "approved" | "reported" | "live" | "other";
 
 /** Which icon a notice gets. */
 export function contentNoticeIcon(type: ParentNotification["type"]): ContentNoticeIcon {

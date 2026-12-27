@@ -12,7 +12,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 import "@/features/child/styles/quran-planet.css";
 
 /** After this many checks that did not hear the child, they may go on without the microphone. */
-export const CHECKS_BEFORE_WITHOUT_MIC = 3;
+const CHECKS_BEFORE_WITHOUT_MIC = 3;
 
 type CheckState = "idle" | "listening" | "heard" | "silent" | "noisy" | "off";
 

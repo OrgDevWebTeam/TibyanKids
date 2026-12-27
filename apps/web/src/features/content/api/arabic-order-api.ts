@@ -3,7 +3,7 @@ import { type ApiResult, apiRequest } from "@/shared/api/client";
 // The Arabic planet's levels (docs/contracts/arabic-order.md): each teaches its stage's items in this order.
 
 /** A letter, word or sentence, and its name, meaning or English. */
-export type ArabicTaught = {
+type ArabicTaught = {
   code: string;
   text: string;
   meaning: { ar: string | null; en: string };

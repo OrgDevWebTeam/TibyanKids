@@ -89,20 +89,7 @@ Shared code lives in packages:
 Screens get data through `src/features/*/api` and `src/shared/api`, which call the API with `src/shared/api/client.ts`.
 There is no mock: a screen that needs data is added once its API exists.
 
-| Screen                     | API                                                     | Still to come                                                                                                             |
-| -------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| G06, G03 log in, sign up   | `POST /api/v1/auth/login`, `POST /api/v1/auth/register` | Password recovery (G07): its API does not exist yet. The verification code (G04) is `POST /api/v1/auth/verify-email-code` |
-| G08 profile picker and PIN | `GET /api/v1/children`                                  | Setting the PIN: the API has `PUT /api/v1/children/:id/pin` (BE-06). The parent card, with KAN-60                         |
-| O01 add a child            | `POST /api/v1/children`                                 | The nickname and the profile picture permission. An account whose email is not verified cannot sign in                    |
-| P01 dashboard home         | `GET /api/v1/children`, `GET .../missions`              | The weekly summary, insight, teacher messages, Quran progress and growth map                                              |
-| P03 family tasks           | `GET .../missions`, `POST .../missions/:id/observe`     | The time of day and the parent tip of each task                                                                           |
-| Child profile              | `GET /api/v1/children`, `PATCH /api/v1/children/:id`    | The sign-in QR code, child PIN, profile picture, nickname and deleting the profile                                        |
-| C01 Today (skeleton)       | None yet                                                | Today's activities: KAN-31, with the mission APIs of KAN-30 and KAN-40                                                    |
-
-The other onboarding steps, O02–O04 (questions, placement check, journey preview), wait for their
-APIs. The placement check now has `GET`/`POST /api/v1/children/:id/placement` and
-`POST .../placement/:assessmentId/answers` (BE-05, sample questions only); the answers and the
-journey's missions (KAN-40) do not have APIs yet.
+The routes, their fields and their rules are in [`docs/contracts`](../../docs/contracts).
 
 ## How languages work
 
@@ -122,7 +109,7 @@ journey's missions (KAN-40) do not have APIs yet.
 
 `/ar/dev/ui` shows every `@tibyan/ui` primitive. `/ar/dev/rtl` checks mixed text, numbers, dates,
 plurals and mirroring. `/ar/dev/session` signs in a test parent on the local API, creating the
-account the first time, until real sign-in exists. Open them with `/en/...` for the LTR version. They exist in
+account the first time. Open them with `/en/...` for the LTR version. They exist in
 development only: production bundles do not contain them, and those paths show the 404 page.
 
 ## PWA
@@ -145,9 +132,10 @@ development only: production bundles do not contain them, and those paths show t
 
 ## Rules
 
-1. **Imports flow one way:** `router` → `pages` → `features` → `components`, `i18n`, `lib`.
-   - A feature never imports from another feature; pages compose features.
-   - Shared folders never import from `features` or `pages`.
+1. **Imports flow one way:** `app` → `features` → `shared`.
+   - A feature's rules and API calls never import from another feature; its screens may use another
+     feature's component.
+   - `shared` never imports from `features` or `app`.
 2. **The API is the real gate.** Hiding a page in the browser is not security: the API enforces every
    permission (ADR-0006). Browser variables use the `VITE_` prefix and are public; never put a secret
    in one.

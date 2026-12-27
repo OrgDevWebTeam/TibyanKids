@@ -4,7 +4,7 @@ import ar from "@/shared/i18n/shell-dictionaries/ar.json";
 import en from "@/shared/i18n/shell-dictionaries/en.json";
 
 /** The few strings that must show even when a language file cannot download, so they are in the main bundle. */
-export type ShellText = typeof en;
+type ShellText = typeof en;
 
 // ar.json must match the shape of en.json, or this line fails the type check (VAL-009).
 const SHELL_TEXT: Record<Locale, ShellText> = { ar, en };

@@ -4,7 +4,7 @@ import { PencilIcon, PlusIcon } from "@/shared/components/dashboard-icons";
 
 // The child's photo or avatar. The preview is drawn on a canvas, so a file can only ever show as pixels.
 
-export type ChildPhotoText = {
+type ChildPhotoText = {
   heading: string;
   optional: string;
   /** Under the heading: on Change photo before a photo is chosen, and after. */
@@ -23,7 +23,7 @@ export type ChildPhotoText = {
 };
 
 /** A ready-made avatar to offer: its drawing and what a screen reader says for it. */
-export type AvatarChoice<Id extends string = string> = { id: Id; image: string; label: string };
+type AvatarChoice<Id extends string = string> = { id: Id; image: string; label: string };
 
 /** Five to a row, as in the design: girls, then boys, when both are offered. */
 const PER_ROW = 5;

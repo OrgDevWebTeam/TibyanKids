@@ -33,7 +33,7 @@ export function serverLines(steps: readonly LessonStep[]): Record<string, string
 }
 
 /** Where a child stopped: the lesson's items (their codes, with commas), the step (from 0) and the XP so far. */
-export type SavedLesson = { items?: string; meaning?: string; step: number; xp: number };
+type SavedLesson = { items?: string; meaning?: string; step: number; xp: number };
 
 export type ArabicLesson = {
   /** The letters the lesson teaches (the letters level). */
@@ -163,7 +163,7 @@ export function shuffled<T>(items: readonly T[], random: () => number = Math.ran
 }
 
 /** Where the lessons under way are kept: child id to lesson. */
-export const ARABIC_STORAGE_NAME = "tibyan.arabic.v1";
+const ARABIC_STORAGE_NAME = "tibyan.arabic.v1";
 
 /** The place in the lesson that was kept on this device. */
 export function savedLesson(childId: string): SavedLesson | undefined {

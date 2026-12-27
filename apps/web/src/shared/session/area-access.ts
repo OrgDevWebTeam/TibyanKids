@@ -4,7 +4,7 @@ import { type Session } from "./session-store";
 export type Area = "review" | "family" | "child" | "teacher" | "admin" | "content";
 
 /** Where a page of the app sends a visitor instead of an area's pages. */
-export type AreaTarget =
+type AreaTarget =
   "review" | "sign-in" | "dashboard" | "teacher" | "admin" | "admin/content" | "today";
 
 /** Whether someone with this role is signed in. */

@@ -3,7 +3,7 @@ import { type ApiResult, apiRequest } from "@/shared/api/client";
 // A parent's or teacher's report: what the form checks and how it is sent (docs/contracts/content-reports.md).
 
 export const PROBLEM_TYPES = ["technical", "content", "other"] as const;
-export type ProblemType = (typeof PROBLEM_TYPES)[number];
+type ProblemType = (typeof PROBLEM_TYPES)[number];
 
 /** What a teacher can report. All of it goes to the Platform Admin. */
 export const TEACHER_PROBLEM_TYPES = [
@@ -45,7 +45,7 @@ export function missingFields(values: ReportValues<string>): ReportField[] {
   );
 }
 
-export type NewReport<T extends string = ProblemType> = {
+type NewReport<T extends string = ProblemType> = {
   type: T;
   problem?: string;
   subject: string;

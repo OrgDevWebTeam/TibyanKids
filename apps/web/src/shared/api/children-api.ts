@@ -2,7 +2,7 @@ import { type LevelName } from "@/shared/utils/levels";
 import { type ApiResult, apiDownload, apiRequest } from "./client";
 
 /** A child profile as the screens use it. */
-export type ChildProfile = {
+type ChildProfile = {
   id: string;
   displayName: string;
   hasPin: boolean;
@@ -39,7 +39,7 @@ export const AVATAR_IDS = [
 export type AvatarId = (typeof AVATAR_IDS)[number];
 
 /** Whether it is one of the avatars. */
-export function isAvatarId(value: unknown): value is AvatarId {
+function isAvatarId(value: unknown): value is AvatarId {
   return AVATAR_IDS.some((id) => id === value);
 }
 
@@ -71,10 +71,10 @@ export async function createChild(
 export type AgeBand = "6-8" | "9-11" | "12-14";
 
 /** The language spoken at home, as the API stores it. */
-export type HomeLanguage = "ar" | "en";
+type HomeLanguage = "ar" | "en";
 
 /** A level the API keeps for a track, from 0 to 5 (set by onboarding or the placement test). */
-export type TrackLevel = 0 | 1 | 2 | 3 | 4 | 5;
+type TrackLevel = 0 | 1 | 2 | 3 | 4 | 5;
 
 /** A child as the parent dashboard shows it. */
 export type ChildDetails = {

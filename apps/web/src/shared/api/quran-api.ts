@@ -12,7 +12,7 @@ export type Ayah = {
   text: string;
 };
 
-export type SessionStatus = "active" | "completed" | "incomplete";
+type SessionStatus = "active" | "completed" | "incomplete";
 
 export type QuranSession = {
   id: string;
@@ -35,7 +35,7 @@ export type QuranSession = {
 };
 
 /** What the checker said about one recording. */
-export type RecitationCheck =
+type RecitationCheck =
   | { kind: "checked"; attemptId: string; decision: AiDecision; findings: AiFinding[] }
   /** Not an attempt: record again. `session` when it counted as a try, `xp` when that completed the surah. */
   | { kind: "record-again"; reason: string; session?: QuranSession; xp?: number };
@@ -55,7 +55,7 @@ export function recitationLevel(quranLevel: number | undefined): RecitationLevel
 const childPath = (childId: string) => `/api/v1/children/${encodeURIComponent(childId)}`;
 
 /** A Quran session as the pages use it. */
-export function toSession(session: QuranSession): QuranSession {
+function toSession(session: QuranSession): QuranSession {
   const { id, surah, ayatInSurah, status, currentAyah, forTeacher } = session;
   const firstAyah = session.firstAyah ?? 1;
   const lastAyah = session.lastAyah ?? ayatInSurah;

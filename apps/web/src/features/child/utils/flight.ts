@@ -25,7 +25,7 @@ const FLIGHT_MS = 1600;
 const TURN = 0.25;
 
 /** How the parked rocket stands: its lean in degrees (0 is nose up) and its size. */
-export type Pose = { angle: number; scale: number };
+type Pose = { angle: number; scale: number };
 const UPRIGHT: Pose = { angle: 0, scale: 1 };
 
 /** The same direction as `angle`, by the turn nearest to `other`: 350° next to 10° is −10°. */

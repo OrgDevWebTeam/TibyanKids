@@ -41,7 +41,7 @@ export function dateOfBirthRange(today: Date): { min: string; max: string } {
 }
 
 /** The new PIN: any four digits, also easy ones (2026-12-26). The API takes 0–9 only, so Arabic digits change. */
-export type NewPinCheck = { pin: string; complete: boolean };
+type NewPinCheck = { pin: string; complete: boolean };
 
 /** The PIN's digits, and whether it can be saved. */
 export function checkNewPin(typed: string): NewPinCheck {
@@ -50,6 +50,6 @@ export function checkNewPin(typed: string): NewPinCheck {
 }
 
 /** Arabic-Indic (٠–٩) and Eastern Arabic (۰–۹) digits as 0–9. */
-export function toLatinDigits(text: string): string {
+function toLatinDigits(text: string): string {
   return text.replace(/[٠-٩۰-۹]/g, (digit) => String(digit.charCodeAt(0) % 16));
 }

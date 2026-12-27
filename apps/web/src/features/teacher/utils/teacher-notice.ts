@@ -26,7 +26,7 @@ const KINDS: Record<string, TeacherNoticeKind> = {
   report_resolved: "report",
 };
 
-export type HeadingWords = {
+type HeadingWords = {
   starting: string;
   startingNamed: string;
   started: string;
@@ -40,7 +40,7 @@ export type HeadingWords = {
   cancelled: string;
 };
 
-export type TeacherNotice = {
+type TeacherNotice = {
   kind: TeacherNoticeKind;
   heading: string;
   details?: string;

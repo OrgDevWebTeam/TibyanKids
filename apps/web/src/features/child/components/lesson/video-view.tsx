@@ -4,7 +4,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 // Cinema mode and fullscreen for a planet's video (Mousa, 2026-12-27; Ola drew neither).
 
 /** How long the timeline, and Play in fullscreen, stay after the last touch or hover. */
-export const SHOWN_MS = 3000;
+const SHOWN_MS = 3000;
 
 export type VideoView = ReturnType<typeof useVideoView>;
 

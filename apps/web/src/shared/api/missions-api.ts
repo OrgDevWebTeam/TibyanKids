@@ -10,7 +10,7 @@ export type Observation = (typeof OBSERVATIONS)[number];
 export const NOTE_MAX_LENGTH = 500;
 
 /** open (waiting for the parent), done (observed) or ended (not observed in time). */
-export type MissionStatus = "pending" | "completed" | "expired";
+type MissionStatus = "pending" | "completed" | "expired";
 
 /** The growth domains a mission belongs to, as the API names them. */
 export type MissionDomain = "faith" | "quran" | "arabic" | "character" | "future_skills";
@@ -53,7 +53,7 @@ export type MissionStory = {
 };
 
 /** The planet, and the lesson or story in it (none for the day's own Quran or Arabic lesson). */
-export type MissionLink = {
+type MissionLink = {
   planet: "quran" | "arabic" | "faith" | "character" | "story" | null;
   contentId: string | null;
   title: { en: string; ar: string | null } | null;
@@ -93,7 +93,7 @@ type ApiWeeklyValue = {
 } | null;
 
 /** A week's missions and its value, if the week has one. */
-export type MissionsWeek = {
+type MissionsWeek = {
   missions: FamilyMission[];
   weeklyValue?: WeeklyValue;
   /** The pet's meals of today. */
@@ -218,7 +218,7 @@ export function addMissionNote(
   );
 }
 
-export type NewObservation = {
+type NewObservation = {
   status: Observation;
   note?: string;
   /** Made once per answer, so sending it again (after a lost reply) saves it only once. */

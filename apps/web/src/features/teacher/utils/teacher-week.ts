@@ -122,7 +122,7 @@ export function weekDays(today: CalendarDay, weekday: Weekday): CalendarDay[] {
 export type Occurrence<B extends Booking = Booking> = { booking: B; day: CalendarDay };
 
 /** The days with lessons in the coming week, soonest first, each with its lessons by time. */
-export type LessonDay<B extends Booking = Booking> = { day: CalendarDay; lessons: Occurrence<B>[] };
+type LessonDay<B extends Booking = Booking> = { day: CalendarDay; lessons: Occurrence<B>[] };
 
 /** The lessons of the coming week, grouped by day. */
 export function upcomingDays<B extends Booking>(bookings: B[], now: ZonedNow): LessonDay<B>[] {

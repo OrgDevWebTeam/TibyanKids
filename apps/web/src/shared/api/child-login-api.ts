@@ -7,10 +7,10 @@ import { type Locale } from "@/shared/i18n/config";
 export type ChildLoginCode = { code: string; expiresAt: string };
 
 /** The child a QR signed in, as the child's screens use it. */
-export type SignedInChild = { id: string; name: string };
+type SignedInChild = { id: string; name: string };
 
 /** The child's own login: its token, when it ends, and the child. */
-export type ChildSignIn = { token: string; expiresAt: string; child: SignedInChild };
+type ChildSignIn = { token: string; expiresAt: string; child: SignedInChild };
 
 /** The child's QR code: the one that works now, or a new one (POST /api/v1/children/:id/child-login). */
 export async function createChildLogin(

@@ -34,8 +34,7 @@ export type ReferenceSurah = Omit<ReferenceSurahRow, "ayat" | "uploaded"> & {
 };
 
 /** Why the AI service did not keep a file. */
-export type UploadProblem =
-  "TOO_LONG" | "WORDS_DIFFER" | "NOT_UNDERSTOOD" | "ALIGN_FAILED" | "UNREADABLE";
+type UploadProblem = "TOO_LONG" | "WORDS_DIFFER" | "NOT_UNDERSTOOD" | "ALIGN_FAILED" | "UNREADABLE";
 
 const PROBLEMS: readonly UploadProblem[] = [
   "TOO_LONG",

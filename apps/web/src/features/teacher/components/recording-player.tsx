@@ -23,7 +23,7 @@ type State =
   | { kind: "ready"; src: string; peaks: number[]; type: string };
 
 /** ".3gp" for audio/3gpp: the file type named in "We can't play this recording". */
-export function fileType(contentType: string) {
+function fileType(contentType: string) {
   const sub = contentType.split(";")[0]?.split("/")[1] ?? "";
   const known: Record<string, string> = { "3gpp": "3gp", mpeg: "mp3", mp4: "m4a", "x-m4a": "m4a" };
   return `.${known[sub] ?? (sub || "?")}`;

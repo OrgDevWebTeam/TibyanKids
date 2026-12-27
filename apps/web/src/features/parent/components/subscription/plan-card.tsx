@@ -14,7 +14,7 @@ import { formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { CARD, RAISED } from "@/shared/components/settings-look";
 
-// A plan as a parent sees it. The platform admin's page shows the same cards (admin/plans-page.tsx).
+// A plan as a parent sees it. The platform admin's page shows the same cards (plans-page.tsx).
 
 export const PLAN_ICONS: Record<string, typeof AwardIcon | undefined> = {
   starter: RocketIcon,
