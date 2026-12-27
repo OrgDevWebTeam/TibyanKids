@@ -26,7 +26,7 @@ export const CONTENT_PAGES = [
   { key: "inReview", path: "in-review", Icon: ClockIcon },
   { key: "notifications", path: "notifications", Icon: BellIcon },
   // Settings, as the reviewer's, in place of Ola's Admin profile (Mousa, 2026-12-27)
-  { key: "settings", path: "settings", Icon: SettingsIcon },
+  { key: "settings", path: "profile", Icon: SettingsIcon },
 ] as const;
 
 type PageKey = (typeof CONTENT_PAGES)[number]["key"];

@@ -341,14 +341,10 @@ export const routes: RouteObject[] = [
                 handle: { bare: true },
                 lazy: () => import("@/pages/content-admin/content-layout"),
                 children: [
-                  {
-                    path: "settings",
-                    lazy: () => import("@/pages/content-admin/admin-profile-page"),
-                  },
-                  // The old Admin profile is Settings now (Mousa, 2026-12-27)
+                  // The content admin's Settings. Not "settings": that is the platform admin's page below.
                   {
                     path: "profile",
-                    loader: ({ params }) => redirect(`/${params.locale}/admin/settings`),
+                    lazy: () => import("@/pages/content-admin/admin-profile-page"),
                   },
                   { path: "content", lazy: () => import("@/pages/content-admin/content-page") },
                   { path: "drafts", lazy: () => import("@/pages/content-admin/drafts-page") },
