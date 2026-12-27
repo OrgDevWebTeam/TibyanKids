@@ -1,5 +1,5 @@
 import { type ApiResult } from "@/shared/api/client";
-import { type PastSession } from "@/shared/api/sessions-api";
+import { type PastSession } from "@/shared/api/past-sessions-api";
 
 export type FamilyPast = { sessions: PastSession[]; familyTimeZone: string };
 

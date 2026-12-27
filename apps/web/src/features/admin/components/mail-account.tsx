@@ -7,7 +7,7 @@ import {
   type MailDraft,
   type MailSettings,
 } from "@/features/admin/utils/server-settings";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { useI18n } from "@/shared/i18n/locale-data";
 
 // The Resend account that sends every email. Saved apart from the other settings: Resend checks it first.

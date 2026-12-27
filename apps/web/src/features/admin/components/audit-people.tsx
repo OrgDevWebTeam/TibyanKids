@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { Avatar, FOCUS_RING } from "@/shared/components/parent-frame";
+import { Avatar, FOCUS_RING } from "@/shared/components/frame-look";
 import { fill } from "@/shared/utils/session-format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import type { AuditEvent } from "@/features/admin/api/admin-api";

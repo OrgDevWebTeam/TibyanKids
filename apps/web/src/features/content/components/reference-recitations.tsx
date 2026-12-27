@@ -12,7 +12,7 @@ import {
   uploadFailure,
   uploadReferenceAyah,
 } from "@/features/content/api/recitation-api";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { apiUrl } from "@/shared/api/client";
 import { getSession } from "@/shared/session/session-store";

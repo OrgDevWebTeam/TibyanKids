@@ -10,7 +10,7 @@ import {
 import { LoadFailed } from "@/shared/components/load-failed";
 import { PageTitle } from "@/shared/components/page-title";
 import { ChevronForwardIcon, MicIcon } from "@/shared/components/dashboard-icons";
-import { Avatar, FOCUS_RING } from "@/shared/components/parent-frame";
+import { Avatar, FOCUS_RING } from "@/shared/components/frame-look";
 import { type Ayah, listAyat } from "@/shared/api/quran-api";
 import { fill, happenedAt, isolate } from "@/shared/utils/session-format";
 import {
@@ -19,7 +19,7 @@ import {
   WAITING_SOURCES,
   listNotes,
   waitingCount,
-} from "@/features/teacher/api/teacher-api";
+} from "@/features/teacher/api/notes-api";
 import {
   SuccessToast,
   TEACHER_CARD,

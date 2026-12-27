@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { CloseIcon } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "./frame-look";
 
 /**
  * Button, Variant Danger (1849:207915): the error tint and text, the 4px bottom edge in the text's

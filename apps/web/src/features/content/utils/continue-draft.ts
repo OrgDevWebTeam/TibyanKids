@@ -1,7 +1,9 @@
 import { apiRequest, type ApiResult } from "@/shared/api/client";
 import { type MissionForm } from "./add-content";
 import { type Planet, type PlanetForm, type SavedVideo } from "./add-planet";
-import { type StoryForm, type StoryIds, stepsOf } from "./add-story";
+import { type StoryForm } from "./add-story";
+import { type StoryIds } from "./story-body";
+import { stepsOf } from "./story-saving";
 import { type ApiMission, missionFormOf } from "./edit-mission";
 import { type ApiPlanet, planetFormOf } from "./edit-planet";
 import { loadStory } from "./story-editor";

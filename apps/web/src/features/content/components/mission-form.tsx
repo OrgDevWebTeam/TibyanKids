@@ -17,8 +17,11 @@ import { CalendarIcon, SproutIcon } from "@/shared/components/dashboard-icons";
 import { type CalendarDay } from "@/shared/utils/weekly-time";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
-import { ChoiceCard, DaysField, FormSelect, Sides, ToggleChips } from "./form-parts";
-import { CARD, CardHeading } from "./planet-form";
+import { FormSelect } from "./form-parts";
+import { ChoiceCard, ToggleChips } from "./form-choices";
+import { DaysField } from "./form-dates";
+import { Sides } from "./form-languages";
+import { CARD, CardHeading } from "./planet-form-look";
 import { Competencies } from "./story-form";
 
 // The Task form (Mohammad, 2026-12-21; no design from Ola for this version): what the child does,

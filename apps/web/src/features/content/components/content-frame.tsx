@@ -9,7 +9,7 @@ import {
   PlayIcon,
   SettingsIcon,
 } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { useI18n } from "@/shared/i18n/locale-data";
 
 // The frame of the content admin's pages (tibyan v2, "content admin": the sidebar of every frame,

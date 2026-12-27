@@ -1,6 +1,6 @@
 import { AlertBanner, Button } from "@tibyan/ui";
-import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { type StepResult } from "@/features/child/api/arabic-api";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import type { StepResult } from "@/features/child/api/arabic-api";
 import { type LessonStep, serverLines } from "@/features/child/utils/arabic-lesson";
 import { TraceLetter } from "@/features/child/components/arabic/trace-letter";
 import { mutedChoice } from "@/shared/utils/saved-accounts";
@@ -12,10 +12,9 @@ import { HouseGlyph } from "./story-icons";
 import { keepStoryPlace, storyPlace } from "@/features/child/utils/story-place";
 import { formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
-import { type ApiResult } from "@/shared/api/client";
+import type { ApiResult } from "@/shared/api/client";
 import { getSession } from "@/shared/session/session-store";
 import { type AnswerMark, AnswerTiles } from "@/features/child/components/arabic/answer-tiles";
-import { AudioButton } from "@/features/child/components/arabic/audio-button";
 import { ReadSentence } from "@/features/child/components/arabic/read-sentence";
 import { ReadWord } from "@/features/child/components/arabic/read-word";
 import {
@@ -29,12 +28,16 @@ import { LeaveDialog, MissionProgress, ResumeCard } from "./manners-planet";
 import { LessonEnd } from "./planet-task";
 import { PlanetClock, useStepDone } from "./planet-time";
 import "@/features/child/styles/arabic-planet.css";
+import { STEP_LINES, stepName, stepSound, StepHeading } from "./lesson-step-text";
 
 /** The pet says hi for 3s, docks in the console (700ms), and the step opens 0.8s after that. */
 const DOCK_MS = 3000;
+
 const OPEN_MS = 3800;
+
 /** "Selected (0.6 s)", from the design's note. */
 const SELECTED_MS = 600;
+
 /** How long the pet praises before the next step. */
 const PRAISE_MS = 1400;
 
@@ -85,16 +88,6 @@ type PlanetLessonProps = {
   voice?: { version: VoiceVersion; nameClip: Blob | null };
   /** "Next lesson" at the end: opens it. */
   onNext?: () => void;
-};
-
-/** What the pet says when a step opens; the step's sound plays after it. */
-const STEP_LINES: Record<LessonStep["kind"], string> = {
-  meet: "arabic-meet",
-  question: "arabic-hear",
-  trace: "arabic-trace",
-  word: "arabic-spell",
-  sentence: "arabic-sentence",
-  meaning: "arabic-meaning",
 };
 
 /**
@@ -649,47 +642,5 @@ export function PlanetLesson({
         }}
       />
     </main>
-  );
-}
-
-function stepName(step: LessonStep, t: ReturnType<typeof useI18n>["dict"]["arabicPlanet"]) {
-  if (step.kind === "meet") return t.meetPanel.replace("{letter}", step.letter.letter);
-  if (step.kind === "word") return t.readPanel.replace("{word}", step.word.word);
-  if (step.kind === "sentence") return t.sentencePanel;
-  if (step.kind === "question") return t.question;
-  if (step.kind === "trace") return t.tracePanel.replace("{letter}", step.letter.letter);
-  return t.meaning;
-}
-
-/** The sound a step plays after the pet: a letter's name then its sound, or the question's. */
-function stepSound(step: LessonStep): string[] | undefined {
-  let urls: (string | null | undefined)[] = [];
-  if (step.kind === "meet") urls = [step.letter.nameAudioUrl, step.letter.audioUrl];
-  else if (step.kind === "trace") urls = [step.letter.audioUrl];
-  else if (step.kind === "question") urls = [step.question.audioUrl];
-  else if (step.kind === "meaning") urls = [step.item.audioUrl];
-  const found = urls.filter((url): url is string => Boolean(url));
-  return found.length > 0 ? found : undefined;
-}
-
-type StepHeadingProps = {
-  /** The step's sound, or sounds said one after the other; none for a step without. */
-  audioUrl?: string[];
-  /** The pet has spoken: the sound plays by itself. */
-  start: boolean;
-  /** The pet is speaking: Play waits. */
-  locked: boolean;
-  onPlaying: (playing: boolean) => void;
-  onHeard: () => void;
-  children: ReactNode;
-};
-
-/** The step's yellow sound button, when it has a sound, and its words. */
-function StepHeading({ audioUrl, children, ...sound }: StepHeadingProps) {
-  return (
-    <div className="ap-heading">
-      {audioUrl && <AudioButton src={audioUrl.length === 1 ? audioUrl[0]! : audioUrl} {...sound} />}
-      {children}
-    </div>
   );
 }

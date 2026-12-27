@@ -11,7 +11,9 @@ import {
   type ShouldRevalidateFunctionArgs,
 } from "react-router";
 import { ContentSidebar } from "@/features/content/components/content-frame";
-import { BELL_LOOK, ParentTopBar, SidebarDrawer } from "@/shared/components/parent-frame";
+import { ParentTopBar } from "@/shared/components/parent-frame";
+import { BELL_LOOK } from "@/shared/components/frame-look";
+import { SidebarDrawer } from "@/shared/components/parent-sidebar";
 import { listNotifications } from "@/shared/api/notifications-api";
 import { NotificationsMenu } from "@/shared/components/notifications-menu";
 import { useI18n } from "@/shared/i18n/locale-data";

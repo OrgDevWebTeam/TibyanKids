@@ -11,11 +11,12 @@ import {
   TargetIcon,
   TrashIcon,
 } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
-import { AgeChips, FieldNote, LevelChips } from "./form-parts";
-import { CARD, CardHeading } from "./planet-form";
+import { FieldNote } from "./form-parts";
+import { AgeChips, LevelChips } from "./form-choices";
+import { CARD, CardHeading } from "./planet-form-look";
 import { type VideoError } from "./video-card";
 
 // The Content editor's own parts (tibyan v2, "content admin", 119-4329): the video with its drop

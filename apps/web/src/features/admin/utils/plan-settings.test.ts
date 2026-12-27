@@ -1,19 +1,15 @@
 import { describe, expect, it } from "vitest";
+import { cardLines, changesOf, isChanged, lessPercent } from "./plan-settings";
 import {
   NO_EDITS,
-  PLANETS,
-  cardLines,
-  changesOf,
   emptyItem,
   emptyPlan,
-  isChanged,
-  lessPercent,
   parsed,
   readDraft,
   toDraft,
   withEdits,
-  type PlanSettings,
-} from "./plan-settings";
+} from "./plan-draft";
+import { PLANETS, type PlanSettings } from "./plan-types";
 
 const both = (en: string) => ({ en, ar: en + "-ar" });
 const eachPlanet = <T>(value: T) =>

@@ -4,17 +4,16 @@ import { Link, useLoaderData, useLocation } from "react-router";
 import { LoadFailed } from "@/shared/components/load-failed";
 import { PageTitle } from "@/shared/components/page-title";
 import { ArrowBackIcon, CalendarIcon, ClockIcon } from "@/shared/components/dashboard-icons";
-import { Avatar, FOCUS_RING } from "@/shared/components/parent-frame";
+import { Avatar, FOCUS_RING } from "@/shared/components/frame-look";
 import { TEACHER_CARD } from "@/shared/components/teacher-frame";
 import { fill, isolate, lessonHours, longDay, zoneName } from "@/shared/utils/session-format";
 import { type CalendarDay, daysBetween, zonedNow } from "@/shared/utils/weekly-time";
 import {
   type LessonNote,
   type PastLesson,
-  type TeacherBooking,
-  listBookings,
   listPastLessons,
-} from "@/features/teacher/api/teacher-api";
+} from "@/features/teacher/api/past-lessons-api";
+import { type TeacherBooking, listBookings } from "@/features/teacher/api/bookings-api";
 import { joinLesson, markReplyRead } from "@/features/teacher/api/lesson-api";
 import { teacherZone } from "@/features/teacher/utils/teacher-zone";
 import { useI18n } from "@/shared/i18n/locale-data";
@@ -24,14 +23,13 @@ import {
   Detail,
   JoinBlock,
   type LessonState,
-  NotesCard,
   StatusChip,
   SummaryCard,
   ParentNoteDetail,
-  TitleDetail,
-  type TitleSource,
   lessonState,
 } from "@/features/teacher/components/session-parts";
+import { NotesCard } from "@/features/teacher/components/session-notes";
+import { TitleDetail, type TitleSource } from "@/features/teacher/components/session-title";
 import { RecordingCard } from "@/features/teacher/components/session-recording-card";
 import { SubmitCard } from "@/features/teacher/components/submit-card";
 

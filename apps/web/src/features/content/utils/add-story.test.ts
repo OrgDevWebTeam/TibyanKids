@@ -4,16 +4,13 @@ import {
   EMPTY_STORY,
   gapSteps,
   nextStep,
-  packageOf,
   previousStep,
   type StoryForm,
-  stepsOf,
-  secondMissionBody,
-  storyBody,
   storyGaps,
   storyDraftProblems,
-  storyMissionBody,
 } from "./add-story";
+import { packageOf, secondMissionBody, storyBody, storyMissionBody } from "./story-body";
+import { stepsOf } from "./story-saving";
 
 const story: StoryForm = {
   ...EMPTY_STORY,

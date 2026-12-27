@@ -1,17 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { type ApiError } from "@/shared/api/client";
-import {
-  toDashboard,
-  toDecideResult,
-  toAnswerResult,
-  toMeetingLinkResult,
-  toNote,
-  toPastLesson,
-  toSaveResult,
-  toSettings,
-  toNoteCount,
-  waitingCount,
-} from "./teacher-api";
+import { toDashboard } from "./teacher-dashboard-api";
+import { toDecideResult, toNote, toNoteCount, waitingCount } from "./notes-api";
+import { toAnswerResult, toMeetingLinkResult } from "./bookings-api";
+import { toPastLesson } from "./past-lessons-api";
+import { toSaveResult } from "./availability-api";
+import { toSettings } from "./teacher-settings-api";
 
 const failure = (error: ApiError) => ({ ok: false as const, error });
 

@@ -11,20 +11,15 @@ import {
   type StoryTask,
 } from "@/features/content/utils/add-story";
 import { CheckIcon, CircleXIcon, GlobeIcon } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { type CalendarDay } from "@/shared/utils/weekly-time";
 import { formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
-import {
-  AgeChips,
-  DateField,
-  FormSelect,
-  LevelChips,
-  Sides,
-  Switch,
-  ToggleChips,
-} from "./form-parts";
-import { CARD, CardHeading, SUBTITLE } from "./planet-form";
+import { FormSelect, Switch } from "./form-parts";
+import { AgeChips, LevelChips, ToggleChips } from "./form-choices";
+import { DateField } from "./form-dates";
+import { Sides } from "./form-languages";
+import { CARD, CardHeading, SUBTITLE } from "./planet-form-look";
 
 // The story's steps (tibyan v2, "content admin" · Add content · Story, 576-235676, and Building a
 // Story, 233-243391): the step bar, step 1 (the story's title, its planet and its video) and step 3

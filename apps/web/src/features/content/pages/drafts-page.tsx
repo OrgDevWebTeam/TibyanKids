@@ -1,4 +1,4 @@
-import { ContentList } from "./content-page";
+import { ContentList } from "@/features/content/components/content-list/list-page";
 
 // The content admin's Drafts page (tibyan v2, "content admin" · 13 · Drafts, 434-165388,
 // /admin/drafts): what the signed-in person saved and hasn't sent to review yet, newest edit first,

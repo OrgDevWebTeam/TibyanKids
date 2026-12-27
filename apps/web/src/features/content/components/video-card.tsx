@@ -24,7 +24,7 @@ import { VideoIcon } from "@/shared/components/session-icons";
 import { formatDate, formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { FieldNote } from "./form-parts";
-import { CARD, CardHeading } from "./planet-form";
+import { CARD, CardHeading } from "./planet-form-look";
 
 // Video · optional (tibyan v2, "content admin" · Planet content): a drop zone until a video is
 // sent, then the video with its name, when it was sent, its length, size and kind, "Ready to

@@ -12,7 +12,7 @@ import { emailError, fill } from "@/shared/utils/auth-rules";
 import { CodeBoxes } from "@/shared/components/code-boxes";
 import { MailIcon } from "@/shared/components/sign-in-icons";
 import { renameAccount } from "@/shared/utils/saved-accounts";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "./frame-look";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession, updateSession } from "@/shared/session/session-store";
 import { DashboardDialog } from "./dashboard-dialog";

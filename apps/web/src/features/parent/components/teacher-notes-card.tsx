@@ -1,6 +1,6 @@
 import { buttonClasses } from "@tibyan/ui";
 import { Link } from "react-router";
-import { Avatar } from "@/shared/components/parent-frame";
+import { Avatar } from "@/shared/components/frame-look";
 import { fill, isolate } from "@/shared/utils/session-format";
 import { type NotedSession } from "@/features/parent/hooks/use-new-notes";
 import { useI18n } from "@/shared/i18n/locale-data";

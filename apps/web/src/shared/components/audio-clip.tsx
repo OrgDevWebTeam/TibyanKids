@@ -3,7 +3,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 import { type ApiResult } from "@/shared/api/client";
 import { clock, readWaveform } from "@/shared/utils/waveform";
 import { PauseIcon, PlayIcon } from "./dashboard-icons";
-import { FOCUS_RING } from "./parent-frame";
+import { FOCUS_RING } from "./frame-look";
 
 // A short recording in a card: a child's recitation, or what a teacher said about it. It is loaded
 // the first time it is played (listening to a child is written down, so never before), then shows

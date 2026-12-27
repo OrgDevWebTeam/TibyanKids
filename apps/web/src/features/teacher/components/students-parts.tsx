@@ -1,6 +1,6 @@
 import { type ReactNode } from "react";
 import { fill } from "@/shared/utils/session-format";
-import { type MyStudent } from "@/features/teacher/api/teacher-api";
+import { type MyStudent } from "@/features/teacher/api/students-api";
 import { formatDate } from "@/shared/i18n/format";
 import { type useI18n } from "@/shared/i18n/locale-data";
 

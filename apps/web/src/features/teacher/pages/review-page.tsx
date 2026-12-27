@@ -1,52 +1,27 @@
-import {
-  AlertBanner,
-  Button,
-  Dialog,
-  SelectField,
-  Skeleton,
-  StatusBadge,
-  TextField,
-} from "@tibyan/ui";
-import { useCallback, useEffect, useId, useState } from "react";
+import { AlertBanner, Skeleton, StatusBadge } from "@tibyan/ui";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useLoaderData, useLocation } from "react-router";
 import { LoadFailed } from "@/shared/components/load-failed";
 import { PageTitle } from "@/shared/components/page-title";
 import { ArrowBackIcon } from "@/shared/components/dashboard-icons";
 import { TeacherPlanets } from "@/features/teacher/components/teacher-planets";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
-import { SuccessToast, TEACHER_CARD } from "@/shared/components/teacher-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
+import { SuccessToast } from "@/shared/components/teacher-frame";
 import { type Ayah, listAyat } from "@/shared/api/quran-api";
 import { fill, isolate } from "@/shared/utils/session-format";
-import {
-  type FocusArea,
-  focusAreas,
-  lastAyahOf,
-  surahName,
-} from "@/features/teacher/utils/review-format";
-import {
-  type DecideResult,
-  type NoteDecision,
-  type NoteDetail,
-  decideNote,
-  getNote,
-  repeatedErrorCodes,
-} from "@/features/teacher/api/teacher-api";
+import { type FocusArea, focusAreas } from "@/features/teacher/utils/review-format";
+import { type NoteDetail, getNote, repeatedErrorCodes } from "@/features/teacher/api/notes-api";
 import { useI18n } from "@/shared/i18n/locale-data";
-import { type ApiResult } from "@/shared/api/client";
+import type { ApiResult } from "@/shared/api/client";
 import { getSession } from "@/shared/session/session-store";
-import {
-  AiCard,
-  FlagContentCard,
-  LearningContextCard,
-  ListenCard,
-  NOTE_MAX,
-  NoteCard,
-  PriorAttemptsCard,
-  SentNoteCard,
-  levelLine,
-} from "@/features/teacher/components/recitation-parts";
+import { AiCard, ListenCard, levelLine } from "@/features/teacher/components/recitation-parts";
+import { NoteCard, SentNoteCard } from "@/features/teacher/components/recitation-notes";
+import { PriorAttemptsCard } from "@/features/teacher/components/recitation-history";
 import { noteLine } from "@/features/teacher/utils/note-line";
 import { VoiceRecorder } from "@/features/teacher/components/voice-recorder";
+import { useDraft } from "@/features/teacher/utils/review-draft";
+import { QuranCards } from "@/features/teacher/components/quran-cards";
+import { type Reason, ReviewActions } from "@/features/teacher/components/review-actions";
 
 // Recitation review (Figma "Teacher dashboard", 11 · Recitation review). The teacher reads what
 // the AI found in one recited ayah and decides (POST /teacher/notes/:id/decision), with a note
@@ -104,70 +79,6 @@ function useFocusAreas(childId: string | undefined): FocusArea[] {
     };
   }, [childId]);
   return focus;
-}
-
-// The draft is kept in this tab only (sessionStorage), until the review is sent.
-const DRAFT_PREFIX = "tibyan.recitation-draft.";
-
-type Draft = { text: string; savedAt: string };
-
-function readDraft(noteId: string): Draft | undefined {
-  try {
-    const value: unknown = JSON.parse(sessionStorage.getItem(DRAFT_PREFIX + noteId) ?? "null");
-    if (
-      value &&
-      typeof value === "object" &&
-      "text" in value &&
-      "savedAt" in value &&
-      typeof value.text === "string" &&
-      typeof value.savedAt === "string"
-    ) {
-      return { text: value.text.slice(0, NOTE_MAX), savedAt: value.savedAt };
-    }
-  } catch {
-    // A draft that cannot be read is no draft.
-  }
-  return undefined;
-}
-
-function writeDraft(noteId: string, draft: Draft | undefined) {
-  try {
-    if (draft) sessionStorage.setItem(DRAFT_PREFIX + noteId, JSON.stringify(draft));
-    else sessionStorage.removeItem(DRAFT_PREFIX + noteId);
-  } catch {
-    // Storage may be full or blocked; the note still goes with the review.
-  }
-}
-
-/** The note being written, saved as a draft a moment after the teacher stops typing. */
-function useDraft(noteId: string | undefined) {
-  const [draft, setDraft] = useState<{ text: string; savedAt?: string; dirty?: boolean }>({
-    text: "",
-  });
-  useEffect(() => {
-    setDraft(noteId ? (readDraft(noteId) ?? { text: "" }) : { text: "" });
-  }, [noteId]);
-  useEffect(() => {
-    if (!noteId || draft.savedAt || !draft.dirty) return;
-    const timer = window.setTimeout(() => {
-      const savedAt = new Date().toISOString();
-      const kept = draft.text.trim() !== "";
-      writeDraft(noteId, kept ? { text: draft.text, savedAt } : undefined);
-      // An emptied note is no draft: the line goes back to "Draft saves automatically".
-      setDraft((value) =>
-        value.text === draft.text
-          ? { ...value, dirty: false, savedAt: kept ? savedAt : undefined }
-          : value,
-      );
-    }, 800);
-    return () => window.clearTimeout(timer);
-  }, [noteId, draft]);
-  const change = (text: string) => setDraft({ text, dirty: true });
-  const clear = () => {
-    if (noteId) writeDraft(noteId, undefined);
-    setDraft({ text: "" });
-  };
-  return { text: draft.text, savedAt: draft.savedAt, change, clear };
 }
 
 export function Component() {
@@ -370,218 +281,5 @@ export function Component() {
         />
       )}
     </>
-  );
-}
-
-/** What only a recitation has: the learning context, and flagging the Quran content. */
-function QuranCards({
-  surah,
-  ayah,
-  ayat,
-  level,
-  focus,
-  canFlag,
-  onReported,
-}: {
-  surah: number;
-  ayah: number;
-  ayat: Ayah[];
-  level: string | undefined;
-  focus: FocusArea[];
-  canFlag: boolean;
-  onReported: () => void;
-}) {
-  const { dict, locale } = useI18n();
-  const name = surahName(locale, ayat, surah);
-  const last = lastAyahOf(ayat, surah);
-  return (
-    <>
-      <LearningContextCard
-        level={level}
-        focus={focus}
-        surahLine={
-          last
-            ? fill(dict.teacher.recitation.surahRange, { surah: name, last: String(last) })
-            : name
-        }
-      />
-      <FlagContentCard
-        surah={surah}
-        surahLabel={name}
-        ayah={ayah}
-        canFlag={canFlag}
-        onSent={onReported}
-      />
-    </>
-  );
-}
-
-const REASONS = ["noise", "quiet", "cut", "otherAyah", "unplayable"] as const;
-type Reason = (typeof REASONS)[number];
-
-/** Reviewed, Needs practice, or Cannot assess (with its dialog); Mark as noted with no recording. */
-function ReviewActions({
-  note,
-  childName,
-  comment,
-  voice,
-  recording,
-  assessing: openWith,
-  onAssessing,
-  onSent,
-}: {
-  note: NoteDetail;
-  childName: string;
-  comment: string;
-  voice: Blob | undefined;
-  /** The microphone is on: nothing is sent until it is stopped. */
-  recording: boolean;
-  /** The Cannot assess dialog is open, with this reason first; null: closed. */
-  assessing: Reason | null;
-  onAssessing: (reason: Reason | null) => void;
-  onSent: () => void;
-}) {
-  const { dict } = useI18n();
-  const t = dict.teacher.recitation;
-  const formId = useId();
-  const [busy, setBusy] = useState<NoteDecision>();
-  const [problem, setProblem] = useState<Exclude<DecideResult, "sent">>();
-  const assessing = openWith !== null;
-  const setAssessing = (open: boolean) => onAssessing(open ? "noise" : null);
-  const [reason, setReason] = useState<Reason>("noise");
-  // Each opening starts with the reason it was opened for
-  useEffect(() => {
-    if (openWith) setReason(openWith);
-  }, [openWith]);
-  const [childNote, setChildNote] = useState("");
-  const offers = (decision: NoteDecision) => note.decisions.includes(decision);
-
-  async function send(decision: NoteDecision, text?: string) {
-    const session = getSession();
-    if (session.status !== "signed-in" || busy || recording) return;
-    setBusy(decision);
-    setProblem(undefined);
-    const result = await decideNote(session.token, note.id, decision, text, voice);
-    setBusy(undefined);
-    if (result === "sent") {
-      setAssessing(false);
-      onSent();
-      return;
-    }
-    setAssessing(false);
-    setProblem(result);
-  }
-
-  const reasons = { ...t.assess.reasons, ...(note.reading ? t.assess.readingReasons : {}) };
-  // The reason and the teacher's words go to the parent as one note.
-  const assessNote = [reasons[reason], childNote.trim()].filter(Boolean).join(". ");
-  const closed = problem === "already-closed";
-
-  return (
-    <section aria-label={t.actionsLabel} className={TEACHER_CARD}>
-      {problem && (
-        <AlertBanner tone={closed ? "info" : "danger"}>
-          {closed ? t.alreadyClosed : t.sendFailed}
-        </AlertBanner>
-      )}
-      {offers("noted") ? (
-        <div className="flex justify-end">
-          <Button
-            onClick={() => void send("noted")}
-            loading={busy === "noted"}
-            disabled={closed}
-            className="w-full sm:w-auto"
-          >
-            {t.markNoted}
-          </Button>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          {offers("correct") && (
-            <Button
-              onClick={() => void send("correct", comment)}
-              loading={busy === "correct"}
-              disabled={closed || recording || (busy !== undefined && busy !== "correct")}
-              className="order-1 w-full sm:order-3 sm:w-auto"
-            >
-              {t.markReviewed}
-            </Button>
-          )}
-          {offers("needs_practice") && (
-            <Button
-              variant="secondary"
-              onClick={() => void send("needs_practice", comment)}
-              loading={busy === "needs_practice"}
-              disabled={closed || recording || (busy !== undefined && busy !== "needs_practice")}
-              className="order-2 w-full sm:w-auto"
-            >
-              {t.markPractice}
-            </Button>
-          )}
-          {offers("poor_audio") && (
-            <Button
-              variant="ghost"
-              onClick={() => setAssessing(true)}
-              disabled={closed || recording || busy !== undefined}
-              className="order-3 w-full sm:order-first sm:me-auto sm:w-auto"
-            >
-              {t.cannotAssess}
-            </Button>
-          )}
-        </div>
-      )}
-
-      <Dialog
-        open={assessing}
-        onClose={() => {
-          if (!busy) setAssessing(false);
-        }}
-        title={t.assess.title}
-        closeLabel={t.close}
-        actions={
-          <>
-            <Button variant="ghost" onClick={() => setAssessing(false)} disabled={Boolean(busy)}>
-              {t.assess.cancel}
-            </Button>
-            <Button
-              type="submit"
-              form={formId}
-              loading={busy === "poor_audio"}
-              disabled={Boolean(busy)}
-            >
-              {t.assess.send}
-            </Button>
-          </>
-        }
-      >
-        <form
-          id={formId}
-          className="flex flex-col gap-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void send("poor_audio", assessNote);
-          }}
-        >
-          <p className="leading-6 font-medium text-ink-muted">
-            {fill(t.assess.body, { child: isolate(childName) })}
-          </p>
-          <SelectField
-            id={`${formId}-reason`}
-            label={t.assess.reason}
-            value={reason}
-            onChange={(event) => setReason(event.target.value as Reason)}
-            options={REASONS.map((value) => ({ value, label: reasons[value] }))}
-          />
-          <TextField
-            id={`${formId}-note`}
-            label={t.assess.note}
-            note={t.assess.optional}
-            value={childNote}
-            maxLength={NOTE_MAX - 60}
-            onChange={(event) => setChildNote(event.target.value)}
-          />
-        </form>
-      </Dialog>
-    </section>
   );
 }

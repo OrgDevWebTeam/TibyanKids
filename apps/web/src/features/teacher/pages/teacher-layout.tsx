@@ -12,18 +12,16 @@ import {
   type LoaderFunctionArgs,
   type ShouldRevalidateFunctionArgs,
 } from "react-router";
-import { BELL_LOOK, ParentTopBar, SidebarDrawer } from "@/shared/components/parent-frame";
+import { ParentTopBar } from "@/shared/components/parent-frame";
+import { BELL_LOOK } from "@/shared/components/frame-look";
+import { SidebarDrawer } from "@/shared/components/parent-sidebar";
 import { NotificationsMenu } from "@/shared/components/notifications-menu";
 import type { ReviewsData } from "./reviews-page";
 import type { Data as SessionsData } from "./sessions-page";
 import { SessionsLoading } from "@/features/teacher/components/sessions-states";
 import { useRecordingDue } from "@/features/teacher/hooks/use-recording-due";
-import {
-  WAITING_SOURCES,
-  listNotes,
-  unreadReplies,
-  waitingCount,
-} from "@/features/teacher/api/teacher-api";
+import { WAITING_SOURCES, listNotes, waitingCount } from "@/features/teacher/api/notes-api";
+import { unreadReplies } from "@/features/teacher/api/teacher-dashboard-api";
 import {
   TeacherPlanets,
   type TeacherPlanetPage,

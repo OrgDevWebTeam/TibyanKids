@@ -21,7 +21,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 import { FixBanner } from "@/features/content/components/fix-banner";
 import { MISSION_WORDS, useOneLanguage } from "@/features/content/utils/one-language";
-import { LanguageNote, OneLanguage } from "@/features/content/components/form-parts";
+import { LanguageNote, OneLanguage } from "@/features/content/components/form-languages";
 import { MissionCards } from "@/features/content/components/mission-form";
 
 // Edit task (tibyan v2, "content admin", 438-179819, /admin/tasks/edit, with the task's id in the

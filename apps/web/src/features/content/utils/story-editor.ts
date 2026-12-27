@@ -1,14 +1,9 @@
 import { apiRequest, type ApiResult } from "@/shared/api/client";
 import { COMPETENCIES, type Competency, saveContent } from "./add-content";
 import { type SavedVideo } from "./add-planet";
-import {
-  EMPTY_STORY,
-  type PackageRest,
-  type StoryForm,
-  type StoryIds,
-  saveStoryMissions,
-  storyBody,
-} from "./add-story";
+import { EMPTY_STORY, type StoryForm } from "./add-story";
+import { type PackageRest, type StoryIds, storyBody } from "./story-body";
+import { saveStoryMissions } from "./story-saving";
 import { type AgeBand, type Level, bandsOf, levelsOf } from "./content-list";
 
 // The Content editor (tibyan v2, "content admin", 119-4329), drawn for a story: its title, video,

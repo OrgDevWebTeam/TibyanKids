@@ -2,7 +2,7 @@ import { useState } from "react";
 import { AlertBanner, buttonClasses } from "@tibyan/ui";
 import { Link } from "react-router";
 import { ClockIcon, UsersIcon } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { TEACHER_CARD } from "@/shared/components/teacher-frame";
 import { fill, lessonHours, nameList, shortDay } from "@/shared/utils/session-format";
 import { SubjectTag } from "@/shared/components/subject-tag";

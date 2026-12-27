@@ -6,7 +6,7 @@ import { PlanButton } from "@/shared/components/plan-limit";
 import {
   type BookableChild,
   PickTimeDialog,
-} from "@/features/parent/components/sessions/booking-dialogs";
+} from "@/features/parent/components/sessions/pick-time";
 import { type FamilyTeacher, forChild, soonestFirst } from "@/shared/utils/family-sessions";
 import { ArrowBackIcon } from "@/shared/components/session-icons";
 import { TeacherCard } from "@/features/parent/components/sessions/teacher-card";

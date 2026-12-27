@@ -6,14 +6,14 @@ import {
   type PlacementRow,
   setPlacementActive,
 } from "@/features/content/api/placement-items-api";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { TeacherPageHeader } from "@/shared/components/teacher-frame";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { type ApiResult } from "@/shared/api/client";
 import { ItemList } from "@/features/content/pages/placement-items-page";
 import { HealthBanner } from "@/features/content/components/placement-parts";
 import { useReview } from "./review-layout";
-import { Toggle } from "@/features/review/components/taxonomy";
+import { Toggle } from "@/features/review/components/taxonomy-rules";
 import { button, link } from "@/features/review/components/controls";
 
 // The reviewers' Placement test (docs/contracts/placement-items.md): the versions waiting for a

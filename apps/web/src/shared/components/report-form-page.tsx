@@ -4,7 +4,7 @@ import { flushSync } from "react-dom";
 import { Link } from "react-router";
 import { PageTitle } from "./page-title";
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon } from "./dashboard-icons";
-import { FOCUS_RING } from "./parent-frame";
+import { FOCUS_RING } from "./frame-look";
 import {
   EMPTY_REPORT,
   missingFields,
@@ -18,7 +18,7 @@ import {
 import { textDirection } from "@/shared/i18n/config";
 import { type Dictionary, useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
-import { CARD, RAISED } from "./parent-settings";
+import { CARD, RAISED } from "./settings-look";
 import { ProblemTypeField, RequiredMark } from "./problem-type-field";
 
 // The Report page of a parent (Figma "Parent Dashboard", section 9) and of a teacher, which has no

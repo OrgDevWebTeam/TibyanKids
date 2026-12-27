@@ -17,7 +17,7 @@ import {
   saveGroupLink,
 } from "@/features/teacher/api/group-api";
 import { MEET_LINK } from "@/features/teacher/api/lesson-api";
-import { type Subject } from "@/features/teacher/api/teacher-api";
+import { type Subject } from "@/features/teacher/api/bookings-api";
 import { plural } from "@/shared/i18n/format";
 import { type Dictionary, useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";

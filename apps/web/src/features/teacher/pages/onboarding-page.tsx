@@ -6,7 +6,7 @@ import { LoadFailed } from "@/shared/components/load-failed";
 import { PageTitle } from "@/shared/components/page-title";
 import { countryOptions } from "@/shared/utils/countries";
 import { CheckIcon, CircleCheckIcon, ClockIcon } from "@/shared/components/dashboard-icons";
-import { LanguagePill } from "@/shared/components/parent-frame";
+import { LanguagePill } from "@/shared/components/frame-look";
 import { fill, isolate, zoneName } from "@/shared/utils/session-format";
 import {
   ONBOARDING_STEPS,
@@ -20,7 +20,7 @@ import {
 } from "@/features/teacher/utils/onboarding";
 import { syncTeacherZone } from "@/features/teacher/utils/teacher-zone";
 import { isClean, toggleAges, toggleSubject } from "@/features/teacher/utils/profile-edit";
-import { type TeacherSettings, getSettings } from "@/features/teacher/api/teacher-api";
+import { type TeacherSettings, getSettings } from "@/features/teacher/api/teacher-settings-api";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { type ApiResult } from "@/shared/api/client";
 import {

@@ -10,7 +10,9 @@ import {
 import { AdminSidebar } from "@/features/admin/components/admin-frame";
 import { BellIcon } from "@/shared/components/dashboard-icons";
 import { apiRequest } from "@/shared/api/client";
-import { BELL_LOOK, ParentTopBar, SidebarDrawer } from "@/shared/components/parent-frame";
+import { ParentTopBar } from "@/shared/components/parent-frame";
+import { BELL_LOOK } from "@/shared/components/frame-look";
+import { SidebarDrawer } from "@/shared/components/parent-sidebar";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { areaRedirect } from "@/shared/session/area-access";
 import { getSession, useSession, type Session } from "@/shared/session/session-store";

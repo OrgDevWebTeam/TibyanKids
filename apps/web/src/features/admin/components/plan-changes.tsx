@@ -1,14 +1,12 @@
+import { type changesOf } from "@/features/admin/utils/plan-settings";
+import { limitOf, planetOf, rateOf } from "@/features/admin/utils/plan-draft";
 import {
-  limitOf,
-  planetOf,
-  rateOf,
   type LimitField,
   type Limits,
   type PlanOfferValues,
   type PlanValues,
   type Rate,
-  type changesOf,
-} from "@/features/admin/utils/plan-settings";
+} from "@/features/admin/utils/plan-types";
 import { type PlanText } from "@/features/admin/utils/subscriptions";
 import { fill } from "@/shared/utils/auth-rules";
 import { formatNumber } from "@/shared/i18n/format";

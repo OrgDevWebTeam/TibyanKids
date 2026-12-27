@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { subjectOf } from "./student-format";
-import { toStudent } from "@/features/teacher/api/teacher-api";
+import { toStudent } from "@/features/teacher/api/students-api";
 
 // My students' helpers (Figma "Teacher dashboard", 12 · My students).
 

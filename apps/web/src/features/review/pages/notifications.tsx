@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { Skeleton, AlertBanner } from "@tibyan/ui";
 import { BellIcon, CheckIcon } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { useI18n } from "@/shared/i18n/locale-data";
 import {
   listNotifications,

@@ -1,7 +1,7 @@
 import { AlertBanner, Button } from "@tibyan/ui";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { CheckIcon, CloseIcon, TrashIcon } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { DANGER_BUTTON } from "@/shared/components/dashboard-dialog";
 
 // The design's Danger zone and its confirm pop-up (Figma "Parent Dashboard", section 7), shared by

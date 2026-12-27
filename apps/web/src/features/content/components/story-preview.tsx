@@ -11,8 +11,8 @@ import {
 import { VideoIcon } from "@/shared/components/session-icons";
 import { formatDate, formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
-import { useSides } from "./form-parts";
-import { CARD, CardHeading } from "./planet-form";
+import { useSides } from "./form-languages";
+import { CARD, CardHeading } from "./planet-form-look";
 import { type VideoState, VideoPreview } from "./video-card";
 
 // Step 5 · Preview (tibyan v2, "content admin" · Building a Story, 233-244015, 233-244079 and

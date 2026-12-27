@@ -7,9 +7,9 @@ import {
   ClockIcon,
   PlusIcon,
 } from "@/shared/components/dashboard-icons";
-import { Avatar, FOCUS_RING } from "@/shared/components/parent-frame";
+import { Avatar, FOCUS_RING } from "@/shared/components/frame-look";
 import { daysBetween, zonedNow } from "@/shared/utils/weekly-time";
-import { type TeacherBooking, listBookings } from "@/features/teacher/api/teacher-api";
+import { type TeacherBooking, listBookings } from "@/features/teacher/api/bookings-api";
 import {
   fill,
   isolate,

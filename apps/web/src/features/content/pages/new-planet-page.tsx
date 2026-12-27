@@ -18,10 +18,11 @@ import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 import { FixBanner, type Shown } from "@/features/content/components/fix-banner";
 import { LessonParts } from "@/features/content/components/lesson-parts";
-import { PlanetCard, PlanetDetails } from "@/features/content/components/planet-form";
+import { PlanetCard } from "@/features/content/components/planet-form";
+import { PlanetDetails } from "@/features/content/components/planet-details";
 import { PLANET_WORDS, useOneLanguage } from "@/features/content/utils/one-language";
 import { LEVELS } from "@/features/content/utils/content-list";
-import { LanguageNote, OneLanguage } from "@/features/content/components/form-parts";
+import { LanguageNote, OneLanguage } from "@/features/content/components/form-languages";
 import { useVideo } from "@/features/content/hooks/use-video";
 
 // New planet content (tibyan v2, "content admin", 450-189168 and 450-189518, /admin/planets-content/new):

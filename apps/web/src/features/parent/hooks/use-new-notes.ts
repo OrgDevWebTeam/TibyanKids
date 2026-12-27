@@ -6,7 +6,7 @@ import {
   type SessionNote,
   isNewNote,
   listPastSessions,
-} from "@/shared/api/sessions-api";
+} from "@/shared/api/past-sessions-api";
 
 /** A past session whose note is new to the parent. */
 export type NotedSession = PastSession & { note: SessionNote };

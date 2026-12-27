@@ -4,7 +4,7 @@ import {
   type LessonNote,
   type SessionRecording,
   toLessonNote,
-} from "./teacher-api";
+} from "./past-lessons-api";
 
 // One lesson of the teacher's (Reserved sessions · Session details): its Google Meet room for Join
 // and its title (docs/contracts/lessons.md), and the note to the parent after it (SessionNote,

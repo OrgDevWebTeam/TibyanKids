@@ -13,7 +13,7 @@ import {
   UserIcon,
   UsersIcon,
 } from "./dashboard-icons";
-import { Avatar, FOCUS_RING } from "./parent-frame";
+import { Avatar, FOCUS_RING } from "./frame-look";
 import { plural } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 

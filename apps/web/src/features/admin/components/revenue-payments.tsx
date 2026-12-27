@@ -12,7 +12,7 @@ import {
 } from "@/features/admin/utils/revenue";
 import { formatAmount } from "@/features/admin/utils/subscriptions";
 import { ChevronBackIcon, ChevronForwardIcon } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { RefundDialog } from "./refund-dialog";

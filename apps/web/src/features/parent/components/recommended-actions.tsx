@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { fill } from "@/shared/utils/auth-rules";
 import { RocketIcon } from "@/shared/components/dashboard-icons";
 import { type FamilyMission } from "@/shared/api/missions-api";
-import { TaskRow } from "./task-card";
+import { TaskRow } from "./task-row";
 import { type useChildMissions } from "@/features/parent/hooks/use-child-missions";
 import { getWeeklyInsight, type RecommendedAction } from "@/features/parent/utils/weekly-insights";
 import { type Locale } from "@/shared/i18n/config";

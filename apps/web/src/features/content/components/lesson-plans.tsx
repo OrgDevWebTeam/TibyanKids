@@ -20,7 +20,7 @@ import {
   PencilIcon,
   PlusIcon,
 } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { listAyat } from "@/shared/api/quran-api";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { type ApiResult } from "@/shared/api/client";

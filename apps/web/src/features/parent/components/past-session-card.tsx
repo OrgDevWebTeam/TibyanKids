@@ -5,10 +5,10 @@ import { type Dictionary } from "@/shared/i18n/locale-data";
 import { DateTile, TeacherInitials } from "@/shared/components/session-card";
 import { fill, formatTimeRange, happenedAt, isolate } from "@/shared/utils/session-format";
 import { ClockIcon, UserIcon } from "@/shared/components/session-icons";
-import { type PastSession, SESSION_NOTE_MAX_LENGTH } from "@/shared/api/sessions-api";
+import { type PastSession, SESSION_NOTE_MAX_LENGTH } from "@/shared/api/past-sessions-api";
 import { SubjectTag } from "@/shared/components/subject-tag";
 import { toClock, zonedNow } from "@/shared/utils/weekly-time";
-import { ReplyForm, SentReply } from "./home-cards";
+import { ReplyForm, SentReply } from "./message-composer";
 import { WatchRecording } from "./watch-recording";
 
 type Props = {

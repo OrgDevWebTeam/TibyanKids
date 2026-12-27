@@ -13,7 +13,7 @@ import {
   MicIcon,
 } from "@/shared/components/dashboard-icons";
 import { TeacherPlanets } from "@/features/teacher/components/teacher-planets";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { TEACHER_CARD } from "@/shared/components/teacher-frame";
 import { appendPage, groupByDay, noticeAge } from "@/shared/utils/inbox";
 import { markRead } from "@/shared/api/notifications-api";

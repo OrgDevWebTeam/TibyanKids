@@ -1,4 +1,4 @@
-import { type MyStudent } from "@/features/teacher/api/teacher-api";
+import { type MyStudent } from "@/features/teacher/api/students-api";
 
 /**
  * The subject the teacher teaches this child. Assignments do not record one, so a child with only

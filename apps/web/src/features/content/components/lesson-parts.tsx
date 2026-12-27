@@ -8,11 +8,13 @@ import {
   questionBlank,
 } from "@/features/content/utils/add-planet";
 import { PlusIcon } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
-import { Sides, Switch } from "./form-parts";
-import { CARD, CardHeading, Challenges, SUBTITLE, clock } from "./planet-form";
+import { Switch } from "./form-parts";
+import { Sides } from "./form-languages";
+import { CARD, CardHeading, SUBTITLE } from "./planet-form-look";
+import { Challenges, clock } from "./planet-questions";
 import { type useVideo } from "@/features/content/hooks/use-video";
 import { VideoCard } from "./video-card";
 

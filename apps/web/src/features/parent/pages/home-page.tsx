@@ -17,7 +17,7 @@ import {
   todaysMissions,
 } from "@/shared/utils/mission-day";
 import { type FamilyMission } from "@/shared/api/missions-api";
-import { TaskRow } from "@/features/parent/components/task-card";
+import { TaskRow } from "@/features/parent/components/task-row";
 import { useChildMissions } from "@/features/parent/hooks/use-child-missions";
 import { formatDate, formatNumber, formatTemplate, plural } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";

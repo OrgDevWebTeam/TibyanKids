@@ -1,9 +1,9 @@
 import { Button } from "@tibyan/ui";
 import { useEffect, useRef, useState } from "react";
 import { CircleXIcon, PauseIcon, PlayIcon } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { fill } from "@/shared/utils/session-format";
-import { recordingUrl } from "@/features/teacher/api/teacher-api";
+import { recordingUrl } from "@/features/teacher/api/notes-api";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 import { clock, readWaveform } from "@/shared/utils/waveform";

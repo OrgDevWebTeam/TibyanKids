@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import en from "@/shared/i18n/dictionaries/en.json";
-import { topOf } from "@/features/review/components/statistics";
+import { topOf } from "@/features/review/components/statistics-types";
 import { Select } from "@/features/review/components/controls";
 vi.mock("@/shared/i18n/locale-data", () => ({ useI18n: () => ({ locale: "en", dict: en }) }));
 vi.mock("./review-layout", () => ({ useReview: () => ({}) }));

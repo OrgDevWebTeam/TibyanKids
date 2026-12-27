@@ -12,20 +12,20 @@ import {
   type PlacementRow,
 } from "@/features/content/api/placement-items-api";
 import { ageLabel } from "@/features/content/utils/content-list";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { TeacherPageHeader } from "@/shared/components/teacher-frame";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { type ApiResult } from "@/shared/api/client";
 import { getSession } from "@/shared/session/session-store";
+import { HealthBanner } from "@/features/content/components/placement-parts";
 import {
   ApprovalLine,
-  HealthBanner,
   StatusTag,
   fill,
   useAges,
   useKindName,
   useStepName,
-} from "@/features/content/components/placement-parts";
+} from "@/features/content/components/placement-look";
 import { PlacementOrder } from "@/features/content/components/placement-order";
 
 // Placement test (docs/contracts/placement-items.md): every question, passage and the reading prompt

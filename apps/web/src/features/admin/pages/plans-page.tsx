@@ -3,29 +3,33 @@ import { Link, useBlocker } from "react-router";
 import { AlertBanner, Button, Dialog, Skeleton } from "@tibyan/ui";
 import { PageTitle } from "@/shared/components/page-title";
 import {
-  CUSTOM,
-  DISCOUNTS,
-  NO_EDITS,
-  PLANETS,
-  PLANET_RATES,
   cardLines,
   changesOf,
-  emptyPlan,
   getPlanSettings,
   isChanged,
-  isMoney,
   lessPercent,
+} from "@/features/admin/utils/plan-settings";
+import {
+  CUSTOM,
+  NO_EDITS,
+  emptyPlan,
+  isMoney,
   rangeOf,
   readDraft,
   withEdits,
   type DraftCustom,
   type DraftPlan,
   type Edits,
+} from "@/features/admin/utils/plan-draft";
+import {
+  DISCOUNTS,
+  PLANETS,
+  PLANET_RATES,
   type PlanOfferValues,
   type PlanSettings,
   type PlanValues,
   type Rate,
-} from "@/features/admin/utils/plan-settings";
+} from "@/features/admin/utils/plan-types";
 import { ReauthDialog } from "@/features/admin/components/reauth-dialog";
 import { formatAmount } from "@/features/admin/utils/subscriptions";
 import {
@@ -35,7 +39,7 @@ import {
   PencilIcon,
   PlusIcon,
 } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { formatMoney } from "@/shared/utils/money";
 import { customFrom, isRecommended, itemText } from "@/shared/utils/plans";
 import { type PlanLineKind } from "@/shared/api/subscription-api";
@@ -50,14 +54,14 @@ import {
   columnsFor,
 } from "@/features/parent/components/subscription/plan-card";
 import { PlanChanges } from "@/features/admin/components/plan-changes";
+import { PlanEditor } from "@/features/admin/components/plan-editor";
 import {
   Amount,
-  PlanEditor,
   Switch,
   Words,
   type Editing,
   type Language,
-} from "@/features/admin/components/plan-editor";
+} from "@/features/admin/components/plan-fields";
 
 // What the plans cost and give (docs/contracts/admin-plans.md). The cards parents see are changed
 // where they stand. One bar saves or undoes everything that was changed, with one password.

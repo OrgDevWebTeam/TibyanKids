@@ -17,7 +17,7 @@ import { childPage } from "@/shared/utils/child-address";
 import { PhotoEditBadge } from "@/features/parent/components/child-photo-field";
 import { ArrowBackIcon, PencilIcon } from "@/shared/components/dashboard-icons";
 import { GenderField } from "@/features/parent/components/gender-field";
-import { Avatar } from "@/shared/components/parent-frame";
+import { Avatar } from "@/shared/components/frame-look";
 import { formatDate } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";

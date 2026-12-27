@@ -8,7 +8,7 @@ import { LoadFailed } from "@/shared/components/load-failed";
 import { PageTitle } from "@/shared/components/page-title";
 import { ChevronForwardIcon, PencilIcon } from "@/shared/components/dashboard-icons";
 import { TeacherPlanets } from "@/features/teacher/components/teacher-planets";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { SuccessToast, TEACHER_CARD, TeacherPageHeader } from "@/shared/components/teacher-frame";
 import { fill, isolate } from "@/shared/utils/session-format";
 import { subjectOf } from "@/features/teacher/utils/student-format";
@@ -16,7 +16,7 @@ import {
   type MyStudent,
   assignStudentLevel,
   listMyStudents,
-} from "@/features/teacher/api/teacher-api";
+} from "@/features/teacher/api/students-api";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { type ApiResult } from "@/shared/api/client";
 import { getSession } from "@/shared/session/session-store";

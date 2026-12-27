@@ -13,12 +13,9 @@ import { apiRequest } from "@/shared/api/client";
 import { bankHealth } from "@/features/content/api/placement-items-api";
 import { Skeleton } from "@tibyan/ui";
 import { useI18n } from "@/shared/i18n/locale-data";
-import {
-  BELL_LOOK,
-  FOCUS_RING,
-  ParentTopBar,
-  SidebarDrawer,
-} from "@/shared/components/parent-frame";
+import { ParentTopBar } from "@/shared/components/parent-frame";
+import { BELL_LOOK, FOCUS_RING } from "@/shared/components/frame-look";
+import { SidebarDrawer } from "@/shared/components/parent-sidebar";
 import {
   BellIcon,
   LayoutDashboardIcon,

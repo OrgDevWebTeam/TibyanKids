@@ -2,7 +2,7 @@ import { AlertBanner, Button, TextField } from "@tibyan/ui";
 import { useId, useState } from "react";
 import { useRevalidator } from "react-router";
 import { ClockIcon } from "@/shared/components/dashboard-icons";
-import { Avatar } from "@/shared/components/parent-frame";
+import { Avatar } from "@/shared/components/frame-look";
 import { TEACHER_CARD } from "@/shared/components/teacher-frame";
 import { SessionDialog } from "@/shared/components/session-dialog";
 import { fill, isolate, lessonHours, shortDay } from "@/shared/utils/session-format";
@@ -14,7 +14,7 @@ import {
   type TeacherBooking,
   acceptRequest,
   declineRequest,
-} from "@/features/teacher/api/teacher-api";
+} from "@/features/teacher/api/bookings-api";
 import { plural } from "@/shared/i18n/format";
 import { type Dictionary, useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";

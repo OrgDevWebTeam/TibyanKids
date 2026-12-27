@@ -5,7 +5,7 @@ import { PageTitle } from "@/shared/components/page-title";
 import { TermsArticle } from "@/shared/components/terms-article";
 import { DashboardPlanets } from "@/shared/components/dashboard-planets";
 import { ArrowBackIcon } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { ConsentStatus, type ConsentView } from "@/features/parent/components/consent-parts";
 import { useDashboard } from "@/features/parent/utils/dashboard-context";

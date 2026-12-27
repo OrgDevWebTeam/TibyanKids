@@ -9,7 +9,7 @@ import {
   GlobeIcon,
   TriangleAlertIcon,
 } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { TeacherPageHeader } from "@/shared/components/teacher-frame";
 import { appendPage } from "@/shared/utils/inbox";
 import {

@@ -12,7 +12,7 @@ import {
 import { fill } from "@/shared/utils/auth-rules";
 import { formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
-import { CARD, RAISED } from "@/shared/components/parent-settings";
+import { CARD, RAISED } from "@/shared/components/settings-look";
 
 // A plan as a parent sees it. The platform admin's page shows the same cards (admin/plans-page.tsx).
 

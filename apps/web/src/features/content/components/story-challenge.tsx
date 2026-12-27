@@ -9,11 +9,13 @@ import {
   type StoryOutcome,
   emptyOutcome,
 } from "@/features/content/utils/add-story";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
-import { Sides, Switch, ToggleChips } from "./form-parts";
-import { CARD, CardHeading, SUBTITLE } from "./planet-form";
+import { Switch } from "./form-parts";
+import { Sides } from "./form-languages";
+import { ToggleChips } from "./form-choices";
+import { CARD, CardHeading, SUBTITLE } from "./planet-form-look";
 import { PANEL } from "./story-form";
 
 // Building a Story's step 2 · Challenge (tibyan v2, "content admin", 233-243934): one optional

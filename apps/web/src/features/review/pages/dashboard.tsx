@@ -11,7 +11,7 @@ import {
   CircleCheckIcon,
   TriangleAlertIcon,
 } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { apiRequest, type ApiResult } from "@/shared/api/client";
 import { useReview } from "./review-layout";

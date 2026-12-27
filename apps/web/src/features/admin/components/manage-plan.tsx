@@ -1,18 +1,18 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { AlertBanner, Button, Dialog, Skeleton } from "@tibyan/ui";
 import { field } from "./customer-actions";
+import { getPlanSettings } from "@/features/admin/utils/plan-settings";
 import {
   getParentPlan,
-  getPlanSettings,
   previewParentPlan,
   type ParentPlan,
   type PlanPreview,
-  type PlanSettings,
-} from "@/features/admin/utils/plan-settings";
+} from "@/features/admin/utils/parent-plan-api";
+import { type PlanSettings } from "@/features/admin/utils/plan-types";
 import { ReauthDialog } from "./reauth-dialog";
 import { formatAmount, type AccountRow } from "@/features/admin/utils/subscriptions";
 import { fill } from "@/shared/utils/auth-rules";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { hasPicked, longDay, picksOf } from "@/shared/utils/plans";
 import {
   MINUTES_STEP,

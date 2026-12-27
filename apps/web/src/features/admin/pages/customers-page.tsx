@@ -1,6 +1,8 @@
 import { Link, useLocation, useNavigate } from "react-router";
 import { FlagLinks, NewFlag } from "@/features/admin/components/support-flags";
-import { StaffDetail, RoleDialog, showLastActive } from "@/features/admin/components/staff";
+import { StaffDetail } from "@/features/admin/components/staff";
+import { RoleDialog } from "@/features/admin/components/staff-role-dialog";
+import { showLastActive } from "@/features/admin/components/staff-parts";
 import { staffRoles } from "@/features/admin/components/customer-actions";
 import { EyeIcon } from "@/shared/components/dashboard-icons";
 import { useEffect, useState } from "react";
@@ -19,7 +21,7 @@ import {
   type Outcome,
 } from "@/features/admin/components/customer-actions";
 import { ExportAccounts } from "@/features/admin/components/export-accounts";
-import { Avatar, FOCUS_RING } from "@/shared/components/parent-frame";
+import { Avatar, FOCUS_RING } from "@/shared/components/frame-look";
 import {
   ChevronBackIcon,
   ChevronForwardIcon,

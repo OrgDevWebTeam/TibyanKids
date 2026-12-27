@@ -14,7 +14,7 @@ import {
   type PaymentMode,
 } from "@/features/admin/utils/payment-settings";
 import { ReauthDialog } from "./reauth-dialog";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { formatNumber, plural } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 

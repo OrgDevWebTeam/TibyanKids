@@ -6,7 +6,7 @@ import {
   type StudentSurah,
   listStudentSurahs,
   markSurahMemorized,
-} from "@/features/teacher/api/teacher-api";
+} from "@/features/teacher/api/students-api";
 import { formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";

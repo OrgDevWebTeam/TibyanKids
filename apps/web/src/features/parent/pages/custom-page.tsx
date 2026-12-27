@@ -10,7 +10,7 @@ import {
   PlayIcon,
   SparklesIcon,
 } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { keepDraft, keptDraft } from "@/features/parent/utils/custom-draft";
 import { formatDiscount, formatMoney } from "@/shared/utils/money";
 import { FIRST_MINUTES, customPrice, hasPicked, picksOf, planToSearch } from "@/shared/utils/plans";

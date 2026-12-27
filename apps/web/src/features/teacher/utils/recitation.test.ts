@@ -7,7 +7,8 @@ import {
   lastAyahOf,
   levelNumber,
 } from "./review-format";
-import { toNoteDetail, toReportResult } from "@/features/teacher/api/teacher-api";
+import { toReportResult } from "@/features/teacher/api/teacher-api";
+import { toNoteDetail } from "@/features/teacher/api/notes-api";
 
 // The recitation review's helpers (Figma "Teacher dashboard", 11 · Recitation review).
 

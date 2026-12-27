@@ -2,7 +2,7 @@ import { type ReactNode } from "react";
 import { AlertBanner, Skeleton } from "@tibyan/ui";
 import { useRevalidator } from "react-router";
 import { PageTitle } from "@/shared/components/page-title";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { TEACHER_CARD, TabLink, TeacherPageHeader } from "@/shared/components/teacher-frame";
 import { fill, zoneName } from "@/shared/utils/session-format";
 import { teacherZone } from "@/features/teacher/utils/teacher-zone";

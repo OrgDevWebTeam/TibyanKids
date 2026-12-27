@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type PastSession, type SessionNote } from "@/shared/api/sessions-api";
+import { type PastSession, type SessionNote } from "@/shared/api/past-sessions-api";
 import { newNotes } from "./use-new-notes";
 
 const session = (id: string, note: SessionNote | null): PastSession => ({

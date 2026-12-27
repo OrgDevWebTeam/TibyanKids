@@ -1,5 +1,5 @@
 import { useCallback, useState, useEffect, type ReactNode } from "react";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { Skeleton, AlertBanner } from "@tibyan/ui";
 import { apiRequest, type ApiResult } from "@/shared/api/client";
 import { useI18n } from "@/shared/i18n/locale-data";

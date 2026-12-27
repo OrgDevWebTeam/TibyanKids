@@ -5,12 +5,12 @@ import { PageTitle } from "@/shared/components/page-title";
 import { type OpenedStory, loadStoryDraft } from "@/features/content/utils/continue-draft";
 import { LEVELS, type Level } from "@/features/content/utils/content-list";
 import { ClockIcon, PencilIcon } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { zonedNow } from "@/shared/utils/weekly-time";
 import { formatDate } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
-import { LanguageNote, OneLanguage } from "@/features/content/components/form-parts";
+import { LanguageNote, OneLanguage } from "@/features/content/components/form-languages";
 import {
   StorySteps,
   StoryStepsLoading,

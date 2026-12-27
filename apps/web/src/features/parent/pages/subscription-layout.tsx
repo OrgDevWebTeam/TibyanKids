@@ -2,7 +2,7 @@ import { Button, Skeleton } from "@tibyan/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { TriangleAlertIcon } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { type Billing, type Catalog, getBilling, getCatalog } from "@/shared/api/subscription-api";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { useDashboard } from "@/features/parent/utils/dashboard-context";

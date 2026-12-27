@@ -27,13 +27,13 @@ import {
   planetPageFor,
 } from "@/shared/components/dashboard-planets";
 import { EmptyDashboard } from "@/features/parent/components/empty-dashboard";
+import { ParentTopBar } from "@/shared/components/parent-frame";
 import {
   ParentSidebar,
-  FAMILY_BELL_LOOK,
-  ParentTopBar,
   type SidebarChild,
   SidebarDrawer,
-} from "@/shared/components/parent-frame";
+} from "@/shared/components/parent-sidebar";
+import { FAMILY_BELL_LOOK } from "@/shared/components/frame-look";
 import {
   type FamilyPlan,
   getFamilyPlan,

@@ -11,7 +11,7 @@ import {
   listPastSessions,
   markNotesRead,
   replyToNote,
-} from "@/shared/api/sessions-api";
+} from "@/shared/api/past-sessions-api";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 import { useDashboard } from "@/features/parent/utils/dashboard-context";

@@ -5,23 +5,20 @@ import { LoadFailed } from "@/shared/components/load-failed";
 import { PageTitle } from "@/shared/components/page-title";
 import { ArrowBackIcon, LockIcon } from "@/shared/components/dashboard-icons";
 import { TeacherPlanets } from "@/features/teacher/components/teacher-planets";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { TEACHER_CARD } from "@/shared/components/teacher-frame";
 import { type Ayah, listAyat } from "@/shared/api/quran-api";
 import { fill, isolate } from "@/shared/utils/session-format";
 import { type FocusArea, focusAreas, lastAyahOf } from "@/features/teacher/utils/review-format";
 import { subjectOf } from "@/features/teacher/utils/student-format";
-import {
-  type MyStudent,
-  listMyStudents,
-  repeatedErrorCodes,
-} from "@/features/teacher/api/teacher-api";
+import { type MyStudent, listMyStudents } from "@/features/teacher/api/students-api";
+import { repeatedErrorCodes } from "@/features/teacher/api/notes-api";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { type ApiResult } from "@/shared/api/client";
 import { getSession } from "@/shared/session/session-store";
 import { ReasonDialog } from "@/features/teacher/components/reason-dialog";
 import { MemorizedSurahs } from "@/features/teacher/components/memorized-surahs";
-import { LearningContextCard } from "@/features/teacher/components/recitation-parts";
+import { LearningContextCard } from "@/features/teacher/components/recitation-history";
 import { Initial, reviewLine } from "@/features/teacher/components/students-parts";
 
 // A student's details (Figma "Teacher dashboard", 12 · My students, Student details), and "Not

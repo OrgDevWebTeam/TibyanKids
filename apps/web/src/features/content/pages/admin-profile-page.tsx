@@ -27,7 +27,7 @@ import {
   nameError,
 } from "@/shared/utils/auth-rules";
 import { LockIcon, LogOutIcon, PencilIcon } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING, initials } from "@/shared/components/parent-frame";
+import { FOCUS_RING, initials } from "@/shared/components/frame-look";
 import { type Locale } from "@/shared/i18n/config";
 import { formatDate } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
@@ -37,15 +37,10 @@ import { getSession, signOut, updateSession, useSession } from "@/shared/session
 import { useThemeChoice } from "@/shared/utils/theme";
 import { ChangeEmail } from "@/shared/components/change-email";
 import { emailCalls } from "@/shared/utils/family-account";
-import {
-  CARD,
-  Detail,
-  LanguageChoice,
-  PHONE_PADDING,
-  SecurityCard,
-  TITLE,
-  ThemeChoiceField,
-} from "@/shared/components/parent-settings";
+import { CARD, PHONE_PADDING, TITLE } from "@/shared/components/settings-look";
+import { Detail } from "@/shared/components/personal-info-card";
+import { LanguageChoice, ThemeChoiceField } from "@/shared/components/settings-choices";
+import { SecurityCard } from "@/shared/components/security-card";
 
 // The content admin's Admin profile (tibyan v2, "content admin" · Admin profile, 434-168251, its
 // Editing frame 571-209391, tablet, phone, Arabic and dark; docs/contracts/content-admin-profile.md):

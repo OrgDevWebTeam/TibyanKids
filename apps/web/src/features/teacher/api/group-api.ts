@@ -1,6 +1,8 @@
 import { type ApiResult, apiRequest } from "@/shared/api/client";
 import { type JoinResult, toJoinResult } from "./lesson-api";
-import { type SessionRecording, type Subject, type TeacherChild, toChild } from "./teacher-api";
+import { type TeacherChild, toChild } from "./teacher-api";
+import { type SessionRecording } from "./past-lessons-api";
+import { type Subject } from "./bookings-api";
 
 // The teacher's group sessions (docs/contracts/lessons.md, Group sessions): planned once, with a
 // title and a Google Meet link; the parents of the teacher's students book the seats. Once it is

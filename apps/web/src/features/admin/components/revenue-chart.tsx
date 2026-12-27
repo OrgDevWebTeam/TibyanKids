@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent, type PointerEvent } from "react";
 import { axisOf, labelled, showDay, type Revenue } from "@/features/admin/utils/revenue";
 import { formatAmount, minorUnit } from "@/features/admin/utils/subscriptions";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 

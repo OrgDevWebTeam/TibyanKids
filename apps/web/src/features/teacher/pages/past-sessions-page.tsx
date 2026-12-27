@@ -9,7 +9,7 @@ import {
   MessageCircleIcon,
   UsersIcon,
 } from "@/shared/components/dashboard-icons";
-import { Avatar, FOCUS_RING } from "@/shared/components/parent-frame";
+import { Avatar, FOCUS_RING } from "@/shared/components/frame-look";
 import { TEACHER_CARD } from "@/shared/components/teacher-frame";
 import { fill, lessonHours, shortDay } from "@/shared/utils/session-format";
 import { upcomingDays } from "@/features/teacher/utils/teacher-week";
@@ -20,12 +20,8 @@ import {
   listGroupSessions,
   listPastGroupSessions,
 } from "@/features/teacher/api/group-api";
-import {
-  type PastLesson,
-  type TeacherBooking,
-  listBookings,
-  listPastLessons,
-} from "@/features/teacher/api/teacher-api";
+import { type PastLesson, listPastLessons } from "@/features/teacher/api/past-lessons-api";
+import { type TeacherBooking, listBookings } from "@/features/teacher/api/bookings-api";
 import { teacherZone } from "@/features/teacher/utils/teacher-zone";
 import { plural } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";

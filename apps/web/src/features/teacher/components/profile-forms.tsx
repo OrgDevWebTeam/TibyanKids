@@ -1,7 +1,7 @@
 import { Button, TextField } from "@tibyan/ui";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { CheckIcon } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { fill } from "@/shared/utils/session-format";
 import {
   type ExperienceDraft,

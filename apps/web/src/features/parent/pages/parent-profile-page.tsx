@@ -4,21 +4,17 @@ import { PageTitle } from "@/shared/components/page-title";
 import { useFamilyAccount } from "@/shared/utils/family-account";
 import { fill } from "@/shared/utils/auth-rules";
 import { LogOutIcon } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING, initials } from "@/shared/components/parent-frame";
+import { FOCUS_RING, initials } from "@/shared/components/frame-look";
 import { formatDate, plural } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { signOut, useSession } from "@/shared/session/session-store";
 import { ConsentStatus } from "@/features/parent/components/consent-parts";
 import { useDashboard } from "@/features/parent/utils/dashboard-context";
 import { DeleteAccount } from "@/features/parent/components/delete-account";
-import {
-  CARD,
-  NotificationsCard,
-  PHONE_PADDING,
-  PersonalInfoCard,
-  RAISED,
-  SecurityCard,
-} from "@/shared/components/parent-settings";
+import { CARD, PHONE_PADDING, RAISED } from "@/shared/components/settings-look";
+import { NotificationsCard } from "@/shared/components/notifications-card";
+import { PersonalInfoCard } from "@/shared/components/personal-info-card";
+import { SecurityCard } from "@/shared/components/security-card";
 
 // Parent Profile (Figma "Parent Dashboard", section 8): the parent's header, Personal information
 // (with its edit form), Safety and security, Notifications, logging out and deleting the account.

@@ -14,19 +14,14 @@ import {
   type BankProblem,
   type PlacementVersion,
 } from "@/features/content/api/placement-items-api";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { type ApiResult } from "@/shared/api/client";
 import { useSession } from "@/shared/session/session-store";
 import { ConfirmDialog, useChoices } from "@/features/content/pages/placement-editor-page";
 import { PlacementFields } from "@/features/content/components/placement-fields";
-import {
-  ApprovalLine,
-  ItemTabs,
-  ProblemList,
-  StatusTag,
-  fill,
-} from "@/features/content/components/placement-parts";
+import { ItemTabs, ProblemList } from "@/features/content/components/placement-parts";
+import { ApprovalLine, StatusTag, fill } from "@/features/content/components/placement-look";
 import { field } from "@/features/review/components/controls";
 import { useReview } from "./review-layout";
 

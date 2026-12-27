@@ -9,7 +9,7 @@ import {
   ClockIcon,
   UsersIcon,
 } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { TEACHER_CARD } from "@/shared/components/teacher-frame";
 import { SessionDialog } from "@/shared/components/session-dialog";
 import { fill, lessonHours, longDay, nameList, zoneName } from "@/shared/utils/session-format";

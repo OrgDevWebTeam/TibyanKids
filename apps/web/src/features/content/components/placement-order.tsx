@@ -4,7 +4,7 @@ import { type PlacementRow, savePlacementOrder } from "@/features/content/api/pl
 import { useI18n } from "@/shared/i18n/locale-data";
 import { LevelSection } from "./planet-parts";
 import { type Dragged, OrderList, type OrderRow } from "./order-list";
-import { useAges, useKindName, useStepName } from "./placement-parts";
+import { useAges, useKindName, useStepName } from "./placement-look";
 
 // Placement test · Order in the test (Mousa, 2026-12-27; Ola drew none, so it is the Quran planet's
 // list on Planets Content): the published questions and passages of each step, in the order children

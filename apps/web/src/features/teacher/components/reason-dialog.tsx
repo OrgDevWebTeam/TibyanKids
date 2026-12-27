@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AlertBanner, Button, Dialog, SelectField } from "@tibyan/ui";
-import { ACCESS_REASONS, openStudentProgress } from "@/features/teacher/api/teacher-api";
+import { ACCESS_REASONS, openStudentProgress } from "@/features/teacher/api/students-api";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 

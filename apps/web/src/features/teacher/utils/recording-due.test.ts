@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type PastGroupSession, type TeacherGroupSession } from "@/features/teacher/api/group-api";
-import { type TeacherBooking } from "@/features/teacher/api/teacher-api";
+import { type TeacherBooking } from "@/features/teacher/api/bookings-api";
 import { recordingDue } from "./recording-due";
 
 const at = (clock: string) => `2026-12-03T${clock}:00.000Z`;

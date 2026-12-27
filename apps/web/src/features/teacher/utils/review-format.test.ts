@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { offeredDecisions, surahName } from "./review-format";
-import { type TeacherNote } from "@/features/teacher/api/teacher-api";
+import { type TeacherNote } from "@/features/teacher/api/notes-api";
 
 const ayat = [{ surah: 112, ayah: 3, surahNameAr: "الإخلاص", surahNameEn: "Al-Ikhlas" }];
 

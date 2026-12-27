@@ -17,7 +17,7 @@ import {
   MessageCircleIcon,
   TriangleAlertIcon,
 } from "@/shared/components/dashboard-icons";
-import { Avatar, FOCUS_RING } from "@/shared/components/parent-frame";
+import { Avatar, FOCUS_RING } from "@/shared/components/frame-look";
 import { TEACHER_CARD, TabLink, TeacherPageHeader } from "@/shared/components/teacher-frame";
 import { type Ayah, listAyat } from "@/shared/api/quran-api";
 import {
@@ -34,7 +34,7 @@ import {
   type ParentReply,
   type TeacherDashboard,
   getDashboard,
-} from "@/features/teacher/api/teacher-api";
+} from "@/features/teacher/api/teacher-dashboard-api";
 import { plural } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { type ApiResult } from "@/shared/api/client";

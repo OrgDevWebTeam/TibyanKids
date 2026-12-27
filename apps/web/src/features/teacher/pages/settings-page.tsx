@@ -6,7 +6,11 @@ import { PageTitle } from "@/shared/components/page-title";
 import { TeacherPlanets } from "@/features/teacher/components/teacher-planets";
 import { TEACHER_CARD } from "@/shared/components/teacher-frame";
 import { fill, isolate, zoneName } from "@/shared/utils/session-format";
-import { getSettings, saveLocale, type TeacherSettings } from "@/features/teacher/api/teacher-api";
+import {
+  getSettings,
+  saveLocale,
+  type TeacherSettings,
+} from "@/features/teacher/api/teacher-settings-api";
 import { type Locale } from "@/shared/i18n/config";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { localizedPath } from "@/shared/i18n/paths";

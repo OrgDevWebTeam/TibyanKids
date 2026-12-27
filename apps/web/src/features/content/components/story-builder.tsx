@@ -5,21 +5,19 @@ import { Link, useNavigate } from "react-router";
 import {
   EMPTY_STORY,
   GAP_STEP,
-  NO_STORY_IDS,
   STORY_STEPS,
   type StoryForm,
-  type StoryIds,
   type StoryMissing,
   type StoryStep,
   type StoryVideo,
   gapSteps,
   nextStep,
   previousStep,
-  saveStory,
-  sendStory,
   storyDraftProblems,
   storyGaps,
 } from "@/features/content/utils/add-story";
+import { NO_STORY_IDS, type StoryIds } from "@/features/content/utils/story-body";
+import { saveStory, sendStory } from "@/features/content/utils/story-saving";
 import { takeBack } from "@/features/content/utils/add-content";
 import { type OpenedStory } from "@/features/content/utils/continue-draft";
 import { type CalendarDay } from "@/shared/utils/weekly-time";

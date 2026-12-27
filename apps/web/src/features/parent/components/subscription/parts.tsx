@@ -6,7 +6,7 @@ import { ArrowBackIcon, CheckIcon } from "@/shared/components/dashboard-icons";
 import { fill } from "@/shared/utils/auth-rules";
 import { formatMoney } from "@/shared/utils/money";
 import { formatNumber } from "@/shared/i18n/format";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import {
   type Billing,
   type Catalog,
@@ -15,7 +15,7 @@ import {
 } from "@/shared/api/subscription-api";
 import { type Dictionary, useI18n } from "@/shared/i18n/locale-data";
 import { type ChildDetails } from "@/shared/api/children-api";
-import { CARD, RAISED } from "@/shared/components/parent-settings";
+import { CARD, RAISED } from "@/shared/components/settings-look";
 
 // What the Subscription pages share (Figma "Parent Dashboard", sections 12, 12A and 12B): the heading
 // with its way back, the white cards, and the lilac box of label and value rows.

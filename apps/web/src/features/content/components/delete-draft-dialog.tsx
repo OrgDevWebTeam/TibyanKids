@@ -2,7 +2,7 @@ import { Button } from "@tibyan/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import { deleteDraft } from "@/features/content/utils/content-list";
 import { CircleXIcon, CloseIcon } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { type ApiResult } from "@/shared/api/client";
 import { getSession } from "@/shared/session/session-store";

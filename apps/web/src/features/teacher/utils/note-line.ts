@@ -1,7 +1,7 @@
 import { type Ayah } from "@/shared/api/quran-api";
 import { fill, isolate } from "@/shared/utils/session-format";
 import { surahName } from "./review-format";
-import { type TeacherNote } from "@/features/teacher/api/teacher-api";
+import { type TeacherNote } from "@/features/teacher/api/notes-api";
 import { type Locale } from "@/shared/i18n/config";
 import { type Dictionary } from "@/shared/i18n/locale-data";
 

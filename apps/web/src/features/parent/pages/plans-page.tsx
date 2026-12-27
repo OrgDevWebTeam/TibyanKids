@@ -3,7 +3,7 @@ import { fill } from "@/shared/utils/auth-rules";
 import { formatMoney } from "@/shared/utils/money";
 import { changesHere, isStopping, longDay, planLabel, priceParts } from "@/shared/utils/plans";
 import { useI18n } from "@/shared/i18n/locale-data";
-import { CARD, RAISED } from "@/shared/components/parent-settings";
+import { CARD, RAISED } from "@/shared/components/settings-look";
 import {
   Heading,
   useBilling,

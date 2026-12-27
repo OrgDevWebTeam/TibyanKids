@@ -31,18 +31,14 @@ import {
   type PlacementVersion,
   type ReferenceAyah,
 } from "@/features/content/api/placement-items-api";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { type ApiResult } from "@/shared/api/client";
 import { getSession } from "@/shared/session/session-store";
-import { PlacementFields, shownField } from "@/features/content/components/placement-fields";
-import {
-  ApprovalLine,
-  ItemTabs,
-  ProblemList,
-  StatusTag,
-  fill,
-} from "@/features/content/components/placement-parts";
+import { PlacementFields } from "@/features/content/components/placement-fields";
+import { shownField } from "@/features/content/components/placement-field-props";
+import { ItemTabs, ProblemList } from "@/features/content/components/placement-parts";
+import { ApprovalLine, StatusTag, fill } from "@/features/content/components/placement-look";
 
 // A placement item's editor (docs/contracts/placement-items.md). A new item is written here and
 // saved as a draft; a draft or a rejected version is changed, sent to review or taken back; an

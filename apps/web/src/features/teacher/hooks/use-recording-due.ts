@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { listGroupSessions, listPastGroupSessions } from "@/features/teacher/api/group-api";
-import { listBookings } from "@/features/teacher/api/teacher-api";
+import { listBookings } from "@/features/teacher/api/bookings-api";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 import {

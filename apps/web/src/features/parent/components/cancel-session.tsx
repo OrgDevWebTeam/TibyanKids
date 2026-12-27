@@ -1,6 +1,6 @@
 import { AlertBanner, Button } from "@tibyan/ui";
 import { useId, useState } from "react";
-import { SummaryRow } from "@/features/parent/components/sessions/booking-dialogs";
+import { SummaryRow } from "@/features/parent/components/sessions/pick-time";
 import { InfoIcon, RotateCcwIcon } from "@/shared/components/dashboard-icons";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { type ApiResult } from "@/shared/api/client";

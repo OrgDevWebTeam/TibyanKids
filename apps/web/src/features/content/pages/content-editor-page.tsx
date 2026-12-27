@@ -4,7 +4,7 @@ import { Link, Navigate, useLocation } from "react-router";
 import { PageTitle } from "@/shared/components/page-title";
 import { COMPETENCIES } from "@/features/content/utils/add-content";
 import { uploadVideo, videoOf, videoProblem } from "@/features/content/utils/add-planet";
-import { type StoryIds } from "@/features/content/utils/add-story";
+import { type StoryIds } from "@/features/content/utils/story-body";
 import {
   CHANGEABLE,
   type EditorForm,
@@ -17,7 +17,7 @@ import {
   saveEditor,
 } from "@/features/content/utils/story-editor";
 import { PencilIcon } from "@/shared/components/dashboard-icons";
-import { FOCUS_RING } from "@/shared/components/parent-frame";
+import { FOCUS_RING } from "@/shared/components/frame-look";
 import { zonedNow } from "@/shared/utils/weekly-time";
 import { formatAgo, formatNumber, plural } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
@@ -29,14 +29,10 @@ import {
   Required,
   TagsCard,
 } from "@/features/content/components/editor-parts";
-import {
-  DateField,
-  FormSelect,
-  LanguageNote,
-  OneLanguage,
-  Sides,
-} from "@/features/content/components/form-parts";
-import { CARD } from "@/features/content/components/planet-form";
+import { FormSelect } from "@/features/content/components/form-parts";
+import { DateField } from "@/features/content/components/form-dates";
+import { LanguageNote, OneLanguage, Sides } from "@/features/content/components/form-languages";
+import { CARD } from "@/features/content/components/planet-form-look";
 import { Competencies, MissionFields } from "@/features/content/components/story-form";
 import {
   VIDEO_POLL_MS,

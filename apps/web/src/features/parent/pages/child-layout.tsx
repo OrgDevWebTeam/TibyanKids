@@ -4,7 +4,7 @@ import { childPicture } from "@/shared/utils/avatars";
 import { BAND_KEYS, childAge } from "@/features/parent/utils/child-profile";
 import { childPage } from "@/shared/utils/child-address";
 import { ChevronDownIcon } from "@/shared/components/dashboard-icons";
-import { Avatar, FOCUS_RING } from "@/shared/components/parent-frame";
+import { Avatar, FOCUS_RING } from "@/shared/components/frame-look";
 import { formatNumber, plural } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { useDashboard, useSelectedChild } from "@/features/parent/utils/dashboard-context";

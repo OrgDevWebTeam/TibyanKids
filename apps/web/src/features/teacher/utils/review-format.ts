@@ -1,5 +1,5 @@
 import { type Locale } from "@/shared/i18n/config";
-import { type TeacherNote } from "@/features/teacher/api/teacher-api";
+import { type TeacherNote } from "@/features/teacher/api/notes-api";
 
 // How the Quran reviews name a recording and what they let the teacher answer. Pure, so it is easy
 // to test.
