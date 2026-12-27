@@ -4,8 +4,8 @@
 --extra-index-url https://download.pytorch.org/whl/cu126
 torch==2.14.1+cu126
 numpy>=2.2.6
-# quran-muaalem does not work with transformers 5
-transformers==4.57.6
+# quran-muaalem 0.3.0 was written for transformers 4: app/adapters/transformers5.py makes it load on 5
+transformers==5.25.0
 quran-muaalem==0.3.0
 quran-transcript==0.6.4
 silero-vad==6.2.3

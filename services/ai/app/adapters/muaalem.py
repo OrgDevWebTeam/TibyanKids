@@ -3,6 +3,7 @@ import os
 from functools import cache
 from importlib.metadata import version
 
+from app.adapters import transformers5  # noqa: F401  # isort: skip  (before quran_muaalem)
 from huggingface_hub import snapshot_download
 from quran_muaalem import Muaalem
 from quran_transcript import MoshafAttributes, chunck_phonemes, explain_error, quran_phonetizer
@@ -33,7 +34,9 @@ def load_model():
     folder = local_copy(HF_REPO, HF_REVISION) or snapshot_download(
         HF_REPO, revision=HF_REVISION, allow_patterns=HF_FILES
     )
-    return Muaalem(model_name_or_path=folder, device="cuda")
+    model = Muaalem(model_name_or_path=folder, device="cuda")
+    model.model.set_attn_implementation("eager")
+    return model
 
 
 def model_version():
