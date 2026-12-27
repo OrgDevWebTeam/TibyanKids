@@ -66,6 +66,10 @@ export function Component() {
   if (leaving) return <Navigate to={home} replace />;
   if (!choice) return <Navigate to={`${home}/plans`} replace />;
   if (subscription && !["past_due", "paused", "granted"].includes(subscription.status)) {
+    // The plan they already have, chosen again on the landing page: there is nothing to change
+    const { key, cycle } = subscription.plan;
+    if (key !== "custom" && key === choice.key && cycle === choice.cycle)
+      return <Navigate to={home} replace />;
     return <Navigate to={`${home}/plans?${planToSearch(choice)}`} replace />;
   }
   return (

@@ -2,7 +2,7 @@ import { type CSSProperties, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { fill } from "@/features/auth/auth-rules";
 import { Glint, TickIcon } from "@/features/landing/landing-art";
-import { isRecommended, itemText, planFeatures } from "@/features/subscription/plans";
+import { isRecommended, itemText, planFeatures, planToSearch } from "@/features/subscription/plans";
 import { type Catalog, getPublicPlans } from "@/features/subscription/subscription-api";
 import { formatNumber } from "@/i18n/format";
 import { useI18n } from "@/i18n/locale-data";
@@ -106,6 +106,7 @@ function Cards({ plans, billing }: { plans: PublicPlans; billing: Billing }) {
     formatNumber(locale, cents / 100, { minimumFractionDigits: cents % 100 === 0 ? 0 : 2 });
   const money = (cents: number) => `\u2066${SIGN}${amount(cents)}\u2069`;
   const yearly = billing === "yearly";
+  const signUp = `/${locale}/sign-up`;
   // A plan's own discount, as on the Subscription page: the price without it, and how much is off
   const discountOf = (plan: Catalog["plans"][number]) => {
     const full = yearly ? plan.fullYearlyCents : plan.fullMonthlyCents;
@@ -128,6 +129,7 @@ function Cards({ plans, billing }: { plans: PublicPlans; billing: Billing }) {
           billed={t.billedFree}
           lines={free.items.map((item) => itemText(locale, words, item))}
           button={t.startFree}
+          to={signUp}
         />
       )}
       {plans.plans.map((plan) => {
@@ -151,6 +153,8 @@ function Cards({ plans, billing }: { plans: PublicPlans; billing: Billing }) {
             }
             lines={planFeatures(locale, words, plan)}
             button={fill(t.choose, { plan: name })}
+            // The plan goes along, so its checkout opens once the parent has an account
+            to={`${signUp}?${planToSearch({ key: plan.key, cycle: billing })}`}
             recommended={isRecommended(plan)}
           />
         );
@@ -172,12 +176,12 @@ type CardProps = {
   yearly?: boolean;
   lines: string[];
   button: string;
+  to: string;
   recommended?: boolean;
 };
 
 function PlanCard(props: CardProps) {
-  const { name, amount, full, discount, per, billed, equal, yearly, lines, button, recommended } =
-    props;
+  const { name, amount, full, discount, per, billed, equal, yearly, lines, recommended } = props;
   const { dict, locale } = useI18n();
   return (
     <li className="lp-plan" data-recommended={recommended ? "" : undefined}>
@@ -215,11 +219,8 @@ function PlanCard(props: CardProps) {
           </li>
         ))}
       </ul>
-      <Link
-        className={recommended ? "lp-btn" : "lp-btn lp-btn-secondary"}
-        to={`/${locale}/sign-up`}
-      >
-        {button}
+      <Link className={recommended ? "lp-btn" : "lp-btn lp-btn-secondary"} to={props.to}>
+        {props.button}
       </Link>
     </li>
   );

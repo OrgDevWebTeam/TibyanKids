@@ -63,6 +63,7 @@ import {
   type SavedAccount,
 } from "@/features/auth/saved-accounts";
 import { burstAround } from "@/features/auth/star-burst";
+import { planFromSearch, planToSearch } from "@/features/subscription/plans";
 import { LOCALES, LOCALE_NAMES } from "@/i18n/config";
 import { type Dictionary, useI18n } from "@/i18n/locale-data";
 import { localizedPath } from "@/i18n/paths";
@@ -268,6 +269,8 @@ type LoginFormProps = PasswordHandlers & {
   hasSavedAccounts: boolean;
   remember: boolean;
   onRememberChange: (remember: boolean) => void;
+  /** The plan chosen on the landing page, for the links to the page's other screens. */
+  planSearch: string;
   onChangeAccount: () => void;
   onSignedIn: (signedIn: SignedInAccount, email: string, button: HTMLElement | null) => void;
   /** The password is right, but the email still waits for its code; `sent` says a new one is on its way. */
@@ -283,6 +286,7 @@ function LoginForm({
   hasSavedAccounts,
   remember,
   onRememberChange,
+  planSearch,
   onChangeAccount,
   onSignedIn,
   onUnverified,
@@ -434,7 +438,7 @@ function LoginForm({
         </AuthCheckbox>
         <Link
           className="auth-link"
-          to={`/${locale}/forgot-password`}
+          to={`/${locale}/forgot-password${planSearch}`}
           state={{ email: (account?.email ?? email).trim() }}
         >
           {t.forgotLink}
@@ -1622,6 +1626,10 @@ export function Component() {
     [dict.auth, isSetup],
   );
   const navigate = useNavigate();
+  // The plan chosen on the landing page. It stays in the address, whichever way the parent gets in
+  // (sign up, log in, Google or a new password), and its checkout opens then.
+  const plan = planFromSearch(new URLSearchParams(search));
+  const planSearch = plan ? `?${planToSearch(plan)}` : "";
   // Where the logo goes: the landing page, or once signed in (the welcome screen) the account's own
   // home, as in the site header and the not-found page.
   const home = homePage(useSession());
@@ -1968,7 +1976,10 @@ export function Component() {
   function openAccount() {
     // As in the design: the parent dashboard (P01), which opens "Add a child" when the family has
     // none. The profile picker (G08) stays the way into child mode. A teacher opens their pages.
-    void navigate(`/${locale}/${homeOf(getSession())}`);
+    // With a plan chosen on the landing page, a parent goes on to its checkout.
+    const page = homeOf(getSession());
+    const checkout = page === "dashboard" && planSearch ? `/subscription/review${planSearch}` : "";
+    void navigate(`/${locale}/${page}${checkout}`);
   }
   // The language may be switched while she speaks, so the timer reads the latest one.
   const openAccountRef = useRef(openAccount);
@@ -2095,7 +2106,7 @@ export function Component() {
             window.clearTimeout(lineTimer.current);
             setSaying(undefined);
             setPose("standing");
-            void navigate(`/${locale}/sign-in`);
+            void navigate(`/${locale}/sign-in${planSearch}`);
           }}
         >
           {t.loginButton}
@@ -2214,6 +2225,7 @@ export function Component() {
           hasSavedAccounts={accounts.length > 0}
           remember={remember}
           onRememberChange={changeRemember}
+          planSearch={planSearch}
           onChangeAccount={() => setView("accounts")}
           onSignedIn={handleLoggedIn}
           onUnverified={waitForCode}
@@ -2308,7 +2320,7 @@ export function Component() {
                     <span>{isSignup ? t.haveAccount : t.noAccount}</span>
                     <Link
                       className="auth-link"
-                      to={`/${locale}/${isSignup ? "sign-in" : "sign-up"}`}
+                      to={`/${locale}/${isSignup ? "sign-in" : "sign-up"}${planSearch}`}
                     >
                       {isSignup ? t.loginLink : t.signupLink}
                     </Link>
