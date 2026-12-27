@@ -1,4 +1,4 @@
-# The voice service's HTTP endpoints (internal only): a child's welcome by Chatterbox, or silence in mock mode.
+# The voice service's endpoints (internal only): a child's welcome by Chatterbox, or silence in mock mode.
 import os
 from contextlib import asynccontextmanager
 from typing import Literal
