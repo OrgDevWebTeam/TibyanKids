@@ -84,8 +84,8 @@ def print_rows(rows):
                 print(f"   {row['threshold']:>6} {''.join(cell(v) for v in numbers)}  {row['meetsTargets']}")
 
 
-def main():
-    """Sweeps the thresholds on dev, writes the CSV and prints the tables."""
+def read_arguments():
+    """The command line: the folder, the thresholds to try and the targets."""
     parser = argparse.ArgumentParser(description="Confidence threshold sweep on the dev split (OD-02)")
     parser.add_argument("folder", type=Path, help="the tibyan-eval folder")
     parser.add_argument("--outputs", help="the run folder in outputs/ (default: the newest)")
@@ -96,8 +96,12 @@ def main():
     parser.add_argument("--max-false-reject", type=float, default=0.05, help=target)
     parser.add_argument("--max-false-accept-memorization", type=float, default=0.15, help=target)
     parser.add_argument("--max-uncertain", type=float, default=0.30, help=target)
-    args = parser.parse_args()
+    return parser.parse_args()
 
+
+def main():
+    """Sweeps the thresholds on dev, writes the CSV and prints the tables."""
+    args = read_arguments()
     try:
         data = saved_outputs.load_split(args.folder, "dev", args.outputs)
     except saved_outputs.DatasetProblem as problem:

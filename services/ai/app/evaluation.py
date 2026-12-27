@@ -163,6 +163,19 @@ def latency(cases, models):
     return report
 
 
+def level_metrics(analysed, model, level, age_bands):
+    """One model's numbers at one level: over everyone, by age band, and its false accepts."""
+    by_age_band = {}
+    for band in age_bands:
+        cases = [c for c in analysed if (c["recording"].get("ageBand") or "n/a") == band]
+        by_age_band[band] = decision_metrics(cases, model, level)
+    return {
+        "overall": decision_metrics(analysed, model, level),
+        "byAgeBand": by_age_band,
+        "falseAcceptByCategory": false_accepts_by_category(analysed, model, level),
+    }
+
+
 def summarize(recordings, gold, outputs, models, timed_models):
     """All the numbers of one run, with child and seeded-adult recordings reported apart."""
     report = {}
@@ -184,18 +197,7 @@ def summarize(recordings, gold, outputs, models, timed_models):
         for model in models:
             decisions[model] = {}
             for level in LEVELS:
-                decisions[model][level] = {
-                    "overall": decision_metrics(analysed, model, level),
-                    "byAgeBand": {
-                        band: decision_metrics(
-                            [c for c in analysed if (c["recording"].get("ageBand") or "n/a") == band],
-                            model,
-                            level,
-                        )
-                        for band in age_bands
-                    },
-                    "falseAcceptByCategory": false_accepts_by_category(analysed, model, level),
-                }
+                decisions[model][level] = level_metrics(analysed, model, level, age_bands)
         report[source] = {
             "recordings": len(labelled),
             "analysed": len(analysed),

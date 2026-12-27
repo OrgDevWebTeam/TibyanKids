@@ -108,7 +108,6 @@ def logged_findings(findings):
 
 def check_recording(audio_bytes, reference_ayah, timings, level, log_entry):
     """(quality, decision, findings) for one recording of the ayah; logs numbers and codes only."""
-
     stage_started = time.perf_counter()
     samples = decode_audio(audio_bytes)
     log_entry["ms"]["decode"] = int((time.perf_counter() - stage_started) * 1000)
@@ -125,24 +124,10 @@ def check_recording(audio_bytes, reference_ayah, timings, level, log_entry):
 
         muaalem_findings = run_muaalem(clip, reference_ayah["text_uthmani"], log_entry)
 
-        if whisper_quran.NAME not in loaded_models:
-            log_entry["models"][whisper_quran.NAME] = OFF
+        whisper_findings = run_whisper(clip, reference_ayah["words"], log_entry)
+        if whisper_findings is None:
             log_entry["decision"] = "uncertain"
             return "ok", "uncertain", []
-
-        stage_started = time.perf_counter()
-        words = [word["text_imlaei"] for word in reference_ayah["words"]]
-        try:
-            whisper_findings = whisper_quran.find_errors(clip, words)
-        except whisper_quran.Runaway:
-            log_entry["models"][whisper_quran.NAME] = "runaway"
-            log_entry["decision"] = "uncertain"
-            return "ok", "uncertain", []
-        except Exception as error:
-            log_entry["models"][whisper_quran.NAME] = "error"
-            raise ModelFailed(whisper_quran.NAME) from error
-        log_entry["ms"][whisper_quran.NAME] = int((time.perf_counter() - stage_started) * 1000)
-        log_entry["models"][whisper_quran.NAME] = "ok"
 
     decision, findings = decide(add_word_segments(whisper_findings, timings), level)
     muaalem_timed = add_word_segments(muaalem_findings, timings)
@@ -152,6 +137,26 @@ def check_recording(audio_bytes, reference_ayah, timings, level, log_entry):
     log_entry["findings"] = logged_findings(findings)
     log_entry["muaalemFindings"] = logged_findings(muaalem_findings)
     return quality, decision, findings
+
+
+def run_whisper(clip, reference_words, log_entry):
+    """whisper-quran's findings, or None when it is off or its text ran away; raises ModelFailed."""
+    if whisper_quran.NAME not in loaded_models:
+        log_entry["models"][whisper_quran.NAME] = OFF
+        return None
+    stage_started = time.perf_counter()
+    words = [word["text_imlaei"] for word in reference_words]
+    try:
+        findings = whisper_quran.find_errors(clip, words)
+    except whisper_quran.Runaway:
+        log_entry["models"][whisper_quran.NAME] = "runaway"
+        return None
+    except Exception as error:
+        log_entry["models"][whisper_quran.NAME] = "error"
+        raise ModelFailed(whisper_quran.NAME) from error
+    log_entry["ms"][whisper_quran.NAME] = int((time.perf_counter() - stage_started) * 1000)
+    log_entry["models"][whisper_quran.NAME] = "ok"
+    return findings
 
 
 def run_muaalem(clip, text_uthmani, log_entry):

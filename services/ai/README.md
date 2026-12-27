@@ -20,7 +20,8 @@ over HTTP; browsers never do. It is Python, so it is not part of the pnpm worksp
 - Each model has a kill switch (`*_ENABLED`, see Settings): switched off, it is never loaded and
   every recording that passes the gate goes to the teacher.
 - The API sends each recorded ayah here and saves the result (`apps/api`,
-  `POST /api/v1/children/:id/recitation-attempts`). It does not call the word check yet.
+  `POST /api/v1/children/:id/recitation-attempts`).
+  The Arabic planet sends words and sentences to the word check.
 - Week 4 evaluation of the recitation check on 17 children's recordings:
   `docs/ai/week-4-evaluation.md` (`scripts/prepare_dataset.py`, `run_models.py`, `evaluate.py`,
   `sweep_threshold.py`).
@@ -70,7 +71,7 @@ One request checks **one recorded ayah**. The recording goes through four steps:
     otherwise                                   ──► "accepted"  (other findings kept as notes)
       │
       ▼
- 5. PRONUNCIATION CHECK (AI-05)  app/policy.py  check_pronunciation()
+ 5. PRONUNCIATION CHECK (AI-05)  app/policy.py  check_muaalem()
     "accepted" + muaalem sure of a pronunciation error that stops this level ──► "uncertain"
       │
       ▼
@@ -81,7 +82,7 @@ One request checks **one recorded ayah**. The recording goes through four steps:
 `app/pipeline.py` runs these steps for the endpoint, one request at a time (the gate and both models
 share one GPU; `MODELS_LOCK`). It writes one JSON log line per request: numbers and codes only.
 Each adapter's `find_errors()` returns its findings and decides nothing; `decide()`, then
-`check_pronunciation()`, make the one decision. Every module imports its packages at the top, so the
+`check_muaalem()`, make the one decision. Every module imports its packages at the top, so the
 model packages (torch, transformers, silero-vad, faster-whisper) are installed everywhere, including
 CI and the laptop image; no model is loaded there.
 
@@ -199,13 +200,17 @@ here.
 | `main.py` `MAX_AUDIO_BYTES`                                          | The same 5 MB limit as the API (VAL-016)                                                                                                                                              |
 | `policy.py` `DEFAULT_THRESHOLD = 0.95`                               | Week 4 dev sweep (OD-02): closest to the B.8 targets for Whisper; 0.95-0.97 give the same numbers                                                                                     |
 | `pipeline.py` Whisper alone decides                                  | OD-02: combined was 64% uncertain on dev; muaalem's findings are logged for later evaluations                                                                                         |
-| `policy.py` `check_pronunciation()`                                  | AI-05: errors let through at intermediate 7/28 → 3/28 on dev, no more false rejects; `uncertain`, since `error` stopped 2 more correct children                                       |
+| `policy.py` `check_muaalem()`                                        | AI-05: errors let through at intermediate 7/28 → 3/28 on dev, no more false rejects; `uncertain`, since `error` stopped 2 more correct children                                       |
 | `pipeline.py` `run_muaalem()` never fails a request                  | muaalem does not decide (OD-02), so its crash is logged and whisper-quran's answer is still returned (week 4 item 6)                                                                  |
 | `pipeline.py` kill switches read at startup                          | A switched-off model is never loaded, so its GPU memory is free; turning it back on needs a restart                                                                                   |
 | `pipeline.py` switched off: gate still runs                          | A silent recording is still "record again" (VAL-014); only a passing recording goes to the teacher (Architecture §4)                                                                  |
 | `policy.py` `HARAKA_STOP = 0.98` at every level (policy v4)          | The product owner wants harakat to stop every level; on the dev recordings 0.98 catches what 0.9 did and stops no correct reading (the test set: 2%, not 5%)                          |
 | `policy.py` `STOPS["advanced"]`                                      | Advanced also stops on the tajweed rules targeted in the lesson (`targeted_tajweed_codes`)                                                                                            |
 | `policy.py` `NOT_YET_APPROVED` has `ERR_TAJ_MADD_SHORT`              | Week 4 dev: quran-muaalem flagged 7 madd words, all wrong, against 1 the teacher marked; a reminder only                                                                              |
+| `policy.py` `GHUNNA_STOP = 0.7` (the product owner, 2026-12-20)      | On the dev recordings it agreed with the teacher on 12 of 17 words, caught 12 of her 21, and flagged 2 of the 74 correct readings                                                     |
+| `policy.py` `MADD` is a hint, never a stop (2026-12-20)              | The teacher agreed with none of its 12 flags on the dev recordings                                                                                                                    |
+| `policy.py` pronunciation stops no level (policy v2)                 | quran-muaalem's pronunciation findings were right about 1 time in 3 on the dev recordings                                                                                             |
+| `policy.py` `ADVANCED_STOPS` has a missing qalqala                   | A sure one agreed with the teacher 94% of the time                                                                                                                                    |
 | `combine.py` `CODES_MUAALEM_SHOULD_HEAR`                             | A skipped or different word changes the sounds, so muaalem should hear it too; if it did not, the models disagree                                                                     |
 | `evaluation.py` `GUARD`                                              | Unreadable audio and `too_long` are not quality results, so they are left out of the gate's precision and recall                                                                      |
 | `whisper_quran.py` `MAX_NEW_TOKENS = 200`                            | The longest prototype ayah is 75 tokens; past 448 positions the GPU crashes, and noisy audio can loop until then                                                                      |

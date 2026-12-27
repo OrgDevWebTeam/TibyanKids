@@ -25,8 +25,51 @@ def print_decision(label, findings, level):
         print("    " + json.dumps(finding.model_dump()))
 
 
+def check_file(file, level):
+    """Prints one recording: the gate, each model alone, then both combined."""
+    name = file.stem
+    print(name)
+    if len(name) != 6 or not name.isdigit():
+        print("  skipped: the name is not SSSAAA")
+        return
+    surah, ayah_number = int(name[:3]), int(name[3:])
+    ayah = get_ayah(surah, ayah_number)
+    if ayah is None:
+        print("  skipped: not one of the 25 prototype ayat")
+        return
+
+    try:
+        samples = decode_audio(file.read_bytes())
+    except AudioError as error:
+        print(f"  audio error: {error.code}")
+        return
+
+    quality, report, clip = check_quality(samples)
+    print(f"  gate: {quality} {json.dumps(report)}")
+    if quality != "ok":
+        return
+
+    started = time.perf_counter()
+    muaalem_findings = muaalem.find_errors(clip, ayah["text_uthmani"])
+    print_decision(f"{muaalem.NAME} ({time.perf_counter() - started:.2f} s)", muaalem_findings, level)
+
+    started = time.perf_counter()
+    words = [word["text_imlaei"] for word in ayah["words"]]
+    try:
+        whisper_findings = whisper_quran.find_errors(clip, words)
+    except whisper_quran.Runaway:
+        print(f"  {whisper_quran.NAME} ({time.perf_counter() - started:.2f} s): uncertain (runaway)")
+        return
+    label = f"{whisper_quran.NAME} ({time.perf_counter() - started:.2f} s)"
+    print_decision(label, whisper_findings, level)
+
+    combined = combine_findings(muaalem_findings, whisper_findings)
+    combined = add_word_segments(combined, get_word_timings(surah, ayah_number))
+    print_decision("combined", combined, level)
+
+
 def main():
-    """Prints, per recording: the gate, each model alone, then both combined; then the GPU memory used."""
+    """Loads the models, checks every recording, then prints the GPU memory used."""
     if len(sys.argv) != 3 or sys.argv[2] not in LEVELS:
         print("Usage: python scripts/run_real_audio.py <folder> <beginner|intermediate|advanced>")
         sys.exit(1)
@@ -48,45 +91,7 @@ def main():
     print()
 
     for file in files:
-        name = file.stem
-        print(name)
-        if len(name) != 6 or not name.isdigit():
-            print("  skipped: the name is not SSSAAA")
-            continue
-        surah, ayah_number = int(name[:3]), int(name[3:])
-        ayah = get_ayah(surah, ayah_number)
-        if ayah is None:
-            print("  skipped: not one of the 25 prototype ayat")
-            continue
-
-        try:
-            samples = decode_audio(file.read_bytes())
-        except AudioError as error:
-            print(f"  audio error: {error.code}")
-            continue
-
-        quality, report, clip = check_quality(samples)
-        print(f"  gate: {quality} {json.dumps(report)}")
-        if quality != "ok":
-            continue
-
-        started = time.perf_counter()
-        muaalem_findings = muaalem.find_errors(clip, ayah["text_uthmani"])
-        print_decision(f"{muaalem.NAME} ({time.perf_counter() - started:.2f} s)", muaalem_findings, level)
-
-        started = time.perf_counter()
-        words = [word["text_imlaei"] for word in ayah["words"]]
-        try:
-            whisper_findings = whisper_quran.find_errors(clip, words)
-        except whisper_quran.Runaway:
-            print(f"  {whisper_quran.NAME} ({time.perf_counter() - started:.2f} s): uncertain (runaway)")
-            continue
-        label = f"{whisper_quran.NAME} ({time.perf_counter() - started:.2f} s)"
-        print_decision(label, whisper_findings, level)
-
-        combined = combine_findings(muaalem_findings, whisper_findings)
-        combined = add_word_segments(combined, get_word_timings(surah, ayah_number))
-        print_decision("combined", combined, level)
+        check_file(file, level)
 
     print()
     print(f"GPU memory used (peak): {torch.cuda.max_memory_allocated() / 1024**3:.2f} GB")

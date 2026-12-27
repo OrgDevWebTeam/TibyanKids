@@ -93,15 +93,14 @@ GHUNNA_LETTERS = "نم"
 
 
 def ghunna_cut_short(error) -> bool:
-    """
-    A ghunna held too short: fewer of the same noon or meem, and nothing else different.
-    quran-muaalem calls it a haraka error with no tajweed rule ("ننننَ" expected, "ننَ" heard).
-    """
+    """A ghunna held too short: fewer of the same noon or meem, and nothing else different."""
+    # quran-muaalem calls it a haraka error with no tajweed rule ("ننننَ" expected, "ننَ" heard)
     expected = getattr(error, "expected_ph", "") or ""
     heard = getattr(error, "preditected_ph", "") or ""
     for letter in GHUNNA_LETTERS:
         held = expected.count(letter)
-        if held >= 2 and heard.count(letter) < held and heard.replace(letter, "") == expected.replace(letter, ""):
+        same_rest = heard.replace(letter, "") == expected.replace(letter, "")
+        if held >= 2 and heard.count(letter) < held and same_rest:
             return True
     return False
 
