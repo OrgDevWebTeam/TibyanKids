@@ -1,5 +1,5 @@
 import { AlertBanner, Skeleton } from "@tibyan/ui";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import {
   Outlet,
   redirect,
@@ -41,6 +41,7 @@ import {
   type FamilyPlan,
   getFamilyPlan,
   isFree,
+  openChildren,
   useFamilyPlan,
 } from "@/features/subscription/family-plan";
 import { plural } from "@/i18n/format";
@@ -120,7 +121,10 @@ export function Component() {
   const parentName = session.status === "signed-in" ? session.name : undefined;
 
   const { locale, dict } = useI18n();
-  const kids = data.children.ok ? data.children.data : [];
+  const allKids = useMemo(() => (data.children.ok ? data.children.data : []), [data.children]);
+  const plan = useFamilyPlan(data.plan);
+  // A child the plan has no place for only shows in the sidebar, locked
+  const kids = useMemo(() => openChildren(allKids, plan), [allKids, plan]);
   // The child named in the address. A page whose address names none (a link to the family's
   // pages, a Back link) keeps the child chosen last; the dashboard opens on the youngest
   // (PD/Sidebar: the first child is chosen).
@@ -130,10 +134,9 @@ export function Component() {
   const child =
     kids.find((item) => item.id === named) ?? kids.find((item) => item.id === lastId) ?? kids[0];
   if (child && child.id !== lastId) setLastId(child.id);
-  const photos = useChildPhotos(kids);
-  const plan = useFamilyPlan(data.plan);
+  const photos = useChildPhotos(allKids);
   const today = new Date();
-  const sidebarKids = kids.map((kid) => {
+  const sidebarKids = allKids.map((kid) => {
     const age = childAge(kid.dateOfBirth, today);
     const details = age === undefined ? "" : plural(locale, age, dict.dashboard.age);
     return {
@@ -141,12 +144,13 @@ export function Component() {
       name: kid.name,
       details,
       photo: childPicture(photos.urls.get(kid.id), kid.avatarId),
+      locked: !kids.includes(kid),
     };
   });
 
   const revalidator = useRevalidator();
   const reload = useCallback(() => void revalidator.revalidate(), [revalidator]);
-  const consent = useFamilyConsent(kids, reload);
+  const consent = useFamilyConsent(allKids, reload);
 
   const [theme, changeTheme] = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -306,6 +310,7 @@ export function Component() {
                 context={
                   {
                     kids,
+                    allKids,
                     child,
                     consent,
                     photos,

@@ -7,9 +7,10 @@
 // - A lesson the parent or the teacher cancelled does not count, so a later one takes its place.
 // - The plan the family has now decides, whenever the lesson was booked: without a plan there are only
 //   the free one's sessions, and a bigger plan gives the dates back.
+// - A child the plan has no place for (locked) has no lessons, and gets them back with the place.
 // - A lesson that starts within a day is never changed, nor is one that is over.
 import Booking from "../Models/Booking.js";
-import { limitsOfFamily } from "../billing/planLimits.js";
+import { childrenBeyond, limitsOfFamily } from "../billing/planLimits.js";
 import { weekdayOf } from "../planner/planDay.js";
 import { addDays, dayOf } from "../summaries/days.js";
 import { lessonTimes } from "./lessonRoom.js";
@@ -81,22 +82,27 @@ export async function syncPlanLessons(familyId, now = new Date()) {
     ],
   }).lean();
   if (!bookings.some((item) => item.status === "active")) return;
-  const { oneToOne, shared } = await limitsOfFamily(familyId, now);
+  const { oneToOne, shared, children } = await limitsOfFamily(familyId, now);
+  const locked = await childrenBeyond(familyId, children);
+  const isLocked = (booking) => locked.has(String(booking.childId));
+  const open = bookings.filter((booking) => !isLocked(booking));
   const groups = shared
-    ? [bookings]
-    : Map.groupBy(bookings, (booking) => String(booking.childId)).values();
-  for (const group of groups) {
-    for (const { booking, date, skip } of planChanges(group, oneToOne, now)) {
-      // Only while nobody else changed the date
-      await Booking.updateOne(
-        skip
-          ? { _id: booking._id, status: "active", "skipped.date": { $ne: date } }
-          : { _id: booking._id, status: "active" },
-        skip
-          ? { $push: { skipped: { date, by: "plan", at: now } } }
-          : { $pull: { skipped: { date, by: "plan" } } },
-      );
-    }
+    ? [open]
+    : [...Map.groupBy(open, (booking) => String(booking.childId)).values()];
+  const changes = [
+    ...groups.flatMap((group) => planChanges(group, oneToOne, now)),
+    ...planChanges(bookings.filter(isLocked), 0, now),
+  ];
+  for (const { booking, date, skip } of changes) {
+    // Only while nobody else changed the date
+    await Booking.updateOne(
+      skip
+        ? { _id: booking._id, status: "active", "skipped.date": { $ne: date } }
+        : { _id: booking._id, status: "active" },
+      skip
+        ? { $push: { skipped: { date, by: "plan", at: now } } }
+        : { $pull: { skipped: { date, by: "plan" } } },
+    );
   }
 }
 

@@ -7587,6 +7587,7 @@
     "upgrade": "Upgrade plan",
     "subscribeChild": "Subscribe to add a child",
     "upgradeChild": "Upgrade to add a child",
+    "childLocked": "Locked: not in your plan",
     "teachersTitle": "The teachers",
     "teachersIntro": "Open About to get to know a teacher.",
     "noneBooked": "No one-to-one sessions yet.",

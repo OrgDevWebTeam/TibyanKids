@@ -7,6 +7,10 @@ import { type ApiError } from "@/lib/api/client";
 export const isPlanLimit = (error: ApiError) =>
   error.kind === "conflict" && error.code === "plan_limit";
 
+/** The API refused because the family's plan has no place for this child now. */
+export const isChildLocked = (error: ApiError) =>
+  error.kind === "conflict" && error.code === "child_locked";
+
 /** The way to the plans, in place of a button the family's plan has nothing left for. */
 export function PlanButton({ free, className = "" }: { free: boolean; className?: string }) {
   const { dict, locale } = useI18n();

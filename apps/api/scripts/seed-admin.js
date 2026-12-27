@@ -3,6 +3,9 @@ import bcrypt from "bcrypt";
 import config from "../src/config/env.js";
 import User from "../src/Models/User.js";
 
+// ADMIN_ROLE is optional: a platform admin without it
+const NAMES = { platform_admin: "Local Platform Admin", content_admin: "Local Content Admin" };
+
 async function seedAdmin() {
   if (config.nodeEnv !== "development") {
     throw new Error("This script is only allowed in development.");
@@ -16,9 +19,14 @@ async function seedAdmin() {
 
   const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   const password = process.env.ADMIN_PASSWORD;
+  const role = process.env.ADMIN_ROLE || "platform_admin";
 
   if (!email || !password || password.length < 12) {
     throw new Error("Set ADMIN_EMAIL and ADMIN_PASSWORD (at least 12 characters).");
+  }
+
+  if (!Object.hasOwn(NAMES, role)) {
+    throw new Error(`ADMIN_ROLE must be one of: ${Object.keys(NAMES).join(", ")}.`);
   }
 
   await mongoose.connect(config.databaseUrl);
@@ -30,15 +38,15 @@ async function seedAdmin() {
   }
 
   await User.create({
-    name: "Local Platform Admin",
+    name: NAMES[role],
     email,
     passwordHash: await bcrypt.hash(password, 10),
-    role: "platform_admin",
+    role,
     status: "active",
     emailVerifiedAt: new Date(),
   });
 
-  console.log(`Local platform admin created: ${email}`);
+  console.log(`${NAMES[role]} created: ${email}`);
 }
 
 try {

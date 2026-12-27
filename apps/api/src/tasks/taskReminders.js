@@ -1,6 +1,7 @@
 // The parent's daily reminder of the child's home tasks (FR-NOT-001, design "13 · Notifications"):
 // one notice per child at 07:30 in the family's time zone, with the tasks still to do. It follows
 // "Daily family-task reminder" in the parent's profile, read at the moment of sending.
+import { isChildLocked } from "../billing/planLimits.js";
 import Child from "../Models/Child.js";
 import Content from "../Models/Content.js";
 import Family from "../Models/Family.js";
@@ -119,6 +120,8 @@ async function remind(child, now) {
 
   const notice = { userId: parent._id, reminderKey: `tasks:${child._id}:${dayOf(now, zone)}` };
   if (await Notification.exists(notice)) return 0;
+  // The family cannot open a child its plan has no place for
+  if (await isChildLocked(child._id, child.familyId)) return 0;
   const tasks = await openTasks(child, { zone, now });
   if (tasks.length === 0) return 0;
   try {

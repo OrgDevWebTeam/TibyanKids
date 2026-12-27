@@ -1,8 +1,11 @@
 // What a family's plan allows now (docs/contracts/admin-plans.md, "Limits"). A platform admin sets the
 // limits of each plan, and a change is for every family on it at once: nothing is kept with the
-// subscription. A family with more children or seats in group sessions than its plan allows keeps them
-// and cannot add more. Weekly lessons follow the plan the family has now (teaching/planLessons.js).
+// subscription. A family with more seats in group sessions than its plan allows keeps them and cannot
+// add more. One with more children keeps them all, but only the ones added first are open: the others
+// are locked until the plan has a place for them. Weekly lessons follow the plan the family has now
+// (teaching/planLessons.js).
 import BillingAccount from "../Models/BillingAccount.js";
+import Child from "../Models/Child.js";
 import Family from "../Models/Family.js";
 import AppError from "../utils/AppError.js";
 import { FREE, accountType } from "./accountTypes.js";
@@ -30,6 +33,33 @@ export async function planOfFamily(familyId, now = new Date()) {
   const plan = type === FREE ? { key: FREE } : subscription.plan;
   const limits = { ...limitsOfPlan(plan), shared: type === CUSTOM_KEY && !plan.picked };
   return { key: type, limits };
+}
+
+/**
+ * The ids of the children a family has beyond `most` (its plan's `children`), as a Set of strings. The
+ * children added first keep their places. Worked out each time and never saved, so a bigger plan, or a
+ * child taken away, opens the next one at once.
+ */
+export async function childrenBeyond(familyId, most) {
+  if (most === null) return new Set();
+  const children = await Child.find({ familyId, status: { $ne: "archived" } })
+    .sort({ createdAt: 1, _id: 1 })
+    .skip(most)
+    .select("_id")
+    .lean();
+  return new Set(children.map(({ _id }) => String(_id)));
+}
+
+/** Whether the family's plan has no place for this child now. */
+export async function isChildLocked(childId, familyId) {
+  const { children: most } = await limitsOfFamily(familyId);
+  return (await childrenBeyond(familyId, most)).has(String(childId));
+}
+
+/** 409 `child_locked` for a child the family's plan has no place for. */
+export async function assertChildOpen(childId, familyId) {
+  if (await isChildLocked(childId, familyId))
+    throw new AppError(409, "The family's plan has no place for this child", "child_locked");
 }
 
 /**

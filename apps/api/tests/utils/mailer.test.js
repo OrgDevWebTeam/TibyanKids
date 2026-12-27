@@ -58,6 +58,15 @@ describe("sending with Resend (BE-20)", () => {
     });
   });
 
+  it("carries the logo inside an email that shows it", async () => {
+    await sendWithResend({ ...email, html: '<img src="cid:tibyan-kids-logo">' }, settings);
+    const [logo, ...others] = request().body.attachments;
+    assert.equal(others.length, 0);
+    assert.equal(logo.content_id, "tibyan-kids-logo");
+    // A PNG
+    assert.equal(Buffer.from(logo.content, "base64").subarray(1, 4).toString(), "PNG");
+  });
+
   it("says why Resend refused, without its sentence", async () => {
     answer = async () =>
       Response.json({ name: "validation_error", message: `Invalid: ${PARENT}` }, { status: 422 });

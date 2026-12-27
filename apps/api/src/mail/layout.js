@@ -1,7 +1,9 @@
 // The frame every email shares: plain tables and colours written on each part, because mail apps
-// ignore most styles. No picture, script or tracking: nothing is loaded when the email is opened.
+// ignore most styles. The only picture is the logo, which is inside the email (logo.js). No script or
+// tracking: nothing is loaded when the email is opened.
 
 import { settings } from "../config/platformSettings.js";
+import { LOGO_SRC } from "./logo.js";
 
 /**
  * The languages every email is written in, in this order. English only for now. The Arabic words are
@@ -59,6 +61,13 @@ const COLORS = Object.freeze({
   ink: "#1a1238",
   muted: "#5e5880",
   brand: "#5b2eff",
+  // The darker edge under a button, as in the app
+  edge: "#4520d6",
+  // Behind the light logo. Mail apps without gradients show the first one alone
+  header: "#2a1f5c",
+  headerEnd: "#4520d6",
+  // The two dots of the logo
+  accent: "#ff7a59",
 });
 
 // What an email is about, at a glance: the small label above its title
@@ -88,7 +97,7 @@ const NEWS_FOOTER = {
 };
 
 export const heading = (text) =>
-  `<h1 style="margin:0 0 8px;${FONT};font-size:20px;line-height:30px;color:${COLORS.ink}">${escapeHtml(text)}</h1>`;
+  `<h1 style="margin:0 0 8px;${FONT};font-size:22px;line-height:32px;color:${COLORS.ink}">${escapeHtml(text)}</h1>`;
 
 /** A small coloured label, such as "Confirmed". `tone` is info, success, soon or ended. */
 export const badge = (text, tone) =>
@@ -112,7 +121,7 @@ export const details = (rows) =>
 
 /** A link that looks like the app's main button. Only product news has an address someone typed: https. */
 export const button = (text, url) =>
-  `<p style="margin:8px 0 0"><a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 24px;background:${COLORS.brand};border-radius:12px;${FONT};font-size:15px;line-height:24px;font-weight:bold;color:#ffffff;text-decoration:none">${escapeHtml(text)}</a></p>`;
+  `<table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:24px auto 8px"><tr><td align="center" bgcolor="${COLORS.brand}" style="background:${COLORS.brand};border-bottom:4px solid ${COLORS.edge};border-radius:20px"><a href="${escapeHtml(url)}" style="display:inline-block;padding:14px 36px 12px;${FONT};font-size:16px;line-height:24px;font-weight:bold;color:#ffffff;text-decoration:none">${escapeHtml(text)}</a></td></tr></table>`;
 
 /** The end of a letter from the team. */
 export const signOff = (language) =>
@@ -120,7 +129,7 @@ export const signOff = (language) =>
 
 /** One part of an email in one language, "ar" or "en". */
 export const section = (language, html) =>
-  `<div lang="${language}" dir="${language === "ar" ? "rtl" : "ltr"}" style="padding:24px;text-align:${language === "ar" ? "right" : "left"}">${html}</div>`;
+  `<div lang="${language}" dir="${language === "ar" ? "rtl" : "ltr"}" style="padding:32px 28px;text-align:${language === "ar" ? "right" : "left"}">${html}</div>`;
 
 /**
  * The whole email. `preview` is the line a phone shows under the subject, also when it is locked, so
@@ -157,8 +166,8 @@ export function page({ title, preview, sections, stop = null, terms = true }) {
 <div style="display:none;max-height:0;overflow:hidden">${escapeHtml(preview)}${padding}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${COLORS.page}">
 <tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:${COLORS.card};border:1px solid ${COLORS.line};border-radius:16px">
-<tr><td align="center" style="padding:22px 24px;background:${COLORS.brand};border-radius:15px 15px 0 0;${FONT};font-size:20px;line-height:28px;font-weight:bold;color:#ffffff">${inMail({ ar: "تبيان كيدز", en: "Tibyan Kids" })}</td></tr>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:${COLORS.card};border:1px solid ${COLORS.line};border-radius:24px;border-collapse:separate;overflow:hidden">
+<tr><td align="center" bgcolor="${COLORS.header}" style="padding:32px 24px 28px;background-color:${COLORS.header};background-image:linear-gradient(135deg,${COLORS.header},${COLORS.headerEnd});border-bottom:4px solid ${COLORS.accent};border-radius:23px 23px 0 0"><img src="${LOGO_SRC}" width="220" alt="${inMail({ ar: "تبيان كيدز", en: "Tibyan Kids" })}" style="display:block;width:220px;max-width:100%;height:auto;border:0;${FONT};font-size:24px;line-height:42px;font-weight:bold;text-align:center;color:#ffffff"></td></tr>
 <tr><td>${sections.join(`\n<div style="border-top:1px solid ${COLORS.line}"></div>\n`)}</td></tr>
 </table>
 <div style="max-width:520px;padding:16px 12px 0;text-align:center">${footer}</div>

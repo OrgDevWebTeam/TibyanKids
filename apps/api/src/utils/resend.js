@@ -1,5 +1,7 @@
 // Sends one email with Resend (BE-20), the only place that talks to it.
 // An error here never repeats the address, the text or the key: callers write its message to the log.
+import { picturesOf } from "../mail/logo.js";
+
 const ENDPOINT = "https://api.resend.com/emails";
 
 // Registration waits for this email, so a slow provider must not hold it for long
@@ -34,6 +36,7 @@ export async function sendWithResend(
         text,
         html,
         headers,
+        attachments: picturesOf(html),
       }),
       signal: AbortSignal.timeout(timeoutMs),
     });

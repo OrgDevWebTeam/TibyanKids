@@ -22,10 +22,18 @@ export type FamilyPlan = {
   canAddChild: boolean;
   /** The children another one-to-one session can be booked for. */
   canBookFor: string[];
+  /** The children the plan has no place for, the ones added last. Missing from an older API. */
+  lockedChildren?: string[];
 };
 
 export const getFamilyPlan = (token: string): Promise<ApiResult<FamilyPlan>> =>
   apiRequest<FamilyPlan>("/api/v1/families/me/plan", { token });
+
+/** The children the family can open: the ones its plan has a place for. */
+export const openChildren = <T extends { id: string }>(
+  kids: T[],
+  plan: FamilyPlan | undefined,
+): T[] => kids.filter((kid) => !plan?.lockedChildren?.includes(kid.id));
 
 export const isFree = (plan: FamilyPlan | undefined) => plan?.plan.key === "free";
 

@@ -23,7 +23,7 @@ type State =
 
 export function Component() {
   const t = useI18n().dict.subscription;
-  const { kids } = useDashboard();
+  const { allKids: kids } = useDashboard();
   const [state, setState] = useState<State>({ status: "loading" });
 
   const load = useCallback(async () => {

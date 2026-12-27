@@ -3,6 +3,7 @@ import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
 import { ChildPinScreen } from "./child-pin-screen";
 import { listChildDetails, type ChildDetails } from "@/features/children/children-api";
+import { type FamilyPlan, getFamilyPlan, openChildren } from "@/features/subscription/family-plan";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiResult } from "@/lib/api/client";
 import { clearActiveChild, getSession, setActiveChild } from "@/lib/session/session-store";
@@ -13,7 +14,7 @@ import { clearActiveChild, getSession, setActiveChild } from "@/lib/session/sess
 // typed or bookmarked) the parent's dashboard opens instead. There is no profile picker: tibyan v2
 // has none.
 
-type ChildPinData = { children: ApiResult<ChildDetails[]> } | null;
+type ChildPinData = { children: ApiResult<ChildDetails[]>; plan?: FamilyPlan } | null;
 
 /** The history state that opens a child's PIN screen. */
 export type ChildPinState = { childId?: string } | null;
@@ -24,7 +25,11 @@ export async function loader(): Promise<ChildPinData> {
   if (session.status !== "signed-in") return null;
   // Opening the PIN screen ends child mode, so nothing of the previous child stays in memory.
   clearActiveChild();
-  return { children: await listChildDetails(session.token) };
+  const [children, plan] = await Promise.all([
+    listChildDetails(session.token),
+    getFamilyPlan(session.token),
+  ]);
+  return { children, ...(plan.ok ? { plan: plan.data } : {}) };
 }
 
 export function Component() {
@@ -42,7 +47,8 @@ export function Component() {
       </main>
     );
   }
-  const child = data.children.data.find((each) => each.id === asked);
+  // A child the plan has no place for is locked: the dashboard opens instead
+  const child = openChildren(data.children.data, data.plan).find((each) => each.id === asked);
   if (!child) return <Navigate to={dashboard} replace />;
 
   function open(chosen: ChildDetails) {

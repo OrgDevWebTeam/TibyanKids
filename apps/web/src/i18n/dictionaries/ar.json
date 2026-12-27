@@ -7587,6 +7587,7 @@
     "upgrade": "ترقية الخطة",
     "subscribeChild": "اشترك لإضافة طفل",
     "upgradeChild": "رقِّ خطتك لإضافة طفل",
+    "childLocked": "الملف مقفل: ليس ضمن خطتك",
     "teachersTitle": "المعلّمون",
     "teachersIntro": "افتح نبذة للتعرّف على المعلّم.",
     "noneBooked": "لا توجد جلسات فردية بعد.",
