@@ -20,6 +20,7 @@ import { REWARD_RULES, STREAK_SOURCE, rewardsView, streakFor, totalXp } from "./
 // After an activity only the last minutes are read. GET /rewards reads everything.
 const JUST_NOW_MS = 10 * 60 * 1000;
 
+/** The day of a moment. */
 const familyDay = (instant) => dayOf(instant, settings.timeZone);
 
 /** What the child finished since then, from each collection. */
@@ -216,10 +217,7 @@ export async function getRewards(child) {
   return rewardsView(days, today, { taskDays: lit, missed, level });
 }
 
-/**
- * Called right after a child finished something: what it earned, for "+20 XP" on the screen. It never
- * throws: the activity is saved already, so a problem here gives null and the reward comes later.
- */
+/** What the child just earned, for "+20 XP"; null when it fails, and the reward comes later. */
 export async function rewardJustNow(child, onlyKey) {
   try {
     const { today, done, missed } = await tasksNow(child);

@@ -51,6 +51,7 @@ async function authenticateChild(req, res, next, { payload, user }) {
     .json({ status: "fail", message: "You do not have permission to perform this action" });
 }
 
+/** Finds the account of the token, and refuses a bad or old one. */
 async function checkToken(req, res, next, { allowUnverified }) {
   const header = req.headers.authorization;
 

@@ -5,6 +5,7 @@ import { selectTask, toTaskInput } from "../../tasks/services/selectTask.js";
 import { forAge } from "../../tasks/services/contentLinking.js";
 import { UNSCHEDULED } from "../../tasks/services/missionSchedule.js";
 
+/** One family activity to suggest, or none. */
 export async function selectWeeklyRecommendation(child, { now = new Date() } = {}) {
   if (!child.ageBand || child.status !== "active") {
     return [];

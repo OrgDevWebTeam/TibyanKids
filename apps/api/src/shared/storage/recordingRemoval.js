@@ -12,9 +12,9 @@ import { audioStorage } from "./childRecordings.js";
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
-// Runs a piece of work. A failure is logged, not thrown, so the rest goes on. True when it worked.
-// Only the kind of error is logged: its message can contain the name of the file.
+/** Runs a piece of work; true when it worked. */
 async function safely(what, work) {
+  // Only the kind of error is logged: its message can contain the name of the file
   try {
     await work();
     return true;
@@ -51,6 +51,7 @@ async function removeVoicesWhere(filter, models = VOICE_MODELS) {
   return removed;
 }
 
+/** Deletes these voices, the files too. */
 async function removeVoicesOf(Model, filter) {
   const records = await Model.find({ ...WITH_VOICE, ...filter })
     .select("+voice.storageKey")
@@ -93,10 +94,7 @@ async function reviewedAttempts(attemptIds) {
   return new Set(ids.map(String));
 }
 
-/**
- * After a session's notes are made: deletes the recordings of its tries that did not become a
- * review (only those are kept, Mohammad and Qussai, 2026-12-17). It never throws.
- */
+/** Deletes a session's recordings that no teacher has to review. */
 export async function dropUnreviewedRecordings(session) {
   await safely(`remove the unreviewed recordings of session ${session._id}`, async () => {
     const attemptIds = session.tries.map((t) => t.attemptId).filter(Boolean);
@@ -108,8 +106,7 @@ export async function dropUnreviewedRecordings(session) {
 // A day is far more than a session lasts (10 minutes) and the notes job takes (every 5)
 const UNREVIEWED_AFTER_MS = DAY_MS;
 
-// Recordings that never became a review: a try outside a session, or a session whose clean-up
-// failed
+/** Deletes recordings that never became a review, such as a try outside a session. */
 async function removeUnreviewed() {
   const old = await AudioRecording.find({
     createdAt: { $lte: new Date(Date.now() - UNREVIEWED_AFTER_MS) },
@@ -150,8 +147,7 @@ async function removeOfInactiveChildren() {
   await removeVoicesWhere({ childId: { $in: inactive } });
 }
 
-// Files that no record points to. Only those older than any new recording may be, so that a
-// connection to a wrong database cannot delete recordings that are still needed.
+/** Deletes files no record points to, only old ones, in case the database is a wrong one. */
 async function removeLostFiles() {
   const days = Math.max(config.audioRetentionDays, 1);
   const before = Date.now() - days * DAY_MS;
@@ -168,6 +164,7 @@ async function removeLostFiles() {
   }
 }
 
+/** Deletes every recording that may not be kept any longer. */
 export async function cleanUpRecordings() {
   await safely("remove expired recordings", removeExpired);
   await safely("remove recordings of inactive children", removeOfInactiveChildren);

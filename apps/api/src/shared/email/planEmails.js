@@ -76,10 +76,7 @@ const PLAN_NOTICES = {
   },
 };
 
-/**
- * News about a plan without a payment. `date` is its last day, or the day of the next payment when
- * there is an `amountCents`; `resumesAt` is when a paused one starts again.
- */
+/** News about a plan without a payment, such as its last day. */
 export const planNoticeEmail = ({
   type,
   title,

@@ -46,6 +46,7 @@ const SENTENCES = {
   },
 };
 
+/** The level in one word. */
 const stageOf = (level) => (level <= 1 ? "emerging" : level <= 3 ? "growing" : "strong");
 
 /** The letters whose sound the child last picked wrong, the latest two. */

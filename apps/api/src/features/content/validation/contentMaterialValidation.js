@@ -40,6 +40,7 @@ const words = z.strictObject({
   ar: z.string().trim().min(1).max(500),
   en: z.string().trim().min(1).max(500),
 });
+/** Whether no code is there twice. */
 const distinctCodes = (items) => new Set(items.map((item) => item.code)).size === items.length;
 const faithQuestion = z
   .strictObject({

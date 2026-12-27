@@ -37,19 +37,7 @@ export function sharedCompetencies(story, task) {
   return (story?.competencies ?? []).filter((id) => taskIds.some((other) => sameId(other, id)));
 }
 
-/**
- * The reasons a story cannot be linked to a task, as a list of sentences. An empty list means the
- * package may be published (FR-STORY-001: "cannot publish without the required mappings and
- * approvals"). A published task has already been approved by a reviewer, so "published" covers
- * the approval.
- *
- * @param {object} input
- * @param {object|null} input.story    The story content: type, status, ageBand, language, competencies
- * @param {boolean} [input.hasTask]  false for a story its author gave no task: only the story counts
- * @param {object|null} input.task  The task content, with the same fields
- * @param {string[]} [input.outcomes]  The learning outcomes written for the package
- * @returns {string[]}
- */
+/** Why a story cannot be linked to a task, as sentences; empty when it can (FR-STORY-001). */
 export function packageProblems({ story, task, outcomes = [], hasTask = true }) {
   const problems = [];
 
@@ -93,10 +81,7 @@ export function packageProblems({ story, task, outcomes = [], hasTask = true }) 
   return problems;
 }
 
-/**
- * Is this content suitable for this child? Only published content, and only for the child's age band
- * (API-006). The language is not checked: a child may learn Arabic content with another home language.
- */
+/** Whether the content is published and for the child's age band. */
 export function eligibleForChild(content, child) {
   return Boolean(
     content &&

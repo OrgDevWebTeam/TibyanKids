@@ -31,6 +31,7 @@ export const STREAK_SOURCE = "task_done";
 
 export const REWARD_SOURCES = Object.freeze(Object.keys(REWARD_RULES.POINTS));
 
+/** No more than a day's most XP. */
 const limited = (points) => Math.min(points, REWARD_RULES.DAILY_XP);
 
 /** The XP of all days together, each day within the day's limit. */
@@ -38,10 +39,7 @@ export function totalXp(days) {
   return [...days.values()].reduce((sum, points) => sum + limited(points), 0);
 }
 
-/**
- * Lit days in a row, with no missed day between them: a day with no tasks is passed over. Today only
- * counts once its tasks are done, and never breaks it. `days` and `missed` are Sets of YYYY-MM-DD.
- */
+/** Days in a row with all tasks done; a day without tasks is passed over. */
 export function streakFor(days, today, missed = new Set()) {
   let longest = 0;
   let run = 0;
@@ -53,11 +51,7 @@ export function streakFor(days, today, missed = new Set()) {
   return { current: run, longest, activeToday: days.has(today) };
 }
 
-/**
- * Everything the rewards screen shows. `days` is a Map: YYYY-MM-DD to the points earned that day;
- * `taskDays` a Set of the days lit, `missed` of those with a task not done; `level` the child's level
- * (childLevel).
- */
+/** Everything the rewards screen shows. */
 export function rewardsView(days, today, { taskDays, missed, level }) {
   const total = totalXp(days);
   const xpOn = (day) => limited(days.get(day) ?? 0);

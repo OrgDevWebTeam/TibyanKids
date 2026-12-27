@@ -85,6 +85,7 @@ function detailsOf(action, meta) {
 // Never return raw Mixed metadata, including legacy entries that predate write validation.
 export const EVENT_FIELDS = "createdAt action result actorId actorRole targetType targetId meta";
 
+/** An audit event with only the details an admin may read. */
 export function safeEvent(row) {
   const { meta = {}, ...event } = row;
   const safe = {};

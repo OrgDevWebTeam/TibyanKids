@@ -13,6 +13,7 @@ import { deleteChildData, removeChildFiles } from "../../accounts/services/delet
 import { discardChildRecordings } from "../../../shared/storage/recordingRemoval.js";
 import { refreshLearnerProfile } from "../../progress/services/learnerProfile.js";
 
+/** Adds a child, while the family's plan has a place. */
 export async function createChild(req, res) {
   const familyId = req.family._id;
   const { children: most } = await limitsOfFamily(familyId);
@@ -33,6 +34,7 @@ export async function createChild(req, res) {
   res.status(201).json({ status: "success", child });
 }
 
+/** The family's children, newest first. */
 export async function listChildren(req, res) {
   const children = await Child.find({
     familyId: req.family._id,
@@ -52,6 +54,7 @@ export async function listChildren(req, res) {
   });
 }
 
+/** Saves the pet the child picked. */
 export async function setPet(req, res) {
   const child = await activeChild(req);
   const saved = await Child.findOneAndUpdate(
@@ -63,6 +66,7 @@ export async function setPet(req, res) {
   res.json({ status: "success", pet: saved.pet });
 }
 
+/** One child of the family. */
 export async function getChild(req, res) {
   const child = await findMyChild(req, { includePhoto: true });
 
@@ -82,6 +86,7 @@ export async function getChild(req, res) {
   });
 }
 
+/** Changes a child's details. */
 export async function updateChild(req, res) {
   const child = await findMyChild(req, { includePhoto: true });
   if (!child) {
@@ -116,6 +121,7 @@ export async function updateChild(req, res) {
   res.status(200).json({ status: "success", child });
 }
 
+/** Archives a child. */
 export async function archiveChild(req, res) {
   const child = await findMyChild(req);
 
@@ -132,13 +138,9 @@ export async function archiveChild(req, res) {
   res.status(200).json({ status: "success", child });
 }
 
-/**
- * DELETE /children/:id (BE-13, SEC-015): deletes a child and all their data, for good. Archived
- * children too. The files go first, because they cannot be part of a transaction: if one cannot be
- * removed, nothing else is deleted and the parent can try again. Then the records and the audit
- * event, in one transaction. Only the audit log (ids, no name) and the consent records remain.
- */
+/** Deletes a child and all their data, for good; archived children too. */
 export async function deleteChild(req, res) {
+  // The files go first: when one cannot be removed, nothing else is deleted and it can be tried again
   // Not findMyChild: that one leaves out archived children
   const child = await Child.findOne({
     _id: { $eq: String(req.params.id) },

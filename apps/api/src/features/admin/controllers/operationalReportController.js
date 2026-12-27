@@ -41,6 +41,7 @@ async function titlesOf(reports) {
   return new Map(found.map(({ _id, title }) => [String(_id), title]));
 }
 
+/** One report, as a row of the list. */
 const row = (report, titles) => ({
   id: report._id,
   reference: report.reference ?? null,
@@ -55,6 +56,7 @@ const row = (report, titles) => ({
   createdAt: report.createdAt,
 });
 
+/** The names of these accounts, by id. */
 async function namesOf(ids) {
   const users = await User.find({ _id: { $in: ids.filter(Boolean) } })
     .select("name")
@@ -63,11 +65,9 @@ async function namesOf(ids) {
   return (id) => (id ? { id, name: names.get(String(id)) ?? null } : null);
 }
 
-/**
- * Who sent these reports, for the Platform Admin only: { id, name } of the account, or null once it is
- * deleted. A child reports with the parent's account, so this is the parent, and nothing of the child.
- */
+/** The accounts that sent these reports, by id: a name, or null once deleted. */
 async function reportersOf(reports) {
+  // A child reports with the parent's account, so this is the parent, and nothing of the child
   const families = await Family.find({
     _id: { $in: reports.map((report) => report.familyId).filter(Boolean) },
   })
@@ -134,6 +134,7 @@ export async function listOperationalReports(req, res) {
   });
 }
 
+/** The report's id from the address, or 404. */
 function reportId(req) {
   if (!/^[a-f0-9]{24}$/i.test(req.params.id)) throw new AppError(404, "Report not found");
   return String(req.params.id);

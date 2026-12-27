@@ -34,6 +34,7 @@ export const cancelPlanSchema = z.strictObject({
   password,
 });
 
+/** A whole number inside the plan's limits. */
 const limit = (label, name) => whole(label, ...PLAN_LIMITS[name]);
 /** A text in both languages. */
 const words = (name) => {
@@ -41,7 +42,9 @@ const words = (name) => {
   const one = z.string().trim().min(min).max(max);
   return z.strictObject({ en: one, ar: one });
 };
+/** Whether nothing is in the list twice. */
 const unique = (list) => new Set(list).size === list.length;
+/** The English name in small letters. */
 const lower = (label) => label.en.toLowerCase();
 
 /** null: no limit. */

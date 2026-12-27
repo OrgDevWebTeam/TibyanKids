@@ -1,5 +1,6 @@
 import Family from "../../features/accounts/models/Family.js";
 
+/** Puts the parent's family on the request, or answers 403. */
 export default async function loadFamily(req, res, next) {
   const family = await Family.findOne({
     parentId: req.user._id,

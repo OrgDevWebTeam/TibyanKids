@@ -5,6 +5,7 @@ const ALGORITHM = "HS256";
 // Written into every token, so a token made for something else is refused
 const AUDIENCE = "audio-recording";
 
+/** Makes and reads the short-lived links to a recording. */
 export function createAudioTokens({ secret, lifetimeSeconds }) {
   return {
     create({ recordingId, userId }) {

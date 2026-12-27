@@ -35,6 +35,7 @@ export const emailChangeCodeSchema = z
   .object({ code: text("Code").regex(/^\d{6}$/, "The code must be 6 digits") })
   .strict();
 
+/** Whether anything was sent. */
 const notEmpty = (body) => Object.keys(body).length > 0;
 
 // PATCH /families/me: only the fields sent change. The email has its own routes (below).
@@ -52,6 +53,7 @@ export const familyAccountSchema = z
   .strict()
   .refine(notEmpty, "Send at least one field");
 
+/** A switch that may be left out. */
 const onOff = (label) => z.boolean({ error: `${label} must be true or false` }).optional();
 
 // PATCH /families/me/notifications: only the switches sent change

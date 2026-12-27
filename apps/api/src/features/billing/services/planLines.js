@@ -126,6 +126,7 @@ export const KINDS = Object.freeze({
   unlimited_minutes_story: { en: "Unlimited time on Story", ar: "وقت غير محدود في القصص" },
 });
 
+/** Which kind of line this is, by its words. */
 export function kindOf({ label, count }) {
   const [kind] =
     Object.entries(KINDS).find(([, own]) => own.en === label.en && own.ar === label.ar) ?? [];
@@ -135,6 +136,7 @@ export function kindOf({ label, count }) {
     : null;
 }
 
+/** A plan's line, with its number if it has one. */
 export const line = (kind, count = null) => ({ label: KINDS[kind], count });
 
 /**
@@ -233,10 +235,7 @@ const LIMIT_KINDS = {
   groupSessions: "group_sessions",
 };
 
-/**
- * Each limit is a line of the plan by itself, in the app's words. An item with a `rule` only gives
- * that line another name, so one with the app's own name is not kept.
- */
+/** The items that give a limit's line another name. */
 const renamed = (items) =>
   items.filter((item) => !item.rule || !RULE_OF[kindOf({ ...item, count: item.count ?? 0 })]);
 
@@ -246,6 +245,7 @@ const SWITCH_KINDS = {
   teacherReview: "review",
   placementTest: "placement",
 };
+/** The lines for what the plan turns on. */
 export const switchLines = (limits) =>
   Object.entries(SWITCH_KINDS)
     .filter(([name]) => limits[name])
@@ -255,8 +255,10 @@ export const switchLines = (limits) =>
 /** Lines of plans saved earlier that the app does not write any more. */
 const OLD_LINES = ["Learning tracks", "Children move up levels"];
 
+/** Whether the line is one a switch makes. */
 const isSwitchLine = (item) => Object.values(SWITCH_KINDS).includes(kindOf(item));
 
+/** The line for a planet's daily minutes. */
 const timeLine = (kind, minutes) =>
   minutes === null ? line(`unlimited_${kind}`) : line(kind, minutes);
 
@@ -268,10 +270,7 @@ function timeLines(minutes) {
     : PLANETS.map((planet) => timeLine(`minutes_${planet}`, minutes[planet]));
 }
 
-/**
- * The lines of the limits. 0 has no line. Without a limit the line says "unlimited"; the free plan's
- * card only says so about the time, or it would look like more than the paid ones.
- */
+/** The lines of the limits; the free plan says "unlimited" only about the time. */
 function limitLines({ items, limits }, free) {
   const lines = Object.entries(LIMIT_KINDS).flatMap(([rule, kind]) => {
     const own = items.find((item) => item.rule === rule)?.label;
@@ -292,10 +291,7 @@ export const linesOfPlan = (plan, free = false) => [
   ...plan.items.filter((item) => !item.rule).map(({ label, count }) => ({ label, count })),
 ];
 
-/**
- * The minutes by planet. Saved while there was one number for all of them, each planet has that one.
- * A planet without a number gets the most of the others, so nobody loses time.
- */
+/** The minutes of each planet; one without a number gets the most of the others. */
 const timeOfEach = (limits) => {
   if (!limits) return limits;
   const { minutes = null } = limits;
@@ -311,10 +307,7 @@ const timeOfEach = (limits) => {
   };
 };
 
-/**
- * Saved limits as they are read now. The placement test came later as a limit: until an admin saves
- * the plan again, every plan but the free one has it.
- */
+/** Saved limits as they are read now; an older save gets what was added since. */
 const limitsRead = (limits, { placementTest = true } = {}) =>
   limits && { placementTest, ...timeOfEach(limits) };
 

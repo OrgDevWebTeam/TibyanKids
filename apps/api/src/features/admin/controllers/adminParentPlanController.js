@@ -22,6 +22,7 @@ import AppError from "../../../shared/AppError.js";
 import { recordAudit } from "../../../shared/security/audit.js";
 import { asActiveAdmin } from "../services/adminUsers.js";
 
+/** The parent and their family, or 404. */
 async function familyOf(userId) {
   const user = await User.findOne({ _id: { $eq: String(userId) }, ...PARENT_ACCOUNTS })
     .select("name")
@@ -47,8 +48,10 @@ const seenOf = (subscription) =>
       ].join("/")
     : "none";
 
+/** The family's subscription as a plain object, or null. */
 const plain = (account) => account?.subscription?.toObject() ?? null;
 
+/** Refuses the change when the plan is not the one the admin was looking at. */
 function assertSeen(subscription, seen) {
   if (seenOf(subscription) !== seen)
     throw new AppError(409, "The plan changed. Check it again", "stale");
@@ -94,10 +97,7 @@ export async function previewParentPlan(req, res) {
     .json({ status: "success", plan: showPlan(plan), ...outcomeOf(next) });
 }
 
-/**
- * Changes a parent's subscription and writes it down, both or neither. `work` gives the new
- * subscription and what the audit log says.
- */
+/** Changes a parent's subscription and audits it, both or neither; `work` gives what is new. */
 async function changeParentPlan(req, action, work) {
   const { family } = await familyOf(req.params.id);
   return withAccount(family._id, async (account) => {
@@ -159,11 +159,9 @@ export async function setParentPlan(req, res) {
   res.set("Cache-Control", "no-store").json({ status: "success", ...receipt });
 }
 
-/**
- * POST /admin/subscriptions/:id/cancel: at once, or at the end of the open time. A plan with no open
- * time ends at once, as when a parent cancels it. A refund is made on PayPal's site.
- */
+/** Cancels a parent's plan, at once or at the end of the open time. */
 export async function cancelParentPlan(req, res) {
+  // A refund is made on PayPal's site
   const receipt = await changeParentPlan(req, "subscription.cancelled", (before, _account, now) => {
     if (!isLive(before, now)) throw new AppError(409, "There is no plan", "no_plan");
     const atOnce = req.body.when === "now" || !hasOpenTime(before, now);

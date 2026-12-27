@@ -20,6 +20,7 @@ import { mailRequested } from "../services/lessonMails.js";
 import { tellNewBooking } from "../services/teacherNotices.js";
 import { myActiveChild, bookableTeachers } from "../services/bookableTeachers.js";
 
+/** The child's weekly lessons. */
 export async function listChildBookings(req, res) {
   const child = await myActiveChild(req);
   const bookings = await Booking.find({ childId: child._id, status: "active" })
@@ -49,11 +50,7 @@ const START_STEP_MINUTES = 5;
 // How far ahead a parent can pick the first lesson, as the calendar of Pick another time allows
 export const BOOK_AHEAD_DAYS = 90;
 
-/**
- * The date of the first lesson of a weekly slot, in the teacher's time zone: `picked` when it is on
- * the slot's weekday, still to come and within BOOK_AHEAD_DAYS, else 400 or 409. Left out: the next
- * date the slot is still to come.
- */
+/** The first lesson's date in the teacher's zone: the picked one if it can be, else the next. */
 function firstLessonDate(slot, timeZone, picked, now = new Date()) {
   const today = dayOf(now, timeZone);
   const startsAt = (date) => instantAt(date, slot.start, timeZone);

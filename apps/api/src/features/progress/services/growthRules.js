@@ -38,6 +38,7 @@ export const GROWTH_RULES = Object.freeze({
 
 const CONFIDENCE_ORDER = ["low", "medium", "high"];
 
+/** What an activity's score counts as. */
 export function resultForActivityScore(score) {
   if (score == null) return "partly_met";
   if (score >= GROWTH_RULES.ACTIVITY_MET_SCORE) return "met";
@@ -45,16 +46,14 @@ export function resultForActivityScore(score) {
   return "not_met";
 }
 
+/** What a placement level counts as. */
 export function resultForAssessmentLevel(level) {
   if (level >= GROWTH_RULES.ASSESSMENT_MET_LEVEL) return "met";
   if (level >= GROWTH_RULES.ASSESSMENT_PARTLY_LEVEL) return "partly_met";
   return "not_met";
 }
 
-/**
- * The state of one competency from its evidence. Each event is { weight, result, occurredAt }.
- * No evidence means "not assessed": no level at all, which is different from a low level.
- */
+/** A competency's state from its evidence; none means "not assessed", not a low level. */
 export function deriveCompetencyState(events) {
   if (events.length === 0) {
     return {
@@ -95,11 +94,7 @@ export function deriveCompetencyState(events) {
   };
 }
 
-/**
- * The next goal of a domain: a competency that was never assessed comes first, otherwise the
- * assessed one with the lowest level below 5, otherwise nothing. Ties go to the lower code.
- * competencies: [{ _id, code }]. states: a Map from the competency id (as text) to { status, level }.
- */
+/** The next goal: a competency never assessed, else the lowest level below 5, else nothing. */
 export function chooseNextGoal(competencies, states) {
   const sorted = [...competencies].sort((a, b) => a.code.localeCompare(b.code));
   const stateOf = (c) => states.get(String(c._id));
@@ -115,10 +110,7 @@ export function chooseNextGoal(competencies, states) {
   return best ? best._id : null;
 }
 
-/**
- * The state of a whole domain, from its competencies (FR-GRW-001 output: domain-level growth state).
- * competencies: the active competencies of the domain. states: their GrowthState records, if any.
- */
+/** The state of a whole domain, from its active competencies. */
 export function summarizeDomain(competencies, states) {
   const assessed = states.filter((s) => s.status === "assessed");
   const base = {
@@ -146,11 +138,7 @@ export function summarizeDomain(competencies, states) {
   return { ...base, status: "assessed", level, confidence, evidenceCount };
 }
 
-/**
- * A domain from its competencies and the child's practice on its planet (planetPractice.js). The
- * practice weighs by its evidence, like one more competency, but it is not one: the counts of
- * competencies stay the domain's own.
- */
+/** A domain's state with the practice on its planet, weighed like one more competency. */
 export function summarizeWithPractice(competencies, states, practice) {
   const own = summarizeDomain(competencies, states);
   if (practice.length === 0) return own;
@@ -160,6 +148,7 @@ export function summarizeWithPractice(competencies, states, practice) {
   };
 }
 
+/** A competency's percentage from its latest evidence, or null. */
 function calculateCompetencyPercentage(events) {
   if (events.length === 0) return null;
 
@@ -182,6 +171,7 @@ function calculateCompetencyPercentage(events) {
   return Math.min(average * 5, cap) * 20;
 }
 
+/** A planet's percentage, by how much is known of each competency. */
 export function calculateDomainPercentage(competencyEvents) {
   let weightedPercentage = 0;
   let evidenceCount = 0;

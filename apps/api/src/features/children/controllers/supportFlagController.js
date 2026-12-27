@@ -10,10 +10,12 @@ import { ACCOUNT_ROLES } from "../../admin/validation/adminUserValidation.js";
 import { eligible, checkOwner, showFlags } from "../services/supportFlags.js";
 import { asActiveAdmin } from "../../admin/services/adminUsers.js";
 
+/** The flag's id from the address, or 404. */
 function key(req) {
   if (!/^[a-f0-9]{24}$/i.test(req.params.id)) throw new AppError(404, "Flag not found");
   return String(req.params.id);
 }
+/** The support flags, filtered and by page. */
 export async function listFlags(req, res) {
   const parsed = flagQuery.safeParse(req.query);
   if (!parsed.success) return invalidInput(res, parsed.error.issues);
@@ -55,6 +57,7 @@ export async function listFlags(req, res) {
     pages: Math.ceil(total / limit),
   });
 }
+/** One flag with its notes and history. */
 export async function flagDetail(req, res) {
   const flag = await SupportFlag.findById(key(req))
     .select("+description +notes +history +resolution +places")
@@ -74,6 +77,7 @@ export async function flagDetail(req, res) {
     owners: owners.map((o) => ({ id: o._id, name: o.name ?? null })),
   });
 }
+/** Writes a flag's change in the audit log. */
 function audit(req, id, action, session) {
   return recordAudit({
     actor: req.user,
@@ -82,9 +86,11 @@ function audit(req, id, action, session) {
     session,
   });
 }
+/** How the flag was at one moment, for its history. */
 function snapshot(actor, { status, priority, owner }, at) {
   return { actor, at, status, priority, owner };
 }
+/** Opens a flag on each chosen account. */
 export async function createFlags(req, res) {
   const { targetIds, owner, reason, description, priority } = req.body;
   const flags = await asActiveAdmin(req, async (session) => {
@@ -124,11 +130,7 @@ export async function createFlags(req, res) {
   res.status(201).json({ status: "success", flags });
 }
 
-/**
- * Only the assigned admin handles a flag. Any admin can assign one that has no owner, and then only
- * its new owner may change more. An owner who is no longer an active admin counts as none, so a flag
- * is never stuck with someone who left.
- */
+/** Refuses an admin who is not the flag's owner; a flag without an active owner can be assigned. */
 async function checkHandler(flag, action, input, actor, session) {
   if (flag.owner?.equals(actor)) return;
   if (flag.owner && (await User.exists({ ...eligible, _id: flag.owner }).session(session)))
@@ -181,6 +183,7 @@ export async function applyFlagChange(req, id, action, { version, ...input }, se
   return { id, status: result.status, version: result.version };
 }
 
+/** Makes the handler for one change of a flag. */
 export const changeFlag = (action) => async (req, res) => {
   const id = key(req);
   const changed = await asActiveAdmin(req, (session) =>

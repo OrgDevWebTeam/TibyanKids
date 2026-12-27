@@ -11,10 +11,7 @@ import { placementFileSchema } from "./placementFile.js";
 
 // --- A bank, as the test reads it -----------------------------------------------------------------
 
-/**
- * A bank the test can draw from: its questions, and each passage as one item per ayah. `id` and
- * `number` are its release's (placementBank.js); the seed file has neither.
- */
+/** A bank the test can draw from: its questions, and each passage as one item per ayah. */
 export function buildBank({ id = null, number = null, readingPrompt, items, passages }) {
   const read = passages.map((passage) => {
     const ayat = [];
@@ -57,10 +54,7 @@ export const SEED = buildBank(PLACEMENT);
 /** An item of a bank, or one ayah of a passage ("QP-FALAQ-1"). */
 export const findItem = (bank, itemCode) => bank.byCode.get(itemCode);
 
-/**
- * What a child's test is drawn from: the track's items for the age band, and the passages. Without
- * the letter recordings (`canListen` false) the listening questions are left out.
- */
+/** What a child's test is drawn from; without recordings, no listening questions. */
 export const bankFor = (bank, track, ageBand, { canListen }) => ({
   items: bank.items.filter(
     (item) =>
@@ -71,10 +65,7 @@ export const bankFor = (bank, track, ageBand, { canListen }) => ({
   passages: bank.passages,
 });
 
-/**
- * An item as the child sees it: never the answer, nor how hard it is.
- * choiceOrder: the choice ids as shuffled for this child. audioUrl: the letter's recording.
- */
+/** An item as the child sees it: never the answer, nor how hard it is. */
 export function forChild(item, { choiceOrder, audioUrl } = {}) {
   const ayah = item.ayah && findAyah(item.ayah.surah, item.ayah.ayah);
   const choices =

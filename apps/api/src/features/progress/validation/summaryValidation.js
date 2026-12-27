@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+/** A date such as 2026-12-01. */
 const day = (label) => z.iso.date({ error: `${label} must look like 2026-12-01` });
 
 // ?from=YYYY-MM-DD&to=YYYY-MM-DD, both optional. Text only, so ?from[$gt]= is refused.

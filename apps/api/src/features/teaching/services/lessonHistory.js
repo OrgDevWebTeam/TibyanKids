@@ -19,11 +19,7 @@ export function historyRange({ from, to }, timeZone) {
   return range;
 }
 
-/**
- * Adds `joined` to these weekly lessons ({ bookingId, opensAt, endsAt, ... }) and takes `opensAt`
- * away: who was given the booking's link while it was open. The room routes write `lesson.joined`
- * each time, so the audit log already says who came.
- */
+/** Adds who opened each lesson's room, from the audit log. */
 export async function withJoined(lessons) {
   if (lessons.length === 0) return [];
   const joins = await AuditEvent.find({

@@ -177,10 +177,7 @@ export async function sendProductNews(req, res) {
   await sendNewsSafely(news._id);
 }
 
-/**
- * POST /admin/users/:id/status-email: tells a suspended or deactivated person again, with the reason
- * of that change. It changes no access and only goes to the account's own email, so no password.
- */
+/** Emails a suspended or deactivated person again, with the reason of that change. */
 export async function resendStatusEmail(req, res) {
   if (!mongoose.isValidObjectId(req.params.id)) throw new AppError(404, "Account not found");
   const user = await User.findById(String(req.params.id))

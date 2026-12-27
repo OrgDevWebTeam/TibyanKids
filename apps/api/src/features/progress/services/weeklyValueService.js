@@ -4,6 +4,7 @@ import { settings } from "../../../shared/settings/platformSettings.js";
 import { dayOf } from "../../../shared/days.js";
 import { weekOf, weekRange } from "../../../shared/weeks.js";
 
+/** The week's value, with the child's own tasks for it. */
 export async function getWeeklyValue(child, week) {
   const now = new Date();
 

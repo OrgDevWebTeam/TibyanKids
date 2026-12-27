@@ -31,6 +31,7 @@ const queue = z.strictObject({
   ageBand: z.enum(AGE_BANDS).optional(),
   sort: z.enum(["oldest", "newest"]).default("oldest"),
 });
+/** What waits for a review, filtered and by page. */
 export async function reviewQueue(req, res) {
   const parsed = queue.safeParse(req.query);
   if (!parsed.success) return invalidInput(res, parsed.error.issues);
@@ -106,6 +107,7 @@ export async function reviewQueue(req, res) {
     ageBands: AGE_BANDS,
   });
 }
+/** Adds a reviewer's comment. */
 export async function comment(req, res) {
   await inTransaction(async (session) => {
     const item = await Content.findOneAndUpdate(
@@ -130,6 +132,7 @@ export async function comment(req, res) {
   });
   res.json({ status: "success" });
 }
+/** Takes an approval back. */
 export async function undo(req, res) {
   await inTransaction(async (session) => {
     const item = await Content.findOne({ _id: req.params.id, status: "approved" }).session(session);

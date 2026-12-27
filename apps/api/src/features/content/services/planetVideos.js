@@ -24,12 +24,7 @@ export const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
 // QuickTime files that do not start with "ftyp" start with one of these boxes
 const QUICKTIME_BOXES = ["moov", "mdat", "wide", "free", "skip", "pnot"];
 
-/**
- * The kind of video from its first bytes, or null when it is none of the five.
- *
- * @param {Buffer} head
- * @returns {"mp4"|"mov"|"webm"|"avi"|"mkv"|null}
- */
+/** The kind of video by its first bytes, or null when it is none of the five. */
 export function videoKind(head) {
   if (head.length < 12) return null;
   const box = head.toString("latin1", 4, 8);

@@ -5,12 +5,12 @@ import { randomUUID } from "node:crypto";
 // Anything else, such as "../.env", is refused.
 const KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(webp|bin)$/;
 
+/** Refuses a file name that is not one of ours. */
 function assertKey(key) {
   if (!KEY.test(key)) throw new Error("Invalid photo key");
 }
 
-// `store` keeps the files. With a `cipher` every new picture is encrypted before it is stored; the
-// plain ones from before it was set can still be read.
+/** Keeps pictures in `store`, encrypted when there is a `cipher`. */
 export function createPhotoStorage({ store, cipher = null }) {
   return {
     // Saves the picture under a new random name and returns that name

@@ -47,12 +47,15 @@ const words = (code) => {
   const text = String(code ?? "").replace(/[._]/g, " ");
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
+/** A role's name for the file. */
 const roleName = (role) => ROLE_NAMES[role] ?? words(role);
 /** A time that a spreadsheet reads as a date. */
 const time = (date) => (date ? date.toISOString().slice(0, 19).replace("T", " ") : "");
 
+/** The columns that say whose row it is. */
 const who = (user) => ({ "User ID": user._id, Name: user.name, Email: user.email });
 
+/** The account's details as one row. */
 async function detailsOf(user) {
   const parent = user.role === "parent";
   const plan = parent ? await planOfParent(user._id) : null;
@@ -71,7 +74,9 @@ async function detailsOf(user) {
   };
 }
 
+/** Whether the account did it. */
 const isBy = (event, user) => String(event.actorId) === String(user._id);
+/** Whether it was done to the account. */
 const isAbout = (event, user) =>
   event.targetType === "User" && String(event.targetId) === String(user._id);
 
@@ -111,6 +116,7 @@ async function activityOf(users) {
   return { rows, truncated: events.length > MAX_EXPORT_ROWS };
 }
 
+/** Sends the chosen accounts as a file, and writes the export in the audit log. */
 export async function exportUsers(req, res) {
   const { content, reason } = req.body;
   const ids = [...new Set(req.body.ids.map((id) => String(id).toLowerCase()))];

@@ -13,11 +13,13 @@ import { recordAudit } from "../../../shared/security/audit.js";
 import { codesReach } from "./adminTwoStepController.js";
 import { asActiveAdmin } from "../services/adminUsers.js";
 
+/** One setting: its value, and what it may be. */
 const describe = (key, value) => {
   const { section, state, risk, options, min, max } = SETTINGS[key];
   return { section, state, risk, options, min, max, value };
 };
 
+/** Every setting, with the version it was read at. */
 const show = (saved) => ({
   version: saved?.version ?? 0,
   settings: Object.fromEntries(
@@ -31,6 +33,7 @@ export async function getSettings(_req, res) {
   res.set("Cache-Control", "no-store").json({ status: "success", ...show(saved) });
 }
 
+/** Writes a refused change in the audit log. */
 async function refused(req, reason) {
   await recordAudit({
     actor: req.user,
@@ -93,13 +96,12 @@ export async function needPassword(req, _res, next) {
   next();
 }
 
+/** A value as text, for the audit log. */
 const text = (value) => (value === null ? "not set" : String(value));
 
-/**
- * POST /admin/settings: every change or none, with one audit event for each. `from` is the value the
- * admin saw, so a change by someone else in the meantime is never overwritten.
- */
+/** Saves the settings, every change or none, with one audit event for each. */
 export async function saveSettings(req, res) {
+  // `from` is the value the admin saw, so someone else's change is never overwritten
   const { version, changes } = req.body;
   const stale = () => new AppError(409, "The settings changed. Check them again", "stale");
   let result;

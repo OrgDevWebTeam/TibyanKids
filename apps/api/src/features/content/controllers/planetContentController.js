@@ -80,10 +80,7 @@ async function withTasks(items) {
   return all.map((id) => (moved.has(id) ? next.next().value : id));
 }
 
-/**
- * PUT /content/planets/:planet/order: every item of the planet, in its new order. For `tasks`, the
- * tasks of one planet or the family tasks.
- */
+/** Saves the new order of everything on a planet, or of its tasks. */
 export async function savePlanetOrder(req, res) {
   const planet = [...ORDERED_PLANETS, TASKS].find((name) => name === req.params.planet);
   if (!planet) throw new AppError(404, "Unknown planet");

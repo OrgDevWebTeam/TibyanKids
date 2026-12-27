@@ -13,16 +13,19 @@ const PERIOD_STEP = { week: "week", month: "month", year: "month" };
 const MIN_POINTS = 3;
 const YEAR_MONTHS = 12;
 
+/** The first day of the month. */
 function monthStart(date) {
   return `${date.slice(0, 7)}-01`;
 }
 
+/** The first day of the month, some months later. */
 function addMonths(date, months) {
   const value = new Date(`${monthStart(date)}T00:00:00Z`);
   value.setUTCMonth(value.getUTCMonth() + months);
   return value.toISOString().slice(0, 10);
 }
 
+/** The first day of the week. */
 function weekStart(date) {
   const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
   return addDays(date, -((weekday - config.weekStartsOn + 7) % 7));
@@ -35,6 +38,7 @@ function nextStart(date, step, calendarWeeks) {
   return addDays(calendarWeeks ? weekStart(date) : date, 7);
 }
 
+/** The days, weeks or months between two dates. */
 function split(from, to, step, calendarWeeks) {
   const points = [];
   for (let cursor = from; cursor <= to;) {
@@ -46,11 +50,7 @@ function split(from, to, step, calendarWeeks) {
   return points;
 }
 
-/**
- * The points of the history, oldest first, and their step. Without picked days it runs from the day
- * the child was added to today, the running week or month included; "year" goes back 12 months at
- * most. Picked weeks count from the first picked day, the others are the family's calendar weeks.
- */
+/** The points of the history, oldest first, and their step; at most 12 months. */
 export function getPeriods(createdOn, today, { period = "week", from, to } = {}) {
   const picked = Boolean(from && to);
   let start = picked ? from : createdOn;
@@ -69,6 +69,7 @@ export function getPeriods(createdOn, today, { period = "week", from, to } = {})
   return { step: STEPS[index], points };
 }
 
+/** How each planet's percentage changed over time. */
 export async function getGrowthHistory(
   child,
   competencies,

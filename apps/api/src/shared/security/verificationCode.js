@@ -22,10 +22,7 @@ export function codeMatches(userId, code, storedHash) {
   return stored.length === expected.length && timingSafeEqual(stored, expected);
 }
 
-/**
- * Makes a new code for a user. Only `fields` is stored (the hash, the expiry and the attempts
- * set back to 0); the code itself goes in the email only.
- */
+/** A new code, and what is saved of it; the code itself is only in the email. */
 export function createVerificationCode(userId) {
   const code = String(randomInt(0, 10000)).padStart(4, "0");
   return {

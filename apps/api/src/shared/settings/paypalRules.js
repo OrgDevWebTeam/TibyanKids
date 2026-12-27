@@ -3,11 +3,7 @@
 // A message never repeats a value: the secret is a secret.
 const PAYPAL_SETTINGS = ["PAYPAL_CLIENT_ID", "PAYPAL_CLIENT_SECRET", "PAYPAL_WEBHOOK_ID"];
 
-/**
- * The kinds of money a server may use. Never pretend money outside development, and no real money on a
- * laptop, which PayPal cannot send its messages to. Staging has real money too, for the last tests before
- * the launch: a platform admin turns it on (docs/contracts/admin-payments.md).
- */
+/** The kinds of money a server may use: no pretend money outside development, no real one in it. */
 export const modesFor = (nodeEnv) =>
   ({ production: ["off", "live"], staging: ["off", "sandbox", "live"] })[nodeEnv] ?? [
     "off",
@@ -15,6 +11,7 @@ export const modesFor = (nodeEnv) =>
     "sandbox",
   ];
 
+/** What is missing or wrong in the server's PayPal settings. */
 export function paypalSettingProblems(env) {
   const problems = [];
   const mode = env.PAYPAL_MODE;

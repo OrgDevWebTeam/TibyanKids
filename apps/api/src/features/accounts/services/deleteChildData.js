@@ -12,12 +12,9 @@ import { discardChildRecordings } from "../../../shared/storage/recordingRemoval
 import { CHILD_DATA } from "./childData.js";
 import { removeChildSessionVideos } from "../../teaching/services/recordingExpiry.js";
 
-/**
- * Removes a child's photo, name clip, recording, voice message and session video files. Files cannot be part of a transaction, so call this
- * before deleteChildData. Throws if the photo cannot be removed. Returns false if a recording file
- * is still there: each file is removed before its record, so a record left means its file is too.
- */
+/** Deletes a child's files; false when a recording is still there, and an error for the photo. */
 export async function removeChildFiles(childId) {
+  // Files cannot be part of a transaction, so this comes before deleteChildData
   await removeChildPhoto(childId);
   await removeNameClips(childId);
   await discardChildRecordings(childId);
@@ -33,11 +30,7 @@ export async function removeChildFiles(childId) {
   return !left.some(Boolean);
 }
 
-/**
- * Deletes every record of these children, from the one list, then the children themselves.
- * Call it inside inTransaction, after the files (photo, recordings) are already gone.
- * Records marked "keep" (the consent records) stay as history.
- */
+/** Deletes every record of these children, inside a transaction; only the consents stay. */
 export async function deleteChildData(childIds, session) {
   for (const { Model, onDelete } of CHILD_DATA) {
     if (onDelete !== "delete") continue;

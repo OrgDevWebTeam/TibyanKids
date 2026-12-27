@@ -4,6 +4,7 @@ const id = z
   .string()
   .regex(/^[a-f0-9]{24}$/i)
   .toLowerCase();
+/** A required text up to this length. */
 const text = (max) => z.string().trim().min(1).max(max);
 const priority = z.enum(priorities);
 const owner = id.nullable();

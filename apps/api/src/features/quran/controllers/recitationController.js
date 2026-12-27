@@ -21,17 +21,13 @@ import { refreshLearnerProfile } from "../../progress/services/learnerProfile.js
 import { rewardJustNow } from "../../progress/services/rewardService.js";
 import { countUnclearTry } from "./quranSessionController.js";
 
-// The attempt a child already saved under this id. The id comes from the request, so it is turned
-// into text and compared as a value only, never read as a query operator.
+/** The attempt a child already saved under this id, or null. */
 const attemptOf = (childId, clientAttemptId) => ({
   childId,
   clientAttemptId: { $eq: String(clientAttemptId) },
 });
 
-/**
- * The "record again" answer, with the session when it counted this unclear recording, and the
- * surah's reward when that was the last try of its last ayah.
- */
+/** The "record again" answer, with the session and the surah's reward if that was its end. */
 async function recordAgain(res, httpStatus, child, body, reason) {
   const session = body.sessionId
     ? await countUnclearTry(child._id, body.sessionId, body, reason)
@@ -49,6 +45,7 @@ function sameRecording(attempt, { surah, ayah, level }) {
   return attempt.surah === surah && attempt.ayah === ayah && attempt.level === level;
 }
 
+/** Checks one recording with the AI service, and saves the result. */
 export async function createRecitationAttempt(req, res) {
   // 1. The child
   const child = await findMyChild(req);

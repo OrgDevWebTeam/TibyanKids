@@ -14,6 +14,7 @@ import AppError from "../../../shared/AppError.js";
 import { recordAudit } from "../../../shared/security/audit.js";
 import { asActiveAdmin } from "../services/adminUsers.js";
 
+/** The plans as the admin edits them. */
 const show = (saved) => {
   // The names of deleted plans are the API's own
   const { free, plans, custom, discounts } = savedValues(saved);
@@ -33,7 +34,9 @@ export async function getPlanValues(_req, res) {
   res.set("Cache-Control", "no-store").json({ status: "success", ...show(saved) });
 }
 
+/** A text in both languages, for the audit log. */
 const both = ({ en, ar }) => (en || ar ? `${en} / ${ar}` : "none");
+/** A plan's lines in one text, for the audit log. */
 const linesOf = (items) =>
   items.map(({ label, count }) => label.en + (count === null ? "" : `: ${count}`)).join(", ") ||
   "none";
@@ -129,13 +132,12 @@ function withKeys(values, before) {
   };
 }
 
+/** Shortens a text to 200 characters. */
 const short = (text) => (text.length > 200 ? text.slice(0, 199) + "…" : text);
 
-/**
- * POST /admin/plans: all the changes or none, with one audit event for each value.
- * A plan that is not in the list any more is deleted: families that have it keep it as they bought it.
- */
+/** Saves the plans, all the changes or none, with one audit event for each. */
 export async function savePlanValues(req, res) {
+  // A plan left out of the list is deleted: families that have it keep it as they bought it
   const { version } = req.body;
   const stale = () => new AppError(409, "The plans changed. Check them again", "stale");
   let result;

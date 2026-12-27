@@ -40,6 +40,7 @@ async function usedBy(live) {
   return (item) => children.get(String(item.rootId ?? item._id))?.size ?? 0;
 }
 
+/** Whether nothing is in the list twice. */
 const distinct = (list) => new Set(list).size === list.length;
 
 const tagsInput = z.strictObject({
@@ -51,11 +52,7 @@ const tagsInput = z.strictObject({
     .default([]),
 });
 
-/**
- * PATCH /content/:id/tags: Taxonomy's pen. The reviewer changes a published piece's age band and
- * level, never its words or video (Mohammad, 2026-12-26). Tasks and stories may have several age
- * bands, and stories several levels; a task has no level. Each competency's rules must allow them.
- */
+/** Changes published content's age bands and levels, as far as its competencies allow. */
 export async function setTags(req, res) {
   const input = tagsInput.safeParse(req.body);
   if (!input.success) return invalidInput(res, input.error.issues);
@@ -108,6 +105,7 @@ export async function setTags(req, res) {
   res.json({ status: "success", ageBands, levels });
 }
 
+/** The live content with its tags, for the Taxonomy page. */
 export async function taxonomy(req, res) {
   const live = await Content.find({ status: "published" })
     .select(

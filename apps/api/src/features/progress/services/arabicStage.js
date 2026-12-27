@@ -7,13 +7,9 @@ import { stageCodes } from "../../arabic/services/arabicOrder.js";
 import { ARABIC_STAGE, levelOf } from "./levelName.js";
 import { tracksOf } from "./tracks.js";
 
-/**
- * The child's stage now, or null before the Arabic placement test. Once every item of the level is
- * finished, a child whose own Arabic level is already higher goes on to the next stage, so the
- * planet is never empty while the Quran catches up. `before`: the stage as it was at that moment.
- * On a plan without the test, a child who was never tested starts with the letters (tracks.js).
- */
+/** What the child learns in Arabic now, or null before the placement test. */
 export async function arabicStage(child, { before = null } = {}) {
+  // With the level finished, a child whose own Arabic is higher goes on, so the planet is never empty
   const track = arabicLevelFor((await tracksOf(child)).arabicLevel);
   if (!track) return null;
   const order = ARABIC_STAGES_IN_ORDER;

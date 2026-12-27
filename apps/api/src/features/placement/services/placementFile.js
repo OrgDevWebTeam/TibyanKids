@@ -48,11 +48,10 @@ const withChoices = (schema) =>
       path: ["choices"],
     });
 
-// The right answer of a question about an ayah, when it is a word and not a number or one letter, must
-// be one of that ayah's words as the reference text writes them (Uthmani), so the child can find it.
-// NFC: a shadda and a vowel are the same letter marks in either order.
+/** Whether the text is a word, not a number or one letter. */
 const isWord = (text) => (text.match(/\p{L}/gu) ?? []).length > 1;
 
+/** Whether the right answer is a word of the ayah. */
 const answerIsInAyah = ({ ayah, choices, answer }) => {
   const found = ayah && findAyah(ayah.surah, ayah.ayah);
   const right = choices?.find(({ id }) => id === answer);
@@ -217,13 +216,11 @@ export const placementFileSchema = z
 
 // --- One item, as the content team saves it -------------------------------------------------------
 
+/** What the check found, or nothing. */
 const issuesOf = (result) =>
   result.success ? [] : result.error.issues.map(({ path: at, message }) => ({ path: at, message }));
 
-/**
- * What is wrong with one item, as { path, message } with the path inside its body; an empty list when
- * nothing is. The body is the item as placement_items.json writes it, without its code.
- */
+/** What is wrong with one item, each with its place in the body; empty when nothing is. */
 export function itemIssues(type, itemCode, body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return [{ path: [], message: "The item must be an object" }];

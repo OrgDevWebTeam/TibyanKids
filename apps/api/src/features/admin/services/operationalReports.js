@@ -19,6 +19,7 @@ export const REPORT_STATES = {
   resolved: { status: "fixed" },
   dismissed: { status: "dismissed" },
 };
+/** Whether a report is new, in progress or resolved. */
 export const stateOf = ({ status, assignedTo, forwardedAt }) =>
   status === "open"
     ? assignedTo || forwardedAt
@@ -28,6 +29,7 @@ export const stateOf = ({ status, assignedTo, forwardedAt }) =>
       ? "resolved"
       : status;
 
+/** Whether the report is for the admins, not about content. */
 export const isOperational = ({ contentId, type }) =>
   !contentId && OPERATIONAL_TYPES.includes(type);
 

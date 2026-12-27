@@ -29,7 +29,9 @@ export const PLANETS = {
   },
 };
 
+/** The filter for this child's own records. */
 export const mine = (child) => ({ childId: child._id, familyId: child.familyId });
+/** The id all versions of the content share. */
 export const root = (item) => String(item.rootId ?? item._id);
 // Keep the code unique across lessons, even when authors reuse local question codes.
 export const codeFor = (lesson, q) => lesson._id + "_" + q.code;
@@ -56,10 +58,7 @@ export const playable = (item) =>
     : Boolean(PLANETS[item.domain]) &&
       (videoOnly(item) || PLANETS[item.domain].material.safeParse(item.material).success);
 
-/**
- * Each planet's items at the level (a Map: lineage to item), and the lineages the child finished.
- * A published lineage counts once, and the completion of an older edition counts too.
- */
+/** Each planet's items at the level, and those the child finished in any edition. */
 export async function catalog(child, { only, level } = {}) {
   const [items, ids] = await Promise.all([
     Content.find({

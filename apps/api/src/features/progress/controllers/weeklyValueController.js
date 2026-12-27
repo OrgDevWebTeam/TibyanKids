@@ -6,6 +6,7 @@ import { weeklyValueQuery } from "../validation/weeklyValueValidation.js";
 import AppError from "../../../shared/AppError.js";
 import { recordAudit } from "../../../shared/security/audit.js";
 
+/** The week's value, for the admin. */
 export async function getAdminWeeklyValue(req, res) {
   const { week } = weeklyValueQuery.parse(req.query);
 
@@ -19,6 +20,7 @@ export async function getAdminWeeklyValue(req, res) {
   });
 }
 
+/** Sets the week's value and its tasks. */
 export async function setAdminWeeklyValue(req, res) {
   const { week, name, description, taskIds } = req.body;
 

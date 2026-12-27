@@ -25,6 +25,7 @@ import { showBooking, showToTeacher } from "../services/showBooking.js";
 // (Mohammad, 2026-12-25)
 export const CANCEL_CLOSES_MINUTES = 15;
 
+/** The booking's id from the address, or 404. */
 const bookingId = (req) => {
   if (!mongoose.isValidObjectId(req.params.bookingId)) throw new AppError(404, "Booking not found");
   return String(req.params.bookingId);
@@ -42,10 +43,7 @@ const longDay = (date) => {
   return { en: write("en-GB"), ar: write("ar-u-nu-latn") };
 };
 
-/**
- * Tells the parent that a lesson was cancelled, by the teacher or by themselves (so it stays in
- * their inbox). `date` is missing for the weekly lesson.
- */
+/** Tells the parent that a lesson was cancelled; without `date`, the weekly lesson. */
 async function tellParent(booking, date, session, by = "teacher") {
   const family = await Family.findById(booking.familyId)
     .select("parentId timeZone")
@@ -67,10 +65,7 @@ async function tellParent(booking, date, session, by = "teacher") {
   });
 }
 
-/**
- * Tells the teacher that a lesson was cancelled, by the parent or by themselves (so it stays in
- * their inbox too), when the teacher may still see the child's name.
- */
+/** Tells the teacher that a lesson was cancelled, if they may still see the child's name. */
 async function tellTeacher(booking, date, session, by = "parent") {
   const found = await bookedChildFor(booking.teacherId, booking);
   if (!found) return;
@@ -89,6 +84,7 @@ async function tellTeacher(booking, date, session, by = "parent") {
   });
 }
 
+/** Adds a notice that a lesson was cancelled. */
 const tell = (booking, userId, session, title) =>
   Notification.create(
     [
@@ -205,10 +201,7 @@ export async function cancelLesson(req, res) {
   await mailCancelled(booking, { date, by: "parent" });
 }
 
-/**
- * PATCH /teacher/bookings/:bookingId/cancel: the teacher ends one of their weekly lessons, for
- * example before changing their hours (setAvailability refuses hours that leave a lesson out).
- */
+/** The teacher ends one of their weekly lessons. */
 export async function cancelMyBooking(req, res) {
   // Only the teacher's own active lesson: anything else is "not found"
   const mine = { _id: { $eq: bookingId(req) }, teacherId: req.user._id, status: "active" };

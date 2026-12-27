@@ -13,8 +13,10 @@ import { recordAudit } from "../../../shared/security/audit.js";
 
 export const date = z.iso.date().refine((v) => Number(v.slice(0, 4)) >= 100 && v < "9999-12-31");
 
+/** Today, in the platform's time zone. */
 export const today = () => dayOf(new Date(), settings.timeZone);
 
+/** Sets the day approved content goes live. */
 export async function schedule(req, res) {
   const input = z.object({ publishDate: date }).strict().safeParse(req.body);
   if (!input.success || input.data.publishDate < today())
@@ -43,6 +45,7 @@ export async function schedule(req, res) {
 const PUBLISH_CHECK =
   "taskText arabic.title arabic.taskText taskDate taskDates starter faith manners mission video.status material.format outcomes";
 
+/** What is approved, live or rejected, for the Publish page. */
 export async function publicationQueue(req, res) {
   const rows = await Content.find({ status: { $in: ["approved", "published", "rejected"] } })
     .select(

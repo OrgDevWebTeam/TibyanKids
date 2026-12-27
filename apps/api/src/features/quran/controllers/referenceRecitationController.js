@@ -21,9 +21,11 @@ function surahOf(req) {
   return surah;
 }
 
+/** The recitation's file: 103001.mp3 is surah 103, ayah 1. */
 const fileName = (surah, ayah) =>
   `${String(surah).padStart(3, "0")}${String(ayah).padStart(3, "0")}.mp3`;
 
+/** Where the ayah's recitation is, or null when it is off. */
 const audioUrl = (surah, ayah) =>
   config.referenceAudioDir ? `/api/v1/quran/ayat/${surah}/${ayah}/audio` : null;
 
@@ -97,11 +99,7 @@ function uploadProblem(surah, ayahNumber, file) {
   return null;
 }
 
-/**
- * PUT /content/reference-surahs/:surah/ayat/:ayah: one ayah's mp3. The AI service checks it; a file
- * that passed replaces the ayah's file and its timings. A file that did not pass is a 422 with the
- * reason, and nothing changes.
- */
+/** Saves an ayah's mp3 with its timings, once the AI service passed it. */
 export async function uploadReferenceAyah(req, res) {
   const surah = surahOf(req);
   const ayahNumber = Number(req.params.ayah);

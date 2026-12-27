@@ -6,6 +6,7 @@ import { weekRange } from "../../../shared/weeks.js";
 
 const REPORT_DOMAINS = ["character", "arabic", "future_skills", "faith"];
 
+/** Each subject's percentage this week, and the change from last week. */
 export async function getWeeklyPercentages(child, from, timeZone = settings.timeZone) {
   const range = weekRange(from, timeZone);
 

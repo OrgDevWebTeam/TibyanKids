@@ -25,6 +25,7 @@ import { invalidInput } from "../../../shared/middleware/validate.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RECENT = 5;
+/** How many reports are still open. */
 const countOpenReports = (filter = {}) =>
   ContentReport.countDocuments({ ...REPORT_STATES.active, ...filter });
 
@@ -55,10 +56,7 @@ async function newAndBefore(Model, filter, now, length) {
   return { recent, earlier };
 }
 
-/**
- * The accounts that need attention: those that joined in the period and never verified the email, and
- * those suspended in it that still are. `now` counts them from any date.
- */
+/** The accounts that need attention: never verified, or suspended in the period and still so. */
 async function attentionIn(createdAt) {
   const [pending, suspendedIds, all] = await Promise.all([
     User.countDocuments({ role: { $in: ACCOUNT_ROLES }, ...STATE_FILTERS.pending, createdAt }),
@@ -107,10 +105,7 @@ async function peopleByRole(since) {
   ];
 }
 
-/**
- * The people who used the platform since `since`, by role. An account counts when it was used while
- * signed in, and it must still be open. Children have no account: one counts who learned something.
- */
+/** How many people of each role used the platform since then; a child counts who learned something. */
 async function activeByRole(since) {
   // Records are only added, so their ids are in the order of time and no index on a date is needed
   const recent = {
@@ -187,10 +182,12 @@ async function recentHighRisk(overview, createdAt) {
   }));
 }
 
+/** An audit event in short, without who or what. */
 function auditSummary({ action, result, createdAt }) {
   return { action: AUDIT_ACTIONS.includes(action) ? action : null, result, at: createdAt };
 }
 
+/** The latest audit events of the period, without the routine ones. */
 async function recentAudit(createdAt) {
   const events = await AuditEvent.find({ createdAt, action: { $nin: ROUTINE_ACTIONS } })
     .select("action result createdAt -_id")

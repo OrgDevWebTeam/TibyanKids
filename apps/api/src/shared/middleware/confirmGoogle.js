@@ -6,6 +6,7 @@ import { GoogleOffError, GoogleUnavailableError } from "../security/googleToken.
 
 const MAX_AGE_MS = 5 * 60 * 1000;
 
+/** Confirms the person with Google, in place of the password. */
 export default async function confirmGoogle(req, res, next) {
   const { credential } = req.body;
   if (credential === undefined) return next();

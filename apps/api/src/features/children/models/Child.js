@@ -11,6 +11,7 @@ import {
   MIN_CHILD_AGE,
 } from "../../../shared/constants.js";
 
+/** The child's age group, or null outside the app's ages. */
 const getAgeBand = (dob) => {
   const now = new Date();
   let age = now.getUTCFullYear() - dob.getUTCFullYear();

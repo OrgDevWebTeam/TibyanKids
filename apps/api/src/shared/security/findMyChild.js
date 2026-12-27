@@ -3,6 +3,7 @@ import AppError from "../AppError.js";
 import Child from "../../features/children/models/Child.js";
 import { auditIfOtherFamily } from "./auditCrossFamily.js";
 
+/** The parent's child with active consent, or an error. */
 export async function activeChild(req) {
   const child = await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");
@@ -11,9 +12,7 @@ export async function activeChild(req) {
   return child;
 }
 
-// The child in the URL (:id) if it belongs to the parent's family and is not archived.
-// The same "not found" for a missing child and another family's child.
-// Another family's child is also written to the audit log (matrix rule 6).
+/** The family's child from the address, or null; another family's is audited. */
 export async function findMyChild(req, { includePhoto = false } = {}) {
   const query = Child.findOwned(req.params.id, req.family._id).where("status").ne("archived");
 

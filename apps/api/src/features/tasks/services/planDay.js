@@ -22,15 +22,16 @@ export const MAX_ITEMS_BY_AGE_BAND = Object.freeze({ "6-8": 2, "9-11": 3, "12-14
 /** The day of the week of a YYYY-MM-DD day: 0 = Sunday ... 6 = Saturday. */
 export const weekdayOf = (date) => new Date(`${date}T00:00:00Z`).getUTCDay();
 
+/** Whether it is the same ayah. */
 const sameAyah = (a, b) => a.surah === b.surah && a.ayah === b.ayah;
+/** An ayah of the day's plan. */
 const ayahItem = (rule, { surah, ayah }) => ({ kind: "ayah", reasonRule: rule, surah, ayah });
+/** A lesson or story of the day's plan. */
 const contentItem = (rule, contentId) => ({ kind: "content", reasonRule: rule, contentId });
+/** The Arabic of the day's plan. */
 const arabicItem = (level) => ({ kind: "arabic", reasonRule: RULES.ARABIC_DAY, level });
 
-/**
- * The ayah to recite next: the one after the last ayah if it was accepted, otherwise the same one
- * again. The first ayah for a child with no attempts. After the last ayah, it stays there.
- */
+/** The ayah to recite next: the one after the last if it was accepted, else the same again. */
 export function nextAyah(lastAyah, ayat = AYAT) {
   if (!lastAyah) return ayat[0];
   const index = ayat.findIndex((ayah) => sameAyah(ayah, lastAyah));
@@ -55,23 +56,7 @@ export function ayahToReview(repeatedErrors = []) {
   return first ?? null;
 }
 
-/**
- * The plan of one day, in this order, cut to the age band's number of items:
- *   1. resume_lesson   a lesson the child started and has not finished
- *   2. review_errors   on the first day of the week, the ayah with the most repeated mistakes
- *   3. continue_quran  the next ayah (see nextAyah)
- *   4. arabic_day      today's portion of the Arabic planet at the child's level: three new
- *                      letters, five words or five sentences (src/features/arabic/services/arabicDay.js)
- *
- * @param {object} input
- * @param {string} input.date                 YYYY-MM-DD, the family's day
- * @param {"6-8"|"9-11"|"12-14"} input.ageBand  The child's age band
- * @param {number} input.weekStartsOn         0 = Sunday ... 6 = Saturday
- * @param {object|null} input.profile         The learner profile (BE-03): lastAyah, repeatedErrors
- * @param {string|null} input.lessonInProgress  The content id of an unfinished lesson
- * @param {"letters"|"words"|"sentences"|null} input.arabicLevel  The Arabic planet's level, null
- *   before the placement test
- */
+/** One day's plan: an open lesson, a review on the week's first day, the next ayah, then Arabic. */
 export function planDay({
   date,
   ageBand,
@@ -81,6 +66,7 @@ export function planDay({
   arabicLevel = null,
   ayat = AYAT,
 }) {
+  // Cut to the age band's number of items, so the first ones matter most
   const maxItems = MAX_ITEMS_BY_AGE_BAND[ageBand];
   if (!maxItems) throw new TypeError(`Unknown age band: ${ageBand}`);
   const items = [];

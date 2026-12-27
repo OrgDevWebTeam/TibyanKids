@@ -65,10 +65,7 @@ export function drawNext(bank, { track, firstAyahOnly }, child, asked) {
   };
 }
 
-/**
- * An item as the child's app gets it. saved: what the test saved of it, with the order of its
- * choices and how many times it was read. The content team's preview shows the same.
- */
+/** An item as the child's app gets it, with its choices in the saved order. */
 export function childItem(item, saved = {}) {
   const audioUrl =
     item.letterAudio && letterAudioUrl({ code: item.letterAudio.code }, item.letterAudio.kind);
@@ -85,8 +82,7 @@ export function childItem(item, saved = {}) {
   };
 }
 
-// What the app shows while the test is open: the one open item. notice: a line about the item just
-// closed, "not_checked" when the AI service could not check it.
+/** What the app shows while the test is open: one item, and a line about the one just closed. */
 export function openView(bank, assessment, notice = null) {
   const saved = assessment.items.find(({ answeredAt }) => !answeredAt);
   return {
@@ -100,7 +96,9 @@ export function openView(bank, assessment, notice = null) {
 
 // --- The test's state -----------------------------------------------------------------------------
 
+/** Whether the family's plan has the placement test. */
 export const inPlan = async (child) => (await limitsOfFamily(child.familyId)).placementTest;
+/** Refuses a family whose plan has no placement test. */
 export async function assertInPlan(child) {
   if (!(await inPlan(child))) throw overLimit("The family's plan has no placement test");
 }
@@ -150,10 +148,7 @@ export async function openPlacement(req) {
   return { child, assessment, bank };
 }
 
-/**
- * The place of the item in the test and whether it is the open one. An item the test did not ask is
- * refused; one already answered is a request sent twice, and gets the open item back.
- */
+/** The item's place in the test, and whether it is the open one; refused when it was not asked. */
 export function placeOf(assessment, code) {
   const index = assessment.items.findIndex(({ itemCode }) => itemCode === code);
   if (index < 0) throw new AppError(400, "This item was not asked");
@@ -171,11 +166,8 @@ export async function sendCurrent(res, bank, assessmentId) {
 // matched by null, so a test from before the field still saves.
 const UNCHANGED = ["answeredAt", "reads", "unclear", "timeouts", "aiFailures"];
 
-/**
- * The item at `index` still has these values. Compared in $expr: a filter such as
- * { "items.2.unclear": null } would also read "2" as a field of every item, which none has, so it
- * would match null whatever the item holds.
- */
+/** The filter that the item at `index` still has these values. */
+// In $expr, because a plain filter with null would match whatever the item holds
 const stillAsRead = (index, before) => ({
   $expr: {
     $let: {
@@ -189,12 +181,9 @@ const stillAsRead = (index, before) => ({
   },
 });
 
-/**
- * Saves what came of the item at `index`, and the next item with it, or the level at the end. One
- * step that only works while the item is as it was read, its counts included, so two requests sent
- * at the same moment cannot both count. notice: for the next item's view (openView).
- */
+/** Saves what came of the item, with the next item or the level at the end. */
 export async function goOn(res, { child, assessment, bank }, index, outcome, notice = null) {
+  // Works only while the item is as it was read, so two requests cannot both count
   const before = assessment.items[index];
   const items = assessment.items.map((item) => item.toObject());
   Object.assign(items[index], outcome);

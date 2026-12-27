@@ -3,9 +3,7 @@
 // clip. Only the name crosses this boundary: no child id or family id. It also asks for takes of
 // the content admin's Arabic words and sentences.
 
-/**
- * baseUrl: VOICE_SERVICE_URL. timeoutMs: VOICE_TIMEOUT_MS. fetchFn replaces fetch in tests.
- */
+/** Asks the voice service; tests give their own fetch. */
 export function createVoiceClient({ baseUrl, timeoutMs, fetchFn = fetch }) {
   const welcomeUrl = new URL("/v1/welcome", baseUrl).toString();
   const takeUrl = new URL("/v1/take", baseUrl).toString();

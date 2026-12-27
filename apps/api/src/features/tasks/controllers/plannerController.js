@@ -11,11 +11,7 @@ import { planFor } from "../services/dailyPlans.js";
 import { arabicItemsToday } from "../../arabic/controllers/arabicTodayController.js";
 import { arabicStage } from "../../progress/services/arabicStage.js";
 
-/**
- * Each item with what the app shows: the ayah text, the content's title and type, or the Arabic
- * planet's level and how many items its day brings. An Arabic day is done when each of today's
- * items is finished.
- */
+/** The plan's items with what the app shows of each, and whether it is done. */
 async function showItems(child, { items, childId, familyId, date, timeZone }) {
   const today = { $gte: startOfDay(date, timeZone), $lt: startOfDay(addDays(date, 1), timeZone) };
   const ids = items.filter((item) => item.kind === "content").map((item) => item.contentId);
@@ -89,6 +85,7 @@ async function showItems(child, { items, childId, familyId, date, timeZone }) {
   });
 }
 
+/** The child's plan for today. */
 export async function getToday(req, res) {
   const child = await activeChild(req);
 

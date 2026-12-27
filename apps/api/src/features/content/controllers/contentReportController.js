@@ -23,6 +23,7 @@ const PAGE_SIZE = 20;
 const SEEN = ["published", "archived"];
 const CAN_SEE_ALL = ["content_admin", "reviewer", "platform_admin"];
 
+/** A report as its reader sees it. */
 export const view = (report, content) => ({
   id: report._id,
   reporterRole: report.reporterRole,
@@ -48,10 +49,7 @@ export const view = (report, content) => ({
   createdAt: report.createdAt,
 });
 
-/**
- * POST /reports, from a parent, and POST /teacher/reports, from a teacher: an issue without a piece
- * of content. A teacher's always goes to the Platform Admin.
- */
+/** Saves a parent's or teacher's report that is not about a piece of content. */
 export async function submitReport(req, res) {
   const { type, problem, subject, description } = req.body;
   const reference = await ContentReport.nextReference();
@@ -189,10 +187,7 @@ export async function reportContent(req, res) {
   }
 }
 
-/**
- * GET /content/reports: the newest first, open ones by default. It says the role of the person who
- * reported, never who: the team needs the problem, not the family.
- */
+/** The reports about content, newest first; it says the reporter's role, never who. */
 export async function listReports(req, res) {
   if (req.query.scope !== undefined) return reportPage(req, res, view);
   const query = listReportsQuery.safeParse(req.query);

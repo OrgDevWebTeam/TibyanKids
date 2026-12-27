@@ -15,18 +15,23 @@ import { asActiveAdmin } from "./adminUsers.js";
 const MIN_CHECKS = 4;
 export const eligible = { role: "parent", status: "active", emailVerifiedAt: { $ne: null } };
 
+/** The error when a recovery cannot go on. */
 export const refuse = (code, message = "This recovery cannot continue", status = 409) =>
   new AppError(status, message, code);
+/** Changes when the account's email or password does. */
 export const stampOf = (user) =>
   recoveryDigest("account", user._id, user.email, user.tokenVersion ?? 0);
+/** The case's status, also when its time is over. */
 export const statusOf = (found) =>
   found.status === "active" && found.expiresAt <= new Date() ? "expired" : found.status;
 
+/** Ends a case and forgets the new email. */
 export function close(found, status) {
   found.status = status;
   found.newEmail = undefined;
 }
 
+/** Writes a step of the case in the audit log. */
 export async function audited(req, found, action, session, result) {
   const event = await recordAudit({
     actor: req.user,
@@ -39,6 +44,7 @@ export async function audited(req, found, action, session, result) {
   return event;
 }
 
+/** The last four digits of a card's label. */
 const lastFour = (label) => /•••• (\d{4})(?!\d)/.exec(label ?? "")?.[1];
 
 /** What the account's answers are compared with: its children, receipts and cards. */
@@ -91,6 +97,7 @@ export function identityOf(found, user, { children, receipts, cards }) {
   return { required, matched, checks, complete: matched >= required };
 }
 
+/** A case as the admin sees it. */
 export async function show(found) {
   const [user, records, flag, admin] = await Promise.all([
     User.findById(found.userId).select("name email").lean(),
@@ -132,24 +139,25 @@ export async function show(found) {
   };
 }
 
+/** The case's id from the address, or 404. */
 export function caseId(req) {
   if (!/^[a-f0-9]{24}$/i.test(req.params.id)) throw refuse("not_found", "Case not found", 404);
   return String(req.params.id);
 }
 
+/** The filter for one account's cases. */
 const casesOf = (userId) => ({ userId: { $eq: String(userId) } });
+/** The account's newest case. */
 export const latestCase = (userId) =>
   RecoveryCase.findOne(casesOf(userId)).sort({ createdAt: -1, _id: -1 });
 
+/** Saves the case with its next version. */
 export async function save(found, session) {
   found.version += 1;
   await found.save({ session });
 }
 
-/**
- * Runs one step of an open case: only when the case and the account are still the ones the
- * administrator is looking at.
- */
+/** Runs one step of an open case, while the case and the account are still as the admin saw them. */
 export const run = (req, work) =>
   asActiveAdmin(req, async (session) => {
     const found = await RecoveryCase.findById(caseId(req)).select("+accountStamp").session(session);
@@ -164,9 +172,11 @@ export const run = (req, work) =>
     return { found, extra };
   });
 
+/** Answers with the case as it is now. */
 export const answer = async (res, { found, extra }) =>
   res.json({ status: "success", ...extra, case: await show(found) });
 
+/** Refuses to go on before the parent's identity is confirmed. */
 export async function needIdentity({ found, user, session }) {
   if (!identityOf(found, user, await recordsOf(user._id, session)).complete)
     throw refuse("identity_required");

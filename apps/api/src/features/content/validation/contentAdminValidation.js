@@ -5,7 +5,9 @@ import { oneOf, text } from "../../../shared/validationHelpers.js";
 // The content admin's Admin profile (tibyan v2, "content admin" 434-168251;
 // docs/contracts/content-admin-profile.md). The email has its own routes, as the parent's.
 
+/** Whether anything was sent. */
 const notEmpty = (body) => Object.keys(body).length > 0;
+/** A switch that may be left out. */
 const onOff = (label) => z.boolean({ error: `${label} must be true or false` }).optional();
 
 // PATCH /content-admin/me: only the fields sent change

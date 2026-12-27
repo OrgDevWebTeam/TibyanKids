@@ -22,9 +22,7 @@ export const REVIEW_NOTE_MAX_LENGTH = 500;
 // Content in these domains always needs a reviewer's approval (the PM's decision, 2026-12-13)
 const REVIEWED_DOMAINS = ["quran", "faith"];
 
-// Quran tasks and Family Loop tasks always need a reviewer's approval before publishing
-// (safety doc 2.3: tasks come from a reviewed table; ADR-0008), and so does everything about the
-// Quran or faith, even when it is only one of its pillars. The author cannot switch it off.
+/** Whether a reviewer must approve it: Quran, faith and Family Loop content (ADR-0008). */
 export const alwaysNeedsReview = ({ type, domain, pillars }) =>
   type === "quran_task" ||
   type === "task" ||

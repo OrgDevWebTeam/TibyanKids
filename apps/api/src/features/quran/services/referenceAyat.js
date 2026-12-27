@@ -14,13 +14,12 @@ export const BUNDLED_AYAT = Object.freeze({ 1: 7, 108: 3, 112: 4, 113: 5, 114: 6
 const require = createRequire(import.meta.url);
 const DATA_DIR = path.join(path.dirname(require.resolve("@tibyan/contracts/package.json")), "data");
 
+/** Reads one of the shared Quran files. */
 const readJson = (file) => JSON.parse(readFileSync(path.join(DATA_DIR, file), "utf8"));
 
-/**
- * Joins the text and the timings into one list, and checks that they agree with each other and
- * with BUNDLED_AYAT. Any mismatch stops the API at start, rather than serving wrong words.
- */
+/** Joins the text and the timings. */
 export function buildAyat(surahs, timings) {
+  // Any mismatch stops the API at start, rather than serving wrong words
   const timingByAyah = new Map(timings.map((t) => [`${t.surah_id}:${t.ayah_id}`, t]));
   const ayat = [];
 
@@ -85,10 +84,7 @@ export const quranSurah = (surah) => QURAN.get(Number(surah));
 /** True for the prototype's surahs, whose recitation comes with the app and cannot be uploaded. */
 export const isBundled = (surah) => Number(surah) in BUNDLED_AYAT;
 
-/**
- * An uploaded surah's ayat, as AYAT holds them: the whole Quran's text and the upload's timings.
- * `recitations` are its ReferenceRecitation documents, one for each ayah.
- */
+/** An uploaded surah's ayat, in the same form as the app's own. */
 export function uploadedAyat(recitations) {
   return recitations.map((recitation) => {
     const surah = quranSurah(recitation.surah);
@@ -111,6 +107,7 @@ export function uploadedAyat(recitations) {
   });
 }
 
+/** Sorts ayat as they are in the Quran. */
 const byOrder = (a, b) => a.surah - b.surah || a.ayah - b.ayah;
 
 // AYAT is replaced, never changed, when the uploaded surahs are read again (setUploadedAyat): an

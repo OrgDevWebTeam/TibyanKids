@@ -19,6 +19,7 @@ import {
   completeValues,
 } from "./planLines.js";
 
+/** Whether an admin added this plan. */
 const isAdded = (key) => key.startsWith("plan_");
 
 let values = completeValues();
@@ -26,10 +27,13 @@ let values = completeValues();
 /** Only planSettings.js calls this. */
 export const usePlanValues = (next) => void (values = next);
 
+/** The plans in use now. */
 export const planValues = () => values;
 
+/** The plan on sale with this key. */
 const offerOf = (key) => values.plans.find((plan) => plan.key === key);
 
+/** The error for a plan that is not on sale. */
 const notSold = () => new AppError(409, "This plan is not sold any more", "plan_hidden");
 
 /** A plan's name now, in both languages, also after it was deleted. */
@@ -75,6 +79,7 @@ function numbersOf({ limits }) {
   };
 }
 
+/** The price with so many percent off. */
 const less = (cents, percent) => cents - Math.round((cents * percent) / 100);
 
 /** A custom plan's price a month: everything that was picked, for each child. */
@@ -105,6 +110,7 @@ const linesOfPicked = (children, picked) => [
   ...switchLines(picked),
 ];
 
+/** A plan made of what the family picked. */
 function customPlan({ children, ...picked }) {
   return {
     monthlyCents: customCents(children, picked),
@@ -118,11 +124,7 @@ function customPlan({ children, ...picked }) {
   };
 }
 
-/**
- * The plan a family asks for, with its price now. Only the choice comes from the request: the price
- * is always worked out here. The result is kept with the subscription and with each payment, so what
- * a family paid for is always known.
- */
+/** The plan a family asks for, with its price now; a price never comes from the request. */
 export function planFrom({ key, cycle, ...choice }) {
   const { months, customOnly } = CYCLES[cycle];
   const discount = values.discounts[cycle] ?? 0;
@@ -151,6 +153,7 @@ export function planFrom({ key, cycle, ...choice }) {
   };
 }
 
+/** The plan as a plain object. */
 const plain = (plan) => plan.toObject?.() ?? plan;
 
 /** The choice that gives a plan somebody has. */
@@ -160,10 +163,7 @@ const choiceOf = ({ key, cycle, children, ...plan }) =>
 /** Bought before a custom plan was made of what it is now. Nothing can work out its price again. */
 const isOldCustom = (plan) => plan?.key === CUSTOM_KEY && !pickedOf(plan);
 
-/**
- * A plan somebody has, at today's price and with what it gives today. A plan that was deleted, and
- * an old custom one, stay as they were bought.
- */
+/** A plan somebody has, at today's price; a deleted or old custom one stays as it was bought. */
 export function planToday(plan) {
   if (isOldCustom(plan) || (plan.key !== CUSTOM_KEY && !offerOf(plan.key))) return plain(plan);
   return planFrom(choiceOf(plain(plan)));
@@ -178,6 +178,7 @@ const madeOf = (plan) => {
   return JSON.stringify([minutes, oneToOne, groupSessions, teacherReview, levelUp]);
 };
 
+/** Whether two plans are the same, also in what was picked. */
 export const samePlan = (a, b) =>
   a.key === b.key &&
   a.cycle === b.cycle &&
@@ -195,10 +196,7 @@ function assertPossible({ children, picked }) {
     throw new AppError(400, "This is more than a custom plan can have");
 }
 
-/**
- * The plan a parent chooses, if it is sold. The one the family has can always be paid again
- * (`current`), also when it was hidden or deleted, or its limits were lowered since.
- */
+/** The plan a parent chooses, if it is sold; the one they have can always be paid again. */
 export function planForSale(choice, current) {
   const custom = choice.key === CUSTOM_KEY;
   const asBought = custom ? !choice.planets && isOldCustom(current) : !offerOf(choice.key);
@@ -212,6 +210,7 @@ export function planForSale(choice, current) {
   return plan;
 }
 
+/** The plan's lines, each with its kind. */
 const shownItems = (plan, free) =>
   linesOfPlan(plan, free).map((item) => ({ ...item, kind: kindOf(item) }));
 

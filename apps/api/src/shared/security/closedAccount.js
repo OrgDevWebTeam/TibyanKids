@@ -7,6 +7,7 @@ const MESSAGES = {
   deactivated: "Your account has been deactivated",
 };
 
+/** Refuses a sign-in to a closed account, and says why. */
 export async function refuseClosed(res, { _id, status }) {
   await noteAudit({
     action: "account.sign_in_failed",

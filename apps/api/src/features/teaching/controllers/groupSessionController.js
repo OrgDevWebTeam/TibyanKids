@@ -29,16 +29,20 @@ const DAY_MS = 24 * 60 * MINUTE_MS;
 // How far back the teacher's past sessions go, as for the weekly lessons
 const PAST_DAYS = 28;
 
+/** The error when another lesson has the link. */
 const linkTaken = () =>
   new AppError(409, "This link is already used for another lesson. Make a new one", "link_taken");
 
+/** The error when the session does not exist. */
 export const notFound = () => new AppError(404, "Session not found");
 
+/** The session's id from the address, or 404. */
 export const sessionId = (req) => {
   if (!mongoose.isValidObjectId(req.params.sessionId)) throw notFound();
   return { $eq: String(req.params.sessionId) };
 };
 
+/** A group session as the app shows it. */
 export const view = (session, taken) => ({
   id: session._id,
   title: session.title,
@@ -63,6 +67,7 @@ export async function seatsOf(sessions) {
   return Map.groupBy(seats, (seat) => String(seat.sessionId));
 }
 
+/** Gives the meeting link when the session's room is open. */
 export const giveGroupRoom = (req, res, session) =>
   giveRoom(req, res, {
     window: sessionWindow(session),
@@ -82,6 +87,7 @@ async function childrenOf(teacherId, seats) {
   );
 }
 
+/** The teacher's sessions, with who has a seat. */
 async function teacherViews(teacherId, sessions) {
   const seats = await seatsOf(sessions);
   const children = await childrenOf(teacherId, [...seats.values()].flat());
@@ -108,10 +114,7 @@ export async function listMyGroupSessions(req, res) {
   res.status(200).json({ status: "success", sessions: shown });
 }
 
-/**
- * GET /teacher/group-sessions/past: the sessions of the last 28 days that are over, newest first,
- * with the children who were in them, the video, and whether the teacher must still upload it.
- */
+/** The teacher's group sessions of the last 28 days, with the children and the video. */
 export async function listMyPastGroupSessions(req, res) {
   const now = new Date();
   const sessions = await GroupSession.find({
@@ -210,10 +213,7 @@ export async function saveGroupMeetingLink(req, res) {
   res.status(200).json({ status: "success", session: shown });
 }
 
-/**
- * PATCH /teacher/group-sessions/:sessionId/cancel: cancels a session until 15 minutes before it and tells
- * the parents of every child in it, together or not at all.
- */
+/** Cancels a group session until 15 minutes before, and tells every child's parent. */
 export async function cancelGroupSession(req, res) {
   const id = sessionId(req);
   const found = await GroupSession.findOne({

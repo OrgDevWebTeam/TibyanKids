@@ -12,6 +12,7 @@ const key = createHmac("sha256", config.jwtSecret).update("email-change-code").d
 const hashCode = (userId, email, code) =>
   createHmac("sha256", key).update(`${userId}:${email}:${code}`).digest("hex");
 
+/** Whether the code is right; takes the same time either way. */
 export function emailChangeCodeMatches(userId, email, code, storedHash) {
   const expected = Buffer.from(hashCode(userId, email, code), "hex");
   const stored = Buffer.from(String(storedHash ?? ""), "hex");

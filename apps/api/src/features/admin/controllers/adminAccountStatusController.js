@@ -17,12 +17,9 @@ import {
   refuseBusyTeacher,
 } from "../services/adminUsers.js";
 
-/**
- * Changes the account from one of the statuses in `from` to another, with a parent's family, and
- * writes it down. Closing it also raises tokenVersion: every device is signed out, and stays so after
- * the account is open again.
- */
+/** Changes an account's status, with a parent's family, and writes it in the audit log. */
 async function changeStatus(req, { from, to, action, meta }) {
+  // Closing raises tokenVersion: every device is signed out, and stays so after reopening
   const id = otherUserId(req);
 
   return asActiveAdmin(req, async (session) => {
@@ -54,6 +51,7 @@ async function changeStatus(req, { from, to, action, meta }) {
   });
 }
 
+/** Makes the handler that closes an account, for suspending and deactivating. */
 const closing = (change) =>
   async function closeUser(req, res) {
     const meta = { reason: String(req.body.reason) };
@@ -91,12 +89,9 @@ export async function reactivateUser(req, res) {
   await mailAccountStatus(user, { kind: "reactivated", key: String(auditId) });
 }
 
-/**
- * POST /admin/users/:id/delete, with a reason and the account's email typed again: the account and all
- * its personal data, for good, of any role and in any state. A parent's goes with the family and every
- * child, as when the parent does it. What a staff member made for the platform stays, without a name.
- */
+/** Deletes an account of any role and all its personal data, for good. */
 export async function deleteUser(req, res) {
+  // What a staff member made for the platform stays, without a name
   const id = otherUserId(req);
   const reason = String(req.body.reason);
   const find = async (session = null) => {

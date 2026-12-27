@@ -11,6 +11,7 @@ import { recordRefund } from "./refunds.js";
 
 const ID = /^[0-9a-f]{24}$/;
 
+/** The payment a PayPal message is about, or null. */
 const findPayment = (resource) =>
   ID.test(resource?.custom_id ?? "")
     ? Payment.findOne({ _id: { $eq: String(resource.custom_id) } }).select("+orderId +captureId")
@@ -28,6 +29,7 @@ async function findRefunded(resource) {
   return query && query.select("+orderId +captureId");
 }
 
+/** Settles a payment that PayPal finished later. */
 async function settleLater(resource, outcome) {
   const found = await findPayment(resource);
   if (!found) return;
@@ -48,6 +50,7 @@ async function settleLater(resource, outcome) {
   });
 }
 
+/** Writes a refund that was made at PayPal. */
 async function refunded(resource, { whole = false } = {}) {
   const payment = await findRefunded(resource);
   if (!payment) return;
@@ -73,6 +76,7 @@ async function refunded(resource, { whole = false } = {}) {
   }
 }
 
+/** Forgets a payment method the parent removed at PayPal. */
 async function methodGone(vaultId) {
   if (typeof vaultId !== "string") return;
   const owner = await BillingAccount.findOne({ "methods.vaultId": vaultId }).select("familyId");
@@ -92,6 +96,7 @@ async function methodGone(vaultId) {
   });
 }
 
+/** Does what one PayPal message asks for. */
 export async function onPayPalEvent({ event_type: type, resource }) {
   switch (type) {
     case "PAYMENT.CAPTURE.COMPLETED":

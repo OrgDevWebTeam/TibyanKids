@@ -125,11 +125,9 @@ async function itemOf(req) {
   return item;
 }
 
-/**
- * PUT /content/arabic-items/:code: the item's new content. A new spoken text needs its voice again,
- * and cannot change once a child read it. The same for a letter and its recordings.
- */
+/** Changes an item of the content admin. */
 export async function updateArabicItem(req, res) {
+  // A new spoken text needs its voice again, and cannot change once a child read it
   const item = await itemOf(req);
   const content = contentOf(item.kind, req.body.content, res);
   if (!content) return;

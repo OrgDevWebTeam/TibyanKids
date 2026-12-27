@@ -35,6 +35,7 @@ async function eachFamily(familyIds, work) {
   }
 }
 
+/** Asks PayPal about payments that had no clear answer. */
 async function settlePending(client, now = new Date()) {
   const open = { $or: [{ status: "pending" }, { status: "paid", appliedAt: null }] };
   const old = { createdAt: { $lt: new Date(now - SETTLE_AFTER_MS) } };
@@ -55,6 +56,7 @@ async function settlePending(client, now = new Date()) {
   });
 }
 
+/** Renews, changes or ends the plans whose time is over. */
 async function moveDuePlans(client, now = new Date()) {
   const due = await BillingAccount.find({
     $or: [
@@ -80,6 +82,7 @@ async function moveDuePlans(client, now = new Date()) {
   });
 }
 
+/** Tells parents some days before a payment is taken. */
 async function tellBeforeRenewal(now = new Date()) {
   const soon = await BillingAccount.find({
     "subscription.periodEnd": { $gt: now, $lte: addDaysTo(now, NOTICE_DAYS) },
@@ -154,6 +157,7 @@ async function tellPriceRises(now = new Date()) {
   }
 }
 
+/** One run of the billing job. */
 export async function runBilling(client, now = new Date()) {
   // First, and without them nothing runs: a payment is never worked out from old prices
   await refreshPlans();
@@ -163,6 +167,7 @@ export async function runBilling(client, now = new Date()) {
   await tellPriceRises(now);
 }
 
+/** Runs the billing job now and then, one run at a time. */
 export function startBilling(locals) {
   let running = false;
   const run = async () => {

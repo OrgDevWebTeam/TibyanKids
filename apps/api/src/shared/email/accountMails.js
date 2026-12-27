@@ -2,12 +2,9 @@
 import { settings } from "../settings/platformSettings.js";
 import { mailer } from "./mailer.js";
 
-/**
- * `user` has `email`, `role` and `emailVerifiedAt`. An address nobody proved is theirs gets nothing:
- * it can be a stranger's. `key` is a new one for each change, so each is told once.
- * @returns whether the email was sent
- */
+/** Emails an account's change, once for each `key`; true when it was sent. */
 export async function mailAccountStatus(user, { kind, reason, key }) {
+  // An address nobody proved is theirs gets nothing: it can be a stranger's
   if (!user.emailVerifiedAt) return false;
   try {
     const sent = await mailer.sendAccountStatusEmail({

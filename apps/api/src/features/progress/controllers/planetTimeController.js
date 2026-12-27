@@ -5,6 +5,7 @@ import { keepSession } from "../../quran/services/quranSessions.js";
 import AppError from "../../../shared/AppError.js";
 import { activeChild } from "../../../shared/security/findMyChild.js";
 
+/** The planet from the address, or 404. */
 const planetOf = (req) => {
   const planet = TIMED_PLANETS.find((name) => name === req.params.planet);
   if (!planet) throw new AppError(404, "Planet not found");
@@ -17,10 +18,7 @@ export async function getPlanetTime(req, res) {
   res.json({ status: "success", ...(await planetTime(await activeChild(req), planet)) });
 }
 
-/**
- * POST /children/:id/planet-time/:planet: the child is on the planet now. `{ "arrived": true }`: they
- * came to it just now, so the time before is not counted.
- */
+/** The child is on the planet now; `arrived` means the time before is not counted. */
 export async function addPlanetTime(req, res) {
   const planet = planetOf(req);
   const child = await activeChild(req);

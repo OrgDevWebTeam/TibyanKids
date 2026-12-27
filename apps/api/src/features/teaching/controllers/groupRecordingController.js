@@ -18,6 +18,7 @@ import {
 } from "./sessionRecordingController.js";
 import { sendVideoLink } from "./sessionVideoController.js";
 
+/** The session's id from the address, or 404. */
 const sessionId = (req) => {
   if (!mongoose.isValidObjectId(req.params.sessionId)) throw new AppError(404, "Session not found");
   return { $eq: String(req.params.sessionId) };

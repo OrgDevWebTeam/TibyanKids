@@ -4,6 +4,7 @@ import BillingAccount from "../models/BillingAccount.js";
 import { withAccount } from "./billingLock.js";
 import { findPending } from "./payments.js";
 
+/** Removes a deleted family's billing; false while a payment is still open. */
 export async function forgetBilling(client, familyId) {
   if (!(await BillingAccount.exists({ familyId }))) return true;
   try {

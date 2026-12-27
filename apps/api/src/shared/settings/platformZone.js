@@ -2,6 +2,7 @@
 // the models use). platformSettings.js hands over its settings when the API loads it.
 let settings = null;
 
+/** Uses these settings from now on. */
 export function usePlatformSettings(current) {
   settings = current;
 }

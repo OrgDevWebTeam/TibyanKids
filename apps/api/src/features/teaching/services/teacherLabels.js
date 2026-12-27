@@ -36,15 +36,10 @@ const AI_NOTE_DECISIONS = ["accepted", "uncertain", "error"];
 
 const KNOWN_CODES = new Set(TEACHER_ERROR_CODES);
 
+/** Whether it is a word's number, from 1. */
 const isWordIndex = (value) => Number.isInteger(value) && value >= 1;
 
-/**
- * The teacher's errors as labels, ERR_TECH_* and unknown codes left out (counted in `dropped`):
- *   errors      { wordIndex, code } pairs, once each, by word then code; a pair whose wordIndex is
- *               not a whole number >= 1 is left out (counted in `droppedPairs`)
- *   errorCodes  the codes, once each, sorted
- *   categories  their categories, in the contract's order
- */
+/** The teacher's errors as labels, once each; technical and unknown codes are only counted. */
 export function errorLabels(errors) {
   const codes = new Set();
   const pairs = new Map();
@@ -70,13 +65,7 @@ export function errorLabels(errors) {
   return { errors: sortedPairs, errorCodes, categories, dropped, droppedPairs };
 }
 
-/**
- * One label row for a note and its attempt, or the reason it has none:
- *   open           the teacher has not decided yet
- *   no_attempt     no attempt to label (a session that ran out of time, or "noted")
- *   no_saved_attempt the attempt is not in the database any more (deleted with the child's data)
- *   unknown_value  a decision this script does not know
- */
+/** One label row for a note and its attempt, or the reason there is none. */
 export function labelRowFor(note, attempt) {
   if (note.status !== "closed") return { skip: "open" };
   if (!note.attemptId || note.source === "incomplete_session" || note.decision === "noted") {
@@ -131,23 +120,16 @@ export function labelRows(notes, attempts) {
   return { rows, skipped, droppedCodes, droppedPairs };
 }
 
+/** The table of the AI's decisions against the teachers', all 0. */
 const emptyMatrix = () => ({
   accepted: { correct: 0, needs_practice: 0 },
   uncertain: { correct: 0, needs_practice: 0 },
   error: { correct: 0, needs_practice: 0 },
 });
 
-/**
- * Counts for the evaluation report (AI-07), per model and version, from usable recordings only:
- *   matrix               model decision x teacher decision
- *   falseAccepts         review_sample: the model accepted, the teacher found a mistake
- *   unneededReviews      uncertain_ayah: the model was unsure, the teacher found the reading correct
- *   falseRejects         retry_limit: the model said wrong, the teacher found the reading correct
- *   needsPracticeByCategory  how many needs_practice rows name each category
- * and, apart, poor_audio rows: they are not in the matrix. When the model had accepted them, the
- * quality gate let a recording through that a teacher could not judge.
- */
+/** Counts the model's decisions against the teacher's, for the evaluation report (AI-07). */
 export function confusionSummary(rows) {
+  // Poor recordings are counted apart: a teacher could not judge them
   const byModel = {};
   const poorAudio = { total: 0, aiAccepted: 0, aiUncertain: 0, aiError: 0 };
 

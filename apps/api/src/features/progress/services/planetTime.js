@@ -9,12 +9,14 @@ import { dayOf } from "../../../shared/days.js";
 // The app speaks up every 20 seconds. A longer silence was not on the planet: closed, or asleep
 export const LONGEST_GAP_MS = 45 * 1000;
 
+/** Which record holds the child's time on a planet today. */
 const keyOf = (child, planet, now) => ({
   childId: child._id,
   planet,
   day: dayOf(now, settings.timeZone),
 });
 
+/** The time used, and whether it is over the plan's. */
 const view = (limitMinutes, seconds = 0) => ({
   limitMinutes,
   usedSeconds: Math.round(seconds),
@@ -35,11 +37,7 @@ export async function planetTime(child, planet, now = new Date()) {
   return view(minutes, today?.seconds);
 }
 
-/**
- * The child is on the planet now: adds the time since it last said so, unless they `arrived` just now
- * (the clock stood still while they were away). Also without a limit, because
- * Child growth shows it. A planet that is not in the plan is not open, so it has no time.
- */
+/** Adds the time since the child last said they are on the planet, unless they just came. */
 export async function onPlanet(child, planet, { arrived = false, now = new Date() } = {}) {
   const minutes = await minutesOn(planet, child, now);
   if (minutes === 0) return view(minutes);

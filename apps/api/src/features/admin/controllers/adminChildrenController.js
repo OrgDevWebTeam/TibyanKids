@@ -16,10 +16,7 @@ function searchFilter(search) {
   return { name: { $regex: search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } };
 }
 
-/**
- * GET /admin/children?search=&limit=: active children only (a teacher can only be given a child whose
- * parent gave consent), by name. Each search is written to the audit log, without the search text.
- */
+/** The active children by name, to give one a teacher; each search is audited without its text. */
 export async function listChildren(req, res) {
   const query = adminChildrenQuery.safeParse(req.query);
   if (!query.success) return invalidInput(res, query.error.issues);

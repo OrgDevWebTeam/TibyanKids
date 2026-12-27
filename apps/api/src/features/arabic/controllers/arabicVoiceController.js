@@ -17,6 +17,7 @@ export const TAKES = 4;
 const SPOKEN = { word: "word", sentence: "sentence" };
 const WAV_HEADERS = { "Content-Type": "audio/wav", "Cross-Origin-Resource-Policy": "cross-origin" };
 
+/** The file name of a voice take. */
 const takeFile = (code, seed) => `${code}-TAKE-${seed}.wav`;
 
 /** The admin's word or sentence in the address, and its text; else a 404. */
@@ -145,12 +146,9 @@ export async function approveVoice(req, res) {
   res.status(200).json({ status: "success", voice: { text, approvedAt: voice.approvedAt } });
 }
 
-/**
- * GET /arabic/voice/:code: the approved clip children hear. No sign-in, as for the letters: an
- * <audio> element cannot send one, and the clip holds no family data. Only a file name from the
- * database is served, never a name from the request.
- */
+/** Plays the approved clip children hear. */
 export async function playApprovedVoice(req, res, next) {
+  // No sign-in: an <audio> element cannot send one. Only file names from the database are served.
   const item = await ArabicItem.findOne({ code: String(req.params.code) })
     .select("voice")
     .lean();

@@ -14,6 +14,7 @@ import ConsentRecord from "../../accounts/models/ConsentRecord.js";
 
 // A request value is turned into text, and compared as a value only (never as an operator)
 const byId = (id) => ({ _id: { $eq: String(id) } });
+/** The filter for a story's package. */
 const byStory = (storyId) => ({ storyId: { $eq: String(storyId) } });
 
 // The audit log records a package as a "StoryTask", next to the other content events
@@ -26,10 +27,7 @@ async function findStory(storyId) {
   return story;
 }
 
-/**
- * Creates the package of a story as a draft, or replaces the content of its draft. `data` is the
- * validated body: { taskId, secondTaskId, outcomes, outcomeCompetencies, vocabulary, challenge }. Returns { package, created }.
- */
+/** Creates a story's package as a draft, or replaces the content of its draft. */
 export async function saveDraftPackage({ storyId, user, data }) {
   await findStory(storyId);
 
@@ -80,12 +78,7 @@ export async function saveDraftPackage({ storyId, user, data }) {
   }
 }
 
-/**
- * Publishes the package of a story, but only if packageProblems finds nothing wrong (FR-STORY-001:
- * "cannot publish without the required mappings and approvals"). The package and its audit event are
- * saved together. Returns { published: true, package }, or { published: false, problems } with the
- * reasons, so the admin can fix them all in one go.
- */
+/** Publishes a story's package with its audit event, or gives all the problems. */
 export async function publishPackage({ storyId, user }) {
   return inTransaction(async (session) => {
     const pkg = await StoryTask.findOne(byStory(storyId)).session(session);
@@ -120,11 +113,7 @@ export async function publishPackage({ storyId, user }) {
   });
 }
 
-/**
- * After a story or its task was published: the draft package that links them goes live once both are,
- * so the child gets the story's task. The author has no button for it. A package that is not
- * complete stays a draft. Part of the caller's transaction.
- */
+/** Publishes the draft packages whose story and task are both live now. */
 export async function publishReadyPackages({ content, user, session }) {
   if (!["story", "task"].includes(content.type)) return;
   const field = content.type === "story" ? "storyId" : "taskId";
@@ -158,11 +147,7 @@ export async function getPackage(storyId) {
   return pkg;
 }
 
-/**
- * What a child may see of a story's task (API-006). Returns null (so the caller answers 404)
- * unless the package is published and both the story and the task are published and suitable
- * for the child's age band. `child` is a child the caller has already shown to be in their family.
- */
+/** What a child may see of a story's task, or null when it is not for them. */
 export async function taskForStory({ storyId, child }) {
   const pkg = await StoryTask.findOne({ ...byStory(storyId), status: "published" }).lean();
   if (!pkg) return null;
@@ -194,17 +179,9 @@ export async function taskForStory({ storyId, child }) {
   };
 }
 
-/**
- * A child finishes a story (FR-STORY-002: read the story and receive a real-life task in one
- * journey). The completed story is saved as the child's progress, with no score: only taking part is
- * proven, so a client can never inflate the Growth Map. The existing hook on Progress then records
- * the evidence and gives the child a task (the story's own, if its package is published).
- *
- * `child` is a child the caller has already shown to be in their family. Completing the same story
- * again changes nothing and returns the first result. Returns { progress, created, task }, where
- * task is the task that came with it, or null.
- */
+/** Saves that the child finished the story, with the task that came with it. */
 export async function completeStory({ child, storyId }) {
+  // No score: only taking part is proven. Doing it again gives the first result.
   const story = await Content.findOne({ ...byId(storyId), type: "story" }).lean();
   // The same answer for a story that does not exist and one that is not for this child
   if (!eligibleForChild(story, child)) throw new AppError(404, "Story not found");

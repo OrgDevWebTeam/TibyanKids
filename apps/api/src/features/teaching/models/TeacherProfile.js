@@ -25,6 +25,7 @@ export const HONORIFICS = ["ustadh", "ustadha"];
 // A month as "YYYY-MM"
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
+/** Refuses a list that is too long. */
 const maxItems = (max, label) => ({
   validator: (list) => list.length <= max,
   message: `At most ${max} ${label}`,
@@ -33,8 +34,11 @@ const eachOnce = {
   validator: (list) => new Set(list).size === list.length,
   message: "Each one only once",
 };
+/** A list of subjects. */
 const subjectList = () => [{ type: String, enum: SUBJECTS }];
+/** An optional text up to this length. */
 const freeText = (maxlength) => ({ type: String, trim: true, maxlength, default: "" });
+/** A country's two letters, or null. */
 const country = () => ({ type: String, match: /^[A-Z]{2}$/, default: null });
 
 const experienceSchema = new mongoose.Schema(

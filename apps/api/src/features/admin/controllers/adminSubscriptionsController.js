@@ -71,6 +71,7 @@ async function searched(search, session) {
   return { _id: family?.parentId ?? null };
 }
 
+/** One family's subscription, as a row of the list. */
 function row({ _id, name }, account, { activated, startedAt, paying, receipt }) {
   const { type, state, plan, billedTo, method, coupon } = account ?? { type: FREE, state: null };
   // A plan an admin gave costs nothing and is paid with nothing
@@ -108,11 +109,9 @@ function row({ _id, name }, account, { activated, startedAt, paying, receipt }) 
   };
 }
 
-/**
- * POST /admin/subscriptions/search. A POST although it changes nothing: the search can be a name or
- * an email, and an address ends up in logs. The rows, the count and the totals are of one moment.
- */
+/** The subscriptions, filtered and by page, with the totals of the same moment. */
 export async function searchSubscriptions(req, res) {
+  // A POST because the search can be a name or an email, and an address ends up in logs
   const { search, type, page, limit } = req.body;
   const answer = await atOneMoment(async (session) => {
     const { plans, totals } = await readAccounts(session);

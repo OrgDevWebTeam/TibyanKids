@@ -10,6 +10,7 @@ import { teamView } from "../services/contentHelpers.js";
 
 const WAITING = ["in_review", "approved"];
 
+/** Takes back what the author sent to review, to change it. */
 export async function withdrawContent(req, res) {
   const content = await inTransaction(async (session) => {
     const found = await Content.findById(req.params.id).session(session);

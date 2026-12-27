@@ -12,11 +12,7 @@ export const NAME_CLIP_LANGUAGES = ["ar", "en"];
 const making = new Set();
 const again = new Set();
 
-/**
- * Makes the clips this child is missing. voiceClient: app.locals.voiceClient (null: name clips
- * are off). Never without the photo key: a clip is kept only encrypted. It never throws, so it can
- * run without anyone waiting for it.
- */
+/** Makes the name clips this child is missing; it never throws, so nobody waits for it. */
 export async function makeNameClips(voiceClient, childId) {
   const id = String(childId);
   if (!voiceClient || !config.photoEncryptionKey) return;
@@ -36,6 +32,7 @@ export async function makeNameClips(voiceClient, childId) {
   if (again.delete(id)) await makeNameClips(voiceClient, id);
 }
 
+/** Makes the name clips the child does not have yet. */
 async function makeMissing(voiceClient, childId) {
   const child = await Child.findById(childId).select("+nameClips").lean();
   if (!child || child.status === "archived") return;

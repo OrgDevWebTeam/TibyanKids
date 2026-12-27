@@ -13,9 +13,11 @@ export const MAX_RESET_CODES = 5;
 // A key of its own, for the reason given in verificationCode.js
 const key = createHmac("sha256", config.jwtSecret).update("password-reset-code").digest();
 
+/** The code as it is saved. */
 const hashCode = (userId, code) =>
   createHmac("sha256", key).update(`${userId}:${code}`).digest("hex");
 
+/** Whether the code is right; takes the same time either way. */
 export function resetCodeMatches(userId, code, storedHash) {
   const expected = Buffer.from(hashCode(userId, code), "hex");
   const stored = Buffer.from(String(storedHash ?? ""), "hex");

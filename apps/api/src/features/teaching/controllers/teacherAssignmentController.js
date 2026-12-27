@@ -14,6 +14,7 @@ import { inTransaction } from "../../../shared/database/inTransaction.js";
 import { invalidInput } from "../../../shared/middleware/validate.js";
 import { listAssignmentsQuery } from "../validation/teacherValidation.js";
 
+/** An assignment as the admin sees it. */
 const view = (assignment) => ({
   id: assignment._id,
   teacherId: assignment.teacherId,
@@ -25,6 +26,7 @@ const view = (assignment) => ({
   endedAt: assignment.endedAt,
 });
 
+/** Gives a child a teacher. */
 export async function createAssignment(req, res) {
   const teacherId = String(req.body.teacherId);
   const childId = String(req.body.childId);
@@ -151,6 +153,7 @@ async function mailEnded({ bookings, seats }) {
   }
 }
 
+/** The assignments, filtered. */
 export async function listAssignments(req, res) {
   const query = listAssignmentsQuery.safeParse(req.query);
   if (!query.success) return invalidInput(res, query.error.issues);

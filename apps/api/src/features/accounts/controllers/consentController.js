@@ -8,6 +8,7 @@ import { discardChildPhoto } from "../../../shared/storage/childPhotos.js";
 import { discardNameClips } from "../../../shared/storage/childNameClips.js";
 import { discardChildRecordings } from "../../../shared/storage/recordingRemoval.js";
 
+/** Saves the parent's consent for a child, or its withdrawal, and opens or closes the child. */
 export async function createConsent(req, res) {
   const { childId, status, policyVersion } = req.body;
 
@@ -84,6 +85,7 @@ export async function createConsent(req, res) {
   });
 }
 
+/** Every consent given or withdrawn for a child. */
 export async function listConsents(req, res) {
   const child = await Child.findOwned(req.params.childId, req.family._id);
 
@@ -100,6 +102,7 @@ export async function listConsents(req, res) {
   res.json({ status: "success", count: consents.length, consents });
 }
 
+/** Whether the child has active consent now. */
 export async function getConsentStatus(req, res) {
   const child = await Child.findOwned(req.params.childId, req.family._id);
 

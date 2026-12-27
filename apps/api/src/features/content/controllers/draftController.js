@@ -45,6 +45,7 @@ async function leavePackage(mission, session) {
   await asMain.deleteOne({ session });
 }
 
+/** Deletes a draft for good, with its missions and files. */
 export async function deleteDraft(req, res) {
   const session = await mongoose.startSession();
   let removed = [];

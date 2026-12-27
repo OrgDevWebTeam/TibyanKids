@@ -14,10 +14,7 @@ const PROMPT = {
   female: { ar: "استمعي… أي حرف تسمعين؟", en: "Listen… which letter do you hear?" },
 };
 
-/**
- * A letter's question: its sound plays, and the child picks it among `choices` (letters). Each
- * choice's id is its letter's code, so the API can mark it; the app shows them in a new order.
- */
+/** A letter's question: its sound plays, and the child picks it among `choices`. */
 export function hearQuestion(letter, choices, { soundUrl, girl }) {
   return {
     code: `${HEAR}${letter.code.slice(2)}`,
@@ -48,10 +45,7 @@ const GAP_PROMPT = {
   },
 };
 
-/**
- * A sentence's gap question: the child picks the word that fills it among `choices` (words). Each
- * choice's id is its word's code, so the API can mark it; the app shows them in a new order.
- */
+/** A sentence's question: the child picks the word that fills the gap among `choices`. */
 export function gapQuestion(sentence, choices, { girl }) {
   return {
     code: `${GAP}${sentence.code.slice(2)}`,
@@ -61,4 +55,5 @@ export function gapQuestion(sentence, choices, { girl }) {
   };
 }
 
+/** The whole sentence, shown after the answer. */
 export const filledSentence = ({ sentence, en }) => ({ sentence, en });

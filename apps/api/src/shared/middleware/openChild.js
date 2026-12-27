@@ -6,6 +6,7 @@ import { assertChildOpen } from "../../features/billing/services/planLimits.js";
 // child away, for good or not
 const STILL_OPEN = new Set(["GET /photo", "DELETE /child-login", "PATCH /archive", "DELETE /"]);
 
+/** Refuses a child the family's plan has no place for. */
 export default async function openChild(req, _res, next) {
   // Another family's child is never in the list, so it stays the route's 404
   if (!STILL_OPEN.has(`${req.method} ${req.path}`))

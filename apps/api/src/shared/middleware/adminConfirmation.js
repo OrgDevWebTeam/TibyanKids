@@ -8,6 +8,7 @@ import { recordAudit } from "../security/audit.js";
 import { settings } from "../settings/platformSettings.js";
 const limit = 10,
   windowMs = 15 * 60 * 1000;
+/** The fingerprint of a text. */
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 // Bind wire values before validation normalizes dates and defaults.
 function binding(req, path, values) {
@@ -22,6 +23,7 @@ function binding(req, path, values) {
     ]),
   );
 }
+/** Answers 429 after too many wrong passwords. */
 async function locked(req, res) {
   const current = await AdminAttempts.findOne({
     _id: req.user._id,
@@ -36,6 +38,7 @@ async function locked(req, res) {
     .json({ status: "fail", error: "confirmation_locked", retryAfter });
   return true;
 }
+/** Keeps what the admin is about to do, until they type their password. */
 export async function startConfirmation(req, res) {
   res.set("Cache-Control", "no-store");
   if (await locked(req, res)) return;
@@ -63,6 +66,7 @@ export async function startConfirmation(req, res) {
     .status(201)
     .json({ confirmationId, expiresAt, remainingMs: Math.max(0, expiresAt - Date.now()) });
 }
+/** Counts the tries before the password is checked. */
 export async function reauthLimiter(req, res, next) {
   res.set("Cache-Control", "no-store");
   if (await locked(req, res)) return;
@@ -112,6 +116,7 @@ async function failed(req, res) {
       : { retryAfter: Math.max(1, Math.ceil((attempts.expiresAt - Date.now()) / 1000)) }),
   });
 }
+/** Goes on only with the admin's password, for exactly what was kept. */
 export default async function confirmAdminPassword(req, res, next) {
   const { password, ...body } = req.body;
   req.body = body;

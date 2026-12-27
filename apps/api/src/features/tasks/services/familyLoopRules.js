@@ -50,8 +50,7 @@ export const REFLECTION_CHOICES = Object.freeze([
   "not_sure",
 ]);
 
-// completed (observed), expired (not observed in time) or pending. `now` is a parameter so the
-// answer can be tested for any date.
+/** Whether a task is completed, expired or pending at `now`. */
 export function assignmentStatus({ completedAt, expiresAt }, now = new Date()) {
   if (completedAt) return "completed";
   if (now > expiresAt) return "expired";
@@ -64,8 +63,7 @@ export function expiryFor(assignedAt) {
   return new Date(assignedAt.getTime() + lifetimeMs);
 }
 
-// Translates a growth state ({ status, level } or nothing) into the four statuses that the task
-// selection (ADR-0008) understands: not_assessed, needs_practice, practising, achieved.
+/** A growth state as one of the four statuses the task choice uses (ADR-0008). */
 export function competencyStatusFromGrowth(state) {
   if (!state || state.status !== "assessed" || typeof state.level !== "number") {
     return "not_assessed";

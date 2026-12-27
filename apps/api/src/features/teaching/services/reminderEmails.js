@@ -15,10 +15,7 @@ const LINK_WAIT_MINUTES = 5;
 // The job runs every minute, so one run stops here and the next one sends the rest
 const RUN_MS = 50 * 1000;
 
-/**
- * Sends one email, unless it was sent already or should still wait for the link. `kind` is for a
- * teacher, "starting" or "started": they are the one who adds the link, so theirs never waits.
- */
+/** Sends one email, unless it was sent already or still waits for the link. */
 async function sendOne({ userId, kind, timeZone, reminderKey, lesson }, now) {
   const left = lesson.startsAt.getTime() - now.getTime();
   if (!kind && !lesson.meetingUrl && left > LINK_WAIT_MINUTES * MINUTE_MS) return;

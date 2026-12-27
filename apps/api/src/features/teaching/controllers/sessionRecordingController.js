@@ -24,8 +24,10 @@ export const sessionVideos = config.sessionVideoKey
   ? createSessionVideoStorage({ directory: config.sessionVideoDir, hexKey: config.sessionVideoKey })
   : null;
 
+/** The error when there is no recording. */
 export const notFound = () => new AppError(404, "Recording not found");
 
+/** The lesson's booking and date from the address, or 404. */
 export function lessonOf(req) {
   const date = lessonDateSchema.safeParse(req.params.date);
   if (!date.success || !mongoose.isValidObjectId(req.params.bookingId)) {
@@ -55,10 +57,7 @@ export async function refuseSubmitted(Model, of) {
   if (await Model.exists({ ...of, ...SUBMITTED })) throw alreadySubmitted("recording");
 }
 
-/**
- * Before the upload is read: the server keeps videos, and this is the teacher's lesson and it is
- * over. So nobody can send a gigabyte for a lesson that is not theirs.
- */
+/** Checks that it is the teacher's own past lesson, before a big upload is read. */
 export async function checkLessonForUpload(req, res, next) {
   if (!sessionVideos) throw new AppError(503, "Session recordings are not set up on this server");
   req.lesson = await myPastLesson(req);
@@ -67,10 +66,7 @@ export async function checkLessonForUpload(req, res, next) {
   next();
 }
 
-/**
- * Encrypts the uploaded video into the store and keeps it as the one video `of` a session, a
- * draft until it is submitted: a new video replaces the old one. The temporary file, at `source`, is deleted, whatever happens.
- */
+/** Keeps the uploaded video, encrypted, as the session's only one; a draft until submitted. */
 export async function replaceVideo(Model, of, fields, upload, source) {
   try {
     if (!upload || upload.size === 0) throw new AppError(400, "Choose a video to upload");
@@ -145,6 +141,7 @@ export async function deleteLessonRecording(req, res) {
   res.status(204).end();
 }
 
+/** A recording as the app shows it. */
 export const showRecording = (recording) => ({
   bytes: recording.bytes,
   contentType: recording.contentType,
@@ -153,10 +150,7 @@ export const showRecording = (recording) => ({
   expiresAt: recording.expiresAt,
 });
 
-/**
- * The lessons of these bookings that have a video, as "bookingId:date" keys, so the lists can say
- * so. A video past its delete date does not count. `only`: SUBMITTED for the parent's list.
- */
+/** The lessons of these bookings that have a video, as "bookingId:date". */
 export async function recordedLessons(bookingIds, only = {}) {
   const recordings = await SessionRecording.find({
     ...only,
@@ -168,11 +162,7 @@ export async function recordedLessons(bookingIds, only = {}) {
   return new Map(recordings.map((item) => [`${item.bookingId}:${item.date}`, item]));
 }
 
-/**
- * The videos a platform admin can watch of these sessions, by session key: a group session's id, or
- * "bookingId_date" for a weekly lesson (adminSessionsController.js). As for the parent, the video of
- * a child who is not active now is not among them.
- */
+/** The videos an admin can watch of these sessions; none of a child who is not active. */
 export async function adminRecordings(keys) {
   if (!sessionVideos || keys.length === 0) return new Map();
   const lessons = keys.filter((key) => key.includes("_")).map((key) => key.split("_"));

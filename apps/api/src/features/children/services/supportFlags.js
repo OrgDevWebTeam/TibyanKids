@@ -15,6 +15,7 @@ const SHARED_LOGIN_PAUSE_MS = 30 * 24 * 60 * 60 * 1000;
 /** The open flags, or only those raised in `createdAt`. */
 export const openCount = (createdAt) =>
   SupportFlag.countDocuments({ status: "open", ...(createdAt ? { createdAt } : {}) });
+/** Refuses an owner who is not an active admin. */
 export async function checkOwner(owner, session) {
   if (!owner) return;
   const valid = await User.updateOne(
@@ -24,11 +25,8 @@ export async function checkOwner(owner, session) {
   );
   if (!valid.matchedCount) throw new AppError(409, "Owner is unavailable");
 }
-/**
- * The flag for an account used in two countries or time zones in one day. At most one in 30 days,
- * and none while the last one is still being handled. Writing on the account makes two requests at
- * the same moment wait for each other, so there is never a second flag.
- */
+/** Flags an account used in two places in one day, at most once in 30 days. */
+// Writing on the account makes two requests wait for each other, so there is never a second flag
 export const raiseSharedLoginFlag = (userId, places, now) =>
   inTransaction(async (session) => {
     const { matchedCount } = await User.updateOne(
@@ -70,11 +68,13 @@ export const raiseSharedLoginFlag = (userId, places, now) =>
     });
     return flag._id;
   });
+/** The accounts with a flag of this status. */
 export const flagSubjects = (status) =>
   SupportFlag.distinct("targetId", {
     targetType: "User",
     status: status === "none" ? { $ne: "resolved" } : status,
   });
+/** The open flag of each account, for a list. */
 export async function summaries(ids) {
   const rows = await SupportFlag.find({
     targetType: "User",
@@ -87,6 +87,7 @@ export async function summaries(ids) {
   return Map.groupBy(rows, (r) => String(r.targetId));
 }
 
+/** Flags as the admin sees them, with the names. */
 export async function showFlags(flags, actor, detail = false) {
   const childIds = flags.filter((f) => f.targetType === "Child").map((f) => f.targetId);
   const userIds = flags

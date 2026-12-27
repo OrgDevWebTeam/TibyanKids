@@ -13,11 +13,7 @@ import { AYAT } from "./referenceAyat.js";
 /** Today in the family's time zone (YYYY-MM-DD). */
 const lessonDay = (now = new Date()) => dayOf(now, config.familyTimeZone);
 
-/**
- * `{ lesson }`, or `{ none }` (PLAN_DONE) when every ayah of the plan is finished.
- * Opening the lesson waiting for the child, or a new one, is saved: a second request at the same
- * moment gets the same lesson.
- */
+/** The lesson waiting for the child, or a new one; `none` when the plan is done. */
 export async function currentLesson(child, now = new Date()) {
   const level = recitationLevelFor(child.quranLevel);
   const mine = { childId: child._id, level };

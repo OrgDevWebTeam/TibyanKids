@@ -23,7 +23,9 @@ import SupportFlag from "../../features/children/models/SupportFlag.js";
 import User from "../../features/accounts/models/User.js";
 import WeeklyValue from "../../features/progress/models/WeeklyValue.js";
 
+/** The rows by id. */
 const byId = (rows) => new Map(rows.map((row) => [String(row._id), row]));
+/** These records, by id. */
 const read = async (Model, ids, fields) =>
   byId(
     await Model.find({ _id: { $in: ids } })
@@ -36,8 +38,10 @@ const from = (Model, fields, name) => async (ids) => {
   const found = await read(Model, ids, fields);
   return new Map([...found].map(([id, row]) => [id, { name: name(row) ?? null }]));
 };
+/** Surah and ayah as one text. */
 const ayah = ({ surah, ayah: number }) => `${surah}:${number}`;
 
+/** The parents of these families. */
 async function parentsOf(familyIds) {
   const families = await read(Family, familyIds, "parentId");
   const parents = await read(
@@ -113,10 +117,7 @@ const READERS = {
   QuranReport: from(QuranReport, "surah ayah", ayah),
 };
 
-/**
- * Adds `targetName`, and `targetRole` for an account. Null when there is no target, it was deleted, or
- * nothing about it can be shown.
- */
+/** Adds the name of what each event is about, or null. */
 export async function withTargets(events) {
   const wanted = Map.groupBy(
     events.filter((event) => event.targetId && Object.hasOwn(READERS, event.targetType)),

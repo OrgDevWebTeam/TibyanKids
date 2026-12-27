@@ -2,10 +2,7 @@
 // the same payment dates.
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/**
- * The same day some months later. `anchorDay` is the day of the month of the first payment, so a
- * plan that started on the 31st is paid on the last day of a short month, and on the 31st again after.
- */
+/** The same day some months later; `anchorDay` keeps the 31st after a short month. */
 export function addMonths(date, months, anchorDay = date.getUTCDate()) {
   const first = new Date(
     Date.UTC(
@@ -24,8 +21,10 @@ export function addMonths(date, months, anchorDay = date.getUTCDate()) {
   return first;
 }
 
+/** The same time, some days later. */
 export const addDaysTo = (date, days) => new Date(date.getTime() + days * DAY_MS);
 
+/** The number of the day, to count days between dates. */
 const day = (date) => Math.floor(date.getTime() / DAY_MS);
 
 /** Whole calendar days from one date to another, never below 0. */

@@ -10,10 +10,7 @@ import { bankProblems } from "./bankHealth.js";
 import { PLACEMENT, buildBank } from "./placementItems.js";
 import { READING_PROMPT_CODE } from "./placementFile.js";
 
-/**
- * The bank's parts from its versions, in the order given: the order of a release, which the test
- * keeps (the first reading word before the second).
- */
+/** The reading prompts, items and passages of these versions, in the same order. */
 function bankParts(versions) {
   const of = (type) => versions.filter((version) => version.type === type);
   return {
@@ -32,6 +29,7 @@ export async function releaseVersions(release, session = null) {
   return release.items.map((id) => byId.get(String(id))).filter(Boolean);
 }
 
+/** Reads one release of the test and makes its bank. */
 async function loadRelease(release) {
   const { readingPrompts, items, passages } = bankParts(await releaseVersions(release));
   const bank = buildBank({
@@ -46,6 +44,7 @@ async function loadRelease(release) {
   return bank;
 }
 
+/** The newest release, or null. */
 export const latestRelease = (session = null) =>
   PlacementBank.findOne().sort({ number: -1 }).session(session).lean();
 
@@ -61,10 +60,7 @@ export function currentBank() {
   });
 }
 
-/**
- * The bank a test was given. A test from before the bank moved to the database has none: it was drawn
- * from placement_items.json, which is release 1.
- */
+/** The bank a test was given; a test from before the database had release 1. */
 export function bankOf(assessment) {
   const id = assessment.placementBank;
   return placementBankCache.getOrLoad(id ? `id:${id}` : "first", async () => {
@@ -106,14 +102,9 @@ function seedVersions() {
   ];
 }
 
-/**
- * Puts placement_items.json in the database as release 1, once. It does nothing when a release
- * exists. Safe when two API instances start at the same moment: everything is written in one
- * transaction, and release 1 can be made only once (its unique number), so one of them wins and
- * the other sees release 1.
- * Returns { created, number }.
- */
+/** Puts placement_items.json in the database as release 1, once. */
 export async function seedPlacementBank() {
+  // Safe when two servers start together: one transaction, and release 1 has a unique number
   await Promise.all([PlacementItem.init(), PlacementBank.init()]);
   const exists = async (session = null) => Boolean(await PlacementBank.exists({}).session(session));
   if (await exists()) return { created: false };

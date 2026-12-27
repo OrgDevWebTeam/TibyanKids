@@ -1,11 +1,7 @@
 import Child from "../../features/children/models/Child.js";
 import { recordAudit } from "./audit.js";
 
-/**
- * Call this when a child lookup came back empty.
- * If the child exists but belongs to ANOTHER family, write an access.denied event.
- * The caller still answers 404, so the response gives nothing away.
- */
+/** Audits that a parent asked for another family's child; the caller still answers 404. */
 export async function auditIfOtherFamily(req, childId) {
   try {
     // $eq makes sure the id is only ever compared as a value, never read as a query operator.

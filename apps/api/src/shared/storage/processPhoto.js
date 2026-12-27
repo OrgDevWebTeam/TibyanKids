@@ -7,6 +7,7 @@ const ALLOWED_TYPES = ["jpeg", "png", "webp"];
 const SIZE = 512;
 const NOT_A_PICTURE = "The picture must be a JPEG, PNG or WebP image";
 
+/** Makes a small clean picture, without what the camera wrote in it. */
 export async function processPhoto(input) {
   let output;
 

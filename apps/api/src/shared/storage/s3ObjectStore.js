@@ -12,8 +12,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 
-// The access keys are not passed in: the SDK reads AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY.
-// Tests pass their own `client`.
+/** Keeps files in S3; the SDK reads the access keys from the environment itself. */
 export function createS3ObjectStore({ bucket, region, endpoint, client }) {
   const s3 =
     client ??

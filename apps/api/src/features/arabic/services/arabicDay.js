@@ -11,10 +11,7 @@
 /** The stages, from the first. */
 export const ARABIC_STAGES_IN_ORDER = Object.freeze(["letters", "words", "sentences"]);
 
-/**
- * The stage of an Arabic level (Child.arabicLevel); null before placement. What the child learns
- * today follows their one level: src/features/progress/services/arabicStage.js.
- */
+/** What an Arabic level teaches: letters, words or sentences; null before the placement test. */
 export function arabicLevelFor(level) {
   if (level === undefined || level === null) return null;
   if (level <= 1) return "letters";
@@ -38,10 +35,7 @@ export const PER_DAY = Object.freeze({ letters: 3, words: 5, sentences: 5 });
 export const nextSet = (sets, finished) =>
   sets.find((codes) => codes.some((itemCode) => !finished.has(itemCode))) ?? [];
 
-/**
- * The day's task: the items of the first day that has items not finished before today, without
- * the finished ones. Empty when every item was finished before today.
- */
+/** The first day that has items not finished before today, without the finished ones. */
 export function itemsOfTheDay(days, finishedBefore) {
   const day = days.find((codes) => codes.some((itemCode) => !finishedBefore.has(itemCode)));
   return (day ?? []).filter((itemCode) => !finishedBefore.has(itemCode));

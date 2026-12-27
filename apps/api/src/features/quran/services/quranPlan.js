@@ -11,10 +11,7 @@ export const RECITATION_LEVELS = Object.freeze(["beginner", "intermediate", "adv
 /** The most days a plan can have. */
 export const MAX_PLAN_DAYS = 365;
 
-/**
- * The checker level of a Quran level (0-5), as the web app sends it with each recitation: 0-1
- * beginner, 2-3 intermediate, 4-5 advanced. A child without a level yet is a beginner.
- */
+/** How strict the checker is at a Quran level: beginner, intermediate or advanced. */
 export function recitationLevelFor(level) {
   if (level === undefined || level === null || level <= 1) return "beginner";
   if (level <= 3) return "intermediate";
@@ -48,6 +45,7 @@ export function planProblem(days) {
   return null;
 }
 
+/** Whether the ayah belongs to this day of the plan. */
 const inDay = (day, { surah, ayah }) =>
   surah === day.surah && ayah >= day.fromAyah && ayah <= day.toAyah;
 

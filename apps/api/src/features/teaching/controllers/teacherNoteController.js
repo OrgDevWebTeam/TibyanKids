@@ -69,6 +69,7 @@ export async function findMyNote(req) {
   return { note, child: found.child, shown: found.shared ? null : found.child };
 }
 
+/** The recordings and notes this teacher reviews. */
 export async function listMyNotes(req, res) {
   const query = listNotesQuery.safeParse(req.query);
   if (!query.success) return invalidInput(res, query.error.issues);
@@ -147,10 +148,7 @@ async function earlierAttempts(attempt) {
   });
 }
 
-/**
- * One note, with what the model found in the attempt and how sure it was (codes and numbers only),
- * and the child's earlier tries of the same ayah.
- */
+/** One note with what the model found, and the child's earlier tries of the ayah. */
 export async function getMyNote(req, res) {
   const { note, shown } = await findMyNote(req);
   if (subjectOf(note.source) === "arabic") {
@@ -186,10 +184,7 @@ export async function getMyNote(req, res) {
   });
 }
 
-/**
- * A short-lived link to listen to the recording of a note's attempt (FR-QUR-006). Only when
- * TEACHER_RECORDING_ACCESS is on and recordings are kept. Playing it is audited.
- */
+/** A short-lived link to the recording of a note, when teachers may listen; audited. */
 export async function noteRecordingLink(req, res) {
   const notFound = () => new AppError(404, "Recording not found");
   if (!config.teacherRecordingAccess || !audioTokens) throw notFound();

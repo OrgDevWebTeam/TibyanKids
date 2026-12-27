@@ -14,16 +14,16 @@ const MINUTE_MS = 60 * 1000;
 // "It has started" is still told this long after the start, when the server was away at the moment
 const STARTED_MINUTES = 10;
 
+/** Whether the room is open and the lesson has not started. */
 const isDue = (window, now) => Boolean(window?.open) && now < window.startsAt;
 
+/** Whether the lesson started some minutes ago. */
 const hasJustStarted = (window, now) =>
   Boolean(window) &&
   now >= window.startsAt &&
   now.getTime() - window.startsAt.getTime() < STARTED_MINUTES * MINUTE_MS;
 
-/**
- * Sends every reminder that is due and was not sent yet. Gives back how many were sent in the app.
- */
+/** Sends every reminder that is due, once, and gives how many. */
 export function sendLessonReminders(now = new Date()) {
   const soon = new Date(now.getTime() + OPENS_EARLY_MINUTES * MINUTE_MS);
   return tellAbout(now, { $gt: now, $lte: soon }, isDue, remindBooking, remindGroup);
@@ -35,10 +35,7 @@ export function sendLessonStarts(now = new Date()) {
   return tellAbout(now, { $gt: from, $lte: now }, hasJustStarted, startBooking, startGroup);
 }
 
-/**
- * Tells about the lessons and the group sessions that are due: first everyone in the app, then the
- * emails, so a slow email holds nobody's notice.
- */
+/** Tells everyone in the app first, then by email, so a slow email holds nobody's notice. */
 async function tellAbout(now, groupStart, due, tellBooking, tellGroup) {
   // A time zone can be a day ahead of UTC or behind it, so the days around today are enough
   const today = now.getUTCDay();

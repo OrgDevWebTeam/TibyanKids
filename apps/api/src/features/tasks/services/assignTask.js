@@ -23,10 +23,10 @@ export const STORY_LINK_REASON = "RULE_STORY_LINK";
 const LESSON_MISSION_REASON = "RULE_LESSON_MISSION";
 export const LESSON_MISSION = "lesson";
 
+/** The query, inside the transaction if there is one. */
 const inSession = (query, session) => (session ? query.session(session) : query);
 
-// A child never has more open tasks than the rules allow. Planned tasks and stories' tasks are not
-// counted: the content admin chose them.
+/** Whether the child may have one more open task; the content admin's own do not count. */
 async function hasRoomForAnotherTask(child, session) {
   const open = await inSession(
     TaskAssignment.countDocuments({
@@ -40,11 +40,7 @@ async function hasRoomForAnotherTask(child, session) {
   return open < FAMILY_LOOP_RULES.MAX_PENDING_ASSIGNMENTS;
 }
 
-/**
- * Gives the child a new task, chosen by selectTask. Returns the assignment, or null when
- * there is nothing to give: too many open tasks, no suitable published task, or this
- * source (a completed lesson) already led to one. With `domain`, only a task of that domain.
- */
+/** Gives the child a new task, or null when there is nothing to give. */
 export async function assignTask(child, { sourceProgressId, domain, session } = {}) {
   if (!child.ageBand) return null;
 
@@ -124,12 +120,7 @@ export async function assignTask(child, { sourceProgressId, domain, session } = 
   }
 }
 
-/**
- * The task that a published package links to a story (FR-FAM-001, FR-STORY-001). Returns the
- * assignment, or null when the link cannot be used: a task that does not suit the child, or one the child already has from this story. The caller then lets the rules choose
- * a task instead. The author chose it, so the limit of open tasks does not keep it away, and it stays
- * for as long as the story is live (storyTasks.js).
- */
+/** Gives the task a published package links to a story, or null when it cannot be used. */
 async function assignLinkedTask(child, story, link, { sourceProgressId, session }) {
   const task = await inSession(Content.findById(link.taskId).lean(), session);
   if (task?.type !== "task") return null;
@@ -177,15 +168,9 @@ async function assignLinkedTask(child, story, link, { sourceProgressId, session 
   }
 }
 
-/**
- * A completed lesson or story can lead to a home task (FR-FAM-001). A story whose package is
- * published gives the task that package links to; anything else gets the task the rules
- * choose, one of the same domain when there is one. Returns the assignment, or null when this
- * progress should not lead to one. It checks
- * first, instead of relying on the unique index, so that a repeat never causes an error inside a
- * caller's transaction.
- */
+/** The home task a finished lesson or story leads to, or null. */
 export async function assignTaskForProgress(progress, { session } = {}) {
+  // Checked first, so a repeat never causes an error inside the caller's transaction
   const content = await inSession(
     Content.findById(progress.contentId).select(
       "type status ageBand ageBands hidden domain mission rootId",
@@ -235,10 +220,7 @@ export async function assignTaskForProgress(progress, { session } = {}) {
   );
 }
 
-/**
- * The lesson's own mission. The assignment points at the lesson, which holds the mission's words. Its
- * author chose it, so the limit of open tasks does not keep it away.
- */
+/** Gives the lesson's own mission; the limit of open tasks does not keep it away. */
 async function assignLessonMission(child, lesson, { sourceProgressId, session }) {
   const taskRoot = lesson.rootId ?? lesson._id;
   const once = { childId: child._id, taskRoot, scheduleKey: LESSON_MISSION };

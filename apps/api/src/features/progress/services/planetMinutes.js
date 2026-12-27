@@ -96,6 +96,7 @@ function weekNumber(from) {
   return Math.floor((thursday - Date.UTC(thursday.getUTCFullYear(), 0, 1)) / 86_400_000 / 7) + 1;
 }
 
+/** A point's name under the chart, in both languages. */
 function pointName(from, step) {
   if (step === "week") {
     const week = weekNumber(from);

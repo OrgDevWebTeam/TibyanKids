@@ -13,6 +13,7 @@ import { refuseClosed } from "../../../shared/security/closedAccount.js";
 
 const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 10);
 
+/** Creates the parent's account with its family and consent, and emails the code. */
 export async function registerParent(req, res) {
   const { name, email, password, country, policyVersion, childConsent } = req.body;
 
@@ -78,6 +79,7 @@ export async function registerParent(req, res) {
   });
 }
 
+/** Signs in with email and password; an admin may need an emailed code as well. */
 export async function login(req, res) {
   const { email, password } = req.body;
 
@@ -123,10 +125,7 @@ export async function login(req, res) {
   res.status(200).json({ status: "success", ...account });
 }
 
-/**
- * PATCH /auth/password, for any signed-in user. Every login made before the change stops working,
- * on every device. The answer has a new token, so the device that made the change stays signed in.
- */
+/** Changes the password; every other device is signed out, this one gets a new token. */
 export async function changePassword(req, res) {
   const { currentPassword, newPassword } = req.body;
   const user = await User.findById(req.user._id).select("+passwordHash");

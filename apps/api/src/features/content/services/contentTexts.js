@@ -71,10 +71,7 @@ export const textsOf = (content, pkg = null) =>
     max,
   }));
 
-/**
- * Writes the reviewer's wording into the documents, which the caller saves. Returns the names of
- * what changed, or null when a key is unknown or a text is too long.
- */
+/** Puts the reviewer's wording in; gives what changed, or null when a text cannot be used. */
 export function writeTexts(content, pkg, texts) {
   // One place for each outcome's Arabic, also for those not written yet
   if (content.type === "story" && content.outcomes?.length) {

@@ -49,10 +49,7 @@ const LABELS = {
 // Typed text goes on one line, so it cannot look like more lines of the email
 const oneLine = (text) => text?.replace(/\s+/g, " ").trim();
 
-/**
- * The lesson's details as rows. Times are in `timeZone`, the reader's. `weekly` is for the weekly
- * lesson as a whole, without one date. A teacher does not need their own name.
- */
+/** The lesson's details line by line, with the times in the reader's zone. */
 function lessonRows(language, lesson) {
   const { teacherName, startsAt, minutes, topic, timeZone, weekly, group, forTeacher } = lesson;
   const labels = LABELS[language];
@@ -66,10 +63,7 @@ function lessonRows(language, lesson) {
   ];
 }
 
-/**
- * One email in MAIL_LANGUAGES. `parts` has, for "ar" and "en": the title, the line under it, the
- * lines after the details, the label above the title, and the button's text and address.
- */
+/** One email about a lesson, in every email language. */
 function lessonEmail({ lesson, preview, tone, parts }) {
   const languages = MAIL_LANGUAGES.map((language) => {
     const { label, title, intro, after, open, url } = parts[language];
@@ -109,11 +103,7 @@ function lessonEmail({ lesson, preview, tone, parts }) {
   };
 }
 
-/**
- * After a booking.
- * @param lesson `startsAt` is the first lesson
- * @param sessionsUrl the parent's sessions page for a language
- */
+/** After a booking, with the first lesson's time. */
 export const lessonBookedEmail = ({ cancelMinutes, sessionsUrl, ...lesson }) =>
   lessonEmail({
     lesson,
@@ -146,10 +136,7 @@ export const lessonBookedEmail = ({ cancelMinutes, sessionsUrl, ...lesson }) =>
     },
   });
 
-/**
- * Shortly before a lesson or a group session, with its Google Meet link. Without a link yet, the
- * button opens the parent's sessions, where Join works once the teacher has added it.
- */
+/** Shortly before a lesson, with its link, or the Sessions page when there is none yet. */
 export const lessonStartingEmail = ({ meetingUrl, sessionsUrl, ...lesson }) =>
   lessonEmail({
     lesson,
@@ -185,14 +172,7 @@ export const lessonStartingEmail = ({ meetingUrl, sessionsUrl, ...lesson }) =>
     },
   });
 
-/**
- * Any other news about a lesson or a group session, to the parent or the teacher.
- * @param audience "parent" or "teacher"
- * @param kind a key of LESSON_NOTICES[audience]
- * @param by who cancelled, for the reader: "you", "teacher", "parent" or "team"
- * @param lesson `weekly`: the weekly lesson as a whole; `group`: a group session
- * @param url the page the button opens, for a language
- */
+/** Any other news about a lesson, to the parent or the teacher. */
 export function lessonNoticeEmail({ audience, kind, by, hasLink, url, ...lesson }) {
   const { tone, ar, en } = LESSON_NOTICES[audience][kind];
   const about = { by, hasLink, weekly: Boolean(lesson.weekly), group: Boolean(lesson.group) };

@@ -15,11 +15,14 @@ import { noteAudit } from "../../../shared/security/audit.js";
 import { isNobodys, mailer } from "../../../shared/email/mailer.js";
 import { signToken } from "../../../shared/security/token.js";
 
+/** Answers with an error the page knows by its code. */
 const refuse = (res, status, error, message, more) =>
   res.status(status).json({ status: "fail", error, message, ...more });
+/** The answer when too many codes were sent. */
 const tooMany = (res) =>
   refuse(res, 429, "too_many_codes", "Too many codes were sent. Try again in 15 minutes");
 
+/** Whether this account needs a code after its password. */
 export const needsTwoSteps = (user) => settings.adminTwoStep && ADMIN_ROLES.includes(user.role);
 
 /** Sends it, or answers 503. False only for a test address on a laptop, whose code is just printed. */
@@ -100,6 +103,7 @@ export async function verifyLoginCode(req, res) {
   });
 }
 
+/** The signed-in admin, with the email the codes go to. */
 const me = (req) => User.findById(req.user._id).select("email tokenVersion +twoStepEmail");
 
 /** Whether a code reached the address this admin has now. */

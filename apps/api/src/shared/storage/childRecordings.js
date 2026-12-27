@@ -45,8 +45,7 @@ export const sha256Of = (buffer) => createHash("sha256").update(buffer).digest("
 // review are deleted (dropUnreviewedRecordings).
 const KEPT_DECISIONS = ["uncertain", "error"];
 
-// Keeps the recording of a saved attempt, and says whether it did. A failure is logged, not thrown:
-// the child still gets the result.
+/** Keeps the recording of a saved attempt; false when it failed, and the result still counts. */
 export async function keepRecording(attempt, file) {
   if (!keepsRecordings || !KEPT_DECISIONS.includes(attempt.result?.decision)) return false;
 

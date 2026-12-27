@@ -24,6 +24,7 @@ const SOURCES = [
   [ChildReflection, "createdAt"],
 ];
 
+/** The range as a filter. */
 const inRange = ({ from, to }) => ({ $gte: from, $lt: to });
 
 /** The children with any activity in the range. */
@@ -56,10 +57,7 @@ async function collectFacts(childId, range) {
   };
 }
 
-/**
- * The 3 lines: facts only, each a label and numbers, so no sentence has to agree with a number
- * (Arabic number agreement) and nothing in them judges the child.
- */
+/** The three lines: facts only, each a label and numbers; nothing judges the child. */
 export function summaryLines(facts) {
   return [
     {
@@ -123,10 +121,7 @@ async function summarize(child, date, range, timeZone) {
   }
 }
 
-/**
- * Makes the summaries of one day (yesterday by default) that do not exist yet, and returns how
- * many were made. Only active children: no summary for a child without consent.
- */
+/** Makes one day's missing summaries for the active children, and gives how many. */
 export async function makeDailySummaries({
   date,
   now = new Date(),
@@ -152,6 +147,7 @@ export async function makeDailySummaries({
   return made;
 }
 
+/** One run of the job; an error is only logged. */
 async function runSafely() {
   try {
     await makeDailySummaries();
@@ -160,8 +156,7 @@ async function runSafely() {
   }
 }
 
-// Now, and then every hour: yesterday's summaries are made soon after midnight, and a run missed
-// while the API was down is made up. A summary that exists is never made twice.
+/** Runs the job now and every hour; a summary is never made twice. */
 export function startDailySummaries() {
   runSafely();
   setInterval(runSafely, HOUR_MS).unref();

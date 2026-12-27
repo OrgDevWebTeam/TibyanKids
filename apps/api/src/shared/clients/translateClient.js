@@ -5,9 +5,7 @@ import { z } from "zod";
 
 const answer = z.object({ texts: z.array(z.string()) });
 
-/**
- * baseUrl: TRANSLATE_SERVICE_URL. timeoutMs: TRANSLATE_TIMEOUT_MS. fetchFn replaces fetch in tests.
- */
+/** Asks the translation service; tests give their own fetch. */
 export function createTranslateClient({ baseUrl, timeoutMs, fetchFn = fetch }) {
   const url = new URL("/v1/translate", baseUrl).toString();
 

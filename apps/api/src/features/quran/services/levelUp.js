@@ -21,13 +21,10 @@ function nextQuranLevel(level) {
   return null;
 }
 
+/** One text for an ayah. */
 const ayahKey = ({ surah, ayah }) => `${surah}:${ayah}`;
 
-/**
- * The plan's ayat the child has not finished yet at their checker level since the last confirmed
- * level-up. Finished: accepted (the teacher's decision overrides the AI's), or passed to the teacher after
- * the tries and not marked wrong or unclear.
- */
+/** The plan's ayat not finished since the last level-up; the teacher's decision comes first. */
 export async function ayatLeft(child, ayat, dbSession = null) {
   const currentLevel = child.quranLevel ?? null;
   const since = child.quranLevelConfirmedAt ? { $gt: child.quranLevelConfirmedAt } : null;
@@ -74,6 +71,7 @@ export async function ayatLeft(child, ayat, dbSession = null) {
 export const finishedAyat = async (child, ayat, dbSession = null) =>
   ayat.length - (await ayatLeft(child, ayat, dbSession)).length;
 
+/** Whether the child recited enough for the next Quran level. */
 export async function getLevelUpEligibility(child, dbSession = null) {
   const { quranLevel: currentLevel } = await tracksOf(child);
 

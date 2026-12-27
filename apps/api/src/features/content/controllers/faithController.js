@@ -21,10 +21,7 @@ import {
 
 // The planets open only the lessons and stories of the child's level (src/features/progress/services/childLevel.js).
 
-/**
- * What the child finished on each planet, of all the content admin set for their level (and, for the
- * lessons and stories, their age band), and the level with its XP bar.
- */
+/** What the child finished on each planet at their level, with the level's XP bar. */
 export async function getPlanets(req, res) {
   const child = await activeChild(req);
   const level = await childLevel(child);
@@ -77,10 +74,7 @@ async function toReplay(child, lessons) {
     .map(({ lesson }) => lesson);
 }
 
-/**
- * The planet's next lesson. A published lesson stays until the content admin removes it: once the
- * child has finished them all, they play them again, in turn.
- */
+/** The planet's next lesson; once all are finished, they are played again in turn. */
 const getLesson = (planet) =>
   async function (req, res) {
     const { pinned } = PLANETS[planet];
@@ -160,6 +154,7 @@ const lastAsked = ({ material: { questions } }) =>
   questions.findLast((q) => q.at === undefined || q.at === null) ??
   questions.reduce((last, q) => (q.at >= last.at ? q : last));
 
+/** Saves the child's answer to a question, and says whether it is right. */
 async function grade(planet, child, code, { choice, clientAttemptId }, session) {
   const { filter, pinned } = PLANETS[planet];
   const scope = mine(child);
@@ -216,6 +211,7 @@ async function grade(planet, child, code, { choice, clientAttemptId }, session) 
   return { correct, duplicate: false };
 }
 
+/** Makes the handler that takes an answer on this planet. */
 const answer = (planet) =>
   async function (req, res) {
     const child = await activeChild(req);
@@ -236,10 +232,7 @@ const answer = (planet) =>
     res.json({ attempt: { correct: outcome.correct }, reward: { xp: reward?.xp ?? 0 } });
   };
 
-/**
- * POST /children/:id/<planet>/lesson/complete: a lesson with only a video is finished once the child
- * watched it. A lesson with questions finishes with its last right answer instead.
- */
+/** Finishes a lesson that has only a video; one with questions ends with its last right answer. */
 const complete = (planet) =>
   async function (req, res) {
     const child = await activeChild(req);

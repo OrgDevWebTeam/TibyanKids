@@ -89,6 +89,7 @@ function buildSummary(report, child) {
   };
 }
 
+/** The weekly report as the parent sees it. */
 function view(report, child) {
   const { title, summary } = buildSummary(report, child);
   return {
@@ -112,10 +113,7 @@ function view(report, child) {
   };
 }
 
-/**
- * What is worked out when the report is opened, so reports from before it have it too: the learning
- * time, and the length and subject of each recommended activity.
- */
+/** Adds what is worked out on opening: the learning time, and each activity's length and subject. */
 async function withTimes(report, child) {
   const [learningTime, details] = await Promise.all([
     getLearningTime(report),
@@ -142,6 +140,7 @@ async function withTimes(report, child) {
   };
 }
 
+/** One week's report. */
 export async function getWeeklyInsight(req, res) {
   const child = await findMyChild(req);
 
@@ -182,10 +181,7 @@ export async function getWeeklyInsight(req, res) {
   });
 }
 
-/**
- * GET /children/:id/insights/weekly/overview: what happened in a week, this one when no week is given.
- * Unlike the report, it has the week that is not over yet.
- */
+/** What happened in a week, this one by default, also when it is not over. */
 export async function getWeekOverview(req, res) {
   const child = await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");
@@ -204,6 +200,7 @@ export async function getWeekOverview(req, res) {
   res.status(200).json({ status: "success", week: await weekOverview(child, from) });
 }
 
+/** The child's earlier reports. */
 export async function listWeeklyInsightHistory(req, res) {
   const child = await findMyChild(req);
 

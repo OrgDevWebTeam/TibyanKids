@@ -30,6 +30,7 @@ const query = z
     reportId: objectId("Report").optional(),
   })
   .refine((v) => !v.from || !v.to || v.from <= v.to);
+/** The reports, filtered and by page. */
 export async function reportPage(req, res, view) {
   const parsed = query.safeParse(req.query);
   if (!parsed.success) return invalidInput(res, parsed.error.issues);
@@ -97,6 +98,7 @@ export async function reportPage(req, res, view) {
     .set("Cache-Control", "no-store")
     .json({ items, total, page, pages: Math.ceil(total / limit), timeZone: settings.timeZone });
 }
+/** Does what a reviewer decided on a report. */
 export async function moderate(req, res) {
   if (!["reviewer", "platform_admin"].includes(req.user.role))
     throw new AppError(403, "Reviewer required");

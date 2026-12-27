@@ -7,13 +7,7 @@ import { DAY_MINUTES, fitsIn, toClock, weeklyClash } from "./weeklyTime.js";
 
 const MINUTE_MS = 60 * 1000;
 
-/**
- * Every slot inside the teacher's hours from now to a week ahead, each once with its next date,
- * soonest first, and whether it is free. `windows` and `timeZone`: the teacher's hours. `taken`: the
- * active bookings of the teacher and of the child ({ weekday, start } each, in `timeZone`). `blocked`: one-off
- * times the teacher is busy ({ startsAt, endsAt } instants, such as group sessions). `weekday`,
- * `start` and `date` are in the teacher's time zone; `startsAt` is the instant.
- */
+/** Every slot of the teacher's next seven days, soonest first, and whether it is free. */
 function weekSlots({ windows, timeZone, taken, blocked = [], minutes, now = new Date() }) {
   const seen = new Set();
   const today = dayOf(now, timeZone);
@@ -49,6 +43,7 @@ function weekSlots({ windows, timeZone, taken, blocked = [], minutes, now = new 
   return slots;
 }
 
+/** Only what the app needs of a slot. */
 const strip = ({ weekday, start, date, startsAt }) => ({ weekday, start, date, startsAt });
 
 /** The free slots of the coming week, soonest first. */

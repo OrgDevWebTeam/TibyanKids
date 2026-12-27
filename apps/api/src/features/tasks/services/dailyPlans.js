@@ -42,10 +42,7 @@ async function weeklyRepeatedErrors(child, date, timeZone) {
   return buildProfile(attempts).repeatedErrors;
 }
 
-/**
- * The ayat the day's next ayah is chosen from. In the content admin's order of the surahs, a last
- * ayah whose lesson is done comes first, so the next one is the first of the next lesson.
- */
+/** The ayat the day's next ayah is chosen from. */
 async function ayatFor(child, last) {
   const plan = await planOf(child);
   const arranged = plan ? null : await arrangedAyat(child);
@@ -94,10 +91,7 @@ export async function planFor(child, { date, timeZone = settings.timeZone } = {}
   }
 }
 
-/**
- * Makes today's plans for every active child who has none yet, and returns how many were made.
- * Only active children: no plan for a child without consent.
- */
+/** Makes today's missing plans for the active children, and gives how many. */
 export async function makeDailyPlans({ now = new Date(), timeZone = settings.timeZone } = {}) {
   const date = dayOf(now, timeZone);
   const planned = await DailyPlan.distinct("childId", { date });
@@ -116,6 +110,7 @@ export async function makeDailyPlans({ now = new Date(), timeZone = settings.tim
   return made;
 }
 
+/** One run of the job; an error is only logged. */
 async function runSafely() {
   try {
     await makeDailyPlans();
@@ -124,8 +119,7 @@ async function runSafely() {
   }
 }
 
-// Now, and then every hour: today's plans are ready soon after midnight, and a run missed while
-// the API was down is made up. A plan that exists is never made twice.
+/** Runs the job now and every hour; a plan is never made twice. */
 export function startDailyPlans() {
   runSafely();
   setInterval(runSafely, HOUR_MS).unref();

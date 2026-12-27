@@ -25,29 +25,23 @@ async function groupSessionsOf(teacherId, now = new Date()) {
     .lean();
 }
 
+/** The weekly lessons that fit the filter. */
 const weeklyLessons = (query) =>
   Booking.find({ ...query, status: "active" })
     .select("weekday start timeZone")
     .lean();
 
-/**
- * The teachers this child can book, each with the details of their card, their weekly hours, the times already
- * taken and the times this child can still book. Taken times say nothing about who booked them.
- * Hours are in the teacher's time zone; `startsAt` of a free slot is an instant, to show in the
- * family's (`familyTimeZone`).
- */
+/** The teachers this child can book, with their hours, taken times and free slots. */
 export async function listChildTeachers(req, res) {
   await sendTeachers(req, res, await myActiveChild(req));
 }
 
-/**
- * GET /families/me/teachers: the same, for a parent to look at before they have a child. A lesson is
- * always a child's, so none can be booked from here.
- */
+/** The same teachers, to look at before there is a child. */
 export async function listFamilyTeachers(req, res) {
   await sendTeachers(req, res, null);
 }
 
+/** The teachers a family can book, each with the next free time. */
 async function sendTeachers(req, res, child) {
   const teachers = [];
   // A child has one lesson at a time, so their lessons with other teachers are not free either
@@ -92,11 +86,7 @@ async function sendTeachers(req, res, child) {
   });
 }
 
-/**
- * GET /children/:id/teachers/:teacherId/profile: the profile of one of the teachers this child can
- * book, with the soonest free slot, for the parent to read before booking. Any other teacher is
- * "not found". The id is only compared with those teachers' ids, never put in a query.
- */
+/** The profile of a teacher this child can book, with the soonest free slot. */
 export async function getChildTeacherProfile(req, res) {
   await sendTeacherProfile(req, res, await myActiveChild(req));
 }
@@ -106,6 +96,7 @@ export async function getFamilyTeacherProfile(req, res) {
   await sendTeacherProfile(req, res, null);
 }
 
+/** One teacher's profile with their free times. */
 async function sendTeacherProfile(req, res, child) {
   const teacherId = String(req.params.teacherId);
   const found = (await bookableTeachers(child?._id)).find(

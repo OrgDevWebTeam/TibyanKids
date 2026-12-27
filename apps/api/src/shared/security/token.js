@@ -13,10 +13,7 @@ export function signToken(user) {
   });
 }
 
-/**
- * The login of a child (src/features/children/controllers/childLoginController.js). It hangs on the parent's account:
- * it ends with a new parent password, and when the parent signs the child out.
- */
+/** The login of a child; it ends with a new parent password or when the parent ends it. */
 export function signChildToken(parent, child) {
   const token = jwt.sign(
     {

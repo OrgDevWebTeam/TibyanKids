@@ -22,10 +22,7 @@ export const BUILT_IN = Object.freeze(
   arabicFileSchema.parse(JSON.parse(readFileSync(FILE, "utf8"))),
 );
 
-/**
- * The file's content with the content admin's own items added (features/arabic/models/ArabicItem.js): letters after
- * the 28, a word with its meaning question if it has one, a letter question inside its letter.
- */
+/** The file's content with the content admin's own letters, words and questions. */
 function withAdminItems(adminItems) {
   const kind = (name) => adminItems.filter((item) => item.kind === name);
   const questionOf = ({ code: itemCode, content }) => ({
@@ -89,6 +86,7 @@ export function contentProblems(adminItems) {
 
 export let ARABIC = BUILT_IN;
 
+/** The items by their code. */
 const byCode = (items) => new Map(items.map((item) => [item.code, item]));
 export let LETTERS;
 
@@ -121,10 +119,7 @@ export function setAdminItems(adminItems) {
   VOICED = new Set(adminItems.filter((item) => item.voice).map((item) => item.code));
 }
 
-/**
- * `{ voiceUrl }` for an admin word or sentence: its approved clip, said by the pet. Empty for the
- * app's own, whose clips come with the web app.
- */
+/** Where an admin item's approved clip is; the app's own clips come with the web app. */
 export const voiceOf = (itemCode) =>
   VOICED.has(itemCode) ? { voiceUrl: `/api/v1/arabic/voice/${itemCode}` } : {};
 
@@ -142,6 +137,7 @@ export function findItem(stage, itemCode) {
   return items?.get(String(itemCode));
 }
 
+/** A question as the app gets it, without its answer. */
 const withoutAnswer = ({ code: itemCode, prompt, audioUrl: sound, choices: options }) => ({
   code: itemCode,
   ...(prompt && { prompt }),
@@ -155,10 +151,7 @@ const meaningForApp = (question) => ({
   word: WORDS.get(question.wordCode).word,
 });
 
-/**
- * A sentence as the app sees it before its gap is filled: its words, the gap's word left out
- * (null), and never the word that fills it.
- */
+/** A sentence before its gap is filled: the gap's word is null, and never sent. */
 export const sentenceForApp = ({ code: itemCode, sentence, gap }) => ({
   code: itemCode,
   words: sentence.split(" ").map((word, at) => (at === gap ? null : word)),
@@ -193,7 +186,6 @@ export function meaningOfWord(wordCode) {
   return question && meaningForApp(question);
 }
 
-/** The sentence once its gap is filled: what the child reads aloud, and what it means. */
 /** A word or a sentence as the child reads it, or null. */
 export function readingText(stage, itemCode) {
   const item = findItem(stage, itemCode);

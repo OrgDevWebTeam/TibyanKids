@@ -123,9 +123,7 @@ const staffAndReviewers = authorize("content_admin", "platform_admin", "reviewer
 
 router.use(authenticate);
 
-// A child's login always asks with its own id (src/shared/security/childAccess.js).
-// A parent who asks for what suits one of their children (?childId=) needs their family loaded.
-// Everyone else reads content exactly as before.
+/** Loads the parent's family when they ask for what suits one of their children. */
 const familyWhenAskingForAChild = (req, res, next) =>
   ["parent", "child"].includes(req.user.role) && req.query.childId !== undefined
     ? loadFamily(req, res, next)

@@ -6,6 +6,7 @@ import { recordAudit } from "../../../shared/security/audit.js";
 
 const DUPLICATE_KEY = 11000;
 
+/** Saves a report about an ayah. */
 export async function reportQuranAyah(req, res) {
   const surah = Number(req.body.surah);
   const ayah = Number(req.body.ayah);

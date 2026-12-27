@@ -29,6 +29,7 @@ import { linkIsTaken, saveMeetingUrl } from "../services/meetingLink.js";
 import { recordedLessons, showRecording } from "./sessionRecordingController.js";
 import { showToTeacher } from "../services/showBooking.js";
 
+/** The teacher's weekly hours. */
 export async function getAvailability(req, res) {
   const availability = await TeacherAvailability.findOne({ teacherId: req.user._id }).lean();
   res.status(200).json({
@@ -38,10 +39,7 @@ export async function getAvailability(req, res) {
   });
 }
 
-/**
- * Replaces the teacher's weekly hours. Refused while an active booking would fall outside them:
- * the teacher (or the parent) cancels that booking first, so no family loses a lesson silently.
- */
+/** Replaces the teacher's weekly hours; refused while a lesson would fall outside them. */
 export async function setAvailability(req, res) {
   const timeZone = req.body.timeZone ?? (await teacherZone(req.user._id));
   const windows = req.body.windows
@@ -157,10 +155,7 @@ export async function listMyBookings(req, res) {
   });
 }
 
-/**
- * PUT /teacher/bookings/:bookingId/meeting-link: the Google Meet link of one of the teacher's weekly
- * lessons, or null to remove it. Every lesson needs a link of its own.
- */
+/** Saves or removes the Meet link of a weekly lesson; each lesson needs its own. */
 export async function saveMeetingLink(req, res) {
   if (!mongoose.isValidObjectId(req.params.bookingId)) throw new AppError(404, "Booking not found");
   const mine = {

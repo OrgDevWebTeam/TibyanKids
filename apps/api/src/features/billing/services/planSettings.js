@@ -5,8 +5,10 @@ import PlanSettings, { PLAN_SETTINGS_ID } from "../models/PlanSettings.js";
 import { usePlanValues } from "./plans.js";
 import { completeValues } from "./planLines.js";
 
+/** The saved plans, with everything an older save lacks. */
 export const savedValues = (saved) => completeValues(saved?.values);
 
+/** Reads the saved plans, and gives their version. */
 export async function refreshPlans() {
   const saved = await PlanSettings.findById(PLAN_SETTINGS_ID).lean();
   usePlanValues(savedValues(saved));

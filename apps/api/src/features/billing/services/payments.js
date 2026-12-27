@@ -20,15 +20,13 @@ const REPLAY_MS = 3 * 60 * 60 * 1000;
 
 const HIDDEN = "+orderId +captureId";
 
-/**
- * How a saved method is shown. Test accounts from before can still have a pretend wallet: that is
- * the card inside it, "Name (Visa •••• 1111)".
- */
+/** How a saved way to pay is shown; an old test wallet is shown as the card inside it. */
 export function shownMethod({ provider, label }) {
   if (["paypal", "card"].includes(provider)) return { provider, label };
   return { provider: "card", label: /\((.+)\)$/.exec(label)?.[1] ?? label };
 }
 
+/** The account's payment method with this id, or its default one. */
 export const methodOf = (account, id = account.defaultMethodId) =>
   account.methods.find((method) => id && method._id.equals(id));
 
@@ -36,14 +34,17 @@ export const methodOf = (account, id = account.defaultMethodId) =>
 export const findPending = (familyId) =>
   Payment.findOne({ familyId, status: "pending" }).select(HIDDEN);
 
+/** Refuses while an earlier payment has no answer yet. */
 export async function assertNothingPending(familyId) {
   if (await findPending(familyId)) {
     throw new AppError(409, "A payment is still being confirmed", "payment_pending");
   }
 }
 
+/** The payment's text at PayPal. */
 const descriptionOf = (plan) => `Tibyan Kids: ${plainName(plan.key)}, ${plan.cycle}`;
 
+/** Takes the payment, or looks at one that is already at PayPal. */
 async function askPayPal(client, account, payment) {
   // Already at PayPal, such as a bank transfer that takes a day: only look
   if (payment.orderId) return client.readOrder(payment.orderId);
@@ -96,8 +97,7 @@ async function settleCoupon({ kind, coupon, familyId, status }) {
   }
 }
 
-// The platform took it, or tried to: a renewal has nobody behind it, and what the parent pressed has its
-// own event. The money has moved already, so the log never stops it.
+/** Audits a payment the platform took itself; the money has moved, so the log never stops it. */
 const noted = (payment, action, result) =>
   noteAudit({
     action,
@@ -106,10 +106,7 @@ const noted = (payment, action, result) =>
     meta: { field: payment.kind, newValue: planLine(payment.plan) },
   });
 
-/**
- * A coupon made this payment smaller. Written once the payment went through, so a code that was only
- * typed or whose payment failed is not "used". The parent typed it, also when the platform renews.
- */
+/** Audits a coupon that made a payment smaller, once the payment went through. */
 async function noteCoupon({ coupon, familyId, plan, currency }) {
   if (!coupon) return;
   try {
@@ -190,11 +187,7 @@ export async function confirmPayment(client, account, payment, now = new Date())
   return payment;
 }
 
-/**
- * Takes one payment and applies it. `requestKey` is one press of the button: the same key gives the
- * same payment back, and never takes the money twice.
- * @param quote from quote.js. todayCents is only 0 when a coupon covers all of it
- */
+/** Takes one payment and applies it; the same `requestKey` never takes the money twice. */
 export async function pay(client, account, { quote, requestKey, now = new Date() }) {
   const familyId = account.familyId;
   const before = await Payment.findOne({

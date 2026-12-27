@@ -23,10 +23,7 @@ const WEEK_DAYS = 7;
 const SHOWN_RECITATIONS = 3;
 const SHOWN_REPLIES = 2;
 
-/**
- * The weekly lessons on the teacher's days `from` to `to` (both included) that have not ended yet.
- * A lesson booked in another zone can be on the day before or after there.
- */
+/** The weekly lessons on these days that have not ended yet. */
 function weeklyLessons(bookings, children, { from, to, now, timeZone }) {
   const lessons = [];
   for (const booking of bookings) {
@@ -76,6 +73,7 @@ function openMinutes(windows, bookings) {
   return Math.max(0, offered - booked);
 }
 
+/** Everything on the teacher's dashboard. */
 export async function getTeacherDashboard(req, res) {
   const teacherId = req.user._id;
   const now = new Date();

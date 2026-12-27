@@ -80,6 +80,7 @@ export async function getPlanetTask(req, res) {
   });
 }
 
+/** Answers with the child's tasks, the week's value and the meals. */
 async function sendTasks(res, child, week) {
   const zone = await refreshTasks(child);
   const [tasks, weeklyValue, meals] = await Promise.all([
@@ -128,6 +129,7 @@ function sendReflection(res, { reflection, duplicate }) {
   });
 }
 
+/** What the parent said about a task, from the request. */
 const observationInput = async (req, child) => ({
   child,
   zone: await zoneOf(child),
@@ -139,6 +141,7 @@ const observationInput = async (req, child) => ({
   clientObservationId: req.body.clientObservationId,
 });
 
+/** What the child said about a task, from the request. */
 const reflectionInput = (req, child) => ({
   child,
   assignmentId: req.params.assignmentId,
@@ -153,6 +156,7 @@ export async function listChildTasks(req, res) {
   await sendTasks(res, await childOfUrl(req), query.data.week);
 }
 
+/** The parent's answer about a child's task. */
 export async function observeChildTask(req, res) {
   const child = await childOfUrl(req);
   await sendObservation(res, child, await observeTask(await observationInput(req, child)));
@@ -172,6 +176,7 @@ export async function finishChildSuggestion(req, res) {
   });
 }
 
+/** The child's answer about their task. */
 export async function reflectChildTask(req, res) {
   const child = await childOfUrl(req);
   sendReflection(res, await reflectOnTask(reflectionInput(req, child)));
@@ -185,16 +190,19 @@ export async function listFamilyTasks(req, res) {
   await sendTasks(res, await childById(req, query.data.childId), query.data.week);
 }
 
+/** The parent's answer, when only the task is in the address. */
 export async function observeTaskById(req, res) {
   const child = await childOfAssignment(req);
   await sendObservation(res, child, await observeTask(await observationInput(req, child)));
 }
 
+/** The child's answer, when only the task is in the address. */
 export async function reflectTaskById(req, res) {
   const child = await childOfAssignment(req);
   sendReflection(res, await reflectOnTask(reflectionInput(req, child)));
 }
 
+/** Adds the parent's later note, and answers with it. */
 async function sendAdditionalNote(req, res, child) {
   const observation = await addTaskNote({
     child,
@@ -216,10 +224,12 @@ async function sendAdditionalNote(req, res, child) {
   });
 }
 
+/** The parent's later note about a child's task. */
 export async function addChildTaskNote(req, res) {
   await sendAdditionalNote(req, res, await childOfUrl(req));
 }
 
+/** The parent's later note, when only the task is in the address. */
 export async function addTaskNoteById(req, res) {
   await sendAdditionalNote(req, res, await childOfAssignment(req));
 }

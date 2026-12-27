@@ -1,8 +1,10 @@
 // The teacher's note about a past session, as the parent and the teacher read it (FE-08).
 import SessionNote from "../models/SessionNote.js";
 
+/** One text for a child's lesson. */
 const key = ({ childId, sessionId, date }) => `${childId} ${sessionId} ${date ?? ""}`;
 
+/** The teacher's note as the app shows it. */
 const showSessionNote = (note) => ({
   id: note._id,
   text: note.text,

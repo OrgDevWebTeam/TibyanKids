@@ -15,14 +15,12 @@ import { EVENT_FIELDS, safeEvent } from "../services/auditEvents.js";
 // A search by name looks at this many accounts at most, so one search stays quick
 const MAX_SEARCH_ACCOUNTS = 200;
 
+/** Whether the text is a database id. */
 const isId = (value) => /^[0-9a-f]{24}$/i.test(value);
 
-/**
- * `q`: the whole id of an event, of its actor or of its target; or else letters of the name or email
- * of an account: what it did, and what was done to it, to its family and to its children. A child is
- * found by their id only: their name is not searched here.
- */
+/** The filter for a search in the audit log: a whole id, or part of an account's name or email. */
 async function searchFilter(q) {
+  // A child is found by their id only: their name is not searched here
   if (isId(q)) {
     const id = new mongoose.Types.ObjectId(String(q));
     return { $or: [{ _id: id }, { actorId: id }, { targetId: id }] };
@@ -62,12 +60,9 @@ async function buildFilter(query) {
   return filter;
 }
 
-/**
- * Adds `actorName`: the name of the account that acted, or null (no name, the account was deleted,
- * or the system acted). Events of a child's own login carry the parent's id with the role "child":
- * they get null, so the parent's name is not shown as the child's.
- */
+/** Adds the name of the account that acted, or null. */
 async function withActorNames(items) {
+  // A child's login carries the parent's id: it gets null, so the parent's name is not shown as theirs
   const ids = [
     ...new Set(
       items
@@ -114,9 +109,7 @@ export async function listPaymentActivity(req, res) {
   });
 }
 
-// FR-ADM-002: a platform admin inspects audit events. Read-only, newest first, paginated.
-// Audit events carry no child data, secrets or free text. The names of the actor and the target are
-// added here, as they are now (src/shared/security/auditTargets.js).
+/** The audit events, newest first, filtered and by page. */
 export async function listAuditEvents(req, res) {
   const { page, limit, ...rest } = auditEventsQuery.parse(req.query);
   const filter = await buildFilter(rest);
@@ -158,6 +151,7 @@ const EXPORT_COLUMNS = [
   "risk",
 ];
 
+/** The export as a JSON file. */
 function asJson(rows, truncated) {
   const items = rows.map((row) =>
     Object.fromEntries(EXPORT_COLUMNS.map((column) => [column, row[column] ?? null])),
@@ -165,9 +159,7 @@ function asJson(rows, truncated) {
   return JSON.stringify({ exportedAt: new Date(), truncated, items });
 }
 
-// FR-ADM-002 "audit view/export": the same filters, as a CSV or JSON file. Exporting the log is an
-// administrative action, so it is written to the log first, with its reason. If that fails, nothing
-// is exported.
+/** The same events as a CSV or JSON file; the export is audited first, or nothing is exported. */
 export async function exportAuditEvents(req, res) {
   const { format, reason, ...filters } = req.body;
   const filter = await buildFilter(filters);

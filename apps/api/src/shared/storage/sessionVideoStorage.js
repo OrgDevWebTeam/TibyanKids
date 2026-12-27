@@ -20,10 +20,12 @@ const PIECE = 1024 * 1024;
 // Exactly the names that save() makes. Anything else, such as "../.env", is refused.
 const KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.video$/;
 
+/** Refuses a file name that is not one of ours. */
 function assertKey(key) {
   if (!KEY.test(key)) throw new Error("Invalid video key");
 }
 
+/** A different start value for each piece of the video. */
 const ivOf = (nonce, index) => {
   const iv = Buffer.alloc(12);
   nonce.copy(iv, 0);
@@ -31,8 +33,10 @@ const ivOf = (nonce, index) => {
   return iv;
 };
 
+/** Ties a piece to its video and its place in it. */
 const aadOf = (key, index, last) => Buffer.from(`${key}:${index}:${last ? 1 : 0}`);
 
+/** Keeps lesson videos locked, in pieces, in a folder. */
 export function createSessionVideoStorage({ directory, hexKey }) {
   const secret = Buffer.from(hexKey, "hex");
   if (secret.length !== 32) throw new Error("The video encryption key must be 32 bytes");

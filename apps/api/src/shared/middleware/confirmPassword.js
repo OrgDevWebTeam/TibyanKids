@@ -5,6 +5,7 @@ import bcrypt from "bcrypt";
 import User from "../../features/accounts/models/User.js";
 import { recordAudit } from "../security/audit.js";
 
+/** Goes on only with the account's own password. */
 export default async function confirmPassword(req, res, next) {
   const { password, ...body } = req.body;
   const user = await User.findById(req.user._id).select("+passwordHash").lean();

@@ -32,11 +32,7 @@ export { assignedLevel, levelOf, startingLevel };
 /** The domains whose lessons go by the child's level; stories do too, whatever their domain. */
 export const LEVEL_DOMAINS = Object.freeze(["faith", "character", "future_skills"]);
 
-/**
- * The XP one lesson or story gives and what the child earned of it. A story, and a lesson that is
- * only a video, gives its XP once finished; a lesson with questions gives each question's XP once
- * answered right, so the bar moves with every "+5".
- */
+/** The XP a lesson or story gives, and what the child earned of it. */
 export function itemPoints(planet, item, { finished, rightCodes }) {
   const { POINTS } = REWARD_RULES;
   if (planet === "story" || !item.material) {
@@ -48,10 +44,7 @@ export function itemPoints(planet, item, { finished, rightCodes }) {
   return { xp: each * (finished ? questions.length : right), xpNeeded: each * questions.length };
 }
 
-/**
- * A track's part of the level: `required` tasks of `points` XP each. A track already past the level
- * has all of them done; one still below it, none. `finished` is read only at the level itself.
- */
+/** A track's part of the level; one already past the level has all of it done. */
 export function trackPart(name, track, { required, points, finished }) {
   const done =
     track === null || levelIndex(track) < levelIndex(name)
@@ -62,11 +55,7 @@ export function trackPart(name, track, { required, points, finished }) {
   return { xp: done * points, xpNeeded: required * points, finished: done === required };
 }
 
-/**
- * The level's progress from its parts ({ xp, xpNeeded, finished }), each a task group. A level with
- * nothing to do yet is never complete: the child waits on it rather than skipping tasks to come.
- * `passed` says whether the teacher moved the Quran and Arabic tracks past the level.
- */
+/** The level's progress from its parts; a level with nothing to do is never complete. */
 export function levelView(name, parts, { passed = true } = {}) {
   const completed = parts.filter((part) => part.finished).length;
   const xpNeeded = parts.reduce((sum, part) => sum + part.xpNeeded, 0);
@@ -135,11 +124,7 @@ async function lessonParts(child, name) {
   );
 }
 
-/**
- * Whether the teacher moved every placed track past the level. A child with no placed track has
- * nothing a teacher confirmed, so never moves up alone: the teacher sets the level (PATCH
- * /teacher/children/:childId/level). Mousa, 2026-12-27: only the teacher moves a child up.
- */
+/** Whether the teacher moved every placed track past the level; only a teacher moves a child up. */
 const tracksPast = async (child, name) => {
   const placed = Object.values(await tracksOf(child))
     .map(trackLevel)
@@ -147,11 +132,7 @@ const tracksPast = async (child, name) => {
   return placed.length > 0 && placed.every((track) => levelIndex(track) > levelIndex(name));
 };
 
-/**
- * How much the child finished of what the Quran and Arabic planets teach them, for the planets'
- * rings: the content admin's plan of the child's Quran level, and the Arabic items of their level.
- * What finishes an item here is what moves the child on, so all of it done is 100%.
- */
+/** How much of the Quran and Arabic planets the child finished, for the planets' rings. */
 export async function trackCounts(child, name) {
   const ayat = planAyat(await planOf(child));
   const stage = ARABIC_STAGE[name];
@@ -166,6 +147,7 @@ export async function trackCounts(child, name) {
   };
 }
 
+/** How far the child is in this level. */
 async function readLevel(child, name) {
   const [tracks, lessons, passed] = await Promise.all([
     trackParts(child, name),
@@ -175,12 +157,9 @@ async function readLevel(child, name) {
   return levelView(name, [...tracks, ...lessons], { passed });
 }
 
-/**
- * The child's level now, with its XP bar. A finished level is left here, and saved, so the move up
- * happens whatever page the child opens next. `child.level` is updated in place. `from` is the
- * level before, when the child moved up during this call.
- */
+/** The child's level with its XP bar; a finished level is left here, and saved. */
 export async function childLevel(child) {
+  // `from` is the level before, when the child moved up during this call
   const before = levelOf(child);
   // A child placed before levels existed: the level from the tests is saved once, so a teacher's
   // later level-up on one track never moves it without its tasks
@@ -219,10 +198,7 @@ export async function childLevel(child) {
   return { ...view, ...(name !== before ? { from: before } : {}) };
 }
 
-/**
- * After a placement test: the first level from the tests, while the child has not moved up yet.
- * A child who already moved up keeps the level they reached.
- */
+/** Sets the first level after a placement test, unless the child already moved up. */
 export async function setStartingLevel(childId) {
   const child = await Child.findById(childId)
     .select("quranLevel arabicLevel levelReachedAt")

@@ -10,6 +10,7 @@ import { recordAudit } from "../../../shared/security/audit.js";
 import { mailer } from "../../../shared/email/mailer.js";
 import { asActiveAdmin } from "../services/adminUsers.js";
 
+/** The email settings as the admin sees them, without the key. */
 const show = (saved) => {
   const { apiKey, from, source } = readMailAccount(saved?.mail);
   return {
@@ -20,7 +21,9 @@ const show = (saved) => {
     hasKey: Boolean(apiKey),
   };
 };
+/** The saved settings. */
 const read = (session = null) => PlatformSettings.findById(SETTINGS_ID).session(session).lean();
+/** The error when the settings changed since they were read. */
 const stale = () => new AppError(409, "The settings changed. Check them again", "stale");
 
 /** GET /admin/settings/email */
@@ -85,10 +88,7 @@ export async function saveMailSettings(req, res) {
   res.set("Cache-Control", "no-store").json({ status: "success", ...show(updated), ...receipt });
 }
 
-/**
- * GET /admin/settings/readiness: what a real site needs, and whether it is there. `where` is the place it
- * is set: here in Settings, or only on the server. Never a value.
- */
+/** What a real site needs, whether it is there and where it is set; never a value. */
 export async function getReadiness(_req, res) {
   const account = await readAccount();
   const here = (key, ok) => ({ key, ok: Boolean(ok), where: "settings" });

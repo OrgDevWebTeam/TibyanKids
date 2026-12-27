@@ -10,6 +10,7 @@ import { selectWeeklyRecommendation } from "./weeklyRecommendations.js";
 import { getWeeklyPercentages } from "./weeklyPercentages.js";
 import { collectWeeklyEvidence } from "./weeklyEvidence.js";
 
+/** The report's lines from what the child did. */
 export function buildWeeklyInsight(evidence) {
   const sufficient = Object.values(evidence.evidenceByDomain).some((domain) => domain.sufficient);
 
@@ -97,6 +98,7 @@ function saveInsight(report, parentId) {
   });
 }
 
+/** Makes a child's weekly report once; null when there is nothing to say. */
 export async function generateWeeklyInsight(
   childId,
   { now = new Date(), timeZone = settings.timeZone, from = previousWeek(now, timeZone).from } = {},
@@ -156,6 +158,7 @@ export async function generateWeeklyInsight(
   }
 }
 
+/** Makes last week's report for every active child. */
 async function makeWeeklyInsights({ now = new Date(), timeZone = settings.timeZone } = {}) {
   const period = previousWeek(now, timeZone);
 
@@ -178,6 +181,7 @@ async function makeWeeklyInsights({ now = new Date(), timeZone = settings.timeZo
   }
 }
 
+/** One run of the job; an error is only logged. */
 async function runWeeklyInsightsSafely() {
   try {
     await makeWeeklyInsights();
@@ -186,6 +190,7 @@ async function runWeeklyInsightsSafely() {
   }
 }
 
+/** Runs the job every hour. */
 export function startWeeklyInsights() {
   void runWeeklyInsightsSafely();
 

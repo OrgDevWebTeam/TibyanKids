@@ -7,6 +7,7 @@ import { SUBJECTS } from "../models/TeacherProfile.js";
 import { reviewTeachers, teachersOf } from "../services/reviewTeacher.js";
 import { activeTeachers, myActiveChild } from "../services/bookableTeachers.js";
 
+/** Who can review this subject, and who does now. */
 async function choiceFor(subject, childId, teachers) {
   const able = await teachersOf(
     subject,
@@ -22,6 +23,7 @@ async function choiceFor(subject, childId, teachers) {
   };
 }
 
+/** Answers with the choice for each subject. */
 async function answer(res, childId, teachers) {
   const subjects = {};
   for (const subject of SUBJECTS) subjects[subject] = await choiceFor(subject, childId, teachers);

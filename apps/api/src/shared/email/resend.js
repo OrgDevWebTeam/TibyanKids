@@ -10,12 +10,7 @@ const TIMEOUT_MS = 8000;
 // A word such as "validation_error". Resend's own sentence is left out: it can hold the address.
 const reasonIn = (body) => /^[a-z_]{1,60}$/.exec(body?.name ?? "")?.[0] ?? "no reason given";
 
-/**
- * @param email `to`, `subject`, `text`, and `html` when there is one. `idempotencyKey`, when given,
- *   makes Resend send the email once, even if it is asked twice within 24 hours.
- * @param settings the API key and the address it is sent from
- * @throws an error with `tryLater`: true when the problem is not this email, so it can work later
- */
+/** Sends one email with Resend; an error has `tryLater` when it can work later. */
 export async function sendWithResend(
   { to, subject, text, html, headers, idempotencyKey },
   { apiKey, from, timeoutMs = TIMEOUT_MS },

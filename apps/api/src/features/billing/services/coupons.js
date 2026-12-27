@@ -17,14 +17,12 @@ export function stateOf({ turnedOffAt, startsAt, endsAt, maxFamilies, used }, no
 // A coupon comes off money that is paid today, or off the first payment after a trial
 const isPaidToday = ({ kind, todayCents }) =>
   ["start", "upgrade", "switch"].includes(kind) && todayCents > 0;
+/** Whether a coupon can be used on this payment. */
 const takesOne = (quote) => quote.kind === "trial" || isPaidToday(quote);
+/** Whether the list has the key; an empty list has all. */
 const has = (keys, key) => !keys?.length || keys.includes(key);
 
-/**
- * The coupon a family typed, or why it does not work.
- * @param {string} key     the plan that is paid
- * @param {string} holder  the plan the family has now (holderOf in quote.js)
- */
+/** The coupon a family typed for the plan `key`, or why it does not work for them. */
 export async function couponFor(code, key, { familyId, holder = FREE_KEY, now }) {
   const coupon = await Coupon.findOne({ code: { $eq: code } }).lean();
   const use = coupon && (await CouponUse.findOne({ couponId: coupon._id, familyId }).lean());
@@ -42,11 +40,7 @@ export async function couponFor(code, key, { familyId, holder = FREE_KEY, now })
   return coupon;
 }
 
-/**
- * The quote with the coupon the parent typed. `takesCoupon` says whether there is a
- * payment for one: the page always asks then, and says why a code does not work.
- * @param {string} [code]  as typed; not given for a quote without one
- */
+/** The quote with the typed coupon; `takesCoupon` says whether there is a payment for one. */
 export async function withCoupon(quote, code, { familyId, holder = FREE_KEY, now }) {
   const plan = quote.change?.plan;
   if (!code) return { ...quote, takesCoupon: takesOne(quote) };
@@ -75,10 +69,7 @@ export async function withCoupon(quote, code, { familyId, holder = FREE_KEY, now
   };
 }
 
-/**
- * Takes a place of the coupon for a family, before its payment. Two families never get the last one.
- * A place this family has already, from a payment with no end yet, is the same one.
- */
+/** Takes a place of the coupon before the payment, so two families never get the last one. */
 export const holdCoupon = (code, familyId) =>
   mongoose.connection.transaction(async (session) => {
     const coupon = await Coupon.findOne({ code: { $eq: code } }).session(session);
@@ -125,10 +116,7 @@ export const giveBackCoupon = (code, familyId, { done = false } = {}) =>
       await Coupon.updateOne({ _id: coupon._id }, { $inc: { used: -1 } }, { session });
   });
 
-/**
- * A coupon kept for the next payment goes with the plan it was typed for. When that plan changes first,
- * the family gets it back. `usedCode` is the coupon of the payment that changed the plan.
- */
+/** Gives a kept coupon back when the plan it was typed for changes first. */
 export async function giveBackKept(subscription, familyId, usedCode) {
   const kept = subscription?.coupon;
   if (!kept || kept.code === usedCode) return;

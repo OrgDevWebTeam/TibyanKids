@@ -21,10 +21,7 @@ const LINK_SECRET = createHmac("sha256", config.jwtSecret).update("session-video
 
 const AUDIENCE = "session-video";
 
-/**
- * Answers with a link to watch a video with this child in it. `video` names it: `recordingId`, or
- * `groupRecordingId`.
- */
+/** Answers with a link to watch a video with this child in it. */
 export async function sendVideoLink(req, res, child, video) {
   // Written down once per viewing, not for every piece the player asks for (SEC-007)
   await recordAudit({

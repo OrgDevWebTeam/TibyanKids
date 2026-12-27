@@ -41,6 +41,7 @@ export async function readAccount(session = null) {
   };
 }
 
+/** Whether this mode needs PayPal's keys. */
 const needsKeys = (mode) => mode === "sandbox" || mode === "live";
 
 /** What the app pays with. null: payments are off, or a key is missing. */
@@ -61,6 +62,7 @@ export const paymentMode = () => used.mode;
 /** The company on a new receipt. null: nobody has entered it. */
 export const sellerNow = () => (used.company?.name ? { ...used.company } : null);
 
+/** Uses these payment settings from now on. */
 export function usePayments(locals, account) {
   used = account;
   locals.paypalClient = clientOf(account);
@@ -74,6 +76,7 @@ export async function refreshPayments(locals) {
   if (account.version > used.version) usePayments(locals, account);
 }
 
+/** Reads the newest payment settings before a request. */
 export async function withPayments(req, _res, next) {
   await refreshPayments(req.app.locals);
   next();

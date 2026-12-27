@@ -10,6 +10,7 @@ import {
 import { countryCode, text } from "../../../shared/validationHelpers.js";
 
 export const petSchema = z.strictObject({ pet: z.enum(CHILD_PETS) });
+/** A level number. */
 const level = (label) =>
   z
     .number({
@@ -20,6 +21,7 @@ const level = (label) =>
     .min(0, `${label} must be between 0 and 5`)
     .max(5, `${label} must be between 0 and 5`);
 
+/** A list of short texts. */
 const list = (label, itemMax) =>
   z
     .array(

@@ -79,6 +79,7 @@ const DEFINITIONS = {
   },
 };
 
+/** One kind of event, with its own fields. */
 const event = (name, properties) =>
   z
     .object({

@@ -38,10 +38,7 @@ export async function createRecordingLink(req, res) {
   res.status(201).json({ status: "success", token, expiresInSeconds: config.audioLinkSeconds });
 }
 
-/**
- * GET /children/:id/recitation-attempts/:attemptId/review-voice: what the teacher said about this
- * recording, with the normal login. There is no link that works without one.
- */
+/** Plays what the teacher said about this recording; only with a normal login. */
 export async function playReviewVoice(req, res) {
   const child = await findMyChild(req);
   if (!child || child.status !== "active" || !mongoose.isValidObjectId(req.params.attemptId)) {
@@ -56,9 +53,9 @@ export async function playReviewVoice(req, res) {
   await sendVoice(res, note);
 }
 
-// The recording a token is for, if this user may STILL listen to it. A token cannot be cancelled,
-// so everything is checked again here.
+/** The recording a token is for, if this user may still listen to it. */
 async function findAllowedRecording({ recordingId, userId }) {
+  // A token cannot be cancelled, so everything is checked again here
   const user = await User.findOne({
     _id: userId,
     role: { $in: config.teacherRecordingAccess ? ["parent", "teacher"] : ["parent"] },

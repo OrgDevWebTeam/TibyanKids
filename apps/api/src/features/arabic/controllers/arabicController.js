@@ -16,8 +16,7 @@ import { stageCodes } from "../services/arabicOrder.js";
 import { arabicItemsQuery } from "../validation/arabicValidation.js";
 import { COUNTED, isFinished } from "../services/arabicDay.js";
 
-// The child-safe message for a word result (packages/contracts/schemas/arabic_word_messages_v1.json).
-// The app picks the male or female form from the child's gender.
+/** The key of the message a child gets for this result. */
 function wordMessageKey(outcome) {
   if (outcome.kind === "record_again" || outcome.result.quality !== "ok") {
     return "FEEDBACK_ARABIC_WORD_AUDIO_UNCLEAR";
@@ -28,6 +27,7 @@ function wordMessageKey(outcome) {
   return "FEEDBACK_ARABIC_WORD_TRY_AGAIN_SOFT";
 }
 
+/** An answer as the app shows it. */
 const show = (attempt) => ({
   id: attempt._id,
   stage: attempt.stage,
@@ -38,6 +38,7 @@ const show = (attempt) => ({
   createdAt: attempt.createdAt,
 });
 
+/** The parent's child with active consent, or an error. */
 export async function myActiveChild(req) {
   const child = await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");
@@ -47,20 +48,20 @@ export async function myActiveChild(req) {
   return child;
 }
 
+/** The item from the address, or 404. */
 function itemOf(stage, req) {
   const item = findItem(stage, req.params.code);
   if (!item) throw new AppError(404, "Item not found");
   return item;
 }
 
+/** The filter for a step that was sent twice. */
 const sameStep = (childId, clientAttemptId) => ({
   childId,
   clientAttemptId: { $eq: String(clientAttemptId) },
 });
 
-/**
- * The step this clientAttemptId already saved, or null. The same id for another step is a 409.
- */
+/** The step this clientAttemptId already saved, or null; 409 when it was another step. */
 async function savedStep(child, req, stage, itemCode) {
   const saved = await ArabicAttempt.findOne(sameStep(child._id, req.body.clientAttemptId));
   if (saved && (saved.stage !== stage || saved.itemCode !== itemCode)) {
@@ -81,6 +82,7 @@ async function saveStep(child, fields) {
   }
 }
 
+/** How many tries the child used on an item. */
 const triesOn = (childId, stage, itemCode) =>
   ArabicAttempt.countDocuments({ childId, stage, itemCode: { $eq: itemCode }, ...COUNTED });
 
@@ -101,6 +103,7 @@ const recordAgain = async (res, attempt) =>
     tries: await triesOn(attempt.childId, attempt.stage, attempt.itemCode),
   });
 
+/** Every item of the Arabic planet, for the app. */
 export async function listArabicItems(req, res) {
   const query = arabicItemsQuery.safeParse(req.query);
   if (!query.success) return invalidInput(res, query.error.issues);
@@ -152,14 +155,12 @@ async function answerChoice(req, res, stage) {
   res.status(201).json({ status: "success", attempt: show(attempt), reward });
 }
 
+/** Saves the child's answer to a word's meaning. */
 export const answerMeaning = (req, res) => answerChoice(req, res, "meanings");
 
-/**
- * A word or a sentence read aloud, checked by the AI (FR-ARB-002). The audio is stored only when a
- * teacher reviews it: the last try with no right one (arabicReviews.js).
- * `check` sends it to the AI service with what the child should have read.
- */
+/** Checks a word or sentence read aloud; `check` sends it to the AI service. */
 async function readAloud(req, res, stage, check) {
+  // The recording is kept only when a teacher reviews it: the last try with no right one
   const child = await myActiveChild(req);
   const item = itemOf(stage, req);
 
@@ -228,11 +229,7 @@ async function readAloud(req, res, stage, check) {
   });
 }
 
-/**
- * What the app marks after a reading that was not the item: the sentence's words and the word's
- * letters not heard as written, counted from 0 as the app shows them. Positions only: what the AI
- * heard never leaves the AI service.
- */
+/** The places the app marks after a wrong reading, from 0; never what the AI heard. */
 function marksOf(findings) {
   const words = new Set();
   const letters = new Set();
@@ -280,13 +277,9 @@ export async function getArabicProgress(req, res) {
   res.status(200).json({ status: "success", sample: ARABIC.sample, progress });
 }
 
-/**
- * A question answered. One the content team wrote inside a letter: right when the choice is its
- * answer. "Which letter do you hear?": right when the choice is the letter whose sound played.
- * "Which word fills the gap?": right when the choice is the sentence's word; then the answer holds
- * the whole sentence, for the child to read.
- */
+/** Checks the answer to a letter's or a sentence's question. */
 export async function answerQuestion(req, res) {
+  // A gap's right answer brings the whole sentence, for the child to read
   if (findItem(QUESTIONS, req.params.code)) return answerChoice(req, res, QUESTIONS);
   const child = await myActiveChild(req);
   const letter = questionLetter(req.params.code);

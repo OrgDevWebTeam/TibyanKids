@@ -31,10 +31,7 @@ export async function teachersOf(subject, teacherIds) {
   return teacherIds.filter((id) => !not.has(String(id)));
 }
 
-/**
- * The teacher who reviews each of these children in this subject, as a Map of ids (text); none: not
- * in the Map.
- */
+/** The teacher who reviews each child in this subject, by child id. */
 export async function reviewTeachers(childIds, subject) {
   const [assignments, children] = await Promise.all([
     TeacherAssignment.find({ childId: { $in: childIds }, status: "active" })
@@ -86,10 +83,7 @@ function isOn({ windows, timeZone }, at) {
   return windows.some((w) => w.weekday === weekday && w.start <= minute && minute < w.end);
 }
 
-/**
- * For recordings of children without a teacher of this subject: a function that gives the ids (text)
- * of the teachers who were available when one was recorded. Never a teacher the child had before.
- */
+/** Finds the teachers who were free when a recording was made, never an earlier one. */
 export async function availableWhenRecorded(subject, recordings) {
   const [hours, left] = await Promise.all([
     TeacherAvailability.find({ "windows.0": { $exists: true } }).lean(),
@@ -181,11 +175,7 @@ async function waitingFor(teacherId, subject, { ids, kept, now }) {
   ];
 }
 
-/**
- * What a teacher sees of the notes: `students`, the children assigned to them (a Map by id), and
- * the filters `open` (the notes that wait for them) and `closed` (of their students, and the shared
- * ones they reviewed).
- */
+/** The notes a teacher sees: their students, and the filters for open and closed ones. */
 export async function reviewScope(teacherId, now = new Date()) {
   const assignments = await TeacherAssignment.find({ teacherId, status: "active" })
     .select("childId")
@@ -206,10 +196,7 @@ export async function reviewScope(teacherId, now = new Date()) {
   };
 }
 
-/**
- * The child of a note this teacher may open now, or null. `shared`: the child is not theirs, so the
- * teacher is not told who it is. Opening a shared note keeps it for this teacher for a while.
- */
+/** The child of a note this teacher may open now, or null; a shared note is kept for them. */
 export async function reviewAccess(teacherId, note, now = new Date()) {
   const me = String(teacherId);
   const assigned = await assignedChildFor(teacherId, note.childId);

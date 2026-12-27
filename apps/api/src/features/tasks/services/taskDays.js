@@ -45,10 +45,7 @@ async function plannedDays(child, { zone, today }) {
   return [...days];
 }
 
-/**
- * `done`: a Map of each day whose tasks are all done, to when the last of them was.
- * `missed`: a Set of the days before today with a task not done.
- */
+/** The days with every task done, and the days before today with one not done. */
 export async function taskDays(child, { zone, now = new Date() }) {
   const today = dayOf(now, zone);
   const byDay = new Map();

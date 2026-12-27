@@ -25,6 +25,7 @@ export const STATE_FILTERS = {
   active: { status: "active", emailVerifiedAt: { $ne: null } },
 };
 
+/** An account as the admin sees it. */
 export const view = (user) => ({
   id: user._id,
   name: user.name ?? null,
@@ -43,8 +44,7 @@ export function searchFilter(search) {
   return { $or: [{ name: letters }, { email: letters }] };
 }
 
-// A deactivated account is closed, so it needs no attention.
-// Provisional definition: the dashboard counts every account, Customers only the parents.
+/** How many accounts are not verified, and how many suspended; a closed one needs no attention. */
 export async function attentionCounts(role = { $in: ACCOUNT_ROLES }) {
   const [pending, suspended] = await Promise.all(
     ["pending", "suspended"].map((state) => User.countDocuments({ role, ...STATE_FILTERS[state] })),
@@ -52,15 +52,13 @@ export async function attentionCounts(role = { $in: ACCOUNT_ROLES }) {
   return { pending, suspended, total: pending + suspended };
 }
 
+/** The account's id from the address, or 404. */
 export const userId = (req) => {
   if (!mongoose.isValidObjectId(req.params.id)) throw new AppError(404, "Account not found");
   return String(req.params.id);
 };
 
-/**
- * How many children depend on this account, for its details and to warn before it is closed: a
- * parent's own, or the ones a teacher has. Only the number, never who they are.
- */
+/** How many children depend on this account; only the number, never who they are. */
 export async function childrenOf(user) {
   if (user.role === "teacher") {
     return teachersChildren(user._id);
@@ -70,10 +68,7 @@ export async function childrenOf(user) {
   return Child.countDocuments({ familyId: { $in: families }, status: { $ne: "archived" } });
 }
 
-/**
- * The children a teacher has: assigned to them, or with a weekly lesson booked. A child is assigned
- * only when the first lesson starts (assignAtStart.js), so the bookings count too.
- */
+/** The children a teacher has: assigned to them, or with a weekly lesson booked. */
 async function teachersChildren(teacherId, session = null) {
   const mine = { teacherId, status: "active" };
   const assigned = await TeacherAssignment.distinct("childId", mine).session(session);
@@ -81,6 +76,7 @@ async function teachersChildren(teacherId, session = null) {
   return new Set([...assigned, ...booked].map(String)).size;
 }
 
+/** How many group sessions a teacher still has. */
 export function comingSessions(teacherId) {
   return GroupSession.countDocuments({ teacherId, status: "active", endsAt: { $gt: new Date() } });
 }
@@ -94,12 +90,9 @@ export function otherUserId(req) {
   return id;
 }
 
-/**
- * Runs `work(session)` as one transaction, while the person is still an active admin. Writing on the
- * admin's own account makes two admins who change each other at the same moment wait for each other:
- * the second one is no longer an admin, so one always remains.
- */
+/** Runs `work(session)` in a transaction, while the person is still an active admin. */
 export function asActiveAdmin(req, work) {
+  // Writing on the admin's own account makes two admins wait for each other, so one always remains
   return inTransaction(async (session) => {
     const { matchedCount } = await User.updateOne(
       {

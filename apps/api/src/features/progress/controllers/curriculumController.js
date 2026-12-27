@@ -4,6 +4,7 @@ import AppError from "../../../shared/AppError.js";
 import { listCompetenciesQuery } from "../validation/curriculumValidation.js";
 import { competencyCache } from "../../../shared/database/readCaches.js";
 
+/** The competencies, filtered and by page. */
 export async function listCompetencies(req, res) {
   const { domain, active, page, limit } = listCompetenciesQuery.parse(req.query);
 
@@ -32,6 +33,7 @@ export async function listCompetencies(req, res) {
   });
 }
 
+/** One competency. */
 export async function getCompetency(req, res) {
   const key = JSON.stringify(["one", req.params.id]);
   const competency = await competencyCache.getOrLoad(key, () => Competency.findById(req.params.id));
@@ -43,6 +45,7 @@ export async function getCompetency(req, res) {
   res.json({ status: "success", competency });
 }
 
+/** Adds a competency. */
 export async function createCompetency(req, res) {
   const competency = await Competency.create(req.body);
   competencyCache.clear();
@@ -50,6 +53,7 @@ export async function createCompetency(req, res) {
   res.status(201).json({ status: "success", competency });
 }
 
+/** Changes a competency. */
 export async function updateCompetency(req, res) {
   const competency = await Competency.findById(req.params.id);
 
@@ -99,6 +103,7 @@ export async function updateCompetency(req, res) {
   res.json({ status: "success", competency });
 }
 
+/** Turns a competency on or off. */
 export async function updateCompetencyStatus(req, res) {
   const competency = await Competency.findById(req.params.id);
 

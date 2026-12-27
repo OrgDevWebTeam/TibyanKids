@@ -5,6 +5,7 @@ const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH = 12;
 const TAG_LENGTH = 16;
 
+/** Locks and unlocks recordings with the server's key. */
 export function createAudioCipher(hexKey) {
   const secret = Buffer.from(hexKey, "hex");
   if (secret.length !== 32) throw new Error("The audio encryption key must be 32 bytes");

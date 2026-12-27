@@ -3,6 +3,7 @@
 import TeacherProfile from "../models/TeacherProfile.js";
 import { AGE_BANDS } from "../../../shared/constants.js";
 
+/** A job as the app shows it. */
 const showExperience = ({ title, organization, location, from, to, current, taught }) => ({
   title,
   organization,
@@ -12,6 +13,7 @@ const showExperience = ({ title, organization, location, from, to, current, taug
   current,
   taught,
 });
+/** A qualification as the app shows it. */
 const showQualification = ({ name, institution, year }) => ({ name, institution, year });
 
 // What a teacher's card shows before the whole profile is opened
@@ -28,10 +30,7 @@ const showSummary = (profile) => ({
   hasPhoto: Boolean(profile?.photoKey),
 });
 
-/**
- * The short details of several teachers, read once: a function that gives one teacher's by id.
- * Empty fields for a teacher who saved no profile yet.
- */
+/** The short details of several teachers, read once, by id. */
 export async function profileSummaries(teacherIds) {
   const profiles = await TeacherProfile.find({ teacherId: { $in: teacherIds } })
     .select(

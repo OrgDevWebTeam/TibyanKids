@@ -35,8 +35,7 @@ export const weeklyFields =
 // A parent's request has no lessons until the teacher accepts it, and never any when declined
 export const accepted = { approval: { $ne: "pending" } };
 
-// A booking repeats indefinitely. Include elapsed dates, explicit skips and the current
-// or next occurrence, never an arbitrary number of future weeks.
+/** A weekly lesson's past dates, its skipped ones, and the current or next one. */
 export function* weekly(b, now) {
   // No lesson before the teacher accepted it, nor before the first day the parent picked
   const since = b.acceptedAt ?? b.createdAt;
@@ -72,6 +71,7 @@ export function* weekly(b, now) {
   }
 }
 
+/** Whether a session is cancelled, upcoming, live or completed. */
 export function sessionState({ startsAt, endsAt }, cancelled, now) {
   return cancelled
     ? "cancelled"
@@ -81,6 +81,7 @@ export function sessionState({ startsAt, endsAt }, cancelled, now) {
         ? "live"
         : "completed";
 }
+/** One session, weekly or group, in the same form. */
 export function describe(source, occurrence, now) {
   const { startsAt, endsAt, title, date, cancelledAt } = occurrence;
   const cancelled =
@@ -123,6 +124,7 @@ export function seatsThatCount(item, source, seats) {
   });
 }
 
+/** Adds the teachers, seats and recordings to the sessions. */
 export async function present(rows) {
   const ids = rows.filter((r) => r.item.type === "group").map((r) => r.source._id);
   const [teachers, seats, recordings] = await Promise.all([
@@ -152,6 +154,7 @@ export async function present(rows) {
   });
 }
 
+/** The sessions list, filtered and by page. */
 export async function listSessions(req, res) {
   const parsed = query.safeParse(req.query);
   if (!parsed.success) return invalidInput(res, parsed.error.issues);

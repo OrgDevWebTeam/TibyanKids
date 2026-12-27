@@ -19,6 +19,7 @@ const MINUTE_MS = 60 * 1000;
 const REMIND_FROM = "07:30";
 const REMIND_UNTIL = "12:00";
 
+/** The time of day where the family lives. */
 const localTime = (now, timeZone) =>
   new Intl.DateTimeFormat("en-GB", {
     timeZone,
@@ -67,6 +68,7 @@ const TITLES = {
   2: { en: "both of today's tasks are open", ar: "مهمتا اليوم متاحتان" },
 };
 
+/** The reminder's words, by how many tasks are open. */
 function titleFor(name, count) {
   const words = TITLES[count] ?? {
     en: `${count} tasks are open today`,
@@ -155,6 +157,7 @@ export async function sendTaskReminders(now = new Date()) {
   return sent;
 }
 
+/** One run of the job; an error is only logged. */
 async function runSafely() {
   try {
     await sendTaskReminders();

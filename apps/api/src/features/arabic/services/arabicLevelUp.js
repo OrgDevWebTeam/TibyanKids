@@ -26,10 +26,7 @@ function finishedCodes(stage, attempts) {
   return new Set([...reads].filter(([, read]) => isFinished(read)).map(([code]) => code));
 }
 
-/**
- * How many of a stage's items the child finished, `before` a moment when it is given. The child's
- * level bar counts these too.
- */
+/** How many of a stage's items the child finished, before a moment if one is given. */
 export async function finishedItems(child, stage, dbSession = null, before = null) {
   const attempts = await ArabicAttempt.find({
     childId: child._id,
@@ -45,6 +42,7 @@ export async function finishedItems(child, stage, dbSession = null, before = nul
   return (await stageCodes(stage, dbSession)).filter((code) => done.has(code)).length;
 }
 
+/** Whether the child finished enough for the next Arabic level. */
 export async function getArabicLevelUpEligibility(child, dbSession = null) {
   const { arabicLevel: currentLevel } = await tracksOf(child);
   const own = arabicLevelFor(currentLevel);

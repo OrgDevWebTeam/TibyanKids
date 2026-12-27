@@ -16,19 +16,18 @@ export const MAX_AYAT_PER_LESSON = 20;
 /** Why the child has no lesson now: every ayah of the plan is finished. */
 export const PLAN_DONE = "plan_done";
 
+/** Whether it is the same ayah. */
 const sameAyah = (a, b) => a.surah === b.surah && a.ayah === b.ayah;
 
-/**
- * The lesson after `last` (the last finished lesson's surah and last ayah, or null): the next
- * `size` ayat of `ayat` (in order), stopping at the end of a surah. Null after the last ayah.
- * A `last` that is not in `ayat` (the plan changed) starts again from the first ayah.
- */
+/** The next ayat after the last lesson, inside one surah; null after the last ayah. */
 export function nextLesson(ayat, last, size) {
+  // When the plan changed and `last` is not in it, it starts again from the first ayah
   const after = last ? ayat.findIndex((ayah) => sameAyah(ayah, last)) : -1;
   const start = after + 1;
   return start < ayat.length ? lessonFrom(ayat, start, size) : null;
 }
 
+/** A lesson from this ayah on, inside its surah. */
 function lessonFrom(ayat, start, size) {
   const { surah, ayah: fromAyah } = ayat[start];
   let end = start;
@@ -36,10 +35,7 @@ function lessonFrom(ayat, start, size) {
   return { surah, fromAyah, toAyah: ayat[end].ayah };
 }
 
-/**
- * The day of a plan after `last` (as in nextLesson): the day after the one holding that ayah. Null
- * after the last day. A `last` in none of the days (the plan changed) starts again from the first.
- */
+/** The plan's day after `last`; null after the last day, the first one when the plan changed. */
 export function nextPlanDay(days, last) {
   const at = last
     ? days.findIndex(

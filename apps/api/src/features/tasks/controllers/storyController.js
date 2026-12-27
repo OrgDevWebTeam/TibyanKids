@@ -41,8 +41,7 @@ const packageView = (pkg) => ({
   updatedAt: pkg.updatedAt,
 });
 
-// FR-STORY-001: create the package of a story as a draft, or replace its draft.
-// 201 for a new package, 200 when an existing draft was replaced.
+/** Creates a story's package as a draft (201), or replaces its draft (200). */
 export async function saveStoryTask(req, res) {
   const { package: pkg, created } = await saveDraftPackage({
     storyId: req.params.id,
@@ -52,8 +51,7 @@ export async function saveStoryTask(req, res) {
   res.status(created ? 201 : 200).json({ status: "success", package: packageView(pkg) });
 }
 
-// FR-STORY-001: publish the package. A package that is not complete is answered with 409 and the
-// full list of what is missing.
+/** Publishes a story's package, or answers 409 with everything that is missing. */
 export async function publishStoryTask(req, res) {
   const result = await publishPackage({ storyId: req.params.id, user: req.user });
 
@@ -67,8 +65,7 @@ export async function publishStoryTask(req, res) {
   res.json({ status: "success", package: packageView(result.package) });
 }
 
-// Building a Story, "Send to review": the story and its missions go to review together. A story that
-// is not complete is answered with 409 and everything that is missing, each with where to fix it.
+/** Sends a story and its missions to review, or answers 409 with what is missing. */
 export async function submitStoryForReview(req, res) {
   const result = await submitStory({ storyId: req.params.id, user: req.user });
   if (!result.sent) {
@@ -85,8 +82,7 @@ export async function submitStoryForReview(req, res) {
   });
 }
 
-// API-006: the content team reads the package. A parent asks for the task of a story for one of
-// their children (?childId=), and only gets it when the child's age band suits it.
+/** A story's package for the team, or its task for a parent's child it suits. */
 export async function getStoryTask(req, res) {
   const query = storyTaskQuery.safeParse(req.query);
   if (!query.success) return invalidInput(res, query.error.issues);
@@ -108,8 +104,7 @@ export async function getStoryTask(req, res) {
   res.json({ status: "success", ...result });
 }
 
-// FR-STORY-002: a parent says their child finished a story. 201 the first time, 200 when it was
-// already completed. The answer carries the task that came with it, if any.
+/** A parent says their child finished a story; the answer has the task that came with it. */
 export async function completeChildStory(req, res) {
   const child = await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");

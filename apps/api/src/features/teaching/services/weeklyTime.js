@@ -22,10 +22,7 @@ export const overlaps = (a, b) => a.weekday === b.weekday && a.start < b.end && 
 /** True when a slot (weekday, start, minutes) fits completely inside one of the windows. */
 const WEEK_MINUTES = 7 * DAY_MINUTES;
 
-/**
- * Whether two weekly lessons of `minutes` each ({ weekday, start } in minutes) take some of the same
- * time, also across midnight and the end of the week. A lesson takes its teacher's whole slot.
- */
+/** Whether two weekly lessons share some time, also across midnight and the week's end. */
 export function weeklyClash(a, b, minutes) {
   const gap =
     (b.weekday * DAY_MINUTES + b.start - (a.weekday * DAY_MINUTES + a.start)) % WEEK_MINUTES;
@@ -33,6 +30,7 @@ export function weeklyClash(a, b, minutes) {
   return ahead < minutes || WEEK_MINUTES - ahead < minutes;
 }
 
+/** Whether the lesson is inside the teacher's hours. */
 export const fitsIn = (windows, { weekday, start, minutes }) =>
   windows.some(
     (window) =>

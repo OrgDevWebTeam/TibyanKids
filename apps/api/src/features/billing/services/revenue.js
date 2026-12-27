@@ -13,10 +13,8 @@ import { PARENT_ACCOUNTS } from "./accountTypes.js";
 /** Whether payments are only tried out here. The page then counts the test payments, and says so. */
 export const isTest = () => ["mock", "sandbox"].includes(paymentMode());
 
-/**
- * Received, also when it was given back later: the refund counts on its own day. A test payment moved
- * no money, so it is never counted together with real ones. One a coupon covered brought in nothing.
- */
+/** The filter for money received. */
+// A refund counts on its own day; test payments and those a coupon covered brought in nothing
 export const received = () => ({ ...settled(), amountCents: { $gt: 0 } });
 
 /** The same, with the payments of 0 that a coupon covered. */
@@ -26,6 +24,7 @@ const settled = () => ({
   paidAt: { $type: "date" },
 });
 
+/** The range's days as moments, for a filter. */
 const instants = ({ from, to }, timeZone) => ({
   $gte: startOfDay(from, timeZone),
   $lt: startOfDay(addDays(to, 1), timeZone),
@@ -56,10 +55,7 @@ const REFUNDS = {
   },
 };
 
-/**
- * What came in and went back on each day of a range, for each currency:
- * [{ day, currency, amount, payments, refunds }]. The days are the platform's.
- */
+/** What came in and went back on each day of a range, for each currency. */
 export async function moneyByDay(session, range, timeZone) {
   const within = instants(range, timeZone);
   const key = (at) => ({
@@ -138,10 +134,7 @@ function showRecord(row, payers) {
   };
 }
 
-/**
- * One page of the records behind the revenue of a range, the last first: each payment on the day it
- * was received, and each refund, below zero, on the day it was made. So they add up to the revenue.
- */
+/** One page of the payments and refunds behind a range's revenue, the last first. */
 export async function moneyRecords(session, { range, timeZone, currency, page, limit }) {
   const [found] = await Payment.aggregate([
     { $match: { ...received(), currency } },
@@ -197,10 +190,7 @@ export async function moneyRecords(session, { range, timeZone, currency, page, l
   };
 }
 
-/**
- * What coupons did in a range: how many payments had one, how many of those were free, and what they
- * took off. None of it is revenue.
- */
+/** What coupons did in a range: how many payments, how many free, and how much they took off. */
 export async function couponsIn(session, range, timeZone, currency) {
   const [found] = await Payment.aggregate([
     {
@@ -239,10 +229,7 @@ export const newUsers = (session, range, timeZone) =>
     session,
   );
 
-/**
- * Parents whose first payment ever was received in the range. A family has one parent. A deleted
- * family is no longer on its payments, so it is not counted.
- */
+/** How many families paid for the first time in the range. */
 export async function subscribedUsers(session, range, timeZone) {
   const [found] = await Payment.aggregate([
     { $match: { ...received(), familyId: { $type: "objectId" } } },

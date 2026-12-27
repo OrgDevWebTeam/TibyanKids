@@ -21,14 +21,13 @@ const accountWith = (email) =>
     .select("role status emailVerifiedAt")
     .lean();
 
+/** The error when another account has the email. */
 const emailInUse = () =>
   new AppError(409, "This email is already used by another account", "email_in_use");
 
-/**
- * POST /admin/users/check-email: whether a new account can have this email, before the admin types
- * their password. In the body and not the address, so no email is in a server's log.
- */
+/** Whether a new account can have this email. */
 export async function checkEmail(req, res) {
+  // It is in the body and not the address, so no email is in a server's log
   const user = await accountWith(req.body.email);
   res
     .set("Cache-Control", "no-store")
@@ -52,12 +51,9 @@ async function denyGrant(req, res, id) {
   return res.status(403).json({ status: "fail", error: "owner_required", auditId: event._id });
 }
 
-/**
- * POST /admin/users: an account for a teacher or a staff member. Nobody knows its first password, not
- * even the admin: the person sets their own, with the code in their invitation email. If it did not
- * arrive or ran out, the admin sends a new one (resendInvite) or the person asks for one themselves.
- */
+/** Makes an account for a teacher or staff member, and emails the invitation. */
 export async function createUser(req, res) {
+  // Nobody knows the first password: the person sets their own with the emailed code
   if (req.body.role === "platform_admin") return denyGrant(req, res);
   const { name, email, role } = req.body;
   if (await accountWith(email)) throw emailInUse();
@@ -106,10 +102,7 @@ export async function createUser(req, res) {
   res.status(201).json({ status: "success", user: view(user), codeSent });
 }
 
-/**
- * POST /admin/users/:id/invite: a new setup code for a staff member who has no password yet. It
- * changes no access and only goes to the account's own email, so it needs no password.
- */
+/** Sends a new setup code to a staff member who has no password yet. */
 export async function resendInvite(req, res) {
   const user = await User.findOne({
     _id: { $eq: otherUserId(req) },
@@ -132,10 +125,7 @@ export async function resendInvite(req, res) {
   res.status(200).json({ status: "success" });
 }
 
-/**
- * PATCH /admin/users/:id/role, between the staff roles. It signs the person out of every device, so
- * no open page keeps what the old role could see.
- */
+/** Changes a staff member's role, and signs them out of every device. */
 export async function changeRole(req, res) {
   const id = otherUserId(req);
   const role = String(req.body.role);

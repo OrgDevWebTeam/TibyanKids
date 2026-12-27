@@ -13,16 +13,15 @@ import { tellReviewer } from "../../content/services/contentNotices.js";
 // Only these can be sent. A mission already in review (a story sent back alone) stays as it is.
 const SENDABLE = ["draft", "rejected"];
 
+/** The filter for one id. */
 const byId = (id) => ({ _id: { $eq: String(id) } });
+/** Whether there is any text. */
 const filled = (value) => typeof value === "string" && value.trim() !== "";
 
+/** One thing to fix, and where. */
 const problem = (part, code, field, message) => ({ part, code, field, message });
 
-/**
- * Everything that stops the story going to review, at once. Pure: no database. `part` says where to
- * fix it: "story", "mission", "second" or "package". The story mission is given out after the story,
- * so it needs no day of its own; the second mission does.
- */
+/** Everything that stops the story going to review; `part` says where to fix it. */
 function storyProblems({ story, mission, second, pkg }) {
   const problems = [];
 
@@ -119,10 +118,7 @@ function storyProblems({ story, mission, second, pkg }) {
   return problems;
 }
 
-/**
- * Sends the story and its missions to review together. Returns { sent: true, story } or
- * { sent: false, problems }. The package itself stays a draft until the story is published.
- */
+/** Sends the story and its missions to review together, or gives the problems. */
 export async function submitStory({ storyId, user }) {
   return inTransaction(async (session) => {
     const story = await Content.findOne({ ...byId(storyId), type: "story" }).session(session);

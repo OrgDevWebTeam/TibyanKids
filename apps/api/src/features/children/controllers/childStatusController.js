@@ -11,6 +11,7 @@ import { planetActivity } from "../../progress/services/planetActivity.js";
 import AppError from "../../../shared/AppError.js";
 import { findMyChild } from "../../../shared/security/findMyChild.js";
 
+/** The child's last seven days, for the parent's dashboard. */
 export async function getChildStatus(req, res) {
   const child = await findMyChild(req);
 

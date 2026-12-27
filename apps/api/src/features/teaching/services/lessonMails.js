@@ -21,6 +21,7 @@ export async function addressOf(userId) {
   return user?.email ?? null;
 }
 
+/** Sends an email; an error is only logged. */
 async function safely(name, id, work) {
   try {
     await work();
@@ -47,6 +48,7 @@ const toParent = (familyId, { kind, key, ...lesson }) =>
     });
   });
 
+/** Emails the teacher about a lesson. */
 const toTeacher = ({ kind, key, ...lesson }) =>
   safely(`${kind} to the teacher`, key, async () => {
     const to = await addressOf(lesson.teacherId);
@@ -86,6 +88,7 @@ export const mailRequested = (booking) =>
 export const mailAccepted = (booking) =>
   toTeacher({ kind: "accepted", key: String(booking._id), ...bookingLesson(booking) });
 
+/** Emails the parent and the teacher. */
 const both = (familyId, about) => Promise.all([toParent(familyId, about), toTeacher(about)]);
 
 /** The teacher said no to a request. */
@@ -97,11 +100,7 @@ export const mailDeclined = (booking) =>
     weekly: true,
   });
 
-/**
- * A lesson was cancelled, on one `date` or for good.
- * @param by "parent", "teacher" or "team"
- * @param pending it was still a request, so no session is lost
- */
+/** Emails that a lesson was cancelled, on one `date` or for good, and by whom. */
 export async function mailCancelled(booking, { date = null, by, pending = false }) {
   if (pending && by === "teacher") return mailDeclined(booking);
   const about = {
@@ -116,6 +115,7 @@ export async function mailCancelled(booking, { date = null, by, pending = false 
   ]);
 }
 
+/** A group session in the form of a lesson. */
 const groupLesson = (session) => ({
   teacherId: session.teacherId,
   startsAt: session.startsAt,

@@ -12,10 +12,7 @@ import { showTeacherNote } from "../services/pastSessionNotes.js";
 import { myPastSession } from "./groupRecordingController.js";
 import { myPastLesson, showRecording } from "./sessionRecordingController.js";
 
-/**
- * Submits the drafts of one session and gives back its notes and its video. Submitting again changes
- * nothing, so it can be repeated when telling the parent failed.
- */
+/** Submits a session's drafts; doing it again changes nothing. */
 async function submit(notesOf, Recording, videoOf) {
   await SessionNote.updateMany(
     { ...notesOf, ...DRAFT },

@@ -8,6 +8,7 @@ import User from "../../accounts/models/User.js";
 
 // A content title can be 200 characters, as long as a whole notification
 const MAX_TITLE = 100;
+/** Shortens a long title. */
 const shorten = (title) => (title.length > MAX_TITLE ? `${title.slice(0, MAX_TITLE - 1)}…` : title);
 
 const SENTENCES = {
@@ -113,10 +114,7 @@ const SWITCHES = {
   content_reported: "contentReports",
 };
 
-/**
- * Content imported without an author has nobody to tell. That must never stop a report. An author
- * who turned the kind off is not told either.
- */
+/** Tells the author, if there is one and they want this kind of notice. */
 export async function tellAuthor(notice) {
   const userId = notice.content.createdBy;
   const name = SWITCHES[notice.type];

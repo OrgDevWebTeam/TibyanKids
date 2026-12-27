@@ -132,6 +132,7 @@ export async function assignReviewer(req, res) {
   res.json({ status: "success", content: await teamViewOne(content) });
 }
 
+/** Approves content that is in review. */
 export async function approveContent(req, res) {
   const content = await inTransaction(async (session) => {
     const found = await findForChange(req.params.id, session);
@@ -194,8 +195,7 @@ export async function approveContent(req, res) {
   res.json({ status: "success", content: await teamViewOne(content) });
 }
 
-// Sends content back to its author with notes. Approved content can be sent back too, until it is
-// published: that takes the approval away.
+/** Sends content back to its author with notes, also approved content that is not live yet. */
 export async function rejectContent(req, res) {
   const content = await inTransaction(async (session) => {
     const found = await findForChange(req.params.id, session);
@@ -330,6 +330,7 @@ export async function publishContent(req, res) {
   res.json({ status: "success", content: await teamViewOne(content) });
 }
 
+/** Archives one version, and writes it in the audit log. */
 export async function archiveVersion(found, actor, session) {
   found.status = "archived";
   await found.save({ session });
@@ -341,10 +342,7 @@ export async function archiveVersion(found, actor, session) {
   });
 }
 
-/**
- * What goes with published content when it is removed: its newer version still being worked on, or it
- * would come back once approved, and a story's own tasks.
- */
+/** What goes with removed content: its newer version being worked on, and a story's missions. */
 async function goesWith(found, session) {
   const inProgress = await Content.find({
     ...lineageFilter(found.rootId ?? found._id),

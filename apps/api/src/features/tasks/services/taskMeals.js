@@ -9,13 +9,10 @@ import { dayOf, dayRange } from "../../../shared/days.js";
 import AppError from "../../../shared/AppError.js";
 import { storiesOf, storyIsOver } from "./storyTasks.js";
 
+/** The filter for this child's own records. */
 const scope = (child) => ({ familyId: child.familyId, childId: child._id });
 
-/**
- * The tasks given to the child, with when each was given and done; `assignedAt` narrows them. As in
- * the child's list, an open task whose content or story was deactivated or removed is not asked for. What is
- * suggested to the parent is not the child's, so it is left out.
- */
+/** The child's own tasks, with when each was given and done. */
 export async function countedTasks(child, { assignedAt, session = null } = {}) {
   const given = await TaskAssignment.find({
     ...scope(child),
@@ -49,11 +46,7 @@ export async function mealsFor(
   return { eaten: tasks.filter((task) => task.childDoneAt).length, total: tasks.length };
 }
 
-/**
- * The child has done this task: its receipt is written on the assignment, which the caller saves in
- * the same transaction. A task that already has one is left as it is. A task done late is a meal of
- * the day it was given.
- */
+/** Writes the pet's meal for a done task, once; late ones count for the day they were given. */
 export async function feedPet(child, task, { at, zone, session }) {
   if (task.childDoneAt) return;
   // Serialize the receipt count even when two different tasks finish together.

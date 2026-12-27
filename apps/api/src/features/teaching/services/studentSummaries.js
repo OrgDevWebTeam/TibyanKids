@@ -19,9 +19,11 @@ async function newestOf(Model, filter, date, fields) {
   return new Map(found.map(({ _id, newest }) => [String(_id), newest]));
 }
 
+/** Where the child stopped in the Quran. */
 const placeView = (place) =>
   place && { surah: place.surah, name: surahName(place.surah), ayah: place.ayah };
 
+/** The teacher's last review. */
 const reviewView = (note) =>
   note && {
     surah: note.surah,

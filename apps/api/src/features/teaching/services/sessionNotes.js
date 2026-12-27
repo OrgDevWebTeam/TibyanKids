@@ -62,6 +62,7 @@ export async function makeSessionNotes({ percent = settings.reviewSamplePercent 
   return made;
 }
 
+/** One run of the job; an error is only logged. */
 async function runSafely() {
   try {
     await makeSessionNotes();
@@ -70,6 +71,7 @@ async function runSafely() {
   }
 }
 
+/** Runs the job now and then. */
 export function startSessionNotes() {
   runSafely();
   setInterval(runSafely, EVERY_MS).unref();

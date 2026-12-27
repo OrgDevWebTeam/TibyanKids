@@ -24,14 +24,7 @@ async function findAssignment(child, assignmentId) {
   return assignment;
 }
 
-/**
- * A parent says what they saw. In one transaction: the observation is saved, the task is
- * marked completed, the pet is fed when the child did it, and the evidence is recorded
- * (FR-FAM-002). Only a parent can do this, and never for a task linked to content: that one is done
- * with its content. Sending the same
- * clientObservationId again returns the first result instead of saving twice.
- * Returns { observation, evidence, duplicate }.
- */
+/** Saves what the parent saw: the task is done, the pet fed and the evidence recorded. */
 export async function observeTask({
   child,
   assignmentId,
@@ -41,6 +34,7 @@ export async function observeTask({
   clientObservationId,
   zone = platformZone(),
 }) {
+  // Sending the same clientObservationId again gives the first result
   const assignment = await findAssignment(child, assignmentId);
   if (assignment.link?.kind) {
     throw new AppError(409, "This task is done when the child finishes its content");
@@ -105,10 +99,7 @@ export async function observeTask({
   }
 }
 
-/**
- * The parent did what was suggested to them. Nothing is recorded about the child: no observation, no
- * evidence and no meal. Doing it again gives the same answer. Returns { assignment, duplicate }.
- */
+/** The parent did what was suggested to them; nothing is recorded about the child. */
 export async function finishSuggestion({ child, assignmentId }) {
   if (child.status !== "active") throw new AppError(403, "Active child consent is required");
   const assignment = await findAssignment(child, assignmentId);
@@ -128,11 +119,7 @@ export async function finishSuggestion({ child, assignmentId }) {
   return { assignment: current, duplicate: true };
 }
 
-/**
- * The child says how the task felt. One reflection per task, never evidence. Sending the same
- * choice again returns the first reflection (a safe retry); a different choice is refused.
- * Returns { reflection, duplicate }.
- */
+/** Saves how the task felt to the child, once; a different second choice is refused. */
 export async function reflectOnTask({ child, assignmentId, choice }) {
   const assignment = await findAssignment(child, assignmentId);
 
@@ -169,6 +156,7 @@ export async function reflectOnTask({ child, assignmentId, choice }) {
   }
 }
 
+/** Adds the parent's later note to a task they answered. */
 export async function addTaskNote({ child, assignmentId, userId, note }) {
   if (child.status !== "active") {
     throw new AppError(403, "Active child consent is required");

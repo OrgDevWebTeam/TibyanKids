@@ -15,10 +15,7 @@ async function deleteVideos(Model, filter) {
   return recordings.length;
 }
 
-/**
- * Deletes every video a child may be in (the child's deletion, BE-13). One child cannot be cut out
- * of a group session's video, so all of it goes.
- */
+/** Deletes every video a child may be in; a group's too, as nobody can be cut out. */
 export async function removeChildSessionVideos(childId) {
   await deleteVideos(SessionRecording, { childId });
   const sessionIds = await GroupEnrollment.distinct("sessionId", { childId });

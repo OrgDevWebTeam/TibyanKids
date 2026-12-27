@@ -124,10 +124,7 @@ const CONTACT = {
       : "If you have any questions, or believe this was done in error and would like us to review it, please contact the Tibyan Kids team.",
 };
 
-/**
- * `kind` is one of ACCOUNT_NOTICES and `reason` one of the admin's, or null. `parent`: the account
- * has a family. `supportEmail` is the platform's, or null. `url(language)` is the sign-in page.
- */
+/** Tells a person that their account was closed, opened or deleted, and maybe why. */
 export function accountStatusEmail({ kind, reason = null, parent, supportEmail, url }) {
   const { tone, ...words } = WORDS[kind];
   const why = REASONS[reason];

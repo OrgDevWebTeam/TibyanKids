@@ -20,6 +20,7 @@ const SETTLED_MS = 24 * 60 * 60 * 1000;
 // This month and the two after it. The job goes on from there long before they are over
 const MONTHS = 3;
 
+/** The month of a date. */
 const monthOf = (date) => date.slice(0, 7);
 
 /** The first day after the last month that is worked out. */
@@ -50,10 +51,7 @@ function datesOf(booking, now) {
   return dates;
 }
 
-/**
- * Which dates of these bookings change: [{ booking, date, skip }]. `limit` is the plan's number a
- * month now; null is no limit.
- */
+/** Which dates the plan's monthly number takes away or gives back. */
 export function planChanges(bookings, limit, now = new Date()) {
   const taken = new Map();
   const changes = [];
@@ -115,11 +113,13 @@ export async function syncPlanLessonsSafely(familyId) {
   }
 }
 
+/** Fits every family's lessons to its plan. */
 async function syncAllPlanLessons() {
   const families = await Booking.distinct("familyId", { status: "active" });
   for (const familyId of families) await syncPlanLessonsSafely(familyId);
 }
 
+/** Runs the job now and then, one run at a time. */
 export function startPlanLessons() {
   let running = false;
   const run = async () => {

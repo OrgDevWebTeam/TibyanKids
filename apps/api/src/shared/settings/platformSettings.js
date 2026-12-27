@@ -10,6 +10,7 @@ import config from "./env.js";
 import { usePlatformSettings } from "./platformZone.js";
 import { useMailAccount } from "./mailAccount.js";
 
+/** One of these values. */
 const oneOf = (options) => z.literal(options);
 
 /** The web app's address alone, such as https://tibyankids.com. A laptop may use http. */
@@ -262,6 +263,7 @@ export const settings = { ...DEFAULT_SETTINGS };
 usePlatformSettings(settings);
 let version = 0;
 
+/** Reads the saved settings, and gives their version. */
 export async function refreshSettings() {
   const saved = await PlatformSettings.findById(SETTINGS_ID).lean();
   // An answer that was overtaken by a newer one changes nothing
@@ -274,12 +276,9 @@ export async function refreshSettings() {
 
 const WAIT_MS = 3000;
 
-/**
- * Reads the saved settings for a request, or refuses it with 503. Going on with old or default values
- * could skip a rule an admin turned on, such as the idle sign-out, so it never does. Without a
- * connection it says so at once, and with one that does not answer after three seconds.
- */
+/** Reads the saved settings for a request, or answers 503. */
 export async function loadSettings() {
+  // Old or default values could skip a rule an admin turned on, such as the idle sign-out
   let timer;
   try {
     if (mongoose.connection.readyState !== mongoose.ConnectionStates.connected)

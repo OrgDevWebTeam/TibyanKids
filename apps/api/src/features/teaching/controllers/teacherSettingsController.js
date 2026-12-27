@@ -12,12 +12,7 @@ export async function getMyProfile(req, res) {
   res.status(200).json({ status: "success", profile: await showProfile(await me(req)) });
 }
 
-/**
- * PUT /teacher/profile: saves the whole profile (lists included), checked by teacherProfileSchema
- * (unknown fields refused, every field filled). The teacher comes from the login only. The name is
- * saved on the user and the rest on the profile, together or not at all; the first save creates
- * the profile.
- */
+/** Saves the teacher's name and whole profile, together or not at all. */
 export async function saveMyProfile(req, res) {
   // Each field by name, so only these can ever be written
   const { name, honorific, nationality, city, country, background, ageBands, teaches } = req.body;

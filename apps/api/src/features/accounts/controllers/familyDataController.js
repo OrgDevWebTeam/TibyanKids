@@ -16,12 +16,7 @@ import { closeFamily, deleteFamilyRecords, deleteUserRecords } from "../services
 // Raised when the shape of the file changes, so an old file can be told apart from a new one
 const EXPORT_VERSION = 1;
 
-/**
- * GET /api/v1/families/me/export: everything the app holds about the parent's account, family and
- * children, as one JSON file. No secrets: password, PIN and verification hashes and the file names
- * of photos and recordings are select: false in the models, and the hide lists of CHILD_DATA leave
- * them out again, in case a model changes.
- */
+/** Everything the app holds about the family, as one JSON file without any secret. */
 export async function exportFamilyData(req, res) {
   // tokenVersion is how the app ends old logins, not data about the parent
   const account = await User.findById(req.user._id)
@@ -77,14 +72,9 @@ export async function exportFamilyData(req, res) {
   });
 }
 
-/**
- * DELETE /api/v1/families/me: deletes the parent's account, the family, every child (archived ones
- * too) and all their data, for good. The parent's password is asked again, so an open session left
- * on a shared device cannot do it; or their Google account (confirmGoogle.js). The files go first, then everything else in one transaction.
- * Only the audit log (ids only) and the consent records remain. The old token stops working on its
- * own: authenticate no longer finds the user.
- */
+/** Deletes the parent's account, the family, every child and all their data, for good. */
 export async function deleteFamily(req, res) {
+  // The files go first: they cannot be part of the transaction. The audit log and consents stay.
   const user = await User.findById(req.user._id).select("+passwordHash");
   // 403 and not 401: the web app treats a 401 as "signed out"
   if (!req.confirmedWithGoogle && !(await bcrypt.compare(req.body.password, user.passwordHash))) {

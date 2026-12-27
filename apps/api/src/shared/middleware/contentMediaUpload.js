@@ -10,6 +10,7 @@ const upload = multer({
   },
 }).single("file");
 
+/** Takes a file of the content, up to its size limit. */
 export default function contentMediaUpload(req, res, next) {
   upload(req, res, (error) => {
     if (error?.code === "LIMIT_FILE_SIZE") {

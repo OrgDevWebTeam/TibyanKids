@@ -15,6 +15,7 @@ async function discard(key, teacherId) {
   }
 }
 
+/** Sends the teacher's picture. */
 async function sendPhoto(res, teacherId) {
   const profile = await TeacherProfile.findOne({ teacherId }).select("+photoKey").lean();
   const picture = profile?.photoKey ? await profilePhotos.read(profile.photoKey) : null;
@@ -68,10 +69,7 @@ export async function deleteMyPhoto(req, res) {
   res.status(204).end();
 }
 
-/**
- * GET /children/:id/teachers/:teacherId/photo: the picture of one of the child's assigned teachers.
- * The id is only compared with the assigned teachers' ids, never put in a query.
- */
+/** The picture of one of the child's own teachers. */
 export async function getChildTeacherPhoto(req, res) {
   const child = await myActiveChild(req);
   const teacherId = String(req.params.teacherId);

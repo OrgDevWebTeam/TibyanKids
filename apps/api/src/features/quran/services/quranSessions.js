@@ -11,10 +11,7 @@ import { deadlineFrom } from "./sessionRules.js";
 
 const MINUTE_MS = 60 * 1000;
 
-/**
- * The child is on the Quran planet now, so the running session goes on. `over`: today's time is used
- * up, so it ends here. A session that has ended already stays ended.
- */
+/** Keeps the running session open; `over` ends it, because today's time is used up. */
 export async function keepSession(childId, over, now = new Date()) {
   await QuranSession.updateOne(
     { childId, status: "active", deadlineAt: { $gt: now } },
@@ -22,10 +19,7 @@ export async function keepSession(childId, over, now = new Date()) {
   );
 }
 
-/**
- * Marks one session incomplete and tells the parent, together or not at all. Gives back the
- * session as it is now, and whether this call ended it (another request may have been first).
- */
+/** Ends one session as incomplete and tells the parent, together or not at all. */
 export async function endTimedOutSession(session) {
   const child = await Child.findById(session.childId).select("name familyId").lean();
   const family = child && (await Family.findById(child.familyId).select("parentId").lean());
@@ -83,6 +77,7 @@ export async function endTimedOutSessions(now = new Date()) {
   return ended;
 }
 
+/** One run of the job; an error is only logged. */
 async function runSafely() {
   try {
     await endTimedOutSessions();
@@ -91,6 +86,7 @@ async function runSafely() {
   }
 }
 
+/** Ends the sessions whose time is over, every minute. */
 export function startSessionTimer() {
   runSafely();
   setInterval(runSafely, MINUTE_MS).unref();

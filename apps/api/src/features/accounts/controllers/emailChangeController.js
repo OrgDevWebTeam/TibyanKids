@@ -10,11 +10,14 @@ import {
 import { inTransaction } from "../../../shared/database/inTransaction.js";
 import { mailer } from "../../../shared/email/mailer.js";
 
+/** Answers with an error the page knows by its code. */
 const refuse = (res, status, error, message, more) =>
   res.status(status).json({ status: "fail", error, message, ...more });
 
+/** The answer when another account has the email. */
 const emailTaken = (res) =>
   refuse(res, 409, "email_taken", "This email is already used by another account");
+/** The answer when the code is too old. */
 const codeExpired = (res) =>
   refuse(res, 400, "code_expired", "This code does not work any more. Ask for a new one");
 

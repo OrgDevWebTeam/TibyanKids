@@ -10,6 +10,7 @@ import { PLACES_KEPT_MS, isElsewhere, samePlace } from "./accountPlaces.js";
 export const LAST_ACTIVE_STEP_MS = 5 * 60 * 1000;
 const MAX_PLACES = 10;
 
+/** Whether enough time passed to write it again. */
 const isNew = (at, now) => !at || now - at >= LAST_ACTIVE_STEP_MS;
 
 /** Notes that the account was used. A failure is only logged: it must never stop the request. */

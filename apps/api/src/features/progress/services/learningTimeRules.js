@@ -24,10 +24,7 @@ export function sittingMinutes(steps) {
   return total;
 }
 
-/**
- * The week's answer. `steps`: instants of recitations and Arabic steps. `activities`: { at, minutes }
- * of what has a length of its own. `from` is the first day of the week.
- */
+/** The week's learning time, from single steps and activities with a length of their own. */
 export function learningTimeView({ from, timeZone, steps, activities }) {
   const days = Array.from({ length: 7 }, (_, index) => {
     const date = addDays(from, index);

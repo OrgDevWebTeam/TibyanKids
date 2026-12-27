@@ -19,7 +19,7 @@
 // the last one moves on, so the child is never stuck (FR-QUR-006, VAL-006). The ayah goes to the
 // teacher with the last try that has a recording: as retry_limit when it was wrong, as
 // uncertain_ayah when it was unsure, else as unclear audio (§4.1)
-import { appSurahs, ayatInSurah } from "./referenceAyat.js";
+import { ayatInSurah } from "./referenceAyat.js";
 
 export { ayatInSurah };
 
@@ -40,30 +40,13 @@ export const isTimeUp = (session, now) => now.getTime() >= session.deadlineAt.ge
 /** The last ayah of the session: its plan's, or the surah's. */
 export const lastAyahOf = (session) => session.lastAyah ?? ayatInSurah(session.surah);
 
-/**
- * The ayah a new session starts at: where the last session of this surah stopped if it was
- * incomplete (FR-QUR-007) and that ayah is in the range, otherwise the range's first ayah.
- */
+/** Where a new session starts: where the last one stopped if incomplete, else the first ayah. */
 export function startingAyah(previous, firstAyah = 1, lastAyah = Infinity) {
   const stopped = previous?.status === "incomplete" ? previous.currentAyah : null;
   return stopped !== null && stopped >= firstAyah && stopped <= lastAyah ? stopped : firstAyah;
 }
 
-/**
- * The surah "Continue" opens after a session: the same one when it was cut short (it resumes where
- * it stopped), the next one when it was finished (the first after the last), the first without any.
- */
-export function continuingSurah(last, order = appSurahs()) {
-  if (!last) return order[0];
-  if (last.status !== "completed") return last.surah;
-  const at = order.indexOf(last.surah);
-  return order[(at + 1) % order.length];
-}
-
-/**
- * Why this attempt cannot count in this session, or null when it can. The attempt must be the
- * child's, for the ayah the session is on, made during the session, and not counted already.
- */
+/** Why this attempt cannot count in this session, or null when it can. */
 export function attemptProblem(session, attempt, now) {
   if (session.status !== "active") return "session_ended";
   if (isTimeUp(session, now)) return "time_up";
@@ -78,10 +61,7 @@ export function attemptProblem(session, attempt, now) {
   return null;
 }
 
-/**
- * True when an unclear recording counts in this session: the session is running, the recording is
- * of the ayah it is on, and this recording (its clientAttemptId) was not counted already.
- */
+/** Whether an unclear recording counts in this session, and was not counted already. */
 export function unclearTryCounts(session, { surah, ayah, clientAttemptId }, now) {
   return (
     session.status === "active" &&
@@ -112,15 +92,9 @@ export const needsTeacherCheck = (result) =>
 /** True when the child has left this ayah: a later ayah, or the session is completed. */
 const movedOnFrom = (session, ayah) => ayah < session.currentAyah || session.status === "completed";
 
-/**
- * The ayat the teacher gets, by note kind (tajweed_taxonomy_and_feedback.md §4, §4.1):
- *   uncertain     the last try with a recording was unsure (at the limit, or the AI failed), or
- *                 accepted with a finding for the teacher (teacherCheck)
- *   retryLimit    the last try with a recording was wrong, at the limit
- *   unclearAudio  the limit with no recording at all: every try was unclear
- * Nothing while the child is still on the ayah, and nothing when a later try was accepted.
- */
+/** The ayat a teacher must check, by reason (tajweed_taxonomy_and_feedback.md §4). */
 export function teacherAyat(session) {
+  // uncertain: the last try was unsure. retryLimit: still wrong. unclearAudio: never a clear recording.
   const lastRecorded = new Map();
   for (const t of session.tries ?? []) lastRecorded.set(t.ayah, t);
 
@@ -139,10 +113,7 @@ export function teacherAyat(session) {
   return { uncertain, retryLimit, unclearAudio };
 }
 
-/**
- * Where the session goes after a try with this decision (an AI decision, or UNCLEAR). `aiFailed`:
- * the AI gave no answer, so its "uncertain" moves on.
- */
+/** Where the session goes after a try with this decision. */
 export function afterAttempt(session, decision, aiFailed = false) {
   const again = triesAgain(decision, aiFailed);
   const lastTry = again && triesUsed(session, session.currentAyah) + 1 >= RETRY_LIMIT;

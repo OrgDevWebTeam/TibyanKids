@@ -15,17 +15,9 @@ export const FREE = FREE_KEY;
 export const accountTypes = () => [FREE, ...planValues().plans.map((plan) => plan.key), CUSTOM_KEY];
 export const PARENT_ACCOUNTS = Object.freeze({ role: "parent" });
 
-/**
- * The plan a subscription gives at `now`, and its state. The same rules as the parent's own page and
- * the billing job:
- * - trialing, active and past_due have their plan. past_due keeps it while the payment is retried.
- * - Cancelled keeps it until the end of the paid time.
- * - Granted: a platform admin gave it, unpaid, until its last day.
- * - Paused has no payments and no lessons, so it is free until it starts again.
- * - Ended, or never bought, is free.
- * The job runs every few minutes, so a time that is over counts before the job has been there.
- */
+/** The plan a subscription gives now, and its state. */
 export function accountType(subscription, now) {
+  // past_due keeps the plan while the payment is retried; cancelled keeps it until the paid time ends
   const none = { type: FREE, state: null };
   if (!subscription || subscription.status === "ended") return none;
   const { status, cancelledAt, resumesAt, periodEnd, plan, granted } = subscription;
@@ -74,10 +66,7 @@ export async function atOneMoment(work) {
   }
 }
 
-/**
- * The parents who ever had a plan that has not ended, as a Map by their id, and the platform's
- * totals: { accounts, onPlan, types: { free, starter, ... } }. Everyone else is free.
- */
+/** The parents who have a plan, by id, and how many families are on each; the rest are free. */
 export async function readAccounts(session, now = new Date()) {
   const billing = await BillingAccount.find({
     "subscription.status": { $in: ["trialing", "active", "past_due", "paused"] },

@@ -21,6 +21,7 @@ import { notFound, sessionId, view, seatsOf, giveGroupRoom } from "./groupSessio
 /** The sessions that are on and not over yet. */
 const stillOn = () => ({ status: "active", endsAt: { $gt: new Date() } });
 
+/** Whether the teacher's account is open. */
 const teacherIsActive = (id) => User.exists({ _id: id, role: "teacher", status: "active" });
 
 /** The sessions of active teachers as a family sees them, soonest first, with the seats left. */
@@ -44,10 +45,7 @@ async function shownToFamily(filter) {
   }));
 }
 
-/**
- * GET /families/me/group-sessions: the sessions still to come, for every age, for a parent to look
- * at before they have a child. A seat is always a child's, so none can be taken from here.
- */
+/** The coming group sessions of every age, to look at before there is a child. */
 export async function listFamilyGroupSessions(_req, res) {
   const sessions = await shownToFamily({ startsAt: { $gt: new Date() } });
   res.status(200).json({ status: "success", sessions });
@@ -57,10 +55,7 @@ export async function listFamilyGroupSessions(_req, res) {
 const seatsOfChild = (childId) =>
   GroupEnrollment.distinct("sessionId", { childId, status: "active" });
 
-/**
- * GET /children/:id/group-sessions: the sessions the child may join or is in, soonest first, with
- * the seats left. A child who moved to the next age band keeps seeing the seats they have.
- */
+/** The group sessions the child may join or is in, soonest first, with the seats left. */
 export async function listChildGroupSessions(req, res) {
   const child = await myActiveChild(req);
   const mine = await seatsOfChild(child._id);
@@ -85,6 +80,7 @@ export async function listChildGroupSessions(req, res) {
   });
 }
 
+/** The month of a moment, such as 2026-12. */
 const monthOf = (instant, timeZone) => dayOf(instant, timeZone).slice(0, 7);
 
 /** The month of each seat this child has, where the family lives. */
@@ -181,10 +177,7 @@ export async function enrollChild(req, res) {
   await mailJoined(found, taken.seat);
 }
 
-/**
- * PATCH /children/:id/group-sessions/:sessionId/leave: gives the seat back until 15 minutes
- * before, like a weekly lesson, and tells the teacher. Needs no consent.
- */
+/** Gives the child's seat back until 15 minutes before, and tells the teacher. */
 export async function leaveGroupSession(req, res) {
   const child = await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");

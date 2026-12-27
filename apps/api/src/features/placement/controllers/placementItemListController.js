@@ -32,12 +32,10 @@ import {
   withoutVersion,
 } from "../services/placementItemHelpers.js";
 
+/** The text with nothing special in a search. */
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/**
- * GET /placement-items: one row for each item, showing the version being worked on, else the
- * published one, else (status=archived) its last version. `published` and `working` point to both.
- */
+/** One row for each item: its version being worked on, else the published or last one. */
 export async function listPlacementItems(req, res) {
   const query = listPlacementItemsQuery.safeParse(req.query);
   if (!query.success) return invalidInput(res, query.error.issues);
@@ -111,10 +109,7 @@ export async function getPlacementHealth(req, res) {
   });
 }
 
-/**
- * GET /placement-items/ayat: the ayat an item can use, with their words, and the items that use each
- * one. The text is shown to choose from: it is never saved with an item.
- */
+/** The ayat an item can use, with their words and the items that use each one. */
 export async function listPlacementAyat(req, res) {
   const using = await PlacementItem.find({
     status: { $in: [...OPEN_STATUSES, "published"] },
@@ -155,6 +150,7 @@ export function listPlacementLetters(req, res) {
   });
 }
 
+/** One item of the test. */
 export async function getPlacementItem(req, res) {
   const found = await findVersion(req.params.id);
   res.json({ status: "success", item: await viewOne(found) });
@@ -201,10 +197,7 @@ export async function listPlacementItemHistory(req, res) {
   });
 }
 
-/**
- * GET /placement-items/:id/preview: the item exactly as the child's app gets it (placementController.js),
- * with its choices in the order written. A passage, or the reading prompt, is shown ayah by ayah.
- */
+/** The item exactly as the child's app gets it, with its choices in the order written. */
 export async function previewPlacementItem(req, res) {
   const found = plain(await findVersion(req.params.id));
   if (found.type === "question") {
@@ -229,10 +222,7 @@ export async function previewPlacementItem(req, res) {
   res.json({ status: "success", preview: shown.passages[0].ayat.map((item) => childItem(item)) });
 }
 
-/**
- * GET /placement-items/:id/problems: what stops submitting and publishing this version, or archiving
- * the published one, the whole bank included. Empty lists mean it can go on.
- */
+/** What stops publishing this version, or archiving the published one. */
 export async function getPlacementItemProblems(req, res) {
   const found = await findVersion(req.params.id);
   const release = await latestRelease();

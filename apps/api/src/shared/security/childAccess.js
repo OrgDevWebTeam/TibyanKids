@@ -63,10 +63,7 @@ const FOR_CHILD = [
 
 const API = "/api/v1";
 
-/**
- * True when a login of this child may make this request. `url` is the address exactly as it came in
- * (req.originalUrl). Anything written in another way, such as an encoded letter, is refused.
- */
+/** Whether this child's login may make the request; an address written oddly is refused. */
 export function childMayCall({ method, url }, childId) {
   const [address, ...rest] = String(url).split("?");
   if (!address.startsWith(`${API}/`)) return false;

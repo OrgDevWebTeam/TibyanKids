@@ -9,10 +9,7 @@ const MOCK_CARD = { brand: "VISA", last_digits: "1111", expiry: "2030-12" };
 /** The pretend card that is always declined: 4000 0000 0000 0002. */
 const MOCK_DECLINED = "0002";
 
-/**
- * PayPal without PayPal, for development: every setup is approved and every payment is paid, except
- * with the card that ends in 0002.
- */
+/** A pretend PayPal for development: all is paid, except with the card that ends in 0002. */
 export const createMockClient = () => ({
   isMock: true,
   startSetup: async ({ returnUrl }) => ({ id: `MOCK-${randomUUID()}`, approveUrl: returnUrl }),

@@ -1,7 +1,6 @@
 import mongoose from "mongoose";
 
-// Runs `work(session)` as one transaction: everything it saves is kept, or none of it is.
-// Needs a MongoDB replica set.
+/** Runs `work(session)` in one transaction: everything it saves is kept, or nothing is. */
 export async function inTransaction(work) {
   const session = await mongoose.startSession();
   try {

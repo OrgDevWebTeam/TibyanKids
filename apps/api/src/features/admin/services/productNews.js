@@ -18,6 +18,7 @@ const GIVE_UP_MS = 3 * 24 * 60 * 60 * 1000;
 const GAP_MS = 1000;
 const FIRST_ID = new mongoose.Types.ObjectId("0".repeat(24));
 
+/** Emails one piece of news in parts; only one server sends it at a time. */
 export async function sendNews(newsId) {
   const holder = randomUUID();
   for (;;) {
@@ -90,6 +91,7 @@ export async function sendNewsSafely(newsId) {
   }
 }
 
+/** Goes on with the news that is not all sent. */
 export async function sendWaitingNews() {
   const waiting = await ProductNews.find({ status: "sending" })
     .sort({ _id: 1 })
@@ -98,6 +100,7 @@ export async function sendWaitingNews() {
   for (const { _id } of waiting) await sendNewsSafely(_id);
 }
 
+/** Sends waiting news now and then, one run at a time. */
 export function startProductNews() {
   let running = false;
   const run = async () => {

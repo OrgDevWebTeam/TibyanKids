@@ -48,10 +48,7 @@ export async function submitPlacementItem(req, res) {
   res.json({ status: "success", item: await viewOne(item) });
 }
 
-/**
- * PATCH /placement-items/:id/withdraw: what is in review or approved becomes a draft again, without
- * its approval, so nothing a reviewer did not read is published.
- */
+/** Makes an item in review or approved a draft again, without its approval. */
 export async function withdrawPlacementItem(req, res) {
   const item = await inTransaction(async (session) => {
     const found = await findVersion(req.params.id, session);
@@ -136,10 +133,7 @@ export async function rejectPlacementItem(req, res) {
   res.json({ status: "success", item: await viewOne(item) });
 }
 
-/**
- * PATCH /placement-items/:id/publish: an approved version goes to children. Its code's published
- * version is archived, and the next release is made, but only when the whole bank still works.
- */
+/** Gives an approved version to children, only when the whole bank still works. */
 export async function publishPlacementItem(req, res) {
   let problems = [];
   const item = await sameMoment(() =>
@@ -188,10 +182,7 @@ export async function publishPlacementItem(req, res) {
   res.json({ status: "success", item: await viewOne(item) });
 }
 
-/**
- * DELETE /placement-items/:id: archives the version; nothing is ever deleted. A published version is
- * taken from the bank, with its version being worked on, only when the bank still works without it.
- */
+/** Archives an item, only when the bank still works without it; nothing is ever deleted. */
 export async function archivePlacementItem(req, res) {
   let problems = [];
   let changedBank = false;
@@ -242,11 +233,7 @@ export async function archivePlacementItem(req, res) {
 
 // --- The order and the switch (Mousa, 2026-12-27) ----------------------------------------------------
 
-/**
- * PUT /placement-items/order: the content admin's order of the codes, as on the Quran planet. In each
- * step the test asks the first question it may in this order (placementFlow.js). The next release
- * follows it at once; codes it does not name stay after it.
- */
+/** Saves the order the questions are asked in; the next release follows it at once. */
 export async function savePlacementOrder(req, res) {
   const { codes } = req.body;
   let changedBank = false;
@@ -288,11 +275,7 @@ export async function savePlacementOrder(req, res) {
   res.json({ status: "success", codes });
 }
 
-/**
- * PATCH /placement-items/:id/active: a reviewer turns a published version off or on, as Taxonomy's
- * switch. Off, it stays published but leaves the bank children get; it is refused when the bank
- * would stop working without it (a step with too few questions for an age band).
- */
+/** Turns a published item off or on; refused when the bank would stop working. */
 export async function setPlacementItemActive(req, res) {
   const { active } = req.body;
   let problems = [];

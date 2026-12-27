@@ -18,6 +18,7 @@ import AppError from "../../../shared/AppError.js";
 import { recordAudit } from "../../../shared/security/audit.js";
 import { asActiveAdmin } from "../services/adminUsers.js";
 
+/** The payment settings as the admin sees them, without the secrets. */
 const show = async ({
   version,
   mode,
@@ -49,7 +50,9 @@ export async function getPaymentAccount(_req, res) {
     .json({ status: "success", ...(await show(await readAccount())) });
 }
 
+/** The error when the settings changed since they were read. */
 const stale = () => new AppError(409, "The payment settings changed. Check them again", "stale");
+/** The error when PayPal refused the settings. */
 const refusal = (status, code) =>
   new AppError(status, "PayPal did not accept these settings", code);
 
@@ -82,11 +85,9 @@ async function askPayPal(work, refused = "paypal_refused") {
   }
 }
 
-/**
- * Whether the account may save ways to pay, and take cards. A plan cannot be bought or renewed without
- * it. It starts a setup nobody finishes, which costs nothing. Only PayPal's clear "not allowed" counts.
- */
+/** Whether this PayPal account may save ways to pay, and take cards. */
 async function checkSaving(client, cards) {
+  // It starts a setup nobody finishes, which costs nothing; only PayPal's clear "not allowed" counts
   const urls = { returnUrl: settings.siteAddress, cancelUrl: settings.siteAddress };
   const setups = [["vault_off", () => client.startSetup({ ...urls, language: "en" })]];
   if (cards) setups.push(["cards_refused", () => client.startCardSetup(urls)]);
@@ -113,6 +114,7 @@ export async function checkPaymentAccount(req, res) {
   res.set("Cache-Control", "no-store").json({ status: "success" });
 }
 
+/** The end of an id, for the audit log. */
 const tail = (id) => (id ? `…${id.slice(-6)}` : "none");
 /** What the audit log keeps: never the secret, and only the end of the client id. */
 const changesBetween = (before, after) =>

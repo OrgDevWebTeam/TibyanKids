@@ -28,6 +28,7 @@ export const SUSPEND_REASONS = Object.freeze([
   "other",
 ]);
 
+/** A page number or size from the address. */
 const page = (label, max) =>
   z.coerce
     .number({ error: `${label} must be a number` })

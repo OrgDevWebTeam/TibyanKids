@@ -15,10 +15,7 @@ import { growthQuerySchema } from "../validation/growthValidation.js";
 import { settings } from "../../../shared/settings/platformSettings.js";
 import { dayOf } from "../../../shared/days.js";
 
-// API-004 / FR-GRW-003: the Growth Map of one child, for the child's parent.
-// All five domains are always listed. A domain with no evidence says "not_assessed" and has no
-// level, which is not the same as a low level (FR-GRW-001).
-/** One sentence on where the child stands in a domain, or null before anything is assessed. */
+/** One sentence on where the child stands in a domain; null before anything is assessed. */
 function domainSummary({ status, assessedCompetencies, totalCompetencies, level }) {
   if (status !== "assessed") return null;
   return {
@@ -78,6 +75,7 @@ function showDomain(domain, { competencies, stateById, practice, cards }) {
   };
 }
 
+/** Everything on the parent's Growth page. */
 export async function getGrowth(req, res) {
   const parsed = growthQuerySchema.safeParse(req.query);
 

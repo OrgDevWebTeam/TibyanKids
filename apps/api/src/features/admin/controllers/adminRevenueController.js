@@ -65,10 +65,7 @@ function otherCurrencies(money) {
   return [...others.values()].sort((a, b) => a.currency.localeCompare(b.currency));
 }
 
-/**
- * GET /admin/revenue?period=all|week|month|year, or ?from=&to= with two days. Everything in an
- * answer is read at one moment, and every day is the platform's.
- */
+/** The Revenue page of a period; everything is read at one moment, in the platform's days. */
 export async function getRevenue(req, res) {
   const parsed = query.safeParse(req.query);
   if (!parsed.success) return invalidInput(res, parsed.error.issues);

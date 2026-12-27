@@ -4,11 +4,7 @@ import Family from "../../accounts/models/Family.js";
 import Notification from "../../accounts/models/Notification.js";
 import User from "../../accounts/models/User.js";
 
-/**
- * Tells the child's parent, unless they turned teacher notes off. Runs each time
- * the session is submitted: if it failed the first time, submitting again sends it. `about`: the session's topic and
- * subject, each null when it has none.
- */
+/** Tells the parent about the teacher's note, unless they turned these off. */
 export async function tellSessionNote(note, { child, teacher, topic, subject }) {
   const family = await Family.findById(note.familyId).select("parentId").lean();
   const parent = await User.findById(family?.parentId).select("preferences").lean();

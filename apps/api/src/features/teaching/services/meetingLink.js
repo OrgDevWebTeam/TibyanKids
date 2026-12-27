@@ -3,10 +3,7 @@
 import Booking from "../models/Booking.js";
 import GroupSession from "../models/GroupSession.js";
 
-/**
- * True when this link is already the link of another lesson or group session that is still on. One
- * link for two lessons would let one family walk into another child's lesson.
- */
+/** Whether another lesson has this link; sharing one would let families meet by accident. */
 export async function linkIsTaken(url, { exceptId }) {
   const other = { meetingUrl: { $eq: String(url) }, status: "active", _id: { $ne: exceptId } };
   const [booking, session] = await Promise.all([

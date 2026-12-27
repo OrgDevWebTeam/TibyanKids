@@ -34,9 +34,7 @@ const referenceCheckSchema = z.object({
   wordsDiffer: z.array(z.number().int().min(1)).default([]),
 });
 
-/**
- * baseUrl: AI_SERVICE_URL. timeoutMs: AI_TIMEOUT_MS. fetchFn replaces fetch in tests.
- */
+/** Asks the AI service; tests give their own fetch. */
 export function createAiClient({ baseUrl, timeoutMs, fetchFn = fetch }) {
   const recitationUrl = new URL("/v1/recitation/analyze", baseUrl).toString();
   const wordUrl = new URL("/v1/arabic/word", baseUrl).toString();

@@ -15,12 +15,7 @@ import { TASKS } from "../../content/models/PlanetOrder.js";
 import { orderOf } from "../../content/services/planetOrder.js";
 import { LESSON_MISSION, assignTask, waitingTask } from "./assignTask.js";
 
-/**
- * The task shown after a planet's lesson (FR-FAM-001): the newest task of the planet's domain that
- * the child still has to do, so it comes back as a reminder, or else a new one of that domain.
- * The mission of the lesson just finished (`lessonId`) comes before both.
- * Returns the task as listTasks shows it, or null when there is none to show.
- */
+/** The task shown after a planet's lesson: its mission, an open one, or a new one; or null. */
 export async function taskAfterPlanet(child, domain, { lessonId, ...options } = {}) {
   if (lessonId) {
     const own = await TaskAssignment.findOne({
@@ -160,10 +155,7 @@ function showObservation(observation) {
   };
 }
 
-/**
- * The child's tasks, newest first, each with its status and what was said about it. `zone` is the
- * family's: `today` says whether a task was given on their day. `links` is what linked tasks open.
- */
+/** The child's tasks, newest first, each with its status and what was said about it. */
 export async function listTasks(
   child,
   { week, assignmentId, zone = platformZone(), linksOf } = {},

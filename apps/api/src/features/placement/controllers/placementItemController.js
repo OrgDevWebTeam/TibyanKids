@@ -24,6 +24,7 @@ import {
 
 // --- Writing -----------------------------------------------------------------------------------------
 
+/** The problems, with their place in the request. */
 const bodyIssues = (issues) =>
   issues.map(({ path, message }) => ({ path: ["body", ...path], message }));
 
@@ -107,10 +108,7 @@ export async function updatePlacementItem(req, res) {
   res.json({ status: "success", item: await viewOne(item) });
 }
 
-/**
- * POST /placement-items/:id/versions: a new draft made from the published version, which stays as it
- * is. One version of an item is worked on at a time.
- */
+/** Makes a new draft from the published version, one at a time. */
 export async function createPlacementItemVersion(req, res) {
   let working = null;
   const item = await sameMoment(() =>

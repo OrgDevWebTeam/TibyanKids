@@ -20,18 +20,16 @@ const MINUTE_MS = 60 * 1000;
 // their first password is set this way, after an admin made the account (adminUserController).
 const RESETTABLE_ROLES = ["parent", "teacher"];
 
+/** The filter for an account whose password can be reset by email. */
 const accountOf = (email) => ({
   email: { $eq: String(email) },
   status: "active",
   $and: [{ $or: [{ role: { $in: RESETTABLE_ROLES } }, { invitedAt: { $type: "date" } }] }],
 });
 
-/**
- * Makes and sends a code, when this email has an account that may ask for one now. Gives the account, or null when nothing was sent. A
- * staff member who still waits for their first password gets the invitation, whose code lasts longer.
- * `recovered`: an admin just recovered the account, so its email says so and opens the code's page.
- */
+/** Sends a code to an account that may ask for one now; gives the account, or null. */
 export async function sendResetCode(email, { recovered = false } = {}) {
+  // Staff without a password yet get the invitation; `recovered` is set after an admin's recovery
   const account = await User.findOne(accountOf(email)).select("role invitedAt").lean();
   if (!account) return null;
 
@@ -69,11 +67,9 @@ export async function sendResetCode(email, { recovered = false } = {}) {
   return user;
 }
 
-/**
- * POST /auth/forgot-password. The answer is always the same and goes out before the work starts, so
- * neither its text nor its time says whether the email has an account.
- */
+/** Sends a code for a new password. */
 export async function forgotPassword(req, res) {
+  // Answered before the work starts, so neither the text nor the time says if the email has an account
   res.status(200).json({
     status: "success",
     message: "If this email has an account, a code was sent to it",
@@ -93,11 +89,9 @@ export async function forgotPassword(req, res) {
   }
 }
 
-/**
- * POST /auth/reset-password. Signs out every device, and the person then signs in with the new
- * password. Wrong, expired, used up and unknown all get the same answer.
- */
+/** Sets a new password with the code, and signs out every device. */
 export async function resetPassword(req, res) {
+  // Wrong, expired, used up and unknown codes all get the same answer
   const { email, code, newPassword } = req.body;
   const refuse = () =>
     res.status(400).json({

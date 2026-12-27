@@ -25,6 +25,7 @@ export const STORY_TASK_LIMITS = Object.freeze({
   // Ola's step 2 offers "up to 3 choices"; the API keeps room for the four it always took
 });
 
+/** Refuses a list that is too long. */
 const maxItems = (max, label) => ({
   validator: (items) => items.length <= max,
   message: `At most ${max} ${label}`,
@@ -124,8 +125,7 @@ const storyTaskSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-// The story and the task must exist and be the right kind of content. Whether they may be linked
-// (published, same age band, shared competency) is decided when the package is published.
+/** Refuses a story or task that does not exist or is the wrong kind of content. */
 async function assertKind(doc, path, type) {
   const found = await Content.findOne({ _id: { $eq: doc[path] } }).select("type");
   if (!found) {

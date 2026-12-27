@@ -1,5 +1,6 @@
 // CSV files for the admin's downloads
 
+/** One value for a CSV file, safe to open in a spreadsheet. */
 function csvCell(value) {
   let text = "";
   if (value instanceof Date) text = value.toISOString();

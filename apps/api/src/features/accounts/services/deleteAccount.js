@@ -18,13 +18,9 @@ import { forgetBilling } from "../../billing/services/forgetBilling.js";
 import { profilePhotos } from "../../../shared/storage/profilePhotos.js";
 import { deleteChildData, removeChildFiles } from "./deleteChildData.js";
 
-/**
- * The part that cannot be undone by a transaction, so it goes first: PayPal forgets the family, and
- * the files of its children are removed. If it stops halfway every record is still there, and it can
- * be tried again. Throws 503 then.
- * @returns the ids of the children, for deleteFamilyRecords
- */
+/** Makes PayPal forget the family and deletes the children's files; gives the children's ids. */
 export async function closeFamily(paypalClient, familyId) {
+  // This cannot be undone, so it goes first. When it stops halfway (503) it can be tried again.
   // Nobody is charged for an account that is gone
   if (!(await forgetBilling(paypalClient, familyId))) {
     throw new AppError(503, "Could not close the payments, try again", "payments_open");

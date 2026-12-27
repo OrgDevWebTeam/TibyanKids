@@ -68,13 +68,11 @@ export const LABELS = {
   },
 };
 
+/** The amount as each language writes it. */
 export const money = (language, cents) =>
   language === "ar" ? `${(cents / 100).toFixed(2)} $` : `$${(cents / 100).toFixed(2)}`;
 
-/**
- * `rows(language)` gives the details; `words` has, for each language, the label above the title, the
- * title, the intro and the button's text.
- */
+/** One email about money: the words of each language around the details. */
 export function billingEmail({ preview, tone, words, rows, url }) {
   const languages = MAIL_LANGUAGES.map((language) => {
     const { label, title, intro, open } = words[language];
@@ -153,6 +151,7 @@ PAID.switch = PAID.changed;
 
 PAID.due = PAID.renewal;
 
+/** The receipt's words, by what was paid. */
 function paidWords(language, { kind, planNames, amountCents }) {
   const [title, first] = (PAID[kind] ?? PAID.other)[language](planNames[language]);
   const receipt = {
@@ -166,10 +165,7 @@ function paidWords(language, { kind, planNames, amountCents }) {
   return { title, intro: `${first} ${receipt[language]}` };
 }
 
-/**
- * @param receipt `kind` is the payment's, or "other"; `renewsAt` is when the next payment is due, or
- *   null when there is none
- */
+/** The receipt of a payment, with the date of the next one. */
 export const receiptEmail = (receipt) =>
   billingEmail({
     tone: "success",
@@ -224,6 +220,7 @@ export const receiptEmail = (receipt) =>
     ],
   });
 
+/** Money was given back. */
 export const refundEmail = ({ receiptNumber, planNames, paidWith, amountCents, url }) =>
   billingEmail({
     tone: "info",
@@ -252,6 +249,7 @@ export const refundEmail = ({ receiptNumber, planNames, paidWith, amountCents, u
     ],
   });
 
+/** A payment did not go through. */
 export const paymentFailedEmail = ({ planNames, nextAttemptAt, timeZone, url }) =>
   billingEmail({
     tone: "ended",

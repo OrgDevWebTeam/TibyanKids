@@ -2,6 +2,7 @@
 import Content from "../models/Content.js";
 import Progress from "../../progress/models/Progress.js";
 
+/** The id all versions of the content share. */
 export const rootOf = (content) => String(content.rootId ?? content._id);
 
 /** The roots of everything this child completed. */

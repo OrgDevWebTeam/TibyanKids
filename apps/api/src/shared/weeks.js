@@ -2,6 +2,7 @@ import config from "./settings/env.js";
 import { settings } from "./settings/platformSettings.js";
 import { addDays, dayOf, startOfDay } from "./days.js";
 
+/** The first and last day of the date's week. */
 export function weekOf(date, weekStartsOn = config.weekStartsOn) {
   const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
 
@@ -14,6 +15,7 @@ export function weekOf(date, weekStartsOn = config.weekStartsOn) {
   };
 }
 
+/** The week as moments. */
 export function weekRange(from, timeZone = settings.timeZone) {
   return {
     from: startOfDay(from, timeZone),
@@ -21,6 +23,7 @@ export function weekRange(from, timeZone = settings.timeZone) {
   };
 }
 
+/** Last week. */
 export function previousWeek(now = new Date(), timeZone = settings.timeZone) {
   const today = dayOf(now, timeZone);
   const current = weekOf(today);

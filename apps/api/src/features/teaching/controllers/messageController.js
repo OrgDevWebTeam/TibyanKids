@@ -46,9 +46,12 @@ async function teacherSide(req) {
   return { me: "teacher", child: found.child, teacherId: req.user._id };
 }
 
+/** The filter for one thread. */
 const inThread = ({ child, teacherId }) => ({ childId: child._id, teacherId });
+/** The filter for the other side's messages. */
 const fromOther = ({ me }) => ({ from: me === "parent" ? "teacher" : "parent" });
 
+/** A message as the app shows it. */
 const view = (message) => ({
   id: message._id,
   from: message.from,
@@ -82,10 +85,7 @@ async function listMessages(req, res, thread) {
   });
 }
 
-/**
- * Tells the other side in their inbox, without the text. One unread notice per conversation is
- * enough. A parent who turned teacher notes off gets none.
- */
+/** Tells the other side of a message, without its text; one unread notice is enough. */
 async function notifyOther({ me, child, teacherId }) {
   const about = { familyId: child.familyId, childId: child._id, teacherId };
   let userId = teacherId;
@@ -111,6 +111,7 @@ async function notifyOther({ me, child, teacherId }) {
   await Notification.create({ ...about, userId, type, title });
 }
 
+/** Saves a message, written or spoken, and tells the other side. */
 async function sendMessage(req, res, thread) {
   const { child, teacherId, me } = thread;
   if (!req.body.text && !req.file) throw new AppError(400, "Write a message or record a voice");
@@ -167,11 +168,7 @@ async function playVoice(req, res, thread) {
   await sendVoice(res, message);
 }
 
-/**
- * What parents wrote to a teacher: the newest message of each child's parent, newest first, with
- * how many are unread, at most `limit` of them. Only the conversations the teacher can open now.
- * Used by GET /teacher/messages and the teacher's dashboard.
- */
+/** The newest message of each child's parent, with how many are unread. */
 export async function parentReplies(teacherId, limit = MAX_REPLIES) {
   const assignments = await TeacherAssignment.find({ teacherId, status: "active" })
     .select("childId")
@@ -214,6 +211,7 @@ export async function listParentReplies(req, res) {
   res.status(200).json({ status: "success", ...(await parentReplies(req.user._id)) });
 }
 
+/** Makes a handler for the parent's or the teacher's side. */
 const on = (side, action) => async (req, res) => action(req, res, await side(req));
 
 // /children/:id/teachers/:teacherId/messages

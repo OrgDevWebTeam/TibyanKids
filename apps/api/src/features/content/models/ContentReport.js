@@ -18,6 +18,7 @@ export const TEACHER_TEXT_MAX = 2000;
 export const SUBJECT_MAX = 120;
 export const PROBLEM_MAX = 100;
 
+/** Whether the report is about a piece of content. */
 function contentSpecific() {
   return !this.type;
 }

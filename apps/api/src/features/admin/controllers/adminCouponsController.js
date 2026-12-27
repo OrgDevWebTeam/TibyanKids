@@ -13,13 +13,16 @@ import AppError from "../../../shared/AppError.js";
 import { recordAudit } from "../../../shared/security/audit.js";
 import { asActiveAdmin } from "../services/adminUsers.js";
 
+/** Plans by key, with their names. */
 const named = (keys) => keys.map((key) => ({ key, name: nameOf(key) }));
 /** What a coupon can be for, and who can have it: the last also without a plan. */
 const plansNow = () => [...planValues().plans.map(({ key }) => key), CUSTOM_KEY];
+/** The plans a coupon can be kept for: the free one and those on sale. */
 export const holdersNow = () => [FREE_KEY, ...plansNow()];
 
 const NO_MONEY = { payments: 0, free: 0, off: 0, charged: 0 };
 
+/** A coupon as the admin sees it. */
 const show = (coupon, now, money = NO_MONEY) => ({
   id: String(coupon._id),
   code: coupon.code,
@@ -58,6 +61,7 @@ export async function listCoupons(_req, res) {
   });
 }
 
+/** The date so many days, weeks, months or years later. */
 const after = (date, { count, unit }) =>
   unit === "day" || unit === "week"
     ? addDaysTo(date, unit === "week" ? count * 7 : count)
@@ -75,6 +79,7 @@ function timesOf(startsOn, duration, now) {
   };
 }
 
+/** A coupon in one line, for the audit log. */
 const describe = ({ percent, plans, holders, endsAt, maxFamilies }) =>
   [
     `${percent}%`,
@@ -84,6 +89,7 @@ const describe = ({ percent, plans, holders, endsAt, maxFamilies }) =>
     maxFamilies === null ? "any number of families" : `${maxFamilies} families`,
   ].join("; ");
 
+/** Writes a coupon's change in the audit log. */
 const audit = (req, action, coupon, meta, session) =>
   recordAudit({
     actor: req.user,
@@ -93,6 +99,7 @@ const audit = (req, action, coupon, meta, session) =>
     session,
   });
 
+/** The answer after a change, with its audit event. */
 const answer = (res, event, status = 200) =>
   res
     .status(status)
@@ -129,6 +136,7 @@ const changing = (action, work) => async (req, res) => {
   answer(res, event);
 };
 
+/** Makes the handler that turns a coupon on or off. */
 const turning = (action, date) =>
   changing(action, async (coupon, session) => {
     const oldValue = stateOf(coupon);

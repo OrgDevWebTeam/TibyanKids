@@ -8,6 +8,7 @@ import { familyZone } from "../../../shared/familyZone.js";
 import { nameOf } from "./plans.js";
 import { nextPaymentOf } from "./quote.js";
 
+/** The plan's name in this language. */
 export const planName = (plan, language) => (plan.name ?? nameOf(plan.key))[language];
 
 const TITLES = {
@@ -52,9 +53,11 @@ const MAIL_TITLES = {
   plan_resumed: { en: "Your subscription will continue", ar: "تستمر خطتكم" },
 };
 
+/** Does the work; a failed notice never stops a payment. */
 const safely = (work) =>
   work().catch((error) => console.error("Could not tell a parent about a payment:", error.message));
 
+/** The family's parent, with what a notice needs. */
 async function parentOf(familyId) {
   const family = await Family.findById(familyId).select("parentId timeZone").lean();
   const parent = family && (await User.findById(family.parentId).select("email").lean());
@@ -80,10 +83,7 @@ const tellInApp = (account, type, key) =>
     return true;
   });
 
-/**
- * Emails a parent about the plan. `date` is the plan's last day, or the day of the next payment when
- * there is an `amountCents`; `resumesAt` is when a paused plan starts again.
- */
+/** Emails a parent about the plan; `date` is its last day, or the next payment's with an amount. */
 export const mailPlan = (
   account,
   type,
@@ -105,10 +105,7 @@ export const mailPlan = (
     });
   });
 
-/**
- * Tells a parent in the app and by email that the plan or its price changes, as mailPlan takes it.
- * @returns true when it is in the parent's inbox
- */
+/** Tells a parent in the app and by email that the plan changes; true when it is in the inbox. */
 export async function tellPlan(account, type, about) {
   const told = await tellInApp(account, type, about.key);
   if (!told) return false;
@@ -172,6 +169,7 @@ export async function tellRefunded(payment, cents, totalCents) {
   });
 }
 
+/** Tells the parent that a payment did not go through. */
 export async function tellFailed(account, payment) {
   const key = String(payment?._id ?? `${account._id}-${account.subscription.failedAttempts}`);
   await tellInApp(account, "payment_failed", key);

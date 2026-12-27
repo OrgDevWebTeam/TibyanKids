@@ -1,5 +1,6 @@
 import { recordAudit } from "../security/audit.js";
 
+/** Lets only these roles through; a refusal is audited. */
 export default function authorize(...allowedRoles) {
   return async (req, res, next) => {
     if (!req.user) {

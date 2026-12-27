@@ -9,10 +9,7 @@ export const OPENS_EARLY_MINUTES = 15;
 
 const MINUTE_MS = 60 * 1000;
 
-/**
- * True when there is no lesson on this date: it was cancelled on its own (the weekly lesson goes
- * on), or it is before the first lesson the parent picked.
- */
+/** Whether there is no lesson on this date: cancelled alone, or before the first lesson. */
 export const isSkipped = (booking, date) =>
   Boolean(booking.startsOn && date < booking.startsOn) ||
   (booking.skipped ?? []).some((skip) => skip.date === date);
@@ -34,11 +31,7 @@ export function lessonTimes(booking, date) {
   };
 }
 
-/**
- * The lesson of this booking that is on now or comes next, leaving out the cancelled dates: its
- * `date` and times. `open` says whether the room is open at `now`: from 15 minutes before the lesson
- * to its end.
- */
+/** The lesson that is on now or comes next, and whether its room is open. */
 export function lessonWindow(booking, now = new Date()) {
   // Not before the first lesson the parent picked
   const nowDay = dayOf(now, booking.timeZone);

@@ -13,15 +13,13 @@ import { findMyChild } from "../../../shared/security/findMyChild.js";
 import { findBookedChild } from "../services/assignedChild.js";
 import { OPENS_EARLY_MINUTES, lessonWindow } from "../services/lessonRoom.js";
 
+/** The booking's id from the address, or 404. */
 const bookingId = (req) => {
   if (!mongoose.isValidObjectId(req.params.bookingId)) throw new AppError(404, "Booking not found");
   return String(req.params.bookingId);
 };
 
-/**
- * Gives the link, or 409: `room_closed` with the opening time when it is not time yet, or `no_link`
- * when the teacher has not saved one. `window` is null when the session is over. Audited.
- */
+/** Gives the meeting link and audits it, or 409 when it is too early or there is none. */
 export async function giveRoom(req, res, { window, meetingUrl, target }) {
   if (!window) throw new AppError(409, "This session is over");
   if (!window.open) {
@@ -49,6 +47,7 @@ export async function giveRoom(req, res, { window, meetingUrl, target }) {
   });
 }
 
+/** Gives the meeting link when the lesson's room is open. */
 const bookingRoom = (req, res, booking) =>
   giveRoom(req, res, {
     window: lessonWindow(booking),
@@ -56,6 +55,7 @@ const bookingRoom = (req, res, booking) =>
     target: { type: "Booking", id: booking._id },
   });
 
+/** The lesson's room, for the parent and the child. */
 export async function parentRoom(req, res) {
   const child = await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");
@@ -81,6 +81,7 @@ export async function parentRoom(req, res) {
   return bookingRoom(req, res, booking);
 }
 
+/** The lesson's room, for the teacher. */
 export async function teacherRoom(req, res) {
   const booking = await Booking.findOne({
     _id: { $eq: bookingId(req) },

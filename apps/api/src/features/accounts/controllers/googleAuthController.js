@@ -14,9 +14,11 @@ import { signToken } from "../../../shared/security/token.js";
 // As for a forgotten password: staff accounts are not opened by an email address alone (SEC-012)
 const GOOGLE_ROLES = ["parent", "teacher"];
 
+/** Answers with an error the page knows by its code. */
 const refuse = (res, status, error, message, more) =>
   res.status(status).json({ status: "fail", error, message, ...more });
 
+/** The answer when the email already has an account with a password. */
 const emailTaken = (res) =>
   refuse(
     res,
@@ -25,6 +27,7 @@ const emailTaken = (res) =>
     "This email already has an account. Log in with the email and password",
   );
 
+/** What the app gets after a sign-in: the token and the account. */
 const loginAnswer = (user) => ({
   status: "success",
   token: signToken(user),
@@ -54,11 +57,9 @@ export async function readGoogleAccount(req, res, next) {
   return next();
 }
 
-/**
- * Joins the Google account to the account with the same email, once. An email that was never verified
- * may have been typed by a stranger, so that password and its logins stop working.
- */
+/** Joins the Google account to the account with the same email, once. */
 async function linkGoogle(user, googleId) {
+  // A stranger may have typed an email that was never verified, so that password stops working
   const unverified = !user.emailVerifiedAt;
   const passwordHash = unverified ? await unknownPasswordHash() : undefined;
   return inTransaction(async (session) => {
@@ -102,10 +103,7 @@ async function linkGoogle(user, googleId) {
   });
 }
 
-/**
- * POST /auth/google. Signs in the account of this Google account. Without one, the 404 gives the name
- * and the email, for the screen that asks a new parent to accept the policies.
- */
+/** Signs in with Google; a new parent gets a 404 with their name and email, to accept the policies. */
 export async function googleLogin(req, res) {
   const { googleId, email, name, ownsEmail } = req.googleAccount;
 

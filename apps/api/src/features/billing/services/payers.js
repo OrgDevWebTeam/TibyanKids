@@ -11,12 +11,7 @@ const countedMode = () => (isTest() ? { $in: TEST } : { $nin: TEST });
 /** Money that came in, also when it was given back later. A coupon can make a payment of 0. */
 const isMoney = ({ amountCents }) => amountCents !== 0;
 
-/**
- * For the parents on a plan (readAccounts): how the plan was activated, when its money began to come
- * in, and who pays. A coupon can cover the first payment: then the plan is activated without money.
- * @returns {{ activated: Map<string, { at: Date, coupon: object|null }>, starts: Map<string, Date>,
- *   paying: Set<string> }} by the parent's id
- */
+/** How each plan was activated, when its money began to come in, and who pays, by parent. */
 export async function payersOf(plans, session) {
   const parents = new Map(
     [...plans]

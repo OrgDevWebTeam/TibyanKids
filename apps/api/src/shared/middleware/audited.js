@@ -2,11 +2,9 @@
 // that must never happen without its event calls recordAudit in the change's own transaction instead.
 import { noteAudit } from "../security/audit.js";
 
-/**
- * Put it right before the handler. `about(req, body)` gives the target and meta: ids, and the names of
- * the fields that changed. Never what was written in them. `body` is the JSON that was answered.
- */
+/** Writes an audit event when the handler after it worked. */
 export default function audited(action, about = () => ({})) {
+  // Only ids and the names of changed fields, never what was written in them
   return (req, res, next) => {
     const { json, end } = res;
     // The handler may change or empty it

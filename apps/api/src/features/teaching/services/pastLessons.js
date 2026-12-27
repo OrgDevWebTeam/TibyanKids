@@ -5,12 +5,7 @@ import { addDays } from "../../../shared/days.js";
 import { weekdayOf } from "../../tasks/services/planDay.js";
 import { isSkipped, lessonTimes } from "./lessonRoom.js";
 
-/**
- * The lessons of `booking` on the days `from` to `to` (YYYY-MM-DD, both included) that started by
- * `now`, the one that is on included, oldest first. Each one: { date, startsAt, opensAt, endsAt }.
- * A lesson counts only if the booking existed when it started and was not cancelled by then, and
- * neither was that date alone.
- */
+/** The booking's lessons on these days that started by `now`, oldest first. */
 export function startedLessons(booking, { from, to, now = new Date() }) {
   const lessons = [];
 

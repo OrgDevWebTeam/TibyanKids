@@ -32,11 +32,7 @@ const NOBODYS = /[@.](?:example\.(?:com|net|org)|example|test|invalid|localhost)
 /** Whether no email can ever reach this address. */
 export const isNobodys = (email) => NOBODYS.test(email);
 
-/**
- * Sends a real email when the Resend key is set. In development, without the key or to an address
- * that belongs to nobody, the email is kept and its code printed here instead.
- * @returns false when real email is on and this one was only kept
- */
+/** Sends an email; in development it is kept and its code printed. False when only kept. */
 async function deliver({ to, code, email, idempotencyKey }) {
   const nobodys = isNobodys(to);
   const account = mailAccount();
@@ -71,20 +67,23 @@ async function send({ kind, ...mail }) {
 const sessionsUrl = (language) =>
   new URL(`/${language}/dashboard/sessions`, settings.siteAddress).href;
 
+/** The teacher's Sessions page. */
 const teacherSessionsUrl = (language) =>
   new URL(`/${language}/teacher/sessions`, settings.siteAddress).href;
 
+/** The Subscription page. */
 const subscriptionUrl = (language) =>
   new URL(`/${language}/dashboard/subscription`, settings.siteAddress).href;
 
+/** The sign-in page. */
 const signInUrl = (language) => new URL(`/${language}/sign-in`, settings.siteAddress).href;
 
 // The token is after the "#" too
 const stopNewsUrl = (token) => (language) =>
   new URL(`/${language}/stop-news#${token}`, settings.siteAddress).href;
 
-// Where a new staff member, or a parent whose account was recovered, types their code. The email is
-// after the "#", which a browser never sends, so it is in no log of addresses.
+/** The page where a person types their code. */
+// The email is after the "#", which a browser never sends, so it is in no log
 const codeUrl = (page, email) => (language) =>
   new URL(`/${language}/${page}#email=${encodeURIComponent(email)}`, settings.siteAddress).href;
 

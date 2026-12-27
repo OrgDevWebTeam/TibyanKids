@@ -19,6 +19,7 @@ const SOURCE_DOMAIN = {
   character_question: "character",
 };
 
+/** The id in a reward's key. */
 const idIn = (key) => key.slice(key.indexOf(":") + 1);
 
 /** The rewards with XP from one day to another, as { domain, points, day }. */
@@ -63,13 +64,9 @@ async function planetRewards(child, from, to) {
   });
 }
 
-/**
- * Each domain's XP in the seven days up to `today`, as a percentage of WEEKLY_PLANET_XP, and its
- * change from the seven days before. With fewer `days` (a week that is not over), the change is from
- * the same days of the week before, so Monday is not compared with a whole week. `sufficient`: the domains with at least three rewards on two
- * different days, which is enough to say how the child is doing.
- */
+/** Each planet's XP of the last seven days in percent, and the change from before. */
 export async function weeklyPlanetXp(child, today, days = 7) {
+  // A week that is not over is compared with the same days of the week before
   const from = addDays(today, 1 - days);
   const rewards = (await planetRewards(child, addDays(from, -7), today)).filter(
     ({ day }) => day >= from || day <= addDays(today, -7),

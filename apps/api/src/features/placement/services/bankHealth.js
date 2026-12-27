@@ -18,6 +18,7 @@ export const BANK_NEEDS = Object.freeze([
   { track: "quran", step: "quran_circle", difficulty: "hard", need: 1 },
 ]);
 
+/** The rule in words, for the message. */
 const describe = ({ track, step, kind, difficulty }) =>
   [track, step, kind, difficulty].filter(Boolean).join(" ");
 
@@ -53,10 +54,7 @@ function missingFor(ageBand, items) {
   return problems;
 }
 
-/**
- * Everything that stops a bank from being given to children; an empty list means it can be.
- * bank: { readingPrompts: [words], items: [question], passages: [passage] }, each item with its code.
- */
+/** Everything that stops a bank being given to children; empty when nothing does. */
 export function bankProblems({ readingPrompts, items, passages }) {
   const problems = [
     ...items.flatMap((item) => itemProblems("question", item)),

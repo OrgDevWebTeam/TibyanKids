@@ -14,6 +14,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const EVERY_MS = 5 * 60 * 1000;
 
+/** Whether the teacher's account is open. */
 const activeTeacher = (id) => User.exists({ _id: id, role: "teacher", status: "active" });
 
 // What the teacher still has to do before a lesson without a link
@@ -132,6 +133,7 @@ export async function tellTomorrowsLessons(now = new Date()) {
   return sent;
 }
 
+/** One run of the job; an error is only logged. */
 async function runSafely() {
   try {
     await tellTomorrowsLessons();
@@ -140,6 +142,7 @@ async function runSafely() {
   }
 }
 
+/** Runs the job now and then. */
 export function startTomorrowNotices() {
   runSafely();
   setInterval(runSafely, EVERY_MS).unref();

@@ -17,6 +17,7 @@ export class GoogleUnavailableError extends Error {}
 /** There is no client id, so Google sign-in is off. */
 export class GoogleOffError extends Error {}
 
+/** Google's public keys, and how long they may be kept. */
 async function fetchGoogleKeys() {
   const res = await fetch(KEYS_URL, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!res.ok) throw new Error(`status ${res.status}`);
@@ -25,10 +26,7 @@ async function fetchGoogleKeys() {
   return { keys, maxAgeMs: maxAge ? Number(maxAge) * 1000 : DEFAULT_KEYS_MS };
 }
 
-/**
- * @param settings `clientId` is ours at Google. Tests replace `fetchKeys`.
- * @returns a function that gives the Google account behind a token, or null when the token is not good
- */
+/** Makes the check that gives a token's Google account, or null. */
 export function createGoogleVerifier({ clientId, fetchKeys = fetchGoogleKeys }) {
   let keys = new Map();
   let fetchedAt = -Infinity;

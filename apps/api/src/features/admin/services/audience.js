@@ -26,6 +26,7 @@ const FILTERS = Object.freeze({
   offer: { ...REACHABLE, "preferences.offersStoppedAt": null },
   message: REACHABLE,
 });
+/** The filter for who gets this kind of news. */
 export const readersOf = (kind) => FILTERS[kind] ?? READERS;
 
 /** The family and the plan of these parents now: Map of the parent's id to `{ familyId, holder }`. */
@@ -64,10 +65,7 @@ export const couponText = (coupon) =>
     limited: coupon.maxFamilies !== null,
   };
 
-/**
- * The ids of the accounts that get it, or null for everyone who has product news on, now and while
- * it is being sent. With a coupon, only the parents who can still use it.
- */
+/** The ids of the accounts that get the news, or null for everyone who has it turned on. */
 export async function recipientsOf({ kind, audience, coupon }, now = new Date()) {
   if (audience.type === "all" && !coupon) return null;
   const byPlan = audience.type === "plans" || Boolean(coupon);
@@ -94,4 +92,5 @@ export async function recipientsOf({ kind, audience, coupon }, now = new Date())
   });
 }
 
+/** How many get it: the chosen ones, or everyone who reads this kind. */
 export const countOf = async (kind, to) => (to ? to.length : User.countDocuments(readersOf(kind)));

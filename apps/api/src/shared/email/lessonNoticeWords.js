@@ -33,6 +33,7 @@ const afterCancel = {
   },
 };
 
+/** The words of a cancelled lesson. */
 const cancelled = (open) => ({
   tone: "ended",
   ar: {

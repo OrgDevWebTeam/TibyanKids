@@ -3,6 +3,7 @@
 // A message never repeats a value: the key is a secret.
 const MAIL_SETTINGS = ["RESEND_API_KEY", "MAIL_FROM"];
 
+/** What is missing in the server's email settings. */
 export function mailSettingProblems(env) {
   const missing = MAIL_SETTINGS.filter((setting) => !env[setting]);
   // Without both, a platform admin enters them in Settings. Until then no email leaves the server

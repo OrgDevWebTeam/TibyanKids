@@ -50,10 +50,7 @@ async function linkedItem(link, child) {
   return levelled && levels.length > 0 && !levels.includes(levelOf(child)) ? null : item;
 }
 
-/**
- * Whether a linked task can be given: the child can open the content and has not finished it before.
- * The Quran and Arabic lessons of the day are for every child who is placed.
- */
+/** Whether the child can open a linked task's content, and has not finished it before. */
 export async function canGive(link, child) {
   if (link.kind === "quran") return (await tracksOf(child)).quranLevel !== null;
   if (link.kind === "arabic") return (await tracksOf(child)).arabicLevel !== null;
@@ -63,10 +60,7 @@ export async function canGive(link, child) {
   return !finished.has(rootOf(item));
 }
 
-/**
- * The tasks for the child's level: theirs, and those for every level. A task linked to a lesson or story
- * goes by that content's own level instead (linkedItem), which can change after the task was made.
- */
+/** The tasks for the child's level; a linked task goes by its content's level. */
 export const forLevel = (child) => ({
   $or: [{ level: null }, { level: levelOf(child) }, { "link.kind": "content" }],
 });

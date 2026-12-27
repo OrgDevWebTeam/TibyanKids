@@ -6,8 +6,7 @@ import { secretBox } from "./secretBox.js";
 export const MAX_PIN_ATTEMPTS = 5;
 const PIN_LOCK_MINUTES = 15;
 
-// bcrypt, like passwords: a PIN is kept for months, so its hash must stay hard to reverse even
-// though only 10,000 PINs exist, and it must not depend on a key that may be rotated.
+/** The PIN as it is saved: hard to reverse, like a password. */
 const hashPin = (pin) => bcrypt.hash(pin, 10);
 
 const box = secretBox("child PIN");
@@ -22,12 +21,9 @@ export async function readChildPin(childId) {
 
 const PIN_FIELDS = "+pinHash +pinSealed +pinFailedAttempts +pinLockedUntil";
 
-/**
- * Checks a PIN and counts the wrong ones. Gives back one of:
- * "accepted", "wrong", "locked" (now or already), "not_set".
- * `lockedNow` is true only for the try that locked the profile, so it is audited once.
- */
+/** Checks a PIN and counts the wrong ones. */
 export async function checkChildPin(childId, pin, now = new Date()) {
+  // lockedNow is true only for the try that locked the profile, so it is audited once
   const child = await Child.findById(childId).select(PIN_FIELDS);
   if (!child?.pinHash) return { result: "not_set" };
   if (child.pinLockedUntil > now) return { result: "locked" };

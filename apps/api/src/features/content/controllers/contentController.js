@@ -28,9 +28,7 @@ import {
   EDITABLE,
 } from "../services/contentHelpers.js";
 
-// A parent can ask for what suits one of their children (API-006). Returns that child, or null when
-// no childId was given. The child must be in the parent's family. Staff have no children, so the
-// content team cannot use it (they have the ageBand filter).
+/** The parent's child the content must suit, or null when none was named. */
 async function childForRequest(req, childId) {
   if (childId === undefined) return null;
   if (!["parent", "child"].includes(req.user.role)) {
@@ -39,8 +37,7 @@ async function childForRequest(req, childId) {
   return findChildInFamily(req, childId);
 }
 
-// Staff and reviewers must see their changes at once, so only what everyone else reads (published
-// content) is cached. The permission checks still run on every request.
+/** Reads content through the cache for everyone but the team, who see changes at once. */
 function readContent(user, keyParts, load) {
   if (CAN_SEE_ALL.includes(user.role)) return load();
   return publishedContentCache.getOrLoad(JSON.stringify(keyParts), load);
@@ -175,6 +172,7 @@ async function linkedTitle({ link }) {
   return found ? { en: found.title, ar: found.arabic?.title ?? null } : null;
 }
 
+/** One piece of content; a reader gets only what is live and suits the child. */
 export async function getContent(req, res) {
   const { childId } = contentChildQuery.parse(req.query);
   const child = await childForRequest(req, childId);
@@ -228,6 +226,7 @@ async function assertLinkUsable({ kind, contentRoot }) {
     );
 }
 
+/** Saves new content as a draft. */
 export async function createContent(req, res) {
   if (req.body.link) await assertLinkUsable(req.body.link);
   if (req.body.competencies) {
@@ -262,6 +261,7 @@ export async function createContent(req, res) {
   res.status(201).json({ status: "success", content: await teamViewOne(content) });
 }
 
+/** Changes content that is not published yet. */
 export async function updateContent(req, res) {
   const content = await inTransaction(async (session) => {
     const found = await Content.findById(req.params.id).session(session);

@@ -19,15 +19,11 @@ const findingsOf = (attempt) =>
     ? attempt.teacherFindings
     : (attempt.result.findings ?? []);
 
-// Only "error" results say the child made a mistake. An "uncertain" result (or a technical
-// finding) is the checker not being sure, not the child being wrong.
+/** Whether the child made a mistake; "uncertain" is the checker not being sure. */
 const countsAsMistake = (attempt, finding) =>
   decisionOf(attempt) === "error" && finding.category !== "technical";
 
-/**
- * The profile of one child from their attempts, oldest first. A pure function: the same attempts
- * always give the same profile.
- */
+/** The learner profile from the child's attempts, oldest first. */
 export function buildProfile(allAttempts, levels = {}) {
   const ayat = new Map();
   const mistakes = new Map();

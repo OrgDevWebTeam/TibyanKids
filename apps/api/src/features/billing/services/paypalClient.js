@@ -82,6 +82,7 @@ function accountSetup({ returnUrl, cancelUrl, language }) {
   };
 }
 
+/** Everything the app asks PayPal for, with one account's keys. */
 export function createPayPalClient({
   mode,
   clientId,

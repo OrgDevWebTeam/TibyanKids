@@ -6,6 +6,7 @@ import { couponCode } from "../../billing/validation/subscriptionValidation.js";
 
 const password = z.string().min(1).max(72);
 
+/** A list of plans, each once. */
 const planList = (key) =>
   z
     .array(z.string().regex(key))

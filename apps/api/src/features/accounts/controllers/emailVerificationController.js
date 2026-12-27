@@ -19,6 +19,7 @@ async function refusalReason(userId) {
   return "This code has expired. Ask for a new one";
 }
 
+/** Verifies the account's email with the emailed code. */
 export async function verifyEmailCode(req, res) {
   const userId = req.user._id;
 
@@ -69,6 +70,7 @@ export async function verifyEmailCode(req, res) {
   res.status(200).json({ status: "success", message: "Email verified" });
 }
 
+/** Emails a new verification code. */
 export async function resendVerification(req, res) {
   const user = await User.findById(req.user._id);
 
@@ -96,8 +98,7 @@ export async function resendVerification(req, res) {
 
 const EMAIL_IN_USE = "This email is already used by another account";
 
-// A parent who typed the wrong email can fix it before verifying. The account, its family and its
-// sign-in token stay the same: only the email changes, and a new code goes to the new address.
+/** Changes an email that was typed wrong, before it is verified, and sends a new code to it. */
 export async function changeEmail(req, res) {
   // The validation already makes it a string. String() and $eq make sure, here too, that it is
   // only ever used as a value and never read as a query operator such as { "$ne": "" }.

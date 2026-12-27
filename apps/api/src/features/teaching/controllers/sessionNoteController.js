@@ -12,6 +12,7 @@ import { showParentNote, showTeacherNote } from "../services/pastSessionNotes.js
 import { myActiveChild } from "../services/bookableTeachers.js";
 import { myPastLesson } from "./sessionRecordingController.js";
 
+/** An id for a filter, or 404. */
 const idOf = (value, what) => {
   if (!mongoose.isValidObjectId(value)) throw new AppError(404, `${what} not found`);
   return { $eq: String(value) };

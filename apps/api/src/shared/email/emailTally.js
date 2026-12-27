@@ -5,8 +5,10 @@ import EmailTally, { EMAIL_KINDS } from "../models/EmailTally.js";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TALLY_DAYS = 30;
 
+/** The start of the day. */
 const dayOf = (date) => new Date(Math.floor(date.getTime() / DAY_MS) * DAY_MS);
 
+/** Counts an email as sent or failed. */
 export async function countEmail(kind, sent) {
   if (!kind || mongoose.connection.readyState !== 1) return;
   const now = new Date();

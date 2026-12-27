@@ -16,11 +16,7 @@ export const refundableCents = ({ status, mode, captureId, amountCents, refunded
     ? amountCents - (refundedCents ?? 0)
     : 0;
 
-/**
- * Notes that `totalCents` of a payment is refunded in all. Compares with the stored total in the same
- * write as the history entry, so a repeated message changes nothing.
- * @returns whether this call counted it
- */
+/** Notes how much of a payment is refunded in all; false when this was counted already. */
 export async function recordRefund(payment, totalCents, { at = new Date(), tell = true } = {}) {
   const next = Math.min(payment.amountCents, totalCents);
   if (!(next > 0)) return false;
@@ -50,11 +46,13 @@ export async function recordRefund(payment, totalCents, { at = new Date(), tell 
   return Boolean(before);
 }
 
+/** The error when a refund cannot be made. */
 const refuse = (status, message, code) => new AppError(status, message, code);
 const REASONS = {
   REFUND_TIME_LIMIT_EXCEEDED: "refund_too_late",
   REFUND_FAILED_INSUFFICIENT_FUNDS: "refund_no_funds",
 };
+/** Forgets a refund that was not made. */
 const forget = (_id, key) =>
   Payment.updateOne({ _id, "refundTry.key": key }, { $unset: { refundTry: 1 } });
 
@@ -91,10 +89,7 @@ async function claim(client, payment, amountCents) {
   return refundTry;
 }
 
-/**
- * Refunds `amountCents`. `refundedCents` is what the admin saw as refunded before.
- * @returns {{ status: "done"|"waiting", payment }} Throws when nothing was given back, or nobody knows.
- */
+/** Gives back `amountCents`; `refundedCents` is what the admin saw as refunded before. */
 export async function refundPayment(client, { id, amountCents, refundedCents }) {
   const payment = await Payment.findById(id).select("+captureId").lean();
   if (!payment) throw refuse(404, "Payment not found");

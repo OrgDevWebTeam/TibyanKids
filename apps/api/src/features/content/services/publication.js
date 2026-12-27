@@ -9,6 +9,7 @@ import { bandsOf, levelsOf } from "../../tasks/services/contentLinking.js";
 const levelsFit = (allowed, levels) =>
   levels.length > 0 && levels.every((level) => allowed.includes(level));
 
+/** Whether a competency fits the content's ages and levels. */
 export function matchesMapping(c, item) {
   return (
     c.active &&
@@ -16,6 +17,7 @@ export function matchesMapping(c, item) {
     (!c.levels?.length || levelsFit(c.levels.map(levelName), levelsOf(item).map(levelName)))
   );
 }
+/** The competencies of these items, by id. */
 export async function mappingsFor(items, session = null) {
   const ids = items.flatMap((i) => i.competencies ?? []);
   const rows = await Competency.find({ _id: { $in: ids } })
@@ -23,13 +25,10 @@ export async function mappingsFor(items, session = null) {
     .lean();
   return new Map(rows.map((c) => [String(c._id), c]));
 }
-/**
- * What still stops the reviewer: after approving, they pick a day or publish it themselves, at any
- * time (Mohammad, 2026-12-26). The day is their plan; nothing publishes on its own. Others still
- * wait for the day.
- */
+/** What still stops the reviewer; unlike others, they need not wait for the picked day. */
 export const byHand = (block) => (block === "unscheduled" || block === "future" ? null : block);
 
+/** Why the content cannot go live, or null. */
 export function publicationBlock(item, map, now = new Date()) {
   if (
     !item.reviewedBy ||

@@ -24,8 +24,10 @@ import {
   present,
 } from "./adminSessionsController.js";
 
+/** The error when the session does not exist. */
 const missing = () => new AppError(404, "Session not found");
 
+/** Finds a session by its key: a group session's id, or a booking's id and date. */
 async function resolveSession(key, now, room = false) {
   if (!/^[a-f0-9]{24}(_\d{4}-\d{2}-\d{2})?$/.test(key)) throw missing();
   const [id, date] = key.split("_");
@@ -53,6 +55,7 @@ async function resolveSession(key, now, room = false) {
   };
 }
 
+/** One session with everything the admin may see of it. */
 export async function sessionDetails(req, res) {
   const row = await resolveSession(req.params.id, new Date());
   const { source, occurrence, target, item } = row;
@@ -83,10 +86,7 @@ export async function sessionDetails(req, res) {
   });
 }
 
-/**
- * GET /admin/sessions/:id/parents: who booked this session: each parent once, with how many of their
- * children have a place, and how many `seats` a group has. Nothing about the children themselves.
- */
+/** The parents who booked a session, with how many places each has; nothing about the children. */
 export async function sessionParents(req, res) {
   const { source, item } = await resolveSession(req.params.id, new Date(), true);
   const seats =
@@ -123,6 +123,7 @@ export async function sessionParents(req, res) {
     .json({ status: "success", seats: source.seats ?? null, parents });
 }
 
+/** Whether a past session's meeting link or recording can be opened. */
 export async function historicalLink(req, res) {
   res.set("Cache-Control", "no-store");
   const { kind, id } = req.params;
@@ -143,10 +144,7 @@ export async function historicalLink(req, res) {
   res.json({ status: "success", url });
 }
 
-/**
- * POST /admin/sessions/:id/room: the Meet link of a session that is live or still to come. An admin
- * gets it at any time before the end, not only from 15 minutes before the start.
- */
+/** The Meet link of a session that is not over; an admin gets it at any time before the end. */
 export async function sessionRoom(req, res) {
   res.set("Cache-Control", "no-store");
   const now = new Date();

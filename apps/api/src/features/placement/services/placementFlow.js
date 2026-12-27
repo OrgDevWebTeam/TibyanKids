@@ -72,9 +72,9 @@ const POINTS = Object.freeze({
   quran: { easy: 1, hard: 2, total: 3 },
 });
 
+/** The questions asked in this step. */
 const inStep = (asked, step) => asked.filter(({ item }) => item.step === step);
-// The first one the child may get, in the content admin's order (the bank's, from its release):
-// every child gets the same questions in each step (Mousa, 2026-12-27; it was a random one)
+/** The first question the child may get, in the content admin's order. */
 const first = (list) => list[0] ?? null;
 // By its code: the bank a test reads may be another copy of the same items (placementBank.js)
 const wasAsked = (asked, item) => asked.some((entry) => entry.item.code === item.code);
@@ -91,6 +91,7 @@ export function shuffled(list, random) {
 
 // --- What comes next (§3) -------------------------------------------------------------------------
 
+/** The next question of the Arabic part, or how it ended. */
 function nextArabic(asked, items) {
   const left = (step) => items.filter((item) => item.step === step && !wasAsked(asked, item));
 
@@ -114,6 +115,7 @@ function nextArabic(asked, items) {
   return left("reading").find(({ difficulty }) => difficulty !== "spare") ?? null;
 }
 
+/** The next question of the Quran part, or how it ended. */
 function nextQuran(asked, { items, passages }, firstAyahOnly) {
   const circle = inStep(asked, "quran_circle");
   const left = (difficulty) =>
@@ -141,11 +143,7 @@ function nextQuran(asked, { items, passages }, firstAyahOnly) {
   return read[0].item.passage.ayat[read.length] ?? null;
 }
 
-/**
- * The next item of a test, or null when it is over. An open item is given back as it is, so a child
- * who left goes on from it.
- * state: { track, asked, firstAyahOnly }. bank: { items, passages }, only what can be shown.
- */
+/** The next item of a test, or null when it is over; an open item is given back as it is. */
 export function nextItem({ track, asked, firstAyahOnly = false }, bank) {
   const open = asked.find(({ done }) => !done);
   if (open) return open.item;
@@ -154,11 +152,7 @@ export function nextItem({ track, asked, firstAyahOnly = false }, bank) {
 
 // --- What one reading says ------------------------------------------------------------------------
 
-/**
- * What is kept of one AI outcome (src/shared/clients/aiClient.js): the decision and the counts, never what the
- * child said; or, for a recording that was not a reading, only why ({ unclear }), or that the AI
- * service failed ({ aiFailed }).
- */
+/** What is kept of an AI answer: the decision and counts, never what the child said. */
 export function readOutcome(outcome) {
   if (outcome.kind === "record_again") {
     return { unclear: AUDIO_ERROR_REASONS[outcome.code] ?? "unreadable" };
@@ -177,21 +171,12 @@ export function readOutcome(outcome) {
   };
 }
 
+/** The number, or 0. */
 const count = (value) => value ?? 0;
 
-/**
- * The entry after one more recording. read: readOutcome's, { unclear: "timed_out" } for a time that
- * ran out with nothing recorded, or { withoutMicrophone: true }.
- * - An unclear recording is not a reading: `reads` stays, and the item stays open. Six times out
- *   with nothing recorded close it as not heard (an older app sends them in a loop for "go on
- *   without the microphone").
- * - The AI service failing is never the child's fault and is not an unclear recording; its second
- *   failure on the item closes it as `uncertain`, as a failed check always counted.
- * - Going on without the microphone closes the item as not heard.
- * - A reading heard is counted. An ayah the checker was not sure of is read again, up to MAX_READS;
- *   a word that was not accepted is not read again: another word follows (nextItem).
- */
+/** The entry after one more recording. */
 export function afterReading(entry, read) {
+  // Unclear is not a reading; the AI failing twice closes the item as uncertain, never as wrong
   const reads = count(entry.reads);
   if (read.withoutMicrophone) {
     return { ...entry, reads, decision: "unreadable", lastReason: "no_microphone", done: true };
@@ -243,11 +228,7 @@ export function arabicLevel(asked) {
   return right >= 2 || (right === 1 && accepted) ? PLACED.advanced : PLACED.intermediate;
 }
 
-/**
- * The Quran level from the passage, as { level, provisional }. Only the ayat the checker was sure of
- * count. With fewer than half of those the child was asked to read, the reading says nothing, so the
- * circle questions give a provisional level, never advanced.
- */
+/** The Quran level from the passage; with too few sure ayat, the circle questions give it. */
 export function quranLevel(asked) {
   const ayat = inStep(asked, "passage");
   const counted = ayat.filter(({ decision }) => decision === "accepted" || decision === "error");

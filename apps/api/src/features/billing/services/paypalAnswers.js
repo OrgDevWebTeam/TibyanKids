@@ -9,8 +9,10 @@ export class PayPalRefused extends Error {
   }
 }
 
+/** Cents as PayPal writes money: "12.50". */
 export const toValue = (cents) => (cents / 100).toFixed(2);
 
+/** PayPal's money as cents. */
 export const toCents = (value) => Math.round(Number(value) * 100);
 
 /** "sa•••@example.com": enough for the parent to know the account. */

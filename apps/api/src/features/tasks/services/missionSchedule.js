@@ -26,10 +26,7 @@ export const UNSCHEDULED = Object.freeze({
   "link.kind": { $exists: false },
 });
 
-/**
- * The Mongo filter for the planned tasks a child gets on this day (YYYY-MM-DD, worked out by the
- * server). A starter task is only for a child created after it was published.
- */
+/** The filter for the planned tasks a child gets on this day. */
 export function scheduledFilter(day, childCreatedAt) {
   return {
     $or: [

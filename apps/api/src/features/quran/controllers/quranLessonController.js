@@ -5,6 +5,7 @@ import { findAssignedChild } from "../../teaching/services/assignedChild.js";
 import { requireReason } from "../../teaching/services/progressAccess.js";
 import { showLesson } from "../services/childLesson.js";
 
+/** The teacher's own student, or 404. */
 async function assignedChild(req) {
   const found = await findAssignedChild(req, req.params.childId);
   if (!found) throw new AppError(404, "Child not found");

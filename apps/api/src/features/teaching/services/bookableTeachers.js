@@ -5,6 +5,7 @@ import TeacherAvailability from "../models/TeacherAvailability.js";
 import User from "../../accounts/models/User.js";
 import { findMyChild } from "../../../shared/security/findMyChild.js";
 
+/** The parent's child with active consent, or an error. */
 export async function myActiveChild(req) {
   const child = await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");
@@ -32,13 +33,7 @@ export async function activeTeachers(childId) {
     .map((assignment) => ({ assignment, teacher: byId.get(String(assignment.teacherId)) }));
 }
 
-/**
- * The teachers a parent can book for this child: the child's own teachers, and every other active
- * teacher who has set weekly hours. There is no admin step: once the first session with one of the
- * others starts, the child is assigned to that teacher (src/features/teaching/services/assignAtStart.js).
- * `assignment` is null for a teacher the child does not have yet. Without a child, it is every
- * active teacher with weekly hours.
- */
+/** The teachers a parent can book: the child's own, and every active one with weekly hours. */
 export async function bookableTeachers(childId) {
   const assigned = childId ? await activeTeachers(childId) : [];
   const mine = new Set(assigned.map(({ teacher }) => String(teacher._id)));

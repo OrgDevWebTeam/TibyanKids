@@ -4,6 +4,7 @@
 
 const LOCAL_HOST = /(?:@|\/\/)(?:localhost|127\.0\.0\.1|\[::1\])(?=[:/?]|$)/i;
 
+/** What is wrong with the database's address for this environment, or null. */
 export function databaseUrlProblem(nodeEnv, url) {
   if (nodeEnv === "development") return null;
 

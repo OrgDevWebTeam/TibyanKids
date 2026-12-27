@@ -10,6 +10,7 @@ import {
 } from "./planetLessons.js";
 import { isScheduled } from "../../tasks/services/missionSchedule.js";
 
+/** Whether a reviewer must still approve it. */
 const needsApproval = (content) =>
   (content.reviewRequired || alwaysNeedsReview(content)) &&
   !(content.reviewedBy && content.approvedAt);
@@ -84,13 +85,7 @@ const RULES = [
   },
 ];
 
-/**
- * All the problems at once, so the author can fix them in one go. An empty list means it can go on.
- *
- * @param {object} content
- * @param {"submit"|"publish"} step
- * @returns {{ code: string, field: string|null, message: string }[]}
- */
+/** Everything that stops the content being sent or published, at once; empty when nothing does. */
 export function contentProblems(content, step) {
   return RULES.filter((rule) => rule.stops.includes(step) && rule.found(content)).map(
     ({ code, field, message }) => ({ code, field, message }),

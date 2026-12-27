@@ -6,6 +6,7 @@ import { recordAudit } from "../../../shared/security/audit.js";
 import { checkChildPin, readChildPin, storedPin } from "../../../shared/security/childPin.js";
 import { findMyChild } from "../../../shared/security/findMyChild.js";
 
+/** The parent's child from the address, or 404. */
 async function myChild(req) {
   const child = await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");
@@ -37,6 +38,7 @@ export async function setChildPin(req, res) {
   res.status(200).json({ status: "success", hasPin: true });
 }
 
+/** Removes the child's PIN. */
 export async function removeChildPin(req, res) {
   const child = await myChild(req);
 
@@ -50,6 +52,7 @@ export async function removeChildPin(req, res) {
   res.status(204).end();
 }
 
+/** Checks the child's PIN, and locks it after too many wrong tries. */
 export async function verifyChildPin(req, res) {
   const child = await myChild(req);
   const { result, attemptsLeft, lockedNow } = await checkChildPin(child._id, req.body.pin);

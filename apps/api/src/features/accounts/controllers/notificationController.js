@@ -13,6 +13,7 @@ import { summaryRangeSchema } from "../../progress/validation/summaryValidation.
 const PAGE_SIZE = 20;
 const MAX_SUMMARY_DAYS = 31;
 
+/** A notification as the app shows it. */
 const view = (n, notes = new Map()) => ({
   id: n._id,
   type: n.type,

@@ -10,10 +10,7 @@ import Family from "../../accounts/models/Family.js";
 import TeacherAssignment from "../models/TeacherAssignment.js";
 import { recordAudit } from "../../../shared/security/audit.js";
 
-/**
- * The few fields a teacher sees of a child (authorization review F2): no date of birth, photo,
- * gender, PIN or family details.
- */
+/** The few fields a teacher sees of a child. */
 export const teacherView = (child) => ({
   id: child._id,
   name: child.name,
@@ -39,11 +36,7 @@ export async function reachableChildren(assignments) {
   return children.filter((child) => activeFamilies.has(String(child.familyId)));
 }
 
-/**
- * The children a teacher may see in their lessons: those assigned to them, and those of their
- * bookings (a child is assigned only when the first session starts) or of the seats in their group
- * sessions, each active with an active family.
- */
+/** The active children a teacher may see in their lessons and group sessions. */
 export async function lessonChildren(teacherId, bookings) {
   const assignments = await TeacherAssignment.find({ teacherId, status: "active" })
     .select("childId")
@@ -53,12 +46,7 @@ export async function lessonChildren(teacherId, bookings) {
   return reachableChildren([...assignments, ...unassigned.map(({ childId }) => ({ childId }))]);
 }
 
-/**
- * The child in the URL if the teacher may see them now, or null. The caller answers 404 for null,
- * so a teacher cannot tell "not yours" from "does not exist". A refusal for a child who exists is
- * written to the audit log.
- */
-/** The child and the assignment if this teacher may see the child now, or null. No audit. */
+/** The child and the assignment if the teacher may see the child now, or null; not audited. */
 export async function assignedChildFor(teacherId, childId) {
   if (!mongoose.isValidObjectId(childId)) return null;
   const assignment = await TeacherAssignment.findOne({
@@ -70,10 +58,7 @@ export async function assignedChildFor(teacherId, childId) {
   return child ? { child, assignment } : null;
 }
 
-/**
- * The child of one of the teacher's own bookings, assigned to them yet or not: a booking gives the
- * teacher the child's limited view for its sessions only. `assignment` is the active one, or null.
- */
+/** The child of one of the teacher's bookings, assigned to them yet or not. */
 export async function bookedChildFor(teacherId, booking) {
   if (!booking || String(booking.teacherId) !== String(teacherId)) return null;
   const [child] = await reachableChildren([{ childId: booking.childId }]);
@@ -101,6 +86,7 @@ export async function findBookedChild(req, booking) {
   return null;
 }
 
+/** The teacher's own student, or null; a refusal is audited. */
 export async function findAssignedChild(req, childId) {
   if (!mongoose.isValidObjectId(childId)) return null;
   const id = String(childId);
@@ -111,6 +97,7 @@ export async function findAssignedChild(req, childId) {
   return null;
 }
 
+/** Writes in the audit log that a teacher asked for another's student. */
 export async function auditRefusal(req, id) {
   try {
     if (await Child.exists({ _id: { $eq: id } })) {

@@ -12,11 +12,13 @@ export const TARGET = "PlacementItem";
 export const DONE = ["published", "archived"];
 export const EDITABLE = ["draft", "rejected"];
 
+/** Writes an item's change in the audit log. */
 export const audit = ({ actor, action, id, session, meta, result }) =>
   recordAudit({ actor, action, target: { type: TARGET, id }, session, meta, result });
 
 // --- Reading -----------------------------------------------------------------------------------------
 
+/** Who it was, or null when nobody is known. */
 const person = (names, id) =>
   id && names.has(String(id)) ? { id, name: names.get(String(id)) } : null;
 
@@ -89,14 +91,17 @@ function itemView(version, names) {
   };
 }
 
+/** The version as a plain object. */
 export const plain = (version) => (version.toObject ? version.toObject() : version);
 
+/** Items as the team sees them, with the names. */
 export async function viewsOf(versions) {
   const list = versions.map(plain);
   const names = await namesOf(list);
   return list.map((version) => itemView(version, names));
 }
 
+/** One item as the team sees it. */
 export const viewOne = async (version) => (await viewsOf([version]))[0];
 
 /** The version in the URL, or a 404. */
@@ -109,6 +114,7 @@ export async function findVersion(id, session = null) {
 
 // --- What stops it -----------------------------------------------------------------------------------
 
+/** What is wrong with an item. */
 export const itemProblems = ({ type, code, body }) =>
   itemIssues(type, code, body).map(({ path, message }) => ({
     code: "item_invalid",
@@ -131,9 +137,11 @@ export function withVersion(versions, version) {
   return next;
 }
 
+/** The versions without this one. */
 export const withoutVersion = (versions, version) =>
   versions.filter(({ _id }) => !_id.equals(version._id));
 
+/** The answer when something is still missing. */
 export const notReady = (res, message, problems) =>
   res.status(409).json({ status: "fail", message, problems });
 
@@ -166,10 +174,7 @@ export const nextRelease = async (release, versions, reason, actor, session) =>
     { session },
   );
 
-/**
- * An older version's new status. Written without checking its body again: it is what children were
- * given, and the checks may have grown since.
- */
+/** Changes an older version's status, without checking its body: the checks may have grown. */
 export async function retire(version, actor, session) {
   await PlacementItem.updateOne(
     { _id: version._id },

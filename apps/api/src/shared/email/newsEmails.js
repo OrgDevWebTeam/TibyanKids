@@ -27,6 +27,7 @@ const paragraphsOf = (text) =>
     .map((part) => part.trim())
     .filter(Boolean);
 
+/** A coupon's details, line by line. */
 const couponRows = ({ code, percent, plans, endsAt }, timeZone) => [
   ["Coupon code", code],
   ["Discount", `${percent}% off one payment`],
@@ -34,14 +35,11 @@ const couponRows = ({ code, percent, plans, endsAt }, timeZone) => [
   // It ends at the first moment it does not work any more
   ...(endsAt ? [["Valid until", dayText("en", new Date(endsAt.getTime() - 1), timeZone)]] : []),
 ];
+/** How to use the coupon. */
 const couponHelp = ({ limited }) =>
   `Enter this code on the Subscription page before you pay. It can be used once per family.${limited ? " The number of families that can use it is limited." : ""}`;
 
-/**
- * All of it is as the admin typed it, in English. `link` is null or `{ label, url }`. `coupon` is null
- * or couponText's (src/features/admin/services/audience.js); without a link, its button opens `plansUrl("en")`.
- * `stopUrl(language)` is the page where the reader stops news, or offers.
- */
+/** Product news as the admin typed it, maybe with a coupon, and the link that stops it. */
 export function newsEmail({
   kind = "news",
   subject,

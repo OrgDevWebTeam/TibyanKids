@@ -3,8 +3,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import config from "../../../shared/settings/env.js";
 
+/** A key of its own for each use. */
 const keyOf = (use) => createHmac("sha256", config.jwtSecret).update(use).digest();
 const KEYS = { news: keyOf("stop-product-news"), offer: keyOf("stop-offers") };
+/** The signature of a link that stops one kind of email. */
 const sign = (userId, kind) => createHmac("sha256", KEYS[kind]).update(userId).digest("base64url");
 
 /** `kind`: "offer" stops offers, anything else product news. */

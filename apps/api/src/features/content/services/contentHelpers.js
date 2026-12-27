@@ -7,6 +7,7 @@ import AppError from "../../../shared/AppError.js";
 
 export const CAN_SEE_ALL = ["content_admin", "platform_admin", "reviewer"];
 
+/** Refuses content whose competencies are inactive or do not fit it. */
 export async function assertCompetenciesUsable(item) {
   const map = await mappingsFor([item]);
   if (
@@ -18,11 +19,10 @@ export async function assertCompetenciesUsable(item) {
   }
 }
 
+/** The filter for every version of a piece of content. */
 export const lineageFilter = (rootId) => ({ $or: [{ rootId }, { _id: rootId }] });
 
-// What the content team gets: the content, with the names of who edited it last, who should
-// review it and who rejected it.
-// A person is null when nobody is known (older content, or an account that no longer exists).
+/** Content as the team sees it, with the names of who edited, reviews or rejected it. */
 export async function teamView(contents) {
   const ids = contents.flatMap((content) => [
     content.updatedBy,
@@ -49,13 +49,10 @@ export async function teamView(contents) {
   });
 }
 
+/** One piece of content, as the team sees it. */
 export const teamViewOne = async (content) => (await teamView([content]))[0];
 
-/**
- * Missions (tibyan v2, "content admin" · Missions): the story each mission of the list belongs to,
- * as { id, title, status, after }. after: it is the mission the child gets after the story, not the
- * story's second mission. Other content gets story: null.
- */
+/** Adds the story each mission belongs to; `after` is the one given after the story. */
 export async function withStories(views) {
   const taskIds = views.filter((view) => view.type === "task").map((view) => view._id);
   if (taskIds.length === 0) return views;
@@ -85,8 +82,7 @@ export async function withStories(views) {
 // The author can still change these. Rejected content is fixed, then sent to review again.
 export const EDITABLE = ["draft", "rejected"];
 
-// Only moderation withdrawals may be corrected from the archive. A closed report
-// still records the withdrawal, even after the reporter account is deleted.
+/** Whether moderation took the content down, so it may be corrected from the archive. */
 export const withdrawn = (contentId, session) =>
   ContentReport.exists({ contentId, unpublishedAt: { $type: "date" } }).session(session);
 

@@ -12,6 +12,7 @@ import { findAssignedChild } from "./assignedChild.js";
 // One reason covers reading this child's progress for this long, in this login
 const MINUTES = 15;
 
+/** Which login looks at which child. */
 const keyOf = (req, childId) =>
   createHash("sha256")
     .update(JSON.stringify([req.user._id, req.headers.authorization, String(childId)]))

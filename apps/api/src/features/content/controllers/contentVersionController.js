@@ -113,6 +113,7 @@ export async function createContentVersion(req, res) {
   res.status(201).json({ status: "success", content: await teamViewOne(content) });
 }
 
+/** Every version of a piece of content. */
 export async function listContentVersions(req, res) {
   const content = await Content.findById(req.params.id);
 
@@ -133,11 +134,7 @@ export async function listContentVersions(req, res) {
 
 const HISTORY_PAGE_SIZE = 50;
 
-/**
- * GET /content/:id/history: what the team did to this content, in all its versions, the newest first.
- * `before` (an event id) gives the next page. What families reported is not here: the team never
- * sees who reported.
- */
+/** What the team did to this content in all its versions; `before` gives the next page. */
 export async function listContentHistory(req, res) {
   const query = contentHistoryQuery.safeParse(req.query);
   if (!query.success) return invalidInput(res, query.error.issues);

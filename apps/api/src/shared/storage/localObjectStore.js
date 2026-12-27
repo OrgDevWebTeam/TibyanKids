@@ -12,6 +12,7 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 
+/** Keeps files in a folder of this server. */
 export function createLocalObjectStore(directory) {
   const pathOf = (key) => path.join(directory, key);
 

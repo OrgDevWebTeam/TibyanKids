@@ -6,16 +6,13 @@ import { arrange, orderOf } from "../../content/services/planetOrder.js";
 import { AYAT } from "./referenceAyat.js";
 import { recitationLevelFor } from "./quranPlan.js";
 
+/** The Quran plan of the child's level, or null. */
 export const planOf = (child, dbSession = null) =>
   QuranPlan.findOne({ level: recitationLevelFor(child.quranLevel) })
     .session(dbSession)
     .lean();
 
-/**
- * With no plan and the surahs arranged by the content admin: the ayat this child has not finished
- * in a lesson, surah by surah in that order. So a surah moved earlier or later is never skipped, and
- * a finished one does not come back. Null when nobody arranged them.
- */
+/** The ayat left in the content admin's order of the surahs; null when nobody arranged them. */
 export async function arrangedAyat(child) {
   const order = await orderOf("quran");
   if (!order) return null;

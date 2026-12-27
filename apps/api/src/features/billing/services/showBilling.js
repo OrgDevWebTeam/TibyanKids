@@ -5,6 +5,7 @@ import { methodOf, shownMethod } from "./payments.js";
 import { isLive, nextPaymentOf } from "./quote.js";
 import { addMonths } from "./periods.js";
 
+/** Only the two languages of a text. */
 const textOf = ({ en, ar }) => ({ en, ar });
 
 /** `asBought`: with the name it had then, for a receipt. Otherwise with its name now. */
@@ -37,6 +38,7 @@ export const showPlan = (plan, { asBought = false } = {}) =>
     ...(asBought ? null : givesNow(plan.key)),
   };
 
+/** A payment method as the parent sees it. */
 const showMethod = (account, method) => ({
   id: String(method._id),
   ...shownMethod(method),
@@ -45,6 +47,7 @@ const showMethod = (account, method) => ({
   isDefault: method._id.equals(account.defaultMethodId),
 });
 
+/** The subscription as the parent sees it, or null. */
 function showSubscription(subscription) {
   if (!isLive(subscription)) return null;
   const { status, cancelledAt, resumesAt } = subscription;
@@ -69,6 +72,7 @@ function showSubscription(subscription) {
   };
 }
 
+/** The whole Subscription page's data. */
 export function showAccount(account, { pending, payments, cards, trialDays, takesCoupon = false }) {
   return {
     // Whether a coupon can be typed for the next payment
@@ -94,6 +98,7 @@ export function showAccount(account, { pending, payments, cards, trialDays, take
   };
 }
 
+/** A payment as the parent sees it. */
 export const showPayment = (payment) => ({
   id: String(payment._id),
   kind: payment.kind,
@@ -115,6 +120,7 @@ export const showPayment = (payment) => ({
   seller: payment.seller ?? null,
 });
 
+/** A quote as the parent sees it. */
 export const showQuote = (quote) => ({
   kind: quote.kind,
   plan: showPlan(quote.change?.plan ?? quote.plan),

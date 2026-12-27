@@ -7,6 +7,7 @@ import { PLANETS } from "../../billing/services/planLines.js";
 /** The planets, as a plan names them. */
 export const TIMED_PLANETS = PLANETS;
 
+/** A required link to another record, which cannot change. */
 const own = (ref) => ({
   type: mongoose.Schema.Types.ObjectId,
   ref,

@@ -12,12 +12,13 @@ export const ATTEMPT_STAGES = [...ARABIC_STAGES, QUESTIONS];
 
 export const text = z.object({ ar: z.string().min(1), en: z.string().min(1) }).strict();
 
+/** An item code that starts with this prefix. */
 const code = (prefix) => z.string().regex(new RegExp(`^${prefix}-[A-Z0-9-]{1,40}$`));
 
-// The AI word check takes one Arabic word: Arabic letters and vowel marks only, 1 to 30 characters
-// (docs/contracts/ai-result.md, POST /v1/arabic/word)
+/** Whether it is an Arabic letter; the AI takes one word of 1 to 30 letters and vowel marks. */
 const isLetter = (c) => c >= 0x0621 && c <= 0x064a;
 
+/** Whether the character is an Arabic vowel mark. */
 const isVowelMark = (c) => (c >= 0x064b && c <= 0x0652) || c === 0x0670;
 
 /** True for one Arabic word: Arabic letters and vowel marks only, 1 to 30 characters. */
@@ -30,8 +31,7 @@ export function isArabicWord(word) {
   );
 }
 
-// The AI sentence check takes 2 to 8 Arabic words, one space between them, at most 80 characters
-// (docs/contracts/ai-result.md, POST /v1/arabic/sentence)
+/** Whether the AI can check it: 2 to 8 Arabic words, one space between, at most 80 characters. */
 const isArabicSentence = (sentence) => {
   const words = sentence.split(" ");
   return (
@@ -60,8 +60,10 @@ export const choices = z
   .min(2)
   .max(6);
 
+/** Whether the answer is one of the choices. */
 const oneAnswer = (q) => q.choices.some((c) => c.id === q.answer);
 
+/** Whether every choice has its own id. */
 const distinctIds = (q) => new Set(q.choices.map((c) => c.id)).size === q.choices.length;
 
 // A question about a letter, after it is seen and heard

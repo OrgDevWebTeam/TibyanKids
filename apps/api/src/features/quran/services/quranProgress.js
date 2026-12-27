@@ -15,18 +15,16 @@ const surahsOfApp = () =>
     }),
   );
 
+/** The surah's name, or null. */
 export const surahName = (surah) =>
   surahsOfApp().find((item) => item.surah === surah)?.name ?? null;
 
 // Rounded down, so 100 is only for a surah that is really complete
 const percentOf = (done, all) => (all > 0 ? Math.floor((done / all) * 100) : 0);
 
-/**
- * Each surah with the ayat the child got right. An ayah counts from the first time it was right, and
- * a later mistake does not take it back. An "uncertain" one counts only when the teacher says so.
- * A surah is memorized only when the child's Quran teacher marked it (`marks`), and then all of it counts.
- */
+/** Each surah with the ayat the child got right; memorized only when the teacher marked it. */
 export function surahsView(attempts, waitingNotes, marks = []) {
+  // A later mistake does not take an ayah back; an uncertain one needs the teacher's yes
   const markedAt = new Map(marks.map((mark) => [mark.surah, mark.markedAt]));
   return surahsOfApp().map(({ surah, name }) => {
     const mine = attempts.filter((attempt) => attempt.surah === surah);
@@ -54,11 +52,7 @@ export function surahsView(attempts, waitingNotes, marks = []) {
 
 const MAX_WAITING = 20;
 
-/**
- * The recitations a teacher has not decided yet, the newest first. The parent learns why each one
- * waits, but not which mistakes the AI suspects: nobody has confirmed them. `recorded` has the ids of
- * the attempts whose recording can still be played.
- */
+/** The recitations no teacher decided yet, and why; not which mistakes the AI suspects. */
 function waitingView(waitingNotes, attempts, recorded = new Set()) {
   const byId = new Map(attempts.map((attempt) => [String(attempt._id), attempt]));
   return waitingNotes
@@ -81,10 +75,7 @@ function waitingView(waitingNotes, attempts, recorded = new Set()) {
     .slice(0, MAX_WAITING);
 }
 
-/**
- * The surah and ayah the child is on: the last session says it, or the last attempt when it was made
- * after that session. null for a child who has not started.
- */
+/** The surah and ayah the child is on, or null for one who has not started. */
 export function currentPlace(session, attempt) {
   const attemptIsNewer =
     attempt &&

@@ -12,6 +12,7 @@ async function myChild(req) {
   return child;
 }
 
+/** Saves the child's picture in place of the old one. */
 export async function saveChildPhoto(req, res) {
   const child = await myChild(req);
   if (child.status !== "active" || !(await ConsentRecord.hasActiveConsent(child._id))) {
@@ -45,6 +46,7 @@ export async function saveChildPhoto(req, res) {
   res.status(200).json({ status: "success" });
 }
 
+/** Sends the child's picture. */
 export async function getChildPhoto(req, res) {
   const child = await myChild(req);
   // Without consent no picture is shown, even if a file could not be deleted
@@ -57,6 +59,7 @@ export async function getChildPhoto(req, res) {
   res.type("image/webp").send(picture);
 }
 
+/** Deletes the child's picture. */
 export async function deleteChildPhoto(req, res) {
   const child = await myChild(req);
   await removeChildPhoto(child._id);

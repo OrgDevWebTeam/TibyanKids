@@ -2,6 +2,7 @@ import { z } from "zod";
 import { NEWS_LIMITS } from "../models/ProductNews.js";
 import { HOLDER } from "../../billing/models/Coupon.js";
 
+/** A text of one line. */
 const line = (max) =>
   z
     .string()

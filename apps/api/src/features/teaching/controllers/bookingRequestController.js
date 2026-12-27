@@ -75,10 +75,7 @@ async function mailParent(booking, startsAt, timeZone) {
   }
 }
 
-/**
- * PATCH /teacher/bookings/:bookingId/accept: the session's title and Google Meet link (both
- * needed), and a note for the parent if the teacher writes one.
- */
+/** Accepts a booking with the session's title and Meet link, and maybe a note. */
 export async function acceptBooking(req, res) {
   const { booking, child } = await myRequest(req);
   const meetingUrl = String(req.body.url);

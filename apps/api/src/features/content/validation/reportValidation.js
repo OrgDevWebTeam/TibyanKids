@@ -10,9 +10,11 @@ import {
 } from "../models/ContentReport.js";
 import { objectId, oneOf, text } from "../../../shared/validationHelpers.js";
 
+/** An optional text of a report. */
 const note = (label) =>
   text(label).trim().max(REPORT_TEXT_MAX, `${label} must be at most ${REPORT_TEXT_MAX} characters`);
 
+/** A report that is not about a piece of content. */
 const generalReport = (types, max) =>
   z
     .object({

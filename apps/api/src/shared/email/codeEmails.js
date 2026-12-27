@@ -80,6 +80,7 @@ function codeEmail({ code, minutes, hours, subject, url, ...words }) {
   };
 }
 
+/** The code that verifies a new account. */
 export const verificationEmail = ({ code, minutes }) =>
   codeEmail({
     code,
@@ -100,6 +101,7 @@ export const verificationEmail = ({ code, minutes }) =>
     },
   });
 
+/** The code for a new password. */
 export const passwordResetEmail = ({ code, minutes }) =>
   codeEmail({
     code,
@@ -202,6 +204,7 @@ export const accountRecoveredEmail = ({ code, minutes, url }) =>
     },
   });
 
+/** The code that confirms a new email address. */
 export const emailChangeEmail = ({ code, minutes }) =>
   codeEmail({
     code,

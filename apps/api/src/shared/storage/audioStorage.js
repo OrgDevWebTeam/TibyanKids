@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 // Exactly the names that save() makes. Anything else, such as "../.env", is refused.
 const KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.bin$/;
 
+/** Refuses a file name that is not one of ours. */
 function assertKey(key) {
   if (!KEY.test(key)) throw new Error("Invalid audio key");
 }

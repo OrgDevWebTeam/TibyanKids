@@ -21,12 +21,10 @@ export async function teacherZones(teacherIds) {
   return (teacherId) => zones.get(String(teacherId)) ?? settings.timeZone;
 }
 
+/** One teacher's time zone. */
 export const teacherZone = async (teacherId) => (await teacherZones([teacherId]))(teacherId);
 
-/**
- * A weekly lesson ({ weekday, start, timeZone }) as its weekday and start in another time zone, by
- * the offsets of its coming date, to compare it with times of that zone.
- */
+/** A weekly lesson as its weekday and start in another time zone. */
 export function inZone(lesson, timeZone, now = new Date()) {
   if (lesson.timeZone === timeZone) return lesson;
   const today = dayOf(now, lesson.timeZone);

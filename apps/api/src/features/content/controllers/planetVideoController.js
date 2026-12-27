@@ -20,12 +20,9 @@ const EDITABLE = ["draft", "rejected"];
 const UPLOAD_ROOT = path.resolve(VIDEO_UPLOAD_DIR);
 const RANDOM_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/**
- * The upload's temporary file. The path is built here from our own folder and the random name the
- * upload gave the file (shared/middleware/planetVideoUpload.js), and checked to stay in that folder, so
- * nothing the sender wrote can lead it elsewhere.
- */
+/** The upload's temporary file. */
 function uploadedFile(file) {
+  // Built from our own folder and checked to stay in it, so nothing the sender wrote leads elsewhere
   const name = String(file?.filename ?? "");
   if (!RANDOM_NAME.test(name)) throw new AppError(400, "Invalid video upload");
   const filePath = path.resolve(UPLOAD_ROOT, name);
@@ -35,6 +32,7 @@ function uploadedFile(file) {
   return filePath;
 }
 
+/** The file's first bytes, which say what it is. */
 async function firstBytes(filePath) {
   const file = await open(filePath, "r");
   try {
@@ -123,6 +121,7 @@ async function convertLater({ contentId, input, kind, uploadedAt }) {
   }
 }
 
+/** Takes a planet's video, and converts it when a browser cannot play it. */
 export async function uploadPlanetVideo(req, res) {
   const input = uploadedFile(req.file);
   let keepInput = false;
@@ -179,10 +178,9 @@ export async function uploadPlanetVideo(req, res) {
   }
 }
 
-/** Waits for the conversions already started (tests). */
-// Content editor: the bin on the video row. The video only leaves this draft. Its file stays, because
-// a published version made from the same draft may still play it.
+/** Takes the video out of this draft. */
 export async function removePlanetVideo(req, res) {
+  // The file stays, because a published version made from the same draft may still play it
   const content = await inTransaction(async (session) => {
     const found = await editableLesson(req.params.id, session);
     if (!found.video) return found;
@@ -201,12 +199,10 @@ export async function removePlanetVideo(req, res) {
   res.json({ status: "success", content });
 }
 
+/** Resolves when no video is being converted (for the tests). */
 export const conversionsDone = () => queue;
 
-/**
- * A restart stops the conversions running then. Their videos are marked "failed", so the author
- * sees to upload them again instead of waiting forever.
- */
+/** Marks videos a restart stopped as failed, so the author uploads them again. */
 export async function failUnfinishedVideos() {
   await Content.updateMany(
     { "video.status": "processing" },

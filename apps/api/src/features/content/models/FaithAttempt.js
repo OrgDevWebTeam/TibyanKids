@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { assertChildInFamily } from "../../../shared/security/assertChildInFamily.js";
 
+/** A required link to another record, which cannot change. */
 const ref = (model) => ({
   type: mongoose.Schema.Types.ObjectId,
   ref: model,

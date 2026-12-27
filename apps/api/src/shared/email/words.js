@@ -10,6 +10,7 @@ export const minutesText = (language, count) =>
 export const hoursText = (language, count) =>
   language === "ar" ? `${count} ${count <= 10 ? "ساعات" : "ساعة"}` : `${count} hours`;
 
+/** Writes dates in this language and time zone. */
 const format = (language, timeZone, options) =>
   new Intl.DateTimeFormat(LOCALES[language], { timeZone, ...options });
 

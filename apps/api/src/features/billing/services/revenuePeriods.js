@@ -9,8 +9,10 @@ export const PERIODS = Object.freeze(["all", "week", "month", "year"]);
 export const MAX_DAYS = 3660;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** How many days the range has. */
 export const daysIn = ({ from, to }) =>
   Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS) + 1;
+/** The first day of the month. */
 const monthStart = (day) => day.slice(0, 7) + "-01";
 
 /** The first day of the month `count` months after this day's month. */
@@ -19,7 +21,9 @@ function addMonths(day, count) {
   date.setUTCMonth(date.getUTCMonth() + count);
   return date.toISOString().slice(0, 10);
 }
+/** The last day of the month. */
 const monthEnd = (day) => addDays(addMonths(day, 1), -1);
+/** The earlier of two days. */
 const earlier = (a, b) => (a < b ? a : b);
 
 /** The same day of another month, or its last day when that month is shorter. */
@@ -36,10 +40,7 @@ export function periodDays(kind, today, openedOn) {
   return { from: openedOn, to: today };
 }
 
-/**
- * The equal time before, and how to name it: "week" (last week) or "dates", with `months` true when
- * both are whole calendar months. null for all time.
- */
+/** The equal time before and how to name it; null for all time. */
 export function comparedWith(kind, { from, to }) {
   if (kind === "all") return null;
   if (kind === "week") return { from: addDays(from, -7), to: addDays(to, -7), label: "week" };
@@ -56,6 +57,7 @@ export function comparedWith(kind, { from, to }) {
   return { from: addDays(from, -daysIn({ from, to })), to: addDays(from, -1), label: "dates" };
 }
 
+/** Whether the chart shows days, weeks or months. */
 export function groupingOf(kind, range, today) {
   const days = daysIn(range);
   const byLength = days <= 31 ? "day" : days <= 182 ? "week" : "month";
@@ -65,10 +67,7 @@ export function groupingOf(kind, range, today) {
   return byLength;
 }
 
-/**
- * The chart's groups in order, without gaps: { from, to }, cut to the range. Weeks are seven days
- * from the first day of the range, not from a Monday.
- */
+/** The chart's groups in order, cut to the range; weeks start on the range's first day. */
 export function groupsOf(grouping, { from, to }) {
   const groups = [];
   for (let start = from; start <= to;) {

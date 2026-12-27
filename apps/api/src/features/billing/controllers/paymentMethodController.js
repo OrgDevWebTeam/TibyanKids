@@ -28,12 +28,9 @@ async function atPayPal(work) {
   }
 }
 
-/**
- * POST …/methods: starts saving a way to pay. For a PayPal account the parent goes to `approveUrl`
- * and comes back. For a card, PayPal's fields on our page fill `setupToken`, so the card never
- * reaches this server.
- */
+/** Starts saving a way to pay: the parent goes to PayPal, or fills PayPal's card fields. */
 export async function startMethod(req, res) {
+  // The card's number never reaches this server
   const client = paypalOf(req);
   const { language, type, testCard } = req.body;
   if (type === "card" && !req.app.locals.cardPayments) {
@@ -66,12 +63,9 @@ export async function startMethod(req, res) {
   });
 }
 
-/**
- * POST …/methods/finish: the parent is back from PayPal, or PayPal's fields took the card. Nothing is
- * taken from the request: the approval that counts is the one this family started. The answer says
- * which method it is (`methodId`).
- */
+/** Saves the way to pay after PayPal's yes, and says which one it is. */
 export async function finishMethod(req, res) {
+  // Nothing is taken from the request: only the approval this family started counts
   const client = paypalOf(req);
   const methodId = await withAccount(req.family._id, async (account) => {
     const { setup } = account;
@@ -112,12 +106,14 @@ async function payWhatIsDue(client, account) {
   await renew(client, account, new Date());
 }
 
+/** The family's payment method with this id, or 404. */
 const methodFrom = (account, id) => {
   const method = methodOf(account, id);
   if (!method) throw new AppError(404, "Payment method not found");
   return method;
 };
 
+/** Pays from now on with this method, and what is due at once. */
 export async function makeDefault(req, res) {
   const client = paypalOf(req);
   await withAccount(req.family._id, async (account) => {
@@ -130,6 +126,7 @@ export async function makeDefault(req, res) {
   await answer(req, res);
 }
 
+/** Removes a payment method here and at PayPal. */
 export async function removeMethod(req, res) {
   const client = paypalOf(req);
   await withAccount(req.family._id, async (account) => {
@@ -151,6 +148,7 @@ export async function removeMethod(req, res) {
   await answer(req, res);
 }
 
+/** Saves the name and address for the receipts. */
 export async function saveDetails(req, res) {
   await withAccount(req.family._id, (account) => {
     account.details = req.body;

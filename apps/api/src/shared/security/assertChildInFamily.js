@@ -1,5 +1,6 @@
 import Child from "../../features/children/models/Child.js";
 
+/** Refuses a new record whose child is not in its family. */
 export async function assertChildInFamily(doc, { requireActive = false } = {}) {
   // Ids are immutable, so this only needs to run when the record is first created.
   if (!doc.isNew) return;

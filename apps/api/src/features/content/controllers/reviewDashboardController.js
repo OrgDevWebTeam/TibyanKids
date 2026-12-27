@@ -12,9 +12,12 @@ import { invalidInput } from "../../../shared/middleware/validate.js";
 export const RANGES = ["today", "week"];
 
 const recent = 5;
+/** How many there are, and the latest. */
 const summary = (rows) => ({ total: rows.length, items: rows.slice(0, recent) });
+/** One piece of content in a short list. */
 const contentRow = (item, at) => ({ id: item._id, title: item.title, at });
 
+/** What was sent to review in the period. */
 async function inReview(period) {
   // A resubmission counts once. Editing a draft or reassigning a reviewer is not a submission.
   const events = await AuditEvent.find({
@@ -65,6 +68,7 @@ async function ready(days) {
   );
 }
 
+/** The reports of the period. */
 async function reports(period) {
   const filter = { ...CONTENT_SCOPE, createdAt: period };
   const [total, latest] = await Promise.all([
@@ -113,6 +117,7 @@ async function team() {
   }));
 }
 
+/** Everything on the reviewer's dashboard. */
 export async function reviewDashboard(req, res) {
   const range = req.query.range ?? "today";
   if (typeof range !== "string" || !RANGES.includes(range))

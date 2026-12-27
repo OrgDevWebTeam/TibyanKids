@@ -1,9 +1,6 @@
 import Competency from "../models/Competency.js";
 
-/**
- * For a new growth record: the competency must exist and be active, and the record takes its
- * domain from the competency, so the two can never disagree.
- */
+/** Gives a new growth record its competency's domain; the competency must be active. */
 export async function applyCompetency(doc) {
   // The competency id is immutable, so this only needs to run when the record is first created.
   if (!doc.isNew || !doc.competencyId) return;

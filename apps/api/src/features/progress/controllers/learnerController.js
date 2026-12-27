@@ -4,6 +4,7 @@ import AppError from "../../../shared/AppError.js";
 import { findMyChild } from "../../../shared/security/findMyChild.js";
 import { rebuildLearnerProfile } from "../services/learnerProfile.js";
 
+/** The learner profile as the parent sees it. */
 const view = (profile) => ({
   levels: profile.levels,
   lastAyah: profile.lastAyah,
@@ -13,6 +14,7 @@ const view = (profile) => ({
   updatedAt: profile.updatedAt,
 });
 
+/** The child's learner profile, made on the first read. */
 export async function getLearnerProfile(req, res) {
   const child = await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");

@@ -74,11 +74,7 @@ export async function tellNewBooking(booking, child) {
   });
 }
 
-/**
- * Tells the teacher who reviews this child that recitations of this Quran session wait for them.
- * One unread notice per child is enough: the queue has them all. A child without a teacher: the
- * teachers who were available when it was recorded are told, without the child's name.
- */
+/** Tells the child's teacher that recitations wait, or those free then, without the name. */
 export async function tellRecitationsToReview({ _id: sessionId, childId, familyId }) {
   // The first recitation of the session that waits, for the line under the title
   const first = await TeacherNote.findOne({ sessionId, attemptId: { $ne: null } })
@@ -107,6 +103,7 @@ export async function tellReadingToReview({ sessionId, childId, familyId, text }
   });
 }
 
+/** Tells the child's review teacher, or a free one, that something waits. */
 async function tellReviewer({ sessionId, childId, familyId, subject, what, line }) {
   const teacherId = (await reviewTeachers([childId], subject)).get(String(childId));
   if (!teacherId) return tellAvailableTeachers(sessionId, subject);

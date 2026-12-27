@@ -31,6 +31,7 @@ async function familyOf({ teacherId, childId, assignmentId }) {
   return family && { child: found.child, parentId: family.parentId, family };
 }
 
+/** The teacher, while the account is open. */
 const activeTeacher = (id) =>
   User.findOne({ _id: id, role: "teacher", status: "active" }).select("name").lean();
 
@@ -38,6 +39,7 @@ const activeTeacher = (id) =>
 const addLink = (meetingUrl) =>
   meetingUrl ? { en: "", ar: "" } : { en: " Add the Meet link now.", ar: " أضف رابط Meet الآن." };
 
+/** The words of the parent's reminder. */
 const parentTitle = (child) => ({
   en: `${child.name}'s lesson starts soon. Open it to join.`,
   ar: `درس ${child.name} سيبدأ قريبًا. افتحه للانضمام.`,
@@ -54,6 +56,7 @@ async function emailTeacher(emails, kind, teacherId, reminderKey, lesson) {
   });
 }
 
+/** A group session in the form of a lesson. */
 const groupLesson = (session) => ({
   startsAt: session.startsAt,
   minutes: session.minutes,
@@ -62,6 +65,7 @@ const groupLesson = (session) => ({
   group: true,
 });
 
+/** Reminds the parent and the teacher of a weekly lesson. */
 export async function remindBooking(booking, window, emails) {
   const owner = await activeTeacher(booking.teacherId);
   if (!owner) return 0;
@@ -110,6 +114,7 @@ export async function remindBooking(booking, window, emails) {
   return parent + teacher;
 }
 
+/** Reminds the parents and the teacher of a group session. */
 export async function remindGroup(session, _window, emails) {
   const owner = await activeTeacher(session.teacherId);
   if (!owner) return 0;

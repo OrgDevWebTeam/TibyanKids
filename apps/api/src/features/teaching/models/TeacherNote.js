@@ -15,6 +15,8 @@ import { indexVoices, voiceSchema } from "../../../shared/models/voiceSchema.js"
 // never goes to the audit log, a notification or the training export.
 // An Arabic word or sentence the child could not read is checked the same way: `stage` and
 // `itemCode` in place of the surah and the ayah (src/features/arabic/services/arabicReviews.js).
+
+/** Whether the note is about Arabic. */
 const isArabic = (note) => ARABIC_SOURCES.includes(note.source);
 const ofQuran = {
   type: Number,

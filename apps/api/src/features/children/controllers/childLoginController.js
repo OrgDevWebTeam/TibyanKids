@@ -29,10 +29,7 @@ const showCode = (res, status, code, expiresAt) =>
       secondsLeft: Math.max(0, Math.floor((expiresAt - Date.now()) / 1000)),
     });
 
-/**
- * POST /children/:id/child-login: the code for the QR. The same one until it is used or its hour is
- * over, so every screen of the parent shows a code that works; then a new one (201).
- */
+/** The code for the QR: the same one until it is used or an hour is over, then a new one. */
 export async function createChildLogin(req, res) {
   const child = await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");

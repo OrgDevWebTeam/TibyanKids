@@ -8,6 +8,7 @@ import {
 } from "../../../shared/storage/childNameClips.js";
 import { findMyChild } from "../../../shared/security/findMyChild.js";
 
+/** Plays the child's name in the pet's voice. */
 export async function getNameClip(req, res) {
   const child = await findMyChild(req);
   // Like the picture: only an active child (with consent) has one

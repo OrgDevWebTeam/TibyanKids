@@ -68,6 +68,7 @@ async function showSession(session) {
   };
 }
 
+/** The parent's child with active consent, or an error. */
 async function myActiveChild(req) {
   const child = await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");
@@ -92,10 +93,7 @@ export async function startSession(req, res) {
   return openSession(await myActiveChild(req), res);
 }
 
-/**
- * "Continue" (the end screen, or a Quran mission already done): the running session, or one of
- * the child's lesson.
- */
+/** Goes on with the running session, or starts the child's lesson. */
 export async function continueSession(req, res) {
   const child = await myActiveChild(req);
   const running = await activeSession(child._id);
@@ -106,12 +104,9 @@ export async function continueSession(req, res) {
 
 const PLAN_DONE_MESSAGE = "Every lesson of the plan is done: the teacher decides what comes next";
 
-/**
- * Starts a session of the child's lesson (src/features/quran/services/childLesson.js), or gives the running one of
- * it, whatever surah was asked for: the lesson decides. 409 with `error` plan_done when every
- * lesson of the plan is done, and 409 when a session of another surah is still running.
- */
+/** Starts a session of the child's lesson, or gives the running one of it. */
 async function openSession(child, res) {
+  // The lesson decides, whatever surah was asked for; 409 when another surah is still running
   const found = await currentLesson(child);
   if (found.none) throw new AppError(409, PLAN_DONE_MESSAGE, found.none);
   const { lesson } = found;
@@ -161,6 +156,7 @@ async function openSession(child, res) {
   }
 }
 
+/** The child's open session, or null. */
 export async function getCurrentSession(req, res) {
   const child = await myActiveChild(req);
   const session = await activeSession(child._id);
@@ -245,12 +241,7 @@ export async function countAttempt(req, res) {
   });
 }
 
-/**
- * Counts an unclear recording of the child's running session (sessionId from the upload), and gives
- * back the session as the app sees it. null when it does not count: no such session, it has ended
- * or its time is over, the recording is of another ayah, or it was counted already. The upload
- * still answers "record again" then.
- */
+/** Counts an unclear recording in the running session; null when it does not count. */
 export async function countUnclearTry(childId, sessionId, recording, reason) {
   if (!mongoose.isValidObjectId(sessionId)) return null;
   const session = await QuranSession.findOne({ _id: { $eq: String(sessionId) }, childId });

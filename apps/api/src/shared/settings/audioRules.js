@@ -1,6 +1,5 @@
 // SEC-006: recordings are stored only when a retention time is set, and then they must be protected.
-// Returns the problems found. An empty list means the settings are fine.
-// Kept free of imports so it can be tested without the app settings.
+/** What is wrong with the recordings' settings; empty when nothing is. */
 export function audioSettingProblems(env) {
   const problems = [];
 
@@ -47,11 +46,7 @@ export function audioSettingProblems(env) {
 // Decided by Mohammad on 2026-12-19 (docs/audio-retention.md). The web app's terms say it too.
 const DECIDED_RETENTION_DAYS = 14;
 
-/**
- * The decision, for a server that does not set it: once it has the key that encrypts recordings,
- * those a teacher reviews are kept for 14 days, and that teacher may listen. Without the key
- * nothing is stored. A value the server sets always wins.
- */
+/** Keeps recordings for the teachers only when there is a key; a set value always wins. */
 export function withAudioDecision(env) {
   const days = env.AUDIO_RETENTION_DAYS ?? (env.AUDIO_ENCRYPTION_KEY ? DECIDED_RETENTION_DAYS : 0);
   return {

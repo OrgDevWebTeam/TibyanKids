@@ -18,6 +18,7 @@ import {
 import TaskAssignment from "../../tasks/models/TaskAssignment.js";
 import { OBSERVATION_RESULT } from "../../tasks/services/familyLoopRules.js";
 
+/** The query, inside the transaction if there is one. */
 const inSession = (query, session) => (session ? query.session(session) : query);
 
 // After a state changed, every state of the child in that domain gets the domain's next goal
@@ -60,11 +61,7 @@ async function refreshGrowthState(evidence, session) {
   return inSession(GrowthState.findById(state._id), session);
 }
 
-/**
- * Saves one piece of evidence and updates the growth state. Returns { evidence, state }, or null
- * when this source was already counted for this competency.
- * input: familyId, childId, competencyId, sourceType, sourceId, weight, result, occurredAt.
- */
+/** Saves one piece of evidence and the new state; null when it was counted already. */
 export async function recordEvidence(input, { session } = {}) {
   let evidence;
   try {
@@ -133,11 +130,7 @@ export async function recordAssessmentEvidence(assessment, { session } = {}) {
   }
 }
 
-/**
- * A parent's observation of a home task is evidence for every active competency of that task
- * (FR-FAM-002, FR-FAM-004, FR-GRW-001). "Not observed" is no evidence at all. Returns the evidence that was
- * recorded, as a list of { evidence, state }.
- */
+/** A parent's observation counts for every active competency of the task. */
 export async function recordObservationEvidence(observation, { session } = {}) {
   if (!Object.hasOwn(OBSERVATION_RESULT, observation.status)) return [];
 

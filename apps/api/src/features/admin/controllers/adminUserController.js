@@ -24,6 +24,7 @@ import {
   comingSessions,
 } from "../services/adminUsers.js";
 
+/** How many parents there are, and how many need attention. */
 async function customerCounts() {
   const [accounts, attention] = await Promise.all([
     User.countDocuments(PARENT_ACCOUNTS),
@@ -32,6 +33,7 @@ async function customerCounts() {
   return { accounts, needAttention: attention.total };
 }
 
+/** How many accounts each staff role has. */
 async function staffCounts() {
   const counts = await User.aggregate([
     { $match: { role: { $in: STAFF_ROLES } } },
@@ -88,6 +90,7 @@ export async function listUsers(req, res) {
     });
 }
 
+/** A staff member's history and, for a teacher, their children and sessions. */
 async function staffDetails(user) {
   const target = { targetType: "User", targetId: user._id };
   const [events, creation, profile, groups] = await Promise.all([
@@ -169,6 +172,7 @@ export async function getUser(req, res) {
     });
 }
 
+/** The parent's plan with its name. */
 async function namedPlan(parentId) {
   const plan = await planOfParent(parentId);
   return { ...plan, name: nameOf(plan.type) };

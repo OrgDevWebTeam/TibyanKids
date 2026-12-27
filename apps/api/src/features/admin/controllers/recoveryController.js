@@ -114,6 +114,7 @@ const plainName = (text) =>
 const daysOf = (at, timeZone) =>
   [timeZone, settings.timeZone, "UTC"].map((zone) => dayOf(at, zone));
 
+/** Whether the parent's answer to an identity question fits the account. */
 function answerMatches(body, user, { children, receipts, cards, timeZone }) {
   const missing = () => refuse("check_unavailable", "There is no record to compare with");
   if (body.check === "name") {
@@ -159,10 +160,7 @@ export async function checkIdentity(req, res) {
   await answer(res, done);
 }
 
-/**
- * POST /admin/recovery/:id/email : the address the parent signs in with from now on. The
- * administrator confirms it with the caller, so no code goes to it before the account changes.
- */
+/** Sets the email the parent will sign in with; the admin has confirmed it with the caller. */
 export async function setEmail(req, res) {
   const email = String(req.body.email);
   const done = await run(req, async (context) => {
@@ -242,10 +240,7 @@ async function mailAfterRecovery(email, oldEmail) {
   return reset;
 }
 
-/**
- * POST /admin/recovery/:id/confirm, after the administrator's password. confirmAdminPassword binds
- * it to the administrator, session, case, account and email; everything else is checked again here.
- */
+/** Gives the account back, after the admin's password; everything is checked again here. */
 export async function confirmRecovery(req, res) {
   const { userId, email, note } = req.body;
   // Nobody knows this password: the parent sets their own

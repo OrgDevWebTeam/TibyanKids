@@ -30,6 +30,7 @@ const URGENCY = [
   { status: "practising", rank: 4, reasonRule: "RULE_PRACTISING" },
 ];
 
+/** Whether the task suits the child's level. */
 function fitsLevel(task, levels) {
   const level = levels[task.domain];
   if (!LEVELLED_DOMAINS.has(task.domain) || level === undefined || level === null) {
@@ -43,6 +44,7 @@ function fitsLevel(task, levels) {
   return own >= child && own <= child + 1;
 }
 
+/** How much the child needs this task; 1 is the most. */
 function rankOf(task, competencyStatus, focusCompetency) {
   const codes = task.competencyCodes ?? [];
   if (focusCompetency && codes.includes(focusCompetency)) {
@@ -65,6 +67,7 @@ function compare(a, b) {
   );
 }
 
+/** The chosen task with the reason, or none. */
 function answer(choice, reasonRule) {
   return {
     contentId: choice ? choice.task.id : null,
@@ -74,21 +77,7 @@ function answer(choice, reasonRule) {
   };
 }
 
-/**
- * Chooses today's task for one child (ADR-0008 §3).
- *
- * @param {object} input
- * @param {"6-8"|"9-11"|"12-14"} input.ageBand
- * @param {{quran?: number, arabic?: number}} [input.levels] Levels 0-5 per domain
- * @param {Record<string, string>} [input.competencyStatus] Status per competency code; missing = not_assessed
- * @param {Array<{id: string, ageBand: string, ageBands?: string[], domain: string, level: number, estimatedMinutes: number,
- *   competencyCodes: string[]}>} input.tasks Published tasks only; a
- *   mission may have no level and no estimatedMinutes
- * @param {string[]} [input.recentTaskIds] Newest first
- * @param {string} [input.domain] Only tasks of this domain
- * @param {string} [input.focusCompetency] For example the value of a wrong Asia & Sham answer
- * @returns {{contentId: string|null, reasonRule: string, competencyCode: string|null, rulesVersion: string}}
- */
+/** Chooses today's task for one child, with the reason (ADR-0008 §3). */
 export function selectTask({
   ageBand,
   levels = {},
@@ -129,10 +118,7 @@ export function selectTask({
   return answer(oldest, "RULE_REPEAT");
 }
 
-/**
- * Turns a published task Content document into the input selectTask() needs.
- * codeById maps a competency id (as a string) to its code.
- */
+/** A published task in the form selectTask needs. */
 export function toTaskInput(content, codeById) {
   return {
     id: String(content._id),

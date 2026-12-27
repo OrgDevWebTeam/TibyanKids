@@ -12,6 +12,7 @@ import { pipeline } from "node:stream/promises";
 
 const STAFF = ["content_admin", "platform_admin", "reviewer"];
 
+/** What the file really is, by its first bytes. */
 function identifyMedia(file) {
   const { buffer, mimetype } = file;
 
@@ -30,6 +31,7 @@ function identifyMedia(file) {
   throw new AppError(400, "Only PDF files and MP4 videos are supported");
 }
 
+/** Saves a picture, video or file of the content. */
 export async function uploadContentMedia(req, res) {
   if (config.nodeEnv !== "development" && config.contentMediaStore !== "s3") {
     throw new AppError(503, "Content media storage is not configured");
@@ -94,6 +96,7 @@ export async function uploadContentMedia(req, res) {
   res.json({ status: "success", content });
 }
 
+/** Sends a file of the content. */
 export async function getContentMedia(req, res) {
   const parsed = contentChildQuery.safeParse(req.query);
 
@@ -165,10 +168,7 @@ export async function getContentMedia(req, res) {
   await pipeline(file.stream, res);
 }
 
-/**
- * The bytes a player asks for ("bytes=0-1023", "bytes=1024-" or "bytes=-500" for the last 500):
- * undefined for the whole file, false when it cannot be served. One range only.
- */
+/** The bytes a player asks for; undefined for the whole file, false when it cannot be served. */
 function byteRange(header) {
   if (!header) return undefined;
   const found = /^bytes=(\d*)-(\d*)$/.exec(header.trim());

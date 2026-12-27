@@ -18,6 +18,7 @@ function durationFrom(report) {
   return Math.round(Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds));
 }
 
+/** Converts one video with ffmpeg. */
 async function runFfmpeg({ input, output, kind }) {
   const args = [
     "-nostdin",
@@ -79,11 +80,7 @@ let converter = runFfmpeg;
 /** Whether this server can turn AVI and MKV into MP4. */
 export const canConvertVideos = () => converter !== runFfmpeg || Boolean(config.ffmpegPath);
 
-/**
- * Converts `input` (an AVI or MKV) into the MP4 file `output`.
- *
- * @returns {Promise<{ durationSeconds: number|null }>}
- */
+/** Converts an AVI or MKV into an MP4, and gives its length in seconds, or null. */
 export const convertToMp4 = (job) => converter(job);
 
 /** Tests use their own converter, so they need no ffmpeg. Passing nothing restores ffmpeg. */

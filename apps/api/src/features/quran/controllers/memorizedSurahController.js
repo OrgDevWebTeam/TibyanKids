@@ -22,10 +22,7 @@ async function myQuranStudent(req) {
   return found.child;
 }
 
-/**
- * GET /teacher/children/:childId/memorized-surahs: the surahs of the Quran planet, as the content
- * admin has them on Planets Content and in that order, and how the child does in each.
- */
+/** The Quran planet's surahs in the content admin's order, and how the child does in each. */
 export async function listMemorizedSurahs(req, res) {
   const child = await myQuranStudent(req);
   await requireReason(req, child._id);

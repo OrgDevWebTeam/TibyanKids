@@ -20,6 +20,7 @@ export function readMailAccount(saved) {
 let used = FROM_SERVER;
 let known;
 
+/** Uses the email account saved in Settings from now on. */
 export function useMailAccount(saved) {
   // Asked for in every request, so the key is unlocked only when something changed
   const mark = saved ? `${saved.from} ${saved.key}` : "";

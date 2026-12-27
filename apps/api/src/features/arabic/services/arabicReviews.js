@@ -10,10 +10,7 @@ import { keepRecording } from "../../../shared/storage/childRecordings.js";
 import { TRIES } from "./arabicDay.js";
 import { readingText } from "./arabicItems.js";
 
-/**
- * After a try was saved: sends it to the teacher when it was the last one and none was right. It
- * never throws: the child still gets the result.
- */
+/** Sends the last try to a teacher when none was right; it never throws. */
 export async function sendReadingToTeacher(attempt, tries, file) {
   if (!config.teacherRecordingAccess || tries !== TRIES || attempt.correct) return;
   const { _id, familyId, childId, stage, itemCode } = attempt;

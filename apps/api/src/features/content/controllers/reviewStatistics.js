@@ -61,6 +61,7 @@ function answersOf(taskIds, period) {
   ]);
 }
 
+/** How often each answer was given. */
 const outcomesOf = (answers) => {
   const total = answers.length;
   return {
@@ -74,6 +75,7 @@ const outcomesOf = (answers) => {
   };
 };
 
+/** The days as moments, for a filter; null for any time. */
 const periodOf = (from, to) =>
   from || to
     ? {
@@ -138,6 +140,7 @@ export async function taskAnswers(req, res) {
   });
 }
 
+/** How the parents answered each mission. */
 export async function missions(req, res) {
   const parsed = query.safeParse(req.query);
   if (!parsed.success) throw new AppError(400, "Invalid filters");

@@ -14,11 +14,7 @@ export const hasOpenTime = (subscription, now) =>
   ["active", "trialing"].includes(subscription.status) &&
   subscription.periodEnd > now;
 
-/**
- * @param {object|null} current  the family's subscription, as a plain object
- * @param {object} plan          from planFrom()
- * @param {{ months: number, now: Date, hasMethod: boolean }} options  months: free time to add
- */
+/** The subscription after an admin gave the family this plan, with `months` of free time. */
 export function changedByAdmin(current, plan, { months, now, hasMethod }) {
   const open = hasOpenTime(current, now);
   if (!open && !months) throw new AppError(409, "Choose for how long", "time_needed");
@@ -53,6 +49,7 @@ export function changedByAdmin(current, plan, { months, now, hasMethod }) {
   };
 }
 
+/** What the family paid for the open time. */
 function paidFor({ status, granted, paidCents, plan }) {
   if (Number.isInteger(paidCents)) return paidCents;
   return granted || status === "trialing" ? 0 : plan.priceCents;

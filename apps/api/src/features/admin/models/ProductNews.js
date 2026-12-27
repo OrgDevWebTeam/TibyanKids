@@ -11,6 +11,7 @@ export const NEWS_LIMITS = Object.freeze({
   people: 100,
 });
 
+/** A required text that cannot change later. */
 const text = (max) => ({ type: String, required: true, maxlength: max, immutable: true });
 
 const productNewsSchema = new mongoose.Schema(

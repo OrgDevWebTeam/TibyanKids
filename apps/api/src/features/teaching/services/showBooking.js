@@ -3,6 +3,7 @@ import { dayOf } from "../../../shared/days.js";
 import { readIn } from "./teacherZone.js";
 import { lessonWindow, topicOf } from "./lessonRoom.js";
 
+/** A weekly lesson as the app shows it. */
 export const showBooking = (booking) => ({
   id: booking._id,
   teacherId: booking.teacherId,
@@ -32,10 +33,7 @@ export const showBooking = (booking) => ({
   ...comingLessons(booking),
 });
 
-/**
- * A booking as its teacher reads it: the weekday, the hours and the first day where the teacher is
- * now. `nextLesson.date` still names the lesson in addresses; `nextLesson.day` is the teacher's day.
- */
+/** A booking in the teacher's own time zone. */
 export function showToTeacher(booking, timeZone) {
   const shown = showBooking(booking);
   const there = readIn(booking, timeZone);

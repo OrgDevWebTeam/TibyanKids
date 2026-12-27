@@ -8,6 +8,7 @@ import { planToday, samePlan } from "./plans.js";
 import { CYCLES, FREE_KEY } from "./planLines.js";
 import { addDaysTo, addMonths, daysBetween } from "./periods.js";
 
+/** How many months the plan is paid for. */
 const months = (plan) => CYCLES[plan.cycle].months;
 
 /** The cents a coupon takes off. 100% leaves nothing to pay, and then there is no payment. */
@@ -23,10 +24,7 @@ const period = (plan, from, anchorDay = from.getUTCDate()) => ({
 /** How long before a higher price is paid the parent is told about it, at least. */
 export const PRICE_NOTICE_DAYS = 7;
 
-/**
- * True while the family has a plan: "ended" is kept only as the last known state. A plan an admin gave
- * is over on its last day, also before the billing job has been there.
- */
+/** Whether the family has a plan now; one an admin gave is over on its last day. */
 export const isLive = (subscription, now = new Date()) =>
   Boolean(subscription) &&
   subscription.status !== "ended" &&
@@ -45,10 +43,7 @@ export function pricesOf(subscription) {
   return { agreed, today: planToday(agreed) };
 }
 
-/**
- * The plan that is paid at `dueAt`: as it is sold today. A higher price than the family agreed to
- * counts only when it was told in time (billingJob.js); until then the old one stays.
- */
+/** The plan as it is paid at `dueAt`; a higher price counts only when it was told in time. */
 export function nextPlanOf(subscription, dueAt) {
   const { agreed, today } = pricesOf(subscription);
   if (today.priceCents <= agreed.priceCents) return today;
@@ -60,10 +55,7 @@ export function nextPlanOf(subscription, dueAt) {
   return inTime ? today : agreed;
 }
 
-/**
- * The next payment of a plan that is open: when, and how much after the coupon that is kept for it.
- * null when none is taken: a cancelled plan, or one an admin gave.
- */
+/** The next payment, after the coupon kept for it; null when none is taken. */
 export function nextPaymentOf(subscription) {
   const { status, cancelledAt, granted, resumesAt, periodEnd, nextAttemptAt, coupon } =
     subscription;
@@ -88,15 +80,7 @@ function trial(plan, now, period) {
   };
 }
 
-/**
- * What a family pays today and next for `plan`.
- * @param {object|null} current  the family's subscription
- * @param {object} plan          from planFrom()
- * @param {{ now: Date, trialDays: number }} options  trialDays is 0 for a family that had its trial
- * @returns {{ kind: string, todayCents: number, change: object|null, ... }}
- *   kind: start | trial | upgrade | switch | scheduled | due | resume
- *   change: what the subscription becomes once paid; null for "scheduled"
- */
+/** What a family pays today and next for `plan`, and what the subscription becomes. */
 export function quoteFor(current, plan, { now, trialDays }) {
   if (!isLive(current, now)) {
     if (trialDays > 0) {
@@ -185,6 +169,7 @@ function changePaidPlan(current, plan, now) {
   };
 }
 
+/** The whole price today, for a new period. */
 function full(kind, plan, from, anchorDay) {
   const change = { status: "active", plan, ...period(plan, from, anchorDay) };
   return {

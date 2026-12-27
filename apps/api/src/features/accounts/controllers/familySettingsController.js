@@ -34,6 +34,7 @@ async function showAccount({ userId, familyId }) {
   };
 }
 
+/** The filter for this parent's own records. */
 const mine = (req) => ({ userId: req.user._id, familyId: req.family._id });
 
 /** GET /families/me */
@@ -41,10 +42,7 @@ export async function getMyAccount(req, res) {
   res.status(200).json({ status: "success", account: await showAccount(mine(req)) });
 }
 
-/**
- * POST /families/me/confirm: "it's me" with Google, for the way out of the child's screens
- * (confirmGoogle.js has checked the token). It changes nothing and gives no new login.
- */
+/** Confirms with Google that it is the parent, to leave the child's screens; changes nothing. */
 export function confirmMe(_req, res) {
   res.status(200).json({ status: "success" });
 }

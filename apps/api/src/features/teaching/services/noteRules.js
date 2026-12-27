@@ -22,6 +22,7 @@ import { teacherAyat } from "../../quran/services/sessionRules.js";
 
 /** The notes about an Arabic word or sentence read aloud; every other note is about the Quran. */
 export const ARABIC_SOURCES = ["unsure_reading", "reading_limit"];
+/** Whether a note is about Arabic or Quran. */
 export const subjectOf = (source) => (ARABIC_SOURCES.includes(source) ? "arabic" : "quran");
 
 export const NOTE_SOURCES = [
@@ -52,12 +53,7 @@ export const TEACHER_COMMENT_MAX = 500;
 export const decisionsFor = (source) =>
   NOTED_ONLY.includes(source) ? ["noted"] : ["correct", "needs_practice", "poor_audio"];
 
-/**
- * What a decision means for the attempt: the teacher's decision wins over the model's.
- *   correct         the ayah counts as done
- *   needs_practice  a real mistake: practised again
- *   poor_audio      the recording could not be judged: not the child's error, it does not count
- */
+/** What the teacher's decision makes of the attempt; a poor recording does not count. */
 export const attemptDecisionFor = (decision) =>
   ({ correct: "accepted", needs_practice: "error", poor_audio: "poor_audio" })[decision] ?? null;
 
@@ -65,11 +61,7 @@ export const attemptDecisionFor = (decision) =>
 export const categoryOf = (code) =>
   ({ MEM: "memorization", PRON: "pronunciation", TAJ: "tajweed" })[code.split("_")[1]];
 
-/**
- * True when this attempt is in the review sample. A keyed hash of the attempt id decides, so the
- * same attempt is always in or out (a job that runs twice picks the same ones) and nobody can
- * choose which attempts are checked.
- */
+/** Whether the attempt is in the review sample; a keyed hash decides, so nobody can choose. */
 export function inReviewSample(attemptId, percent, key) {
   if (percent <= 0) return false;
   if (percent >= 100) return true;

@@ -39,10 +39,7 @@ import {
 // A placement is a baseline Assessment whose domain is the track
 const placementOf = (childId, track) => ({ childId, domain: track, kind: "baseline" });
 
-/**
- * Where the child stands in each track. The levels come once no part is left. On a plan without the
- * test, only the tracks already tested: there is nothing to take.
- */
+/** Where the child stands in each track; without the test in the plan, only those already done. */
 export async function getPlacements(req, res) {
   const child = await findMyChild(req);
   if (!child) throw new AppError(404, "Child not found");
@@ -163,13 +160,9 @@ function check(aiClient, item, attemptId, file) {
   return aiClient.analyzeRecitation({ attemptId, ...item.ayah, level: "advanced", audio });
 }
 
-/**
- * The open word or ayah, read aloud: its recording; or, without audio, a time that ran out with
- * nothing recorded (timedOut) or the child going on without the microphone (withoutMicrophone). A
- * recording that is not a reading is not counted and the item stays open, with the reason for the
- * app to show (features/placement/services/placementFlow.js).
- */
+/** The open word or ayah read aloud, or why there is no recording. */
 export async function readPlacement(req, res) {
+  // A recording that is not a reading is not counted, and the item stays open
   const test = await openPlacement(req);
   const { assessment, bank } = test;
   const { index, isOpen } = placeOf(assessment, req.params.code);

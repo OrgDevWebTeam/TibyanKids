@@ -28,6 +28,7 @@ const upload = multer({
   },
 }).single("file");
 
+/** Takes a planet's video, up to 200 MB. */
 export default function planetVideoUpload(req, res, next) {
   upload(req, res, (error) => {
     if (error?.code === "LIMIT_FILE_SIZE") {

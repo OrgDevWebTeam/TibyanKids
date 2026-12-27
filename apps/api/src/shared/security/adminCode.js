@@ -13,12 +13,17 @@ const MINUTE_MS = 60 * 1000;
 
 // A key of its own, for the reason given in verificationCode.js
 const key = createHmac("sha256", config.jwtSecret).update("admin-two-step-code").digest();
+/** The code as it is saved. */
 const hashCode = (id, code) => createHmac("sha256", key).update(`${id}:${code}`).digest("hex");
+/** The fingerprint of a text. */
 const digest = (value) => createHash("sha256").update(value).digest("hex");
+/** Some minutes later. */
 const later = (now, minutes) => new Date(now.getTime() + minutes * MINUTE_MS);
 
+/** Which record holds this person's code. */
 const idOf = (purpose, userId) => `${purpose}:${userId}`;
 
+/** The filter for someone who may get another code. */
 const underLimit = (now) => ({
   $or: [
     { [`sentAt.${MAX_ADMIN_CODES - 1}`]: { $exists: false } },
@@ -26,6 +31,7 @@ const underLimit = (now) => ({
   ],
 });
 
+/** A new six-digit code, and what is saved of it. */
 function freshCode(id, now) {
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   return {
@@ -40,12 +46,9 @@ function freshCode(id, now) {
   };
 }
 
-/**
- * A new code for this account. The limit is part of the step that saves it, so requests at the same
- * moment cannot pass it together.
- * @returns the code and the challenge of this sign-in, or null when too many were asked for
- */
+/** A new code for this account, or null when too many were asked for. */
 export async function createAdminCode(purpose, user, now = new Date()) {
+  // The limit is part of the step that saves, so requests at the same moment cannot pass it together
   const _id = idOf(purpose, user._id);
   const { code, fields, push } = freshCode(_id, now);
   const challenge = randomBytes(32).toString("hex");
@@ -87,12 +90,7 @@ export async function renewAdminCode(challenge, now = new Date()) {
   return saved ? { code, saved } : "limited";
 }
 
-/**
- * Checks a code and uses it up. Each try is counted before the code is compared.
- * @param filter which one: `{ challenge }` for a sign-in, or `{ purpose, userId }`
- * @returns `{ ok: true, saved }`, or `{ ok: false, saved, left }`. `saved` is null when there was
- *   no code that could be tried
- */
+/** Checks a code and uses it up; each try is counted before the code is compared. */
 export async function useAdminCode({ challenge, purpose, userId }, code, now = new Date()) {
   const tried = await AdminCode.findOneAndUpdate(
     {

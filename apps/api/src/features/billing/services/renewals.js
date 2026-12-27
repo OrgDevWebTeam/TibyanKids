@@ -23,6 +23,7 @@ export const endedAt = (now) => ({
   resumesAt: null,
 });
 
+/** Ends the plan and moves the family to the free one. */
 export async function endPlan(account, now, { tell = true } = {}) {
   const { plan } = account.subscription;
   // Its time is over, so what it was is said without its state

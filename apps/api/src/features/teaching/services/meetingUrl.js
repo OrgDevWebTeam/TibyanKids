@@ -17,6 +17,7 @@ export const meetingHistory = {
   select: false,
 };
 
+/** The link the lesson had when it ended. */
 export function meetingAtEnd(source, end) {
   const previous = source.meetingHistory?.find((change) => change.until >= end);
   return previous ? previous.url : source.meetingUrl;

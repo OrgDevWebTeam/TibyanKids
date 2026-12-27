@@ -13,7 +13,9 @@ import { getLevelUpEligibility } from "../../quran/services/levelUp.js";
 import { getArabicLevelUpEligibility } from "../../arabic/services/arabicLevelUp.js";
 import { refreshLearnerProfile } from "../services/learnerProfile.js";
 
+/** Whether the family's plan lets the child go up a level. */
 const levelUpAllowed = async (child) => (await limitsOfFamily(child.familyId)).levelUp;
+/** The error when the plan has no level increase. */
 const notInPlan = () => overLimit("The family's plan has no level increase");
 
 /** Set the shared curriculum level without changing either placement score. */
@@ -63,8 +65,10 @@ const TRACKS = {
   },
 };
 
+/** The Arabic or the Quran level. */
 const trackOf = (value) => (value === "arabic" ? TRACKS.arabic : TRACKS.quran);
 
+/** Whether the child can go up a level, for the teacher. */
 export async function getLevelUp(req, res) {
   const found = await findAssignedChild(req, req.params.childId);
 
@@ -83,6 +87,7 @@ export async function getLevelUp(req, res) {
   });
 }
 
+/** The teacher moves the child up a level. */
 export async function confirmLevelUp(req, res) {
   const found = await findAssignedChild(req, req.params.childId);
 

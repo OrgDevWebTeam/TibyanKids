@@ -38,6 +38,7 @@ const HELP = { ar: "للمساعدة:", en: "For assistance, contact" };
 /** The first line, for a "parent", a "teacher" or "anyone". */
 export const greeting = (language, reader) => GREETINGS[reader][language];
 
+/** The Terms page's address. */
 const termsUrl = (language) => new URL(`/${language}/terms`, settings.siteAddress).href;
 
 /** The text for mail apps that show no HTML. `plain(language)` is one language's part. */
@@ -96,6 +97,7 @@ const NEWS_FOOTER = {
   en: "You are receiving this email because you turned on product news in your Tibyan Kids settings.",
 };
 
+/** A title in an email. */
 export const heading = (text) =>
   `<h1 style="margin:0 0 8px;${FONT};font-size:22px;line-height:32px;color:${COLORS.ink}">${escapeHtml(text)}</h1>`;
 
@@ -103,6 +105,7 @@ export const heading = (text) =>
 export const badge = (text, tone) =>
   `<p style="margin:0 0 12px"><span style="display:inline-block;padding:4px 12px;background:${TONES[tone].back};border-radius:999px;${FONT};font-size:13px;line-height:20px;font-weight:bold;color:${TONES[tone].ink}">${escapeHtml(text)}</span></p>`;
 
+/** A paragraph in an email. */
 export const paragraph = (text) =>
   `<p style="margin:0 0 12px;${FONT};font-size:15px;line-height:24px;color:${COLORS.muted}">${escapeHtml(text)}</p>`;
 
@@ -131,14 +134,9 @@ export const signOff = (language) =>
 export const section = (language, html) =>
   `<div lang="${language}" dir="${language === "ar" ? "rtl" : "ltr"}" style="padding:32px 28px;text-align:${language === "ar" ? "right" : "left"}">${html}</div>`;
 
-/**
- * The whole email. `preview` is the line a phone shows under the subject, also when it is locked, so
- * it must hold nothing private. The spaces after it keep the rest of the email out of that line.
- * `terms`: false for an email with a code, which has no link that is not needed: people learn not to
- * trust one that asks them to press something.
- * `stop` is for product news and offers: the link that stops them, as `{ label, url(language), offer }`.
- */
+/** The whole email; `stop` is the link that stops news. */
 export function page({ title, preview, sections, stop = null, terms = true }) {
+  // `preview` shows on a locked phone, so it must hold nothing private
   const why = !stop ? FOOTER : stop.offer ? OFFER_FOOTER : NEWS_FOOTER;
   const stopLink = (language) =>
     stop

@@ -27,18 +27,21 @@ function lessonOverlaps(booking, { startsAt, endsAt }) {
   return false;
 }
 
+/** The filter for group sessions at this time. */
 const sharesTime = ({ startsAt, endsAt }) => ({
   status: "active",
   startsAt: { $lt: endsAt },
   endsAt: { $gt: startsAt },
 });
 
+/** Whether the teacher has something at this time. */
 export async function teacherIsBusy(teacherId, time) {
   if (await GroupSession.exists({ teacherId, ...sharesTime(time) })) return true;
   const bookings = await Booking.find({ teacherId, status: "active" }).lean();
   return bookings.some((booking) => lessonOverlaps(booking, time));
 }
 
+/** Whether the child has something at this time. */
 export async function childIsBusy(childId, time) {
   const enrolled = await GroupEnrollment.distinct("sessionId", { childId, status: "active" });
   if (await GroupSession.exists({ _id: { $in: enrolled }, ...sharesTime(time) })) return true;

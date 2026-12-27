@@ -22,10 +22,7 @@ function hasStarted(booking, now) {
   );
 }
 
-/**
- * Assigns the child of one booking to its teacher, or links the booking to the assignment the
- * child already has with them. Gives back true when the booking was linked.
- */
+/** Assigns the child of a booking to its teacher; true when the booking was linked. */
 async function assignStudent(booking) {
   const found = await bookedChildFor(booking.teacherId, booking);
   if (!found) return false;
@@ -92,6 +89,7 @@ export async function assignStartedLessons(now = new Date()) {
   return assigned;
 }
 
+/** One run of the job; an error is only logged. */
 async function runSafely() {
   try {
     await assignStartedLessons();

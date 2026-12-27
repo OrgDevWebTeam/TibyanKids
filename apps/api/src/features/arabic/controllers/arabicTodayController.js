@@ -21,19 +21,13 @@ import { myActiveChild } from "./arabicController.js";
 // Ismail's recordings of each letter: its name ("baa") and its sound with fatha ("ba")
 const RECORDINGS = { name: "asmaa_al_huruf", sound: "aswat_al_huruf" };
 
-/**
- * Where the app plays a letter's recording. A letter the content admin added always has its own; the
- * app's are null while the API has none (LETTER_AUDIO_DIR).
- */
+/** Where the app plays a letter's recording, or null when there is none. */
 export const letterAudioUrl = (letter, kind) =>
   letter.recorded || config.letterAudioDir ? `/api/v1/arabic/letters/${letter.code}/${kind}` : null;
 
-/**
- * One recording of a letter: its name or its sound. No sign-in, as for the Quran recitation: an
- * <audio> element cannot send one, and the file holds no family data. Only the file names of the
- * content file can be served, never a name from the request.
- */
+/** Plays a letter's name or sound. */
 export async function playLetterAudio(req, res, next) {
+  // No sign-in: an <audio> element cannot send one. Only names from the content file are served.
   const letter = findItem("letters", req.params.code);
   const kind = String(req.params.kind);
   if (!letter || !Object.hasOwn(RECORDINGS, kind)) throw new AppError(404, "Not found");
@@ -70,10 +64,7 @@ export async function playLetterAudio(req, res, next) {
 /** How many choices a question offers: the item's own and two others. */
 const CHOICES = 3;
 
-/**
- * The codes of today's question choices: today's, and, on a day with fewer than three, those
- * just before them in the level's order (or just after, at its start).
- */
+/** The codes of today's choices; on a day with fewer than three, those next to them too. */
 function choiceCodes(todayCodes, codes) {
   const first = codes.indexOf(todayCodes[0]);
   const missing = Math.max(0, CHOICES - todayCodes.length);
@@ -84,10 +75,7 @@ function choiceCodes(todayCodes, codes) {
   return [...before, ...todayCodes, ...after];
 }
 
-/**
- * Three choices among the day's: the item's own and the next two (round the end), in the day's
- * order, so the right one is not always first.
- */
+/** Three choices: the item's own and the next two, in the day's order. */
 const threeFrom = (choices, own) =>
   [0, 1, 2]
     .map((step) => (own + step) % choices.length)
@@ -147,10 +135,7 @@ function readings(attempts) {
   return byWord;
 }
 
-/**
- * The set's words: each with its letters (to spell it by their names), its meaning question and how
- * many times the child read it.
- */
+/** The set's words with their letters, their meaning question and how often the child read them. */
 async function wordsOf(child, start) {
   const attempts = await ArabicAttempt.find({ childId: child._id, stage: "words", ...COUNTED })
     .select("itemCode correct createdAt")
@@ -181,10 +166,7 @@ async function wordsOf(child, start) {
   });
 }
 
-/**
- * The set's sentences: each with its gap question among three of the set's words, and how many times
- * the child read it. The word that fills the gap comes only with a right answer (answerQuestion).
- */
+/** The set's sentences with their gap question, without the word that fills it. */
 async function sentencesOf(child, start) {
   const attempts = await ArabicAttempt.find({ childId: child._id, stage: "sentences", ...COUNTED })
     .select("itemCode correct createdAt")
@@ -217,19 +199,16 @@ async function sentencesOf(child, start) {
   });
 }
 
-/**
- * What the Arabic planet teaches now (arabicDay.js): the child's level and its next set of items,
- * each with whether it is finished. No daily limit: with a set finished, the next one comes, and the
- * list is empty once the level's items are all finished. Before placement the level is null and there are no items: the app sends the child
- * to the placement test first.
- */
+/** The child's level and next set of items; empty once the level is finished. */
 export async function getArabicToday(req, res) {
+  // No daily limit. Before the placement test the level is null and there are no items.
   const child = await myActiveChild(req);
   await assertPlanetOpen(child, "arabic");
   const level = await arabicStage(child);
   res.status(200).json({ status: "success", level, items: await itemsOf(child, level) });
 }
 
+/** The day's items for the child's level. */
 async function itemsOf(child, level, start = null) {
   if (level === "letters") return lettersOf(child, start);
   if (level === "words") return wordsOf(child, start);

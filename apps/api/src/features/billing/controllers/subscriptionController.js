@@ -24,19 +24,23 @@ import { recordAudit } from "../../../shared/security/audit.js";
 
 const PAYMENTS_SHOWN = 200;
 
+/** The PayPal client, or an error while payments are off. */
 export const paypalOf = (req) => {
   const client = req.app.locals.paypalClient;
   if (!client) throw new AppError(503, "Payments are not set up yet", "payments_off");
   return client;
 };
 
+/** Whether payments are off, in test or live. */
 const modeOf = (req) => {
   if (!req.app.locals.paypalClient) return "off";
   return paymentMode() === "live" ? "live" : "test";
 };
 
+/** The free trial's days, 0 for a family that had one. */
 const trialDaysFor = (account) => (account?.trialUsedAt ? 0 : settings.trialDays);
 
+/** Writes a change of the plan in the audit log. */
 export const audit = (req, action, meta) =>
   recordAudit({
     actor: req.user,
@@ -48,10 +52,7 @@ export const audit = (req, action, meta) =>
 // While a payment is still to come. One that is due already is tried as it is
 const COUPON_STATES = ["active", "trialing", "paused"];
 
-/**
- * The plan of the next payment, when a coupon can be typed for it. A cancelled plan has one once the
- * parent resumes it; when it ends instead, the family gets the coupon back.
- */
+/** The plan of the next payment, when a coupon can be typed for it. */
 function nextKeyOf(subscription) {
   if (!isLive(subscription)) return null;
   const { status, granted, coupon, plan, pendingPlan } = subscription;
@@ -59,6 +60,7 @@ function nextKeyOf(subscription) {
   return open ? (pendingPlan ?? plan).key : null;
 }
 
+/** Answers with the family's subscription as it is now. */
 export async function answer(req, res, extra = {}) {
   const familyId = req.family._id;
   const account = await BillingAccount.findOne({ familyId });
@@ -76,8 +78,10 @@ export async function answer(req, res, extra = {}) {
   });
 }
 
+/** The family's subscription. */
 export const getSubscription = (req, res) => answer(req, res);
 
+/** Every plan on sale. */
 export function getPlans(_req, res) {
   res.json({ status: "success", ...catalog() });
 }
@@ -88,6 +92,7 @@ export function getPublicPlans(_req, res) {
   res.json({ status: "success", currency, free, plans, cycles });
 }
 
+/** The family's latest payments. */
 export async function getPayments(req, res) {
   const payments = await Payment.find({ familyId: req.family._id, status: { $ne: "pending" } })
     .sort({ createdAt: -1 })
@@ -95,6 +100,7 @@ export async function getPayments(req, res) {
   res.json({ status: "success", payments: payments.map(showPayment) });
 }
 
+/** What a plan would cost today and next, before the family says yes. */
 export async function getQuote(req, res) {
   const account = await BillingAccount.findOne({ familyId: req.family._id });
   const plan = planForSale(req.body.plan, account?.subscription?.plan);
@@ -107,11 +113,7 @@ export async function getQuote(req, res) {
   res.json({ status: "success", quote: showQuote(quote) });
 }
 
-/**
- * POST …/change: buys a plan, changes it, pays one that is due, or starts again after a pause. The
- * answer says how the payment ended: `paid`, `failed`, `pending` (PayPal has not said yet), or null
- * when nothing is paid today.
- */
+/** Buys a plan, changes it, pays one that is due, or starts again after a pause. */
 export async function changePlan(req, res) {
   const client = paypalOf(req);
   const { requestId, expectedTodayCents } = req.body;
@@ -194,17 +196,16 @@ function nextOf({ subscription }) {
   return { plan: next.change.plan, date, amountCents: next.todayCents };
 }
 
+/** A coupon for the audit log. */
 const couponMeta = ({ code, percent }) => ({ field: code, newValue: `${percent}% off` });
 
+/** The subscription as a plain object. */
 const plainOf = ({ subscription }) => subscription.toObject?.() ?? subscription;
 
+/** The plan before and after, for the audit log. */
 const planBoth = (before, after) => ({ oldValue: planText(before), newValue: planText(after) });
 
-/**
- * A change of the plan the family has now. `metaOf(before, after)` says it for the audit log, from the
- * subscription before and after. Never what the parent typed. `work` may return an email about it (planMail), which goes
- * out after the answer.
- */
+/** Changes the family's plan and audits it; `work` may give an email to send after the answer. */
 const changing = (action, work, metaOf) => async (req, res) => {
   const mail = await withAccount(req.family._id, async (account) => {
     if (!isLive(account.subscription)) throw new AppError(409, "There is no plan", "no_plan");

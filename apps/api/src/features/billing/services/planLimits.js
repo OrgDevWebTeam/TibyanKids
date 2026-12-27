@@ -16,11 +16,7 @@ import { CUSTOM_KEY } from "./planLines.js";
 /** The answer of everything a plan refuses. The app reads the code and offers the plans. */
 export const overLimit = (message) => new AppError(409, message, "plan_limit");
 
-/**
- * The limits of a family now, always read fresh. null in a number: no limit. `minutes` has a number
- * for each planet, 0 for one that is not in a custom plan. `shared`: the one-to-one
- * sessions are for all the children together, as a custom plan was bought at first.
- */
+/** The family's limits now; null is no limit, and 0 minutes a planet that is not in the plan. */
 export const limitsOfFamily = async (familyId, now) => (await planOfFamily(familyId, now)).limits;
 
 /** The key of the plan a family has now ("free" without one), with its limits. */
@@ -36,11 +32,7 @@ export async function planOfFamily(familyId, now = new Date()) {
   return { key: type, limits };
 }
 
-/**
- * The ids of the children a family has beyond `most` (its plan's `children`), as a Set of strings. The
- * children added first keep their places. Worked out each time and never saved, so a bigger plan, or a
- * child taken away, opens the next one at once.
- */
+/** The ids of the children beyond the plan's number; those added first keep their places. */
 export async function childrenBeyond(familyId, most) {
   if (most === null) return new Set();
   const children = await Child.find({ familyId, status: { $ne: "archived" } })
@@ -63,9 +55,6 @@ export async function assertChildOpen(childId, familyId) {
     throw new AppError(409, "The family's plan has no place for this child", "child_locked");
 }
 
-/**
- * Makes two changes of one family wait for each other, so what is counted inside the transaction is
- * right and the last place is given once.
- */
+/** Makes two changes of one family wait for each other, so a count in the transaction is right. */
 export const holdFamily = (familyId, session) =>
   Family.updateOne({ _id: familyId }, { $currentDate: { updatedAt: true } }, { session });
