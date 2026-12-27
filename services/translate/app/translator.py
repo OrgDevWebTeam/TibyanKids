@@ -18,7 +18,10 @@ def load_models():
     models_dir = Path(os.environ.get("TRANSLATE_MODEL_DIR", "models"))
     for pair, folder in FOLDERS.items():
         path = models_dir / folder
-        model = MarianMTModel.from_pretrained(path, local_files_only=True)
+        model = MarianMTModel.from_pretrained(path, local_files_only=True, dtype="float32")
+        # The Arabic to English file holds a second, wrong copy of the word table, and transformers 5
+        # uses it: without this line the English is nonsense
+        model.lm_head.weight = model.model.shared.weight
         model.eval()
         loaded[pair] = (MarianTokenizer.from_pretrained(path, local_files_only=True), model)
 
