@@ -140,12 +140,44 @@ describe("review workspace", () => {
     assert.equal(state.Live.code, "CW-0201");
     assert.equal(state.Live.author, "Huda Karim");
     assert.equal(state.Ready.state, "ready");
-    // Shown with why it cannot go out yet, and still ready
-    assert.ok(state.Ready.block);
+    // Its day does not stop the reviewer, who may publish it before then (Mohammad, 2026-12-26)
+    assert.equal(state.Ready.block, null);
     assert.equal(state.Declined.state, "declined");
     assert.deepEqual(state.Declined.reasons, ["Two right answers"]);
     assert.equal(state.Declined.declinedBy, "reviewer");
     assert.ok(items.every((item) => item.state !== "blocked"));
+  });
+
+  it("lets a Story planet story with its video go out with no competency, and says why one cannot", async () => {
+    const story = (fields) =>
+      make({
+        type: "story",
+        domain: "future_skills",
+        pillars: ["future_skills"],
+        level: "beginner",
+        levels: ["beginner"],
+        taskText: undefined,
+        arabic: { title: "قصة" },
+        status: "approved",
+        competencies: [],
+        ...fields,
+      });
+    const video = {
+      storageKey: "story-video",
+      mimeType: "video/mp4",
+      size: 10,
+      fileName: "story.mp4",
+      status: "ready",
+      uploadedAt: new Date(),
+    };
+    await story({ title: "With its video", video });
+    await story({ title: "No video" });
+    await make({ title: "Untranslated", status: "approved", arabic: { title: "رتب سريرك" } });
+    const { items } = (await call("/content/publication-queue")).json;
+    const block = Object.fromEntries(items.map((item) => [item.title, item.block]));
+    assert.equal(block["With its video"], null);
+    assert.equal(block["No video"], "mapping");
+    assert.equal(block.Untranslated, "mapping");
   });
 
   it("gives each task's answers with the parent's note, name and account id", async () => {

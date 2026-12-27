@@ -16,6 +16,7 @@ import { type Playback, PlaybackGlyph, useContentVideo } from "./lesson-video";
 import { Celebration, LeaveDialog } from "./manners-planet";
 import { PlanetClock } from "./planet-time";
 import { ReportContent } from "./report-content";
+import { VideoViewButtons, useVideoView } from "./video-view";
 import "@/pages/arabic-planet.css";
 import "./story-planet.css";
 
@@ -59,6 +60,8 @@ export function StoryPlanet({ childId, childName, girl, pet, story }: StoryPlane
   const [finished, setFinished] = useState<{ xp: number }>();
 
   const player = useRef<HTMLVideoElement>(null);
+  const cockpit = useRef<HTMLElement>(null);
+  const view = useVideoView(cockpit, playback === "playing");
   const menu = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLButtonElement>(null);
   const leave = useRef<HTMLDialogElement>(null);
@@ -174,7 +177,11 @@ export function StoryPlanet({ childId, childName, girl, pet, story }: StoryPlane
   else if (playback === "ended") playLabel = audio.repeat;
 
   return (
-    <main className="mp-cockpit ap-cockpit is-story">
+    <main
+      ref={cockpit}
+      className={"mp-cockpit ap-cockpit is-story" + view.className}
+      {...view.pointer}
+    >
       <span aria-hidden="true" className="mp-side mp-side-start" />
       <span aria-hidden="true" className="mp-side mp-side-end" />
 
@@ -236,10 +243,11 @@ export function StoryPlanet({ childId, childName, girl, pet, story }: StoryPlane
             </div>
           )}
 
+          {!greeting && video.url && <VideoViewButtons view={view} />}
           <button
             ref={more}
             type="button"
-            className="sp-more"
+            className="sp-more sp-round"
             aria-label={t.more}
             aria-expanded={menuOpen}
             onClick={() => {

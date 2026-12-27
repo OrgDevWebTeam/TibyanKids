@@ -1,4 +1,4 @@
-# Placement items contract (v1)
+# Placement items contract (v1.1)
 
 - Owners: Ismail (the items), Mousa (the API), Osama (the screens).
 - Status: agreed with Ismail on 2026-12-22. The API and the screens are built.
@@ -38,6 +38,16 @@ the API takes it from `reference_quran_text.json`.
 - **Delete means archive.** Nothing is removed: a test may still be pinned to it.
 - The API caches each release. A new test takes the latest release, read again after
   `CACHE_TTL_SECONDS`, or at once after a publish or an archive on the same API instance.
+- **The order (v1.1).** A release lists its versions in the content admin's order
+  (`PUT /placement-items/order`, the codes as on the Quran planet). In each step the test asks the
+  first question the child may get in that order, and reads the first passage: every child gets the
+  same questions. Codes the order does not name come after it. Saving an order that changes the bank
+  makes the next release (`reason: "order"`).
+- **The switch (v1.1).** A reviewer may turn a published version off (`inactive: true`), as
+  Taxonomy's switch: it stays published but leaves the bank (`reason: "deactivate"`), and comes
+  back in its place when turned on (`reason: "activate"`). It is refused with 409 and the bank's
+  `problems` when a step would have too few questions. A new version of a turned-off code is
+  published turned off.
 
 ## The seed
 
@@ -107,11 +117,14 @@ All under `/api/v1/placement-items`. Children, parents and teachers get 403.
 | `PATCH /:id/reject`        | reviewer, platform admin                | `{ notes: string[] }`  | `{ item }`. From `in_review`, `approved`         |
 | `PATCH /:id/publish`       | content admin, platform admin, reviewer | none                   | `{ item }`. From `approved`                      |
 | `DELETE /:id`              | content admin, platform admin           | none                   | `{ item }`, archived                             |
+| `PUT /order`               | content admin, platform admin           | `{ codes: string[] }`  | `{ codes }`. v1.1                                |
+| `PATCH /:id/active`        | reviewer, platform admin                | `{ active: boolean }`  | `{ item }` with `active`. Only published. v1.1   |
 
 `GET /` takes `type`, `track`, `step`, `difficulty`, `ageBand`, `status` and `q` (part of the code).
 Each row is the version being worked on, else the published one, with `published: { id, version }`
-and `working: { id, version, status }` (or `null`). `status=archived` lists the items that have no
-published version and none being worked on.
+and `working: { id, version, status }` (or `null`), and `active`: whether children get the published
+version (`null` with none). `status=archived` lists the items that have no published version and
+none being worked on. The rows come in the content admin's order (v1.1).
 
 ### An item
 
@@ -278,3 +291,5 @@ screens are in the content and review areas.
    account's approval.
 4. **Every version is reviewed in the app,** Arabic too, and nobody approves what they wrote.
 5. **A test keeps its release** from start to end.
+6. **The content admin orders the test, and reviewers turn questions off** (Mousa, 2026-12-27, v1.1).
+   The order replaced the random draw of each step's question and of the passage.

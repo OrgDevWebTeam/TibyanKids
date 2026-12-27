@@ -63,6 +63,18 @@ function version(overrides: Record<string, unknown> = {}) {
 }
 
 const SEEDED = { ...version(), published: { id: version().id, version: 1 }, working: null };
+// A second published Quran question, turned off by a reviewer
+const SECOND = {
+  ...version({
+    id: "a00000000000000000000002",
+    rootId: "a00000000000000000000002",
+    code: "QC-E-2",
+    signOff: { ...SIGN_OFF, by: "O-07 (religious reviewer)" },
+  }),
+  published: { id: "a00000000000000000000002", version: 1 },
+  working: null,
+  active: false,
+};
 const WORD = {
   ...version({
     id: "a00000000000000000000002",
@@ -166,7 +178,10 @@ async function mockApi(page: Page, seen: Seen[]) {
       return json({ status: "success", unread: 0, next: null, notifications: [] });
     }
     if (path === "/api/v1/placement-items" && method === "GET") {
-      return json({ status: "success", items: [SEEDED, WORD] });
+      return json({ status: "success", items: [SEEDED, SECOND, WORD] });
+    }
+    if (path === "/api/v1/placement-items/order" && method === "PUT") {
+      return json({ status: "success", ...(body as { codes: string[] }) });
     }
     if (path === "/api/v1/placement-items/health") return json(HEALTHY);
     if (path === "/api/v1/placement-items/ayat") return json({ status: "success", ayat: AYAT });
@@ -269,11 +284,11 @@ test("lists the placement items with the bank's health and filters them", async 
   await expect(page.getByText("Children get release 3 of the bank: 19 items.")).toBeVisible();
 
   const table = page.getByRole("table");
-  await expect(table.getByRole("row")).toHaveCount(3);
+  await expect(table.getByRole("row")).toHaveCount(4);
   // The seed's approval was given outside the app, by O-04
   await expect(table.getByText("Approved by O-04 (outside the app)")).toBeVisible();
   await expect(table.getByText("Approved by Sami")).toBeVisible();
-  await expect(table.getByText("Quran: a question about an ayah")).toBeVisible();
+  await expect(table.getByText("Quran: a question about an ayah")).toHaveCount(2);
 
   await page.getByLabel("Status").selectOption("approved");
   await expect(page).toHaveURL(/status=approved/);
@@ -391,4 +406,31 @@ test("reads right to left in Arabic, as cards on a phone", async ({ page }) => {
     page.getByText(/^وافق عليه \u2068O-04\u2069 \(خارج التطبيق\)$/).filter({ visible: true }),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "فتح QC-E-1" })).toBeVisible();
+});
+
+test("orders the published questions in the test, as on the Quran planet", async ({ page }) => {
+  const seen: Seen[] = [];
+  await signIn(page, seen);
+  await page.goto("/en/admin/placement");
+  await page.getByRole("button", { name: "Order in the test" }).click();
+  await expect(page).toHaveURL(/view=order/);
+
+  const list = page.getByRole("list", { name: "Quran · Quran questions · Easy" });
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  await expect(list.getByText("Off for children")).toBeVisible();
+  // Only what children may get: AR-W-1 is approved, not published
+  await expect(page.getByText("AR-W-1")).toHaveCount(0);
+
+  await list.getByRole("button", { name: "Move QC-E-2" }).click();
+  await page.getByRole("menuitem", { name: "Move to first" }).click();
+  await expect(page.getByText("Order saved")).toBeVisible();
+  await expect(list.getByRole("listitem").first()).toContainText("QC-E-2");
+  expect(seen).toContainEqual({
+    method: "PUT",
+    path: "/api/v1/placement-items/order",
+    search: "",
+    body: { codes: ["QC-E-2", "QC-E-1"] },
+  });
+  // The filters never get the page's own "view"
+  expect(seen.some(({ search }) => search.includes("view"))).toBe(false);
 });

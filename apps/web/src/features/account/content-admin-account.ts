@@ -3,17 +3,10 @@ import { type Locale } from "@/i18n/config";
 import { type ApiResult, apiRequest } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
 
-// The content admin's own Admin profile (docs/contracts/content-admin-profile.md): their details,
-// the site language, the notification switches and a new email. Both PATCH routes save only the
-// fields sent and answer with the whole account.
-
-/** The switches, in the order Admin profile lists them (tibyan v2 "content admin" 434-168251). */
-export const ADMIN_NOTIFICATION_KEYS = [
-  "reviewDecisions",
-  "contentReports",
-  "productNews",
-] as const;
-export type AdminNotificationKey = (typeof ADMIN_NOTIFICATION_KEYS)[number];
+// The content admin's and the reviewer's own Settings (docs/contracts/content-admin-profile.md):
+// their details, the site language and a new email. PATCH saves only the fields sent and answers
+// with the whole account. The content admin's notification switches are no longer shown
+// (Mousa, 2026-12-27), though the API still keeps them.
 
 export type ContentAdminAccount = {
   name: string;
@@ -23,7 +16,6 @@ export type ContentAdminAccount = {
   joinedAt: string;
   /** ISO time; null while the password is the first one. */
   passwordChangedAt: string | null;
-  notifications: Record<AdminNotificationKey, boolean>;
 };
 
 /** What PATCH /content-admin/me can change. */
@@ -51,19 +43,6 @@ export async function updateContentAdminAccount(
   base = ME,
 ): Promise<ApiResult<ContentAdminAccount>> {
   const result = await apiRequest<AccountResponse>(base, { method: "PATCH", token, body: changes });
-  return result.ok ? { ok: true, data: result.data.account } : result;
-}
-
-/** PATCH /content-admin/me/notifications: only the switches sent change. */
-export async function updateContentAdminNotifications(
-  token: string,
-  changes: Partial<Record<AdminNotificationKey, boolean>>,
-): Promise<ApiResult<ContentAdminAccount>> {
-  const result = await apiRequest<AccountResponse>(`${ME}/notifications`, {
-    method: "PATCH",
-    token,
-    body: changes,
-  });
   return result.ok ? { ok: true, data: result.data.account } : result;
 }
 

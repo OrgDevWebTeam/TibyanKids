@@ -8,7 +8,6 @@ const account: ContentAdminAccount = {
   locale: "en",
   joinedAt: "2025-09-02T08:00:00.000Z",
   passwordChangedAt: null,
-  notifications: { reviewDecisions: true, contentReports: true, productNews: false },
 };
 
 describe("the content admin's edit form", () => {

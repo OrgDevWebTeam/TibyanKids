@@ -70,6 +70,18 @@ const row = (item: ReturnType<typeof version>) => ({
   working: { id: item.id, version: 1, status: item.status },
 });
 
+// Published ones for "In the test", with the reviewer's switch (Mousa, 2026-12-27)
+const liveRow = (code: string, id: string, active: boolean) => ({
+  ...version({ id, rootId: id, code, status: "published" }),
+  published: { id, version: 1 },
+  working: null,
+  active,
+});
+const LIVE = [
+  liveRow("AR-W-1", "b00000000000000000000011", true),
+  liveRow("AR-W-3", "b00000000000000000000013", true),
+];
+
 type Seen = { method: string; path: string; body: unknown };
 
 async function signIn(page: Page, seen: Seen[]) {
@@ -103,12 +115,22 @@ async function signIn(page: Page, seen: Seen[]) {
         counts: { draft: 0, in_review: 2, approved: 0, rejected: 0, published: 19, archived: 0 },
       });
     }
+    if (path === "/api/v1/placement-items" && url.searchParams.get("status") === "published") {
+      return json({ status: "success", items: LIVE });
+    }
     if (path === "/api/v1/placement-items") {
       return json({ status: "success", items: [row(HUDAS), row(MINE)] });
     }
     const [, , , , id = "", ...rest] = path.split("/");
     const item = id === MINE.id ? MINE : HUDAS;
     const action = rest.join("/");
+    if (action === "active") {
+      // The test cannot do without AR-W-1: too few words questions
+      if (id === LIVE[0]!.id) {
+        return json({ status: "fail", message: "Turning it off would break", problems: [] }, 409);
+      }
+      return json({ status: "success", item: { ...LIVE[1], active: false } });
+    }
     if (action === "approve") {
       return json({
         status: "success",
@@ -264,4 +286,30 @@ test("reads right to left in Arabic on a phone", async ({ page }) => {
   await page.getByRole("link", { name: "مراجعة AR-W-4" }).click();
   await expect(page.getByRole("heading", { name: "قرارك" })).toBeVisible();
   await expect(page.getByRole("button", { name: "موافقة" })).toBeEnabled();
+});
+
+test("turns a published item off from In the test, and never one the test needs", async ({
+  page,
+}) => {
+  const seen: Seen[] = [];
+  await signIn(page, seen);
+  await page.goto("/en/review/placement");
+  await page.getByRole("button", { name: "In the test" }).click();
+  const off = page.getByRole("switch", { name: "Show “AR-W-3” to children" }).first();
+  await expect(off).toHaveAttribute("aria-checked", "true");
+
+  await off.click();
+  const dialog = page.getByRole("dialog", { name: "Deactivate “AR-W-3”?" });
+  await expect(dialog.getByText("Children won't get it in the placement test.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Deactivate" }).click();
+  await expect(page.getByText("AR-W-3 is off. It stays published")).toBeVisible();
+  expect(seen).toContainEqual({
+    method: "PATCH",
+    path: "/api/v1/placement-items/b00000000000000000000013/active",
+    body: { active: false },
+  });
+
+  await page.getByRole("switch", { name: "Show “AR-W-1” to children" }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Deactivate" }).click();
+  await expect(page.getByText("It can't be turned off")).toBeVisible();
 });

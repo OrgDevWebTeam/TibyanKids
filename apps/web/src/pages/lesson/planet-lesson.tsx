@@ -21,6 +21,7 @@ import { ReadWord } from "@/pages/arabic/read-word";
 import { ChildLessonBubble, ChildLessonStatus } from "@/pages/child-lesson-bubble";
 import { useChildLesson } from "@/pages/use-child-lesson";
 import { LessonVideo, PlaybackGlyph, useContentVideo } from "./lesson-video";
+import { useVideoView } from "./video-view";
 import { LeaveDialog, MissionProgress, ResumeCard } from "./manners-planet";
 import { LessonEnd } from "./planet-task";
 import { PlanetClock, useStepDone } from "./planet-time";
@@ -179,6 +180,8 @@ export function PlanetLesson({
   /** The video is stopped for the step. */
   const [asking, setAsking] = useState(false);
   const [filmPlaying, setFilmPlaying] = useState(false);
+  const cockpit = useRef<HTMLElement>(null);
+  const view = useVideoView(cockpit, filmPlaying);
   const [saveFailed, setSaveFailed] = useState(false);
   /** The child went Home while the video played: it goes on if they stay. */
   const resumes = useRef(false);
@@ -407,7 +410,15 @@ export function PlanetLesson({
   };
 
   return (
-    <main className={`mp-cockpit ap-cockpit is-${planet}`}>
+    <main
+      ref={cockpit}
+      {...view.pointer}
+      // Cinema only while the video shows: the questions and steps keep the cockpit
+      className={
+        `mp-cockpit ap-cockpit is-${planet}` +
+        (video && watching && opening === "steps" ? view.className : "")
+      }
+    >
       <span aria-hidden="true" className="mp-side mp-side-start" />
       <span aria-hidden="true" className="mp-side mp-side-end" />
 
@@ -429,6 +440,7 @@ export function PlanetLesson({
               onSaveAgain={() => void endFilm()}
               onSkip={lesson.steps.length > 0 ? () => setFilmOver(true) : undefined}
               contentId={video.contentId}
+              view={view}
             />
           </>
         )}

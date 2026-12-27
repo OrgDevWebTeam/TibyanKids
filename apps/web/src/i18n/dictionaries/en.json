@@ -1031,7 +1031,9 @@
       "alreadyLesson": "You already told us about this lesson. Our team is checking it.",
       "thanksLesson": "We got your report. Our team will check this lesson soon.",
       "backLesson": "Back to the lesson"
-    }
+    },
+    "cinema": "Cinema mode",
+    "fullscreen": "Fullscreen"
   },
   "childLesson": {
     "startsIn": {
@@ -6602,16 +6604,9 @@
   },
   "contentAdmin": {
     "profile": {
-      "title": "Admin profile",
-      "intro": "Your details, security and notifications.",
       "role": "Content Admin",
       "security": "Security",
       "logOutBody": "Your drafts stay saved.",
-      "notificationLabels": {
-        "reviewDecisions": "Review decisions",
-        "contentReports": "Reports on my content",
-        "productNews": "Product news by email"
-      },
       "themes": {
         "light": "Light",
         "dark": "Dark",
@@ -6633,7 +6628,7 @@
       "drafts": "Drafts",
       "inReview": "Approvals",
       "notifications": "Notifications",
-      "profile": "Admin profile"
+      "settings": "Settings"
     },
     "content": {
       "title": "Content",
@@ -7809,6 +7804,7 @@
       "tabs": {
         "in_review": "In review",
         "approved": "Approved",
+        "live": "In the test",
         "all": "All"
       },
       "emptyInReview": "Nothing is waiting for your review.",
@@ -7827,7 +7823,22 @@
       "rejectedDone": "Sent back with your notes.",
       "yours": "You wrote or edited this version, so another reviewer must approve it.",
       "denied": "You cannot approve a version you wrote.",
-      "notInReview": "This version is not waiting for a review."
+      "notInReview": "This version is not waiting for a review.",
+      "onNotice": "{code} is on. New placement tests can ask it again.",
+      "offNotice": "{code} is off. It stays published, and no child gets it in the placement test.",
+      "tooFew": "It can't be turned off: a step of the test would have too few questions for an age band.",
+      "offBody": "Children won't get it in the placement test. It stays published, and you can turn it on again at any time."
+    },
+    "order": {
+      "views": "Views",
+      "questions": "Questions",
+      "title": "Order in the test",
+      "intro": "Drag the questions into the order children get them. In each step the test asks the first one a child can get, then the next.",
+      "first": "The first one is asked first.",
+      "count": "{count} published",
+      "off": "Off for children",
+      "saved": "Order saved",
+      "failed": "The order could not be saved. Try again."
     }
   },
   "audioClip": {

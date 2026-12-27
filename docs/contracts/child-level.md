@@ -32,10 +32,13 @@ by name: `beginner`, `intermediate`, `advanced`. The content's `level` uses the 
    100 XP.
 4. **Who confirms:** the lessons and stories need nobody. A teacher confirms the Quran and Arabic
    level-ups (`/teacher/.../level-up`, BE-16: the AI never promotes). A parent confirms family tasks
-   (an observation), never a level.
+   (an observation), never a level. Once the Quran or the Arabic level is set, a parent's change of
+   it (`PATCH /children/:id`) is refused with 409 (Mousa, 2026-12-27; the Quran one already was).
 5. **Moving up:** once the bar is full, `waitingForTeacher` is true until the teacher has moved both
    tracks past the level; then the next read of the level (planets, rewards, a reward after a task)
-   moves the child up by itself. A Quran track already past the level counts all its tasks
+   moves the child up by itself. A child with no placed track (no placement test yet) has nothing a
+   teacher confirmed, so stays waiting until a teacher sets the level
+   (`PATCH /teacher/children/:childId/level`), Mousa, 2026-12-27. A Quran track already past the level counts all its tasks
    as done; the Arabic items are counted as the child finishes them.
 6. **A level with nothing to do is never done:** the child waits there for the Content admin.
 7. **Advanced is the last.** A later placement test never takes a child back once they moved up.

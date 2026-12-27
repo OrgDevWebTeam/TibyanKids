@@ -93,6 +93,8 @@ export type PlacementVersion = {
 export type PlacementRow = PlacementVersion & {
   published: { id: string; version: number } | null;
   working: { id: string; version: number; status: PlacementStatus } | null;
+  /** Whether children get the published version; null with none (v1.1, a reviewer's switch). */
+  active: boolean | null;
 };
 
 /** Why the bank, or one version, cannot go on. Show your own text for a known `code`. */
@@ -260,6 +262,21 @@ export const rejectPlacementItem = (
   notes: string[],
 ): Promise<ApiResult<{ item: PlacementVersion }>> =>
   apiRequest(`${ITEMS}/${id}/reject`, { method: "PATCH", token, body: { notes } });
+
+/** PUT /placement-items/order: every code in the order children get them (v1.1). */
+export const savePlacementOrder = (
+  token: string,
+  codes: string[],
+): Promise<ApiResult<{ codes: string[] }>> =>
+  apiRequest(`${ITEMS}/order`, { token, method: "PUT", body: { codes } });
+
+/** PATCH /placement-items/:id/active: the reviewer's switch (v1.1). 409 with the bank's problems. */
+export const setPlacementActive = (
+  token: string,
+  id: string,
+  active: boolean,
+): Promise<ApiResult<{ item: PlacementVersion & { active: boolean } }>> =>
+  apiRequest(`${ITEMS}/${id}/active`, { token, method: "PATCH", body: { active } });
 
 export const archivePlacementItem = (
   token: string,

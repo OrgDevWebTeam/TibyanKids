@@ -39,7 +39,13 @@ type Saved = { code: string; body: { clientAttemptId: string; choice: string } }
 /** The family's API. "a" is always the right answer, and it gives 15 XP. */
 async function mockFamily(
   page: Page,
-  { lesson = true, failOnce = false, content = LESSON as object, time = [] as object[] } = {},
+  {
+    lesson = true,
+    failOnce = false,
+    content = LESSON as object,
+    time = [] as object[],
+    seconds = 4,
+  } = {},
 ) {
   const saved: Saved[] = [];
   let failing = failOnce;
@@ -91,7 +97,7 @@ async function mockFamily(
       return route.fulfill({ json: { status: "success", ...answer } });
     }
     if (pathname === "/api/v1/content/wudu/media") {
-      return route.fulfill({ contentType: "audio/wav", body: silence(4) });
+      return route.fulfill({ contentType: "audio/wav", body: silence(seconds) });
     }
     if (pathname === "/api/v1/content/wudu/reports") {
       saved.push({ code: "REPORT", body: route.request().postDataJSON() as Saved["body"] });
@@ -303,6 +309,56 @@ test.describe("Faith planet", () => {
     expect(saved.find(({ code }) => code === "REPORT")?.body).toMatchObject({ reason: "other" });
     await page.getByRole("button", { name: "Back to the lesson" }).click();
     await expect.poll(() => playing(page)).toBe(true);
+  });
+
+  test("watches the lesson's video in cinema mode and fullscreen", async ({ page }) => {
+    await mockFamily(page, {
+      content: { ...LESSON, video: { durationSeconds: 30 }, questions: [] },
+      seconds: 30,
+    });
+    await prepareDevice(page, true);
+    await openSpaceHome(page, "en");
+    await openPlanet(page, "en");
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    const cockpit = page.locator("main.mp-cockpit");
+    const cinema = page.getByRole("button", { name: "Cinema mode" });
+    const full = page.getByRole("button", { name: "Fullscreen" });
+
+    // Cinema: the video fills the screen's width, and Play stays under it
+    const before = (await page.locator("video").boundingBox())?.width ?? 0;
+    await cinema.click();
+    await expect(cockpit).toHaveClass(/is-cinema/);
+    await expect(cinema).toHaveAttribute("aria-pressed", "true");
+    const wide = (await page.locator("video").boundingBox())?.width ?? 0;
+    expect(wide).toBeGreaterThan(before);
+    await expect(page.locator(".mp-plate")).toBeHidden();
+    await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+    await cinema.click();
+    await expect(cockpit).not.toHaveClass(/is-cinema/);
+
+    // The timeline hides a few seconds after the last touch while it plays, and a touch shows it
+    const timeline = page.locator(".sp-timeline");
+    await expect(timeline).toHaveCSS("opacity", "1");
+    await page.mouse.move(5, 5);
+    await expect(timeline).toHaveCSS("opacity", "0", { timeout: 6000 });
+    await page.mouse.move(200, 150);
+    await expect(timeline).toHaveCSS("opacity", "1");
+
+    // Fullscreen: the cockpit, so the questions and Play go with it, in the cinema look
+    await full.click();
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement?.tagName)).toBe("MAIN");
+    await expect(cockpit).toHaveClass(/is-cinema/);
+    await expect(full).toHaveAttribute("aria-pressed", "true");
+    // No console, Home or pet under the video; Play floats over it only after a touch
+    await expect(page.getByRole("button", { name: "Home" })).toBeHidden();
+    await expect(page.locator("main > .mp-pet")).toBeHidden();
+    const pause = page.locator(".sp-play");
+    await expect(pause).toHaveCSS("opacity", "0", { timeout: 6000 });
+    await page.mouse.move(300, 200);
+    await expect(pause).toHaveCSS("opacity", "1");
+    await full.click();
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
+    await expect(cockpit).not.toHaveClass(/is-cinema/);
   });
 
   test("finishes a lesson that is only a video", async ({ page }) => {

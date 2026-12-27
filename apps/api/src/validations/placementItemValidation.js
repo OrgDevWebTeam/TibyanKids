@@ -34,6 +34,22 @@ export const approvePlacementItemSchema = z
   .strict();
 
 // GET /placement-items
+/** PUT /placement-items/order: every code in the order children get them. */
+export const placementOrderSchema = z
+  .object({
+    codes: z
+      .array(z.string().regex(PLACEMENT_CODE, "Not a placement code"))
+      .min(1, "Give at least one code")
+      .max(1000, "At most 1000 codes")
+      .refine((codes) => new Set(codes).size === codes.length, "A code is given twice"),
+  })
+  .strict();
+
+/** PATCH /placement-items/:id/active: the reviewer's switch. */
+export const placementActiveSchema = z
+  .object({ active: z.boolean({ error: "Say whether it is active" }) })
+  .strict();
+
 export const listPlacementItemsQuery = z
   .object({
     type: oneOf("Type", PLACEMENT_ITEM_TYPES).optional(),

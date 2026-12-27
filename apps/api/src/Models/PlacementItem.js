@@ -77,6 +77,10 @@ const placementItemSchema = new mongoose.Schema(
 
     status: { type: String, enum: CONTENT_STATUSES, default: "draft" },
 
+    // A published version a reviewer turned off: it stays published, out of the bank children get,
+    // until it is turned on again (Mousa, 2026-12-27, as Taxonomy's switch)
+    inactive: { type: Boolean, default: undefined },
+
     // Set while the status is one of OPEN_STATUSES, for the index that allows one such version per code
     open: { type: Boolean, default: undefined },
 

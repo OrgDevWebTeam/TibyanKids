@@ -189,7 +189,6 @@ describe("a bank as the test reads it", () => {
     const next = nextItem(
       { track: "arabic", asked },
       bankFor(copy, "arabic", "9-11", { canListen: true }),
-      () => 0,
     );
     assert.notEqual(next.code, firstLetters.code);
   });

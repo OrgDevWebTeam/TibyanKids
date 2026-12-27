@@ -18,7 +18,12 @@ const placementBankSchema = new mongoose.Schema(
       immutable: true,
     },
 
-    reason: { type: String, enum: ["seed", "publish", "archive"], required: true, immutable: true },
+    reason: {
+      type: String,
+      enum: ["seed", "publish", "archive", "order", "activate", "deactivate"],
+      required: true,
+      immutable: true,
+    },
 
     // Who published or archived. The seed has no account behind it.
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", immutable: true },

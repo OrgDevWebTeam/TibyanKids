@@ -1,9 +1,10 @@
-import { AlertBanner, Button, Skeleton } from "@tibyan/ui";
+import { AlertBanner, Button, Dialog, Skeleton } from "@tibyan/ui";
 import { useEffect, useState } from "react";
 import { PageTitle } from "@/components/page-title";
 import {
   listPlacementItems,
   type PlacementRow,
+  setPlacementActive,
 } from "@/features/content-admin/placement-items-api";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { TeacherPageHeader } from "@/features/dashboard/teacher-frame";
@@ -12,11 +13,15 @@ import { type ApiResult } from "@/lib/api/client";
 import { ItemList } from "../content-admin/placement-items-page";
 import { HealthBanner } from "../content-admin/placement-parts";
 import { useReview } from "./review-layout";
+import { Toggle } from "./taxonomy";
+import { button, link } from "./controls";
 
 // The reviewers' Placement test (docs/contracts/placement-items.md): the versions waiting for a
-// review, the approved ones waiting to be published, or every item, with the bank's health.
+// review, the approved ones waiting to be published, or every item, with the bank's health. "In the
+// test" lists the published ones with Taxonomy's switch: off, a question stays published but no
+// child gets it (Mousa, 2026-12-27).
 
-const TABS = ["in_review", "approved", "all"] as const;
+const TABS = ["in_review", "approved", "live", "all"] as const;
 type Tab = (typeof TABS)[number];
 
 export function Component() {
@@ -26,13 +31,34 @@ export function Component() {
   const [tab, setTab] = useState<Tab>("in_review");
   const [list, setList] = useState<ApiResult<{ items: PlacementRow[] }>>();
   const [revision, setRevision] = useState(0);
+  const [turning, setTurning] = useState<PlacementRow>();
+  const [message, setMessage] = useState<{ tone: "info" | "danger"; text: string }>();
+  const r = dict.reviewAdmin;
+
+  async function turn(row: PlacementRow, active: boolean) {
+    setTurning(undefined);
+    const result = await setPlacementActive(token, row.published!.id, active);
+    setMessage(
+      result.ok
+        ? {
+            tone: "info",
+            text: (active ? t.review.onNotice : t.review.offNotice).replace("{code}", row.code),
+          }
+        : {
+            tone: "danger",
+            text: result.error.status === 409 ? t.review.tooFew : t.loadFailed,
+          },
+    );
+    setRevision((n) => n + 1);
+  }
 
   useEffect(() => {
     let live = true;
     setList(undefined);
-    void listPlacementItems(token, tab === "all" ? {} : { status: tab }).then(
-      (result) => live && setList(result),
-    );
+    void listPlacementItems(
+      token,
+      tab === "all" ? {} : { status: tab === "live" ? "published" : tab },
+    ).then((result) => live && setList(result));
     return () => {
       live = false;
     };
@@ -46,6 +72,36 @@ export function Component() {
       <PageTitle title={t.title} />
       <TeacherPageHeader title={t.title} subtitle={t.review.subtitle} />
       <HealthBanner token={token} version={version} />
+      {message && (
+        <p
+          role="status"
+          className={`rounded-control px-4 py-3 ${
+            message.tone === "info" ? "bg-secondary text-on-secondary" : "bg-danger/10 text-danger"
+          }`}
+        >
+          {message.text}
+        </p>
+      )}
+      {turning && (
+        <Dialog
+          open
+          title={r.deactivateTitle.replace("{title}", turning.code)}
+          closeLabel={r.cancel}
+          onClose={() => setTurning(undefined)}
+          actions={
+            <>
+              <button className={link} onClick={() => setTurning(undefined)}>
+                {r.cancel}
+              </button>
+              <button className={button} onClick={() => void turn(turning, false)}>
+                {r.deactivate}
+              </button>
+            </>
+          }
+        >
+          <p>{t.review.offBody}</p>
+        </Dialog>
+      )}
       <div role="group" aria-label={t.review.tabsLabel} className="flex flex-wrap gap-2">
         {TABS.map((one) => (
           <button
@@ -77,7 +133,29 @@ export function Component() {
           {t.loadFailed}
         </AlertBanner>
       ) : rows.length ? (
-        <ItemList rows={rows} base={`/${locale}/review/placement/detail`} action={t.review.open} />
+        <ItemList
+          rows={rows}
+          base={`/${locale}/review/placement/detail`}
+          action={t.review.open}
+          extra={
+            tab === "live" || tab === "all"
+              ? {
+                  header: t.review.tabs.live,
+                  cell: (row) =>
+                    row.published && typeof row.active === "boolean" ? (
+                      <span className="flex items-center gap-3">
+                        <Toggle
+                          on={row.active}
+                          label={r.showFor.replace("{title}", row.code)}
+                          onChange={(on) => (on ? void turn(row, true) : setTurning(row))}
+                        />
+                        <span className="font-bold">{row.active ? r.active : r.deactivated}</span>
+                      </span>
+                    ) : null,
+                }
+              : undefined
+          }
+        />
       ) : (
         <p className="rounded-card bg-surface p-6 text-center text-ink-muted">
           {tab === "in_review" ? t.review.emptyInReview : t.empty}

@@ -5,11 +5,14 @@
 //
 // Publishing or archiving makes the next release of the bank (src/placement/placementBank.js), and
 // only when the whole bank still works. A test already open keeps the release it started with.
+// A release lists its versions in the content admin's order, which the test follows, and leaves out
+// those a reviewer turned off (Mousa, 2026-12-27).
 import mongoose from "mongoose";
 import config from "../config/env.js";
 import AuditEvent from "../Models/AuditEvent.js";
 import PlacementBank from "../Models/PlacementBank.js";
 import PlacementItem, { OPEN_STATUSES } from "../Models/PlacementItem.js";
+import PlanetOrder, { PLACEMENT } from "../Models/PlanetOrder.js";
 import User from "../Models/User.js";
 import { ARABIC } from "../arabic/arabicItems.js";
 import { CONTENT_HISTORY_ACTIONS, historyView } from "../content/contentHistory.js";
@@ -27,6 +30,7 @@ import { READING_PROMPT_CODE, buildBank, itemIssues } from "../placement/placeme
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
 import { inTransaction } from "../utils/inTransaction.js";
+import { arrange, orderOf } from "../planets/planetOrder.js";
 import { contentHistoryQuery } from "../validations/contentValidation.js";
 import { listPlacementItemsQuery } from "../validations/placementItemValidation.js";
 import { childItem } from "./placementController.js";
@@ -157,7 +161,7 @@ export async function listPlacementItems(req, res) {
     lineages.get(key).push(version);
   }
 
-  const rows = [];
+  let rows = [];
   for (const lineage of lineages.values()) {
     const working = lineage.find((version) => OPEN_STATUSES.includes(version.status));
     const live = lineage.find((version) => version.status === "published");
@@ -169,6 +173,8 @@ export async function listPlacementItems(req, res) {
       : statuses.length > 0;
     if (shown) rows.push({ version: working ?? live ?? lineage[0], working, live });
   }
+  // In the content admin's order; what it does not name stays after it, by code
+  rows = arrange(rows, await orderOf(PLACEMENT), ({ version }) => version.code);
 
   const views = await viewsOf(rows.map(({ version }) => version));
   res.json({
@@ -176,6 +182,8 @@ export async function listPlacementItems(req, res) {
     items: rows.map(({ working, live }, i) => ({
       ...views[i],
       published: live ? { id: live._id, version: live.version } : null,
+      // Whether children get the published version: a reviewer may turn it off (Taxonomy's switch)
+      active: live ? !live.inactive : null,
       working: working
         ? { id: working._id, version: working.version, status: working.status }
         : null,
@@ -637,13 +645,16 @@ export async function rejectPlacementItem(req, res) {
   res.json({ status: "success", item: await viewOne(item) });
 }
 
-/** The next release of the bank, made of these versions. */
-const nextRelease = (release, versions, reason, actor, session) =>
+/** These versions in the content admin's order (PUT /placement-items/order). */
+const inOrder = async (versions) => arrange(versions, await orderOf(PLACEMENT), ({ code }) => code);
+
+/** The next release of the bank, made of these versions, in the content admin's order. */
+const nextRelease = async (release, versions, reason, actor, session) =>
   PlacementBank.create(
     [
       {
         number: release.number + 1,
-        items: versions.map(({ _id }) => _id),
+        items: (await inOrder(versions)).map(({ _id }) => _id),
         reason,
         createdBy: actor._id,
       },
@@ -681,11 +692,16 @@ export async function publishPlacementItem(req, res) {
       else {
         const release = await latestRelease(session);
         const versions = await releaseVersions(release, session);
-        const next = withVersion(versions, found);
+        // A turned-off code stays off with its new version, out of the bank
+        const older = await PlacementItem.findOne({
+          code: found.code,
+          status: "published",
+        }).session(session);
+        const next = older?.inactive ? versions : withVersion(versions, found);
         problems = problemsOf(next);
         if (!problems.length) {
-          const older = versions.find(({ code }) => code === found.code);
           if (older) await retire(older, req.user, session);
+          if (older?.inactive) found.inactive = true;
           found.status = "published";
           found.publishedAt = new Date();
           found.publishedBy = req.user._id;
@@ -749,8 +765,11 @@ export async function archivePlacementItem(req, res) {
         session,
       );
       for (const version of [found, ...working]) await retire(version, req.user, session);
-      await nextRelease(release, next, "archive", req.user, session);
-      changedBank = true;
+      // A turned-off version is not in the bank: nothing changes there
+      if (!found.inactive) {
+        await nextRelease(release, next, "archive", req.user, session);
+        changedBank = true;
+      }
       return found;
     }),
   );
@@ -758,4 +777,105 @@ export async function archivePlacementItem(req, res) {
   if (changedBank) forgetBank();
 
   res.json({ status: "success", item: await viewOne(await PlacementItem.findById(item._id)) });
+}
+
+// --- The order and the switch (Mousa, 2026-12-27) ----------------------------------------------------
+
+/**
+ * PUT /placement-items/order: the content admin's order of the codes, as on the Quran planet. In each
+ * step the test asks the first question it may in this order (placementFlow.js). The next release
+ * follows it at once; codes it does not name stay after it.
+ */
+export async function savePlacementOrder(req, res) {
+  const { codes } = req.body;
+  let changedBank = false;
+  let saved;
+  await sameMoment(() =>
+    inTransaction(async (session) => {
+      changedBank = false;
+      saved = await PlanetOrder.findOneAndUpdate(
+        { planet: PLACEMENT },
+        { $set: { items: codes, updatedBy: req.user._id } },
+        { upsert: true, returnDocument: "after", session },
+      );
+      const release = await latestRelease(session);
+      if (!release) return;
+      const versions = await releaseVersions(release, session);
+      const ordered = arrange(versions, codes, ({ code }) => code);
+      if (ordered.every((version, at) => version._id.equals(versions[at]._id))) return;
+      await PlacementBank.create(
+        [
+          {
+            number: release.number + 1,
+            items: ordered.map(({ _id }) => _id),
+            reason: "order",
+            createdBy: req.user._id,
+          },
+        ],
+        { session },
+      );
+      changedBank = true;
+    }),
+  );
+  await recordAudit({
+    actor: req.user,
+    action: "planet_order.saved",
+    target: { type: "PlanetOrder", id: saved._id },
+    meta: { field: PLACEMENT, reason: `${codes.length} items` },
+  });
+  if (changedBank) forgetBank();
+  res.json({ status: "success", codes });
+}
+
+/**
+ * PATCH /placement-items/:id/active: a reviewer turns a published version off or on, as Taxonomy's
+ * switch. Off, it stays published but leaves the bank children get; it is refused when the bank
+ * would stop working without it (a step with too few questions for an age band).
+ */
+export async function setPlacementItemActive(req, res) {
+  const { active } = req.body;
+  let problems = [];
+  let changedBank = false;
+  const item = await sameMoment(() =>
+    inTransaction(async (session) => {
+      problems = [];
+      changedBank = false;
+      const found = await findVersion(req.params.id, session);
+      if (found.status !== "published") {
+        throw new AppError(409, "Only a published version can be turned on or off");
+      }
+      if (active === !found.inactive) return found;
+      const release = await latestRelease(session);
+      const versions = await releaseVersions(release, session);
+      const next = active ? withVersion(versions, found) : withoutVersion(versions, found);
+      problems = problemsOf(next);
+      if (problems.length) {
+        await audit({
+          actor: req.user,
+          action: "content.updated",
+          id: found._id,
+          session,
+          meta: { field: "inactive", reason: active ? "activated" : "deactivated" },
+          result: "failure",
+        });
+        return null;
+      }
+      if (active) found.inactive = undefined;
+      else found.inactive = true;
+      await found.save({ session });
+      await nextRelease(release, next, active ? "activate" : "deactivate", req.user, session);
+      await audit({
+        actor: req.user,
+        action: "content.updated",
+        id: found._id,
+        session,
+        meta: { field: "inactive", reason: active ? "activated" : "deactivated" },
+      });
+      changedBank = true;
+      return found;
+    }),
+  );
+  if (!item) return notReady(res, "Turning it off would break the placement test", problems);
+  if (changedBank) forgetBank();
+  res.json({ status: "success", item: { ...(await viewOne(item)), active: !item.inactive } });
 }

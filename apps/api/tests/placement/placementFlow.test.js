@@ -27,8 +27,6 @@ const INTERMEDIATE = 2;
 const ADVANCED = 4;
 
 const bank = (track, canListen = true) => bankFor(track, "9-11", { canListen });
-const first = () => 0;
-const last = () => 0.999;
 
 // Entries of the test: a question answered, and something read aloud
 const choice = (code, correct) => ({ item: findItem(code), done: true, correct });
@@ -42,18 +40,18 @@ const read = (code, decision, counts = {}) => ({
   ...counts,
 });
 
-const next = (track, asked, { random = first, firstAyahOnly, canListen } = {}) =>
-  nextItem({ track, asked, firstAyahOnly }, bank(track, canListen), random);
+const next = (track, asked, { firstAyahOnly, canListen } = {}) =>
+  nextItem({ track, asked, firstAyahOnly }, bank(track, canListen));
 const nextCode = (...args) => next(...args)?.code ?? null;
 
 const LETTER = right("AR-L-1");
 const ONE_WORD = [LETTER, right("AR-W-1"), wrong("AR-W-2")];
 
 describe("the Arabic part, item by item (§3)", () => {
-  it("starts with an easy letters item, drawn at random", () => {
-    const drawn = [first, last].map((random) => next("arabic", [], { random }));
-    for (const item of drawn) assert.deepEqual([item.step, item.difficulty], ["letters", "easy"]);
-    assert.notEqual(drawn[0].code, drawn[1].code);
+  it("starts with the first easy letters item in the bank's order, for every child", () => {
+    const item = next("arabic", []);
+    assert.deepEqual([item.step, item.difficulty, item.code], ["letters", "easy", "AR-L-1"]);
+    assert.equal(next("arabic", []).code, item.code);
   });
 
   it("a wrong easy item gives a second one, another one", () => {
@@ -101,19 +99,14 @@ describe("the Arabic part, item by item (§3)", () => {
     assert.equal(nextCode("arabic", second), "AR-R-3");
   });
 
-  it("without the letter recordings, draws only what can be shown", () => {
-    const codes = [first, last].map((random) =>
-      nextCode("arabic", [], { random, canListen: false }),
-    );
-    assert.deepEqual(codes, ["AR-L-1", "AR-L-4"]);
+  it("without the letter recordings, gives only what can be shown, in order", () => {
+    assert.equal(nextCode("arabic", [], { canListen: false }), "AR-L-1");
     assert.equal(nextCode("arabic", [wrong("AR-L-1")], { canListen: false }), "AR-L-4");
   });
 
   it("gives the open item back, not another one", () => {
     const open = { item: findItem("AR-L-3"), done: false };
-    for (const random of [first, last]) {
-      assert.equal(nextCode("arabic", [open], { random }), "AR-L-3");
-    }
+    assert.equal(nextCode("arabic", [open]), "AR-L-3");
   });
 });
 
@@ -138,18 +131,16 @@ describe("the Quran part, item by item (§3)", () => {
     assert.equal(nextCode("quran", circle), "QP-FALAQ-1");
   });
 
-  it("reads one passage, ayah by ayah, to its end", () => {
-    assert.equal(nextCode("quran", circle, { random: last }), "QP-KAWTHAR-1");
+  it("reads the first passage, ayah by ayah, to its end", () => {
     const asked = [...circle];
     const codes = [];
-    let item = next("quran", asked, { random: () => 0.5 });
+    let item = next("quran", asked);
     while (item) {
       codes.push(item.code);
       asked.push(read(item.code, "accepted"));
-      // Another draw never changes the passage once it started
-      item = next("quran", asked, { random: last });
+      item = next("quran", asked);
     }
-    assert.deepEqual(codes, ["QP-IKHLAS-1", "QP-IKHLAS-2", "QP-IKHLAS-3", "QP-IKHLAS-4"]);
+    assert.deepEqual(codes, ["QP-FALAQ-1", "QP-FALAQ-2", "QP-FALAQ-3"]);
   });
 
   it("a child at the first Arabic level reads the first ayah only", () => {
@@ -401,6 +392,8 @@ describe("the circle points, as a score from 0 to 100", () => {
 
 describe("shuffled", () => {
   it("keeps every choice, in an order that follows the draw", () => {
+    const first = () => 0;
+    const last = () => 0.999;
     const list = ["a", "b", "c", "d"];
     assert.deepEqual(shuffled(list, first).sort(), list);
     assert.notDeepEqual(shuffled(list, first), shuffled(list, last));

@@ -43,10 +43,16 @@ export async function schedule(req, res) {
   });
   res.json({ publishDate, timeZone: settings.timeZone });
 }
+// What contentProblems reads to say why content cannot go out: without these, a story's video or a
+// task's text looked missing and complete content showed "Check competency mappings".
+const PUBLISH_CHECK =
+  "taskText arabic.title arabic.taskText taskDate taskDates starter faith manners mission video.status material.format outcomes";
+
 export async function publicationQueue(req, res) {
   const rows = await Content.find({ status: { $in: ["approved", "published", "rejected"] } })
     .select(
-      "code title description type domain level levels ageBand ageBands status competencies approvedAt createdBy reviewedBy reviewRequired pillars publishDate publishedAt publishedBy version hidden rejection updatedAt",
+      "code title description type domain level levels ageBand ageBands status competencies approvedAt createdBy reviewedBy reviewRequired pillars publishDate publishedAt publishedBy version hidden rejection updatedAt " +
+        PUBLISH_CHECK,
     )
     .sort({ updatedAt: -1, _id: -1 })
     .populate("publishedBy", "name")
