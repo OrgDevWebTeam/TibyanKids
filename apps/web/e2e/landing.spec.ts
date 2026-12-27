@@ -131,14 +131,100 @@ test("when the plans do not load, the visitor can try again", async ({ page }) =
   await expect(page.getByRole("link", { name: "Choose Family" })).toBeVisible();
 });
 
-test("the footer opens the pages there are, and the other links wait", async ({ page }) => {
+test("the footer's Help opens the terms, at child safety or at the top", async ({ page }) => {
   await open(page);
   const footer = page.getByRole("contentinfo");
-  for (const name of ["About us", "Our teachers", "Help centre", "Child safety", "Instagram"])
-    await expect(footer.getByRole("link", { name })).toBeDisabled();
-  await footer.getByRole("link", { name: "Privacy policy" }).click();
+  await expect(footer.getByText(/Company|About us|Our teachers|Careers|Help centre/)).toHaveCount(
+    0,
+  );
+  await footer.getByRole("link", { name: "Child safety" }).click();
+  await expect(page).toHaveURL(/\/en\/terms#terms-contact$/);
+  const clause = page.getByText(/If anything worries you about a child's safety/);
+  await expect(clause).toBeInViewport();
+  // The link works on its own too
+  await page.reload();
+  await expect(clause).toBeInViewport();
+
+  await page.goto("/en");
+  // The privacy policy and the terms are one link to one page
+  await expect(footer.getByRole("link", { name: /Privacy|Terms/i })).toHaveCount(1);
+  await footer.getByRole("link", { name: "Privacy policy and terms" }).click();
   await expect(page).toHaveURL(/\/en\/terms$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
 });
+
+test("the footer shows only the contact details that an admin saved", async ({ page }) => {
+  let saved: Record<string, string | null> = {
+    supportEmail: "hello@tibyan.test",
+    instagramUrl: "https://instagram.com/tibyan.test",
+    youtubeUrl: "https://youtube.com/@tibyan-test",
+    facebookUrl: "https://facebook.com/tibyan.test",
+    whatsappNumber: "+12025550100",
+  };
+  await page.route("**/api/v1/platform", (route) => route.fulfill({ json: saved }));
+  await open(page);
+  const footer = page.getByRole("contentinfo");
+  for (const [name, address] of [
+    // Many computers have no email app
+    ["hello@tibyan.test", "https://mail.google.com/mail/?view=cm&fs=1&to=hello%40tibyan.test"],
+    ["Instagram", "https://instagram.com/tibyan.test"],
+    ["YouTube", "https://youtube.com/@tibyan-test"],
+    ["Facebook", "https://facebook.com/tibyan.test"],
+    ["WhatsApp", "https://wa.me/12025550100"],
+  ] as const) {
+    const link = footer.getByRole("link", { name, exact: true });
+    await expect(link).toHaveAttribute("href", address);
+    await expect(link).toHaveAttribute("target", "_blank");
+  }
+
+  // Some of them
+  saved = { supportEmail: null, instagramUrl: null, whatsappNumber: "+12025550100" };
+  await page.reload();
+  await expect(footer.getByRole("link", { name: "WhatsApp" })).toBeVisible();
+  await expect(footer.getByRole("link", { name: /@|Instagram|YouTube|Facebook/ })).toHaveCount(0);
+
+  // None: no empty Contact column either
+  saved = { supportEmail: null };
+  const answered = page.waitForResponse("**/api/v1/platform");
+  await page.reload();
+  await answered;
+  await expect(footer.getByRole("heading", { name: "Help" })).toBeVisible();
+  await expect(footer.getByRole("heading", { name: "Contact" })).toHaveCount(0);
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
+
+  test("the footer's email opens the phone's email app", async ({ page }) => {
+    await page.route("**/api/v1/platform", (route) =>
+      route.fulfill({ json: { supportEmail: "hello@tibyan.test" } }),
+    );
+    await open(page);
+    await expect(page.getByRole("link", { name: "hello@tibyan.test" })).toHaveAttribute(
+      "href",
+      "mailto:hello@tibyan.test",
+    );
+  });
+});
+
+for (const width of [390, 1280])
+  test(`the terms page switches between light and dark at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/en/terms");
+    // No blank, such as "[DATE]", is left to fill in
+    await expect(page.locator("article")).toContainText("Provider: Tibyan Kids");
+    await expect(page.locator("article")).not.toContainText("[");
+    const root = page.locator("html");
+    const dark = page.getByRole("button", { name: "Dark mode" });
+    await expect(dark).toHaveAttribute("aria-pressed", "false");
+    await dark.click();
+    await expect(root).toHaveAttribute("data-theme", "dark");
+    await page.reload();
+    await expect(dark).toHaveAttribute("aria-pressed", "true");
+    await dark.click();
+    await expect(root).not.toHaveAttribute("data-theme", "dark");
+  });
 
 for (const [path, width] of [
   ["/en", 360],

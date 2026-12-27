@@ -17,6 +17,10 @@ const saved: SavedSettings = {
   settings: {
     timeZone: setting("UTC"),
     supportEmail: setting("help@school.org"),
+    instagramUrl: setting(null),
+    youtubeUrl: setting(null),
+    facebookUrl: setting(null),
+    whatsappNumber: setting(null),
     defaultLanguage: setting("ar"),
     parentConsent: setting(true, true),
     childDataReason: setting(false, true),
@@ -77,6 +81,41 @@ describe("platform settings", () => {
     expect(problemsIn(saved, { googleClientId: "abc" })).toEqual({ googleClientId: "googleId" });
     expect(problemsIn(saved, { googleClientId: "1-a.apps.googleusercontent.com" })).toEqual({});
     expect(changedKeys(saved, { googleClientId: " " })).toEqual([]);
+  });
+
+  it("takes a link only on the account's own site, and a number with its country code", () => {
+    const problem = (key: string, value: string) => problemsIn(saved, { [key]: value });
+    for (const link of [
+      "@tibyan",
+      "instagram.com/tibyan",
+      "http://instagram.com/tibyan",
+      "https://instagram.com/",
+      "https://instagram.com.evil.io/tibyan",
+      "https://facebook.com/tibyan",
+    ])
+      expect(problem("instagramUrl", link)).toEqual({ instagramUrl: "account" });
+    expect(problem("instagramUrl", " https://www.instagram.com/tibyan.test?hl=ar ")).toEqual({});
+    expect(problem("youtubeUrl", "https://youtube.com/@tibyan-test")).toEqual({});
+    expect(problem("facebookUrl", "https://m.facebook.com/tibyan.test")).toEqual({});
+
+    for (const number of ["0790000000", "+0790000000", "+1202", "call us"])
+      expect(problem("whatsappNumber", number)).toEqual({ whatsappNumber: "phone" });
+    for (const number of ["+1 (202) 555-0100", "0012025550100", "\u202a+12025550100\u202c"])
+      expect(settingChanges(saved, { whatsappNumber: number })).toEqual({
+        whatsappNumber: { from: null, to: "+12025550100" },
+      });
+  });
+
+  it("takes an account off with an empty field", () => {
+    const added = structuredClone(saved);
+    added.settings.whatsappNumber.value = "+12025550100";
+    added.settings.youtubeUrl.value = "https://youtube.com/@tibyan-test";
+    const drafts = { whatsappNumber: "", youtubeUrl: " " };
+    expect(problemsIn(added, drafts)).toEqual({});
+    expect(settingChanges(added, drafts)).toEqual({
+      whatsappNumber: { from: "+12025550100", to: null },
+      youtubeUrl: { from: "https://youtube.com/@tibyan-test", to: null },
+    });
   });
 
   it("does not complain about a value that was never set", () => {

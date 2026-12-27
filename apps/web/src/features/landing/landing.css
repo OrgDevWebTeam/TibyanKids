@@ -850,23 +850,25 @@
   color: var(--tibyan-ink-muted);
 }
 
-/* Five columns: the brand, Explore, Company, Help and Contact. */
+/* The brand, Explore, Help, and Contact once an admin has added something to it. */
 .lp-foot-grid {
   display: grid;
   gap: 24px;
   grid-template-columns: 1fr 1fr;
 }
 
-.lp-foot-brand {
+.lp-foot-brand,
+.lp-foot-contact {
   grid-column: 1 / -1;
 }
 
 @media (min-width: 800px) {
   .lp-foot-grid {
-    grid-template-columns: 1.4fr repeat(3, 1fr) 1.2fr;
+    grid-template-columns: 1.4fr repeat(2, 1fr) 1.2fr;
   }
 
-  .lp-foot-brand {
+  .lp-foot-brand,
+  .lp-foot-contact {
     grid-column: auto;
   }
 }
@@ -890,7 +892,7 @@
   line-height: 1.75 !important;
 }
 
-.lp-footer :is(a:not(.lp-logo), [role="link"]) {
+.lp-footer a:not(.lp-logo) {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -898,14 +900,14 @@
   text-decoration: none;
 }
 
-.lp-footer :is(a:not(.lp-logo), [role="link"]):hover {
+.lp-footer a:not(.lp-logo):hover {
   color: var(--tibyan-ink);
   text-decoration: underline;
 }
 
-/* A link whose address is not ready yet */
-.lp-footer [aria-disabled]:hover {
-  text-decoration: none;
+/* A long email address breaks instead of widening a phone's page */
+.lp-footer bdi {
+  overflow-wrap: anywhere;
 }
 
 .lp-socials {

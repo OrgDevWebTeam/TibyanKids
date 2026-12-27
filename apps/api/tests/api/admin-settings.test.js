@@ -89,6 +89,11 @@ it("is read and changed by platform admins only", async () => {
   assert.deepEqual(Object.keys((await api("/platform")).json), [
     "defaultLanguage",
     "googleClientId",
+    "supportEmail",
+    "instagramUrl",
+    "youtubeUrl",
+    "facebookUrl",
+    "whatsappNumber",
   ]);
 });
 
@@ -100,6 +105,10 @@ it("starts with what the platform does today, and marks the risk and state itsel
   assert.deepEqual(of("value"), {
     timeZone: "UTC",
     supportEmail: null,
+    instagramUrl: null,
+    youtubeUrl: null,
+    facebookUrl: null,
+    whatsappNumber: null,
     defaultLanguage: "ar",
     siteAddress: "http://localhost:5173",
     googleClientId: null,
@@ -123,6 +132,10 @@ it("starts with what the platform does today, and marks the risk and state itsel
     [
       "timeZone",
       "supportEmail",
+      "instagramUrl",
+      "youtubeUrl",
+      "facebookUrl",
+      "whatsappNumber",
       "defaultLanguage",
       "childSessionMinutes",
       "lessonMinutes",
@@ -143,6 +156,8 @@ it("saves low-risk changes without a password, one audit event each", async () =
   assert.equal(status, 200);
   assert.equal(json.version, 1);
   assert.equal(json.settings.supportEmail.value, "help@school.org");
+  // For the landing page's footer
+  assert.equal((await api("/platform")).json.supportEmail, "help@school.org");
   const events = await updates();
   assert.deepEqual(
     events.map(({ meta }) => [meta.field, meta.oldValue, meta.newValue, meta.method]),
@@ -160,9 +175,41 @@ it("saves low-risk changes without a password, one audit event each", async () =
   assert.equal(log.json.items[1].meta.newValue, "Asia/Amman");
 });
 
+it("shows visitors our accounts and WhatsApp number until an admin takes them off", async () => {
+  const visitor = async () => {
+    const { json } = await api("/platform");
+    return [json.instagramUrl, json.youtubeUrl, json.facebookUrl, json.whatsappNumber];
+  };
+  assert.deepEqual(await visitor(), [null, null, null, null]);
+  const links = {
+    instagramUrl: "https://www.instagram.com/tibyan.test?hl=ar",
+    youtubeUrl: "https://youtube.com/@tibyan-test",
+    facebookUrl: "https://m.facebook.com/tibyan.test",
+    whatsappNumber: "+12025550100",
+  };
+  assert.equal((await low(links)).status, 200);
+  assert.deepEqual(await visitor(), Object.values(links));
+  assert.equal((await low({ instagramUrl: null, whatsappNumber: null })).status, 200);
+  assert.deepEqual(await visitor(), [null, links.youtubeUrl, links.facebookUrl, null]);
+});
+
 it("refuses a wrong value, and then saves nothing of the request", async () => {
   const bad = {
     supportEmail: ["support@childworld", "", "  ", 5, null],
+    instagramUrl: [
+      "",
+      "@tibyan",
+      "instagram.com/tibyan",
+      "http://instagram.com/tibyan",
+      "https://instagram.com",
+      "https://instagram.com.evil.io/tibyan",
+      "https://notinstagram.com/tibyan",
+      "https://x:y@instagram.com/tibyan",
+      "javascript:alert(1)//instagram.com/a",
+    ],
+    youtubeUrl: ["https://instagram.com/tibyan"],
+    facebookUrl: ["https://youtube.com/@tibyan"],
+    whatsappNumber: ["", "0790000000", "+0790000000", "+1 202 555 0100", "+1202", 12025550100],
     auditRetentionDays: [0, 29, 30.5, "", "365", null, 3651, -40],
     timeZone: ["+03:00", "Mars/Base"],
     defaultLanguage: ["fr"],

@@ -625,17 +625,11 @@
     "footer": {
       "tag": "Quran, Arabic, Manners, Faith and Story for children aged {range}.",
       "explore": "Explore",
-      "company": "Company",
       "help": "Help",
       "contact": "Contact",
       "links": {
-        "about": "About us",
-        "teachers": "Our teachers",
-        "careers": "Careers",
-        "help": "Help centre",
-        "privacy": "Privacy policy",
         "safety": "Child safety",
-        "terms": "Terms",
+        "terms": "Privacy policy and terms",
         "instagram": "Instagram",
         "youtube": "YouTube",
         "facebook": "Facebook",
@@ -3558,8 +3552,7 @@
   "terms": {
     "back": "Back to your profile",
     "title": "Terms and Conditions",
-    "date": "Effective date: [DATE]",
-    "provider": "Provider: [LEGAL ENTITY NAME], [REGISTRATION NUMBER], [REGISTERED ADDRESS] (\"Tibyan Kids\", \"we\", \"us\")",
+    "provider": "Provider: Tibyan Kids (\"we\", \"us\")",
     "intro": "These terms are an agreement between us and you, the parent or legal guardian who creates the account. Please read them with our Privacy Policy, which explains how we use your family's information. If you do not agree to these terms, please do not create an account.",
     "sections": {
       "main": {
@@ -3602,9 +3595,8 @@
         "heading": "3. Your consent and your supervision",
         "clauses": [
           "3.1 Children use Tibyan Kids only through a profile that you create. We ask for your consent when you create your account, and it covers the children you add to it.",
-          "3.2 **[VERIFICATION METHOD: how we confirm that the person who consents is an adult with parental responsibility. A checkbox alone may not be enough.]**",
-          "3.3 Please choose suitable times and a safe place for your child to learn, and stay close by during live sessions, especially with younger children.",
-          "3.4 We may ask you to confirm that you are the child's parent or guardian. Until we have the consent we need, the child cannot use their own sign-in, add a photo, record their voice or join live sessions."
+          "3.2 Please choose suitable times and a safe place for your child to learn, and stay close by during live sessions, especially with younger children.",
+          "3.3 We may ask you to confirm that you are the child's parent or guardian. Until we have the consent we need, the child cannot use their own sign-in, add a photo, record their voice or join live sessions."
         ]
       },
       "learning": {
@@ -3624,7 +3616,7 @@
         "clauses": [
           "5.1 You can request weekly one-to-one sessions and book seats in group sessions with Tibyan Kids teachers. A one-to-one session is confirmed only when the teacher accepts your request. The teacher may decline it, and you may withdraw it before it is answered. Sessions run on an external video platform, which has its own terms and privacy policy.",
           "5.2 **Cancelling.** You can cancel one date, end a weekly session, or give up a seat in a group session, until 15 minutes before it starts. After that it can no longer be cancelled online. A session you cancel in time does not count towards your plan's monthly sessions.",
-          "5.3 A teacher may have to cancel, for example because of illness. We will let you know. **[WHAT THE FAMILY GETS: a replacement session, a credit or a refund.]**",
+          "5.3 A teacher may have to cancel, for example because of illness. We will let you know.",
           "5.4 **Recording.** Group sessions are recorded by the teacher. A teacher may also record a one-to-one session. You can watch the recording from your dashboard, and we delete it after 14 days. The parents of every child in a group session can watch its recording.",
           "5.5 Do not share session links, let anyone else join, or make, copy or publish your own recording of a session.",
           "5.6 A teacher may end a session, or ask a participant to leave, if someone's safety or wellbeing is at risk.",
@@ -3637,7 +3629,7 @@
         "clauses": [
           "6.1 Teachers send notes about a child to the parent, and you can reply. Children cannot send private messages to other children on Tibyan Kids, and there are no public profiles.",
           "6.2 Please keep contact with teachers on Tibyan Kids. Do not ask a teacher for, or share, private contact details.",
-          "6.3 If anything worries you about a child's safety, report it from your dashboard or write to [EMAIL]. **If a child is in immediate danger, contact your local emergency services first.** We may share information with the authorities where the law requires it or where it is needed to protect a child.",
+          "6.3 If anything worries you about a child's safety, report it from your dashboard. **If a child is in immediate danger, contact your local emergency services first.** We may share information with the authorities where the law requires it or where it is needed to protect a child.",
           "6.4 You can report a lesson, a story or anything else that seems wrong or unsuitable. We check reports and may correct or remove the content."
         ]
       },
@@ -3652,7 +3644,7 @@
           "7.6 **Failed payments.** If a renewal fails, we email you and try again up to two more times, three days apart. Your plan stays open during that time. If payment still fails, the plan ends.",
           "7.7 **Payment provider.** Payments are processed by PayPal under its own terms. We do not receive or store your full card number or your PayPal password.",
           "7.8 **Price changes.** If we change the price of your plan, we will tell you before the new price applies to you, so you can cancel first.",
-          "7.9 **Refunds.** [REFUND POLICY, including any legal cooling-off period.] Nothing in these terms removes a refund right that the law gives you.",
+          "7.9 **Refunds.** Nothing in these terms removes a refund right that the law gives you.",
           "7.10 **When a plan ends.** Your family moves to the free plan. Your children's profiles and progress, and group seats already booked, are kept, but you cannot add more than the free plan allows. Weekly sessions beyond the free plan do not take place.",
           "7.11 **Free trials.** If we offer a free trial, we show you its length before it starts. Unless you cancel before it ends, the first payment is taken when it ends. We remind you by email up to 7 days before.",
           "7.12 **Coupons.** A coupon lowers one payment and can be used once for each family. It may be limited to certain plans, families or dates. Later payments are at the full price. Coupons cannot be exchanged for money.",
@@ -3679,7 +3671,7 @@
         "clauses": [
           "9.1 The lessons, stories, characters, drawings, audio, software, name and logo belong to us or to those who license them to us. We make no claim of ownership over the text of the Holy Quran.",
           "9.2 While you have an account, you may use our content for your family's own learning at home. You may not sell it, publish it or use it to build another product.",
-          "9.3 If you believe something on Tibyan Kids uses your work without permission, write to us at [EMAIL] with the details, and we will look into it."
+          "9.3 If you believe something on Tibyan Kids uses your work without permission, write to us with the details, and we will look into it."
         ]
       },
       "family": {
@@ -3696,16 +3688,16 @@
         "clauses": [
           "Our Privacy Policy explains what we collect, why, who can see or hear it, how long we keep it and what your rights are.",
           "You can correct your details, and delete a child's profile or your whole account, from your dashboard. We may keep limited records that the law requires or allows, such as payment records without your name and proof of your consent.",
-          "We store and process your family's information in **[COUNTRY OR COUNTRIES]**, which may be different from where you live. Where the law asks for special protection for this, we provide it.",
+          "The country where we store and process your family's information may be different from where you live. Where the law asks for special protection for this, we provide it.",
           "If a security problem affects your family's information, we will tell you and the authorities as the law requires.",
           "**News and offers:** we may use your email address to send you offers for our own plans, such as coupons, until you stop them with the link in any offer. We send product news only if you turn it on. We never use your child's information for this.",
-          "**Security record:** our record of actions uses ID numbers instead of names. It never contains your child's name, passwords, the text of messages, voice recordings or your child's answers. We use it only to keep accounts safe, look into problems, answer your requests and meet our legal duties. We never use it for advertising. When you delete your account or a child's profile, the ID numbers stay in this record as proof of what was done, without names or contact details. **[HOW LONG WE KEEP THIS RECORD: to decide.]**"
+          "**Security record:** our record of actions uses ID numbers instead of names. It never contains your child's name, passwords, the text of messages, voice recordings or your child's answers. We use it only to keep accounts safe, look into problems, answer your requests and meet our legal duties. We never use it for advertising. When you delete your account or a child's profile, the ID numbers stay in this record as proof of what was done, without names or contact details."
         ]
       },
       "changes": {
         "heading": "12. Changes to the platform",
         "clauses": [
-          "We improve Tibyan Kids over time, so features and content may change. We may pause the service for maintenance or security. If we permanently remove something important that you have paid for, we will tell you in advance where we can, and you may cancel. **[REFUND FOR THE UNUSED PART: to decide.]**",
+          "We improve Tibyan Kids over time, so features and content may change. We may pause the service for maintenance or security. If we permanently remove something important that you have paid for, we will tell you in advance where we can, and you may cancel.",
           "Some features depend on services run by other companies, such as video calls and payments. If one of them stops working, the feature may be unavailable until we can restore or replace it.",
           "We may invite you to try a feature that is still being tested. We will say clearly that it is a trial. It may contain mistakes, and it may change or end."
         ]
@@ -3716,8 +3708,8 @@
           "13.1 You can delete your account at any time from your parent profile. Deleting it is permanent: it removes your family's data as described in section 11 and ends your plan, and it cannot be undone. We confirm it by email. If you want to use the time you have already paid for, cancel your plan and wait for it to end before you delete the account.",
           "13.2 We may suspend an account (hold it back for a time) or close it if it seriously or repeatedly breaks these terms, is used for fraud, appears to be shared with people outside your family, needs protecting for security reasons, or puts a child or another person at risk. We may also do so if you ask us to.",
           "13.3 **What happens.** While an account is suspended or closed, you and your children cannot log in, and every device is signed out. We do not delete your data because of it, and we take no subscription payments. Sessions already booked are not cancelled automatically.",
-          "13.4 **Your paid time.** The period you have already paid for is not extended by a suspension. If a payment became due in the meantime, it is taken once the account is reactivated, unless you had cancelled your plan. **[WHAT THE FAMILY GETS if the suspension was our mistake: extra time, a credit or a refund.]**",
-          "13.5 **How we tell you.** We email the verified address on the account with the main reason where we can. Where it is safe and lawful, we give you a chance to respond. You can ask us to look at the decision again at [EMAIL].",
+          "13.4 **Your paid time.** The period you have already paid for is not extended by a suspension. If a payment became due in the meantime, it is taken once the account is reactivated, unless you had cancelled your plan.",
+          "13.5 **How we tell you.** We email the verified address on the account with the main reason where we can. Where it is safe and lawful, we give you a chance to respond. You can ask us to look at the decision again.",
           "13.6 **Reactivation.** If we reactivate the account, we email you, and you can log in again with your data as it was.",
           "13.7 If we have closed your account for a serious breach, please do not open another one without asking us first.",
           "13.8 **Deletion by us.** We may also delete an account permanently if you ask us to, or in place of closing it for one of the reasons in 13.2. This removes the same data as when you delete it yourself, ends your plan and cannot be undone. We email you to confirm it, with the reason where we can give one. Your legal rights, including any refund you are owed, are not affected."
@@ -3729,23 +3721,20 @@
           "14.1 We provide Tibyan Kids with reasonable care and skill. We do not promise that it will always be available or free of errors.",
           "14.2 We are not responsible for things outside our reasonable control, such as your internet connection or a fault in the external video platform.",
           "14.3 As far as the law allows, we are not responsible for losses that neither of us could reasonably have expected when you accepted these terms, or for business losses.",
-          "14.4 As far as the law allows, our total responsibility to you is limited to **[CAP, for example the amount you paid us in the 12 months before the claim]**.",
-          "14.5 **Nothing in these terms limits our responsibility for death or injury caused by our negligence, for fraud, or for anything else that the law does not allow us to limit. Your legal rights as a consumer, and your child's privacy rights, are not affected.**"
+          "14.4 **Nothing in these terms limits our responsibility for death or injury caused by our negligence, for fraud, or for anything else that the law does not allow us to limit. Your legal rights as a consumer, and your child's privacy rights, are not affected.**"
         ]
       },
       "updates": {
         "heading": "15. Changes to these terms",
         "clauses": [
-          "We may update these terms, for example when a feature or the law changes. If a change is important, we will tell you by email or in your dashboard before it starts. If you do not agree, you can close your account before that date. Where a change needs new consent for your child's information, we will ask you for it. We will not treat silence as consent.",
-          "The effective date is always shown at the top of this page. **[Whether we keep earlier versions available to read.]**"
+          "We may update these terms, for example when a feature or the law changes. If a change is important, we will tell you by email or in your dashboard before it starts. If you do not agree, you can close your account before that date. Where a change needs new consent for your child's information, we will ask you for it. We will not treat silence as consent."
         ]
       },
       "law": {
         "heading": "16. Law and disagreements",
         "clauses": [
-          "16.1 Please write to us first at [EMAIL]. We will try to solve the problem within [30] days.",
-          "16.2 These terms are governed by the laws of **[GOVERNING LAW]**, and the courts of **[COURTS]** may hear disputes.",
-          "16.3 If you live somewhere whose law gives consumers stronger protection, or the right to go to a local court, you keep that protection and that right."
+          "16.1 Please write to us first. We will try to solve the problem.",
+          "16.2 If you live somewhere whose law gives consumers stronger protection, or the right to go to a local court, you keep that protection and that right."
         ]
       },
       "general": {
@@ -3754,7 +3743,7 @@
           "17.1 If a court decides that part of these terms is not valid, the rest still applies.",
           "17.2 If we do not act on a breach straight away, we can still act on it later.",
           "17.3 We may transfer this agreement to another company that takes over Tibyan Kids, if your rights are not reduced. We will tell you first.",
-          "17.4 These terms are available in Arabic and English. **[WHICH VERSION COUNTS IF THEY DIFFER, where the law allows us to choose.]**",
+          "17.4 These terms are available in Arabic and English.",
           "17.5 These terms, the Privacy Policy and any extra rules we show you for a particular offer or feature are the whole agreement between us. If extra rules apply, you will see them before you join.",
           "17.6 We will send important notices to the email address on your account or show them in your dashboard, as section 18 explains.",
           "17.7 When the agreement ends, the parts that need to continue still apply, such as those on our content, our responsibility to you, and disagreements."
@@ -3777,12 +3766,12 @@
           "18.3 **Product news** is optional and off until you turn it on in your settings. You can stop it at any time in your settings or with the link in every such email.",
           "18.4 Our emails are currently sent in English only. They are automatic, and replies are not read.",
           "18.5 Please verify your email address, keep it up to date and check your spam folder. We are not able to reach you at an address that is wrong or no longer yours.",
-          "18.6 We will never ask you for your password or a verification code. If an email that seems to be from us asks for one, do not answer it, and tell us at [EMAIL]."
+          "18.6 We will never ask you for your password or a verification code. If an email that seems to be from us asks for one, do not answer it, and tell us."
         ]
       },
       "reach": {
         "heading": "19. Contact us",
-        "clauses": ["[LEGAL ENTITY NAME]", "[POSTAL ADDRESS]", "Email: [EMAIL]"]
+        "clauses": ["Tibyan Kids"]
       },
       "privacy_collect": {
         "heading": "Privacy Policy: what we collect",
@@ -5621,7 +5610,7 @@
         "launch": "Ready for launch"
       },
       "about": {
-        "general": "Time zone, support email and language",
+        "general": "Time zone, contact details and language",
         "payments": "The company account that receives the parents’ money",
         "safety": "Protects children’s data across every school and family",
         "security": "Sign-in rules for Content Admins, Review Admins and Platform Admins",
@@ -5633,6 +5622,10 @@
       "labels": {
         "timeZone": "Time zone",
         "supportEmail": "Support email",
+        "whatsappNumber": "WhatsApp number",
+        "instagramUrl": "Instagram link",
+        "youtubeUrl": "YouTube link",
+        "facebookUrl": "Facebook link",
         "defaultLanguage": "Default language",
         "parentConsent": "Parent consent before a child starts",
         "childDataReason": "Ask for a reason to open child data",
@@ -5667,6 +5660,8 @@
       },
       "errors": {
         "email": "Enter a full email address, like help@school.org",
+        "account": "Enter the full link to the account, like https://{site}/name",
+        "phone": "Enter the number with its country code, like +962 7X XXX XXXX",
         "tooShort": "Keep records for at least 30 days",
         "days": "Use a whole number of days, up to 3650",
         "range": "Enter a whole number from {min} to {max}",

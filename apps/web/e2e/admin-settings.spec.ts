@@ -16,6 +16,10 @@ const start = () => ({
   settings: {
     timeZone: setting("UTC", { options: ["Asia/Amman", "UTC"] }),
     supportEmail: setting("help@school.org"),
+    instagramUrl: setting(null),
+    youtubeUrl: setting(null),
+    facebookUrl: setting(null),
+    whatsappNumber: setting(null),
     defaultLanguage: setting("ar", { options: ["ar", "en"] }),
     parentConsent: setting(true, { ...risk, state: "locked" }),
     childDataReason: setting(false, risk),
@@ -95,6 +99,35 @@ test("counts changes, discards them and saves low-risk ones without a password",
   await expect(main.getByText("1 change was saved and logged as")).toBeVisible();
   await expect(main.getByText("All changes saved")).toBeVisible();
   expect(sent).toEqual([{ version: 3, changes: { timeZone: { from: "UTC", to: "Asia/Amman" } } }]);
+});
+
+test("saves the accounts and the WhatsApp number for the landing page", async ({ page }) => {
+  const { sent } = await openSettings(page);
+  const main = page.locator("main");
+  const save = main.getByRole("button", { name: "Save changes" });
+  await main.getByLabel("Instagram link").fill("tibyan");
+  await main.getByLabel("WhatsApp number").fill("0790000000");
+  await expect(main.getByLabel("Instagram link")).toHaveAccessibleDescription(
+    "Enter the full link to the account, like https://instagram.com/name",
+  );
+  await expect(main.getByLabel("WhatsApp number")).toHaveAccessibleDescription(/country code/);
+  await expect(save).toBeDisabled();
+
+  await main.getByLabel("Instagram link").fill("https://instagram.com/tibyan.test");
+  await main.getByLabel("WhatsApp number").fill("+1 202-555-0100");
+  await save.click();
+  await expect(main.getByText("Settings saved")).toBeVisible();
+  await expect(main.getByLabel("WhatsApp number")).toHaveValue("+12025550100");
+  await main.getByLabel("Instagram link").fill("");
+  await save.click();
+  await expect(main.getByText("1 change was saved and logged as")).toBeVisible();
+  expect(sent.map(({ changes }) => changes)).toEqual([
+    {
+      instagramUrl: { from: null, to: "https://instagram.com/tibyan.test" },
+      whatsappNumber: { from: null, to: "+12025550100" },
+    },
+    { instagramUrl: { from: "https://instagram.com/tibyan.test", to: null } },
+  ]);
 });
 
 test("explains wrong values and does not save them", async ({ page }) => {

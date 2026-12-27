@@ -143,6 +143,15 @@ export async function saveSettings(req, res) {
 
 /** GET /platform: what a visitor without an account needs. No other setting is public. */
 export function getPublicSettings(_req, res) {
-  // Both are public: Google's client id is in every page that shows its button
-  res.json({ defaultLanguage: settings.defaultLanguage, googleClientId: settings.googleClientId });
+  // All are public: Google's client id is in every page that shows its button, and the support
+  // email, accounts and number are for whoever wants to reach us
+  res.json({
+    defaultLanguage: settings.defaultLanguage,
+    googleClientId: settings.googleClientId,
+    supportEmail: settings.supportEmail,
+    instagramUrl: settings.instagramUrl,
+    youtubeUrl: settings.youtubeUrl,
+    facebookUrl: settings.facebookUrl,
+    whatsappNumber: settings.whatsappNumber,
+  });
 }

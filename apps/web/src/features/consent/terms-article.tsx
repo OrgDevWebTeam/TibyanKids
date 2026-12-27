@@ -4,7 +4,8 @@ import { useI18n } from "@/i18n/locale-data";
 // The terms and the privacy policy as one reading column (Figma "Parent Dashboard", section 15,
 // "Privacy Policy" frames: 720px). The public page and the dashboard's page both show it. The
 // design's notes for the lawyer (the draft banner, the date and every "[… · LEGAL REVIEW]") stay in
-// Figma. The 14 days are the team's decision (apps/api/docs/audio-retention.md): change both.
+// Figma, and no blank to fill in is shown (Osama, 27/12). The 14 days are the team's decision
+// (apps/api/docs/audio-retention.md): change both.
 
 type Section = {
   heading: string;
@@ -24,7 +25,7 @@ const withBold = (text: string) =>
 export function TermsArticle({ background }: { background: ReactNode }) {
   const { dict } = useI18n();
   const t = dict.terms;
-  const sections: Section[] = Object.values(t.sections);
+  const sections: [string, Section][] = Object.entries(t.sections);
 
   return (
     <div className="relative flex-1 overflow-clip">
@@ -32,14 +33,17 @@ export function TermsArticle({ background }: { background: ReactNode }) {
       <article className="relative z-10 mx-auto flex w-full max-w-[720px] flex-col gap-6 px-4 pt-8 pb-12">
         <h1 className="text-[2rem] leading-10 font-bold text-ink rtl:leading-12">{t.title}</h1>
         <div className="flex flex-col gap-2 leading-6 font-medium text-ink rtl:leading-7">
-          <p>{t.date}</p>
           <p>{t.provider}</p>
           <p>{t.intro}</p>
         </div>
-        {sections.map((section) => (
-          <Fragment key={section.heading}>
+        {sections.map(([key, section]) => (
+          <Fragment key={key}>
             <hr className="border-line" />
-            <section className="flex flex-col gap-2 leading-6 font-medium text-ink rtl:leading-7">
+            {/* A link opens the page here: "/terms#terms-contact" */}
+            <section
+              id={"terms-" + key}
+              className="flex scroll-mt-6 flex-col gap-2 leading-6 font-medium text-ink rtl:leading-7"
+            >
               <h2 className="text-xl leading-7 font-bold rtl:leading-8">{section.heading}</h2>
               {section.lead && <p>{section.lead}</p>}
               {section.clauses?.map((clause) => (
