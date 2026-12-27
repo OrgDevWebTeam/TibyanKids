@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import { openSignedIn } from "./admin-session";
 
 // What a parent agreed to at sign-up, on their page in Users

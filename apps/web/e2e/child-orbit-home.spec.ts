@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The Space homes of ages 9–11 and 12–14 (Figma "Child World · 6–8", sections "5· home space 9-11"
 // and "14· Space home 12–14 · planet map") and the bar above them, with synthetic data: the API answers are mocked. Calls the test does not answer get a 404.

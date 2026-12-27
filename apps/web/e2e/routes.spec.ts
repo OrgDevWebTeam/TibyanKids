@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./test";
 
 // The area() loader in router.tsx sends visitors without a session away.
 for (const path of ["dashboard", "child-pin", "today"]) {

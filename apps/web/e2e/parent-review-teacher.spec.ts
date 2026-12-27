@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // Sessions · Who reviews recordings (docs/contracts/teacher-reviews.md): for the Quran, the child's
 // first teacher until the parent chooses another of the child's teachers. The API has an Arabic

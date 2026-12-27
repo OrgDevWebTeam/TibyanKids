@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import { openSignedIn } from "./admin-session";
 
 // Where the parents' money goes, in Settings, with a mocked API. The rules are tested in

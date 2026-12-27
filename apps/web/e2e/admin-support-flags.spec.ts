@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import { openSignedIn } from "./admin-session";
 
 // Support flags with a mocked API: who may handle one is decided and tested in

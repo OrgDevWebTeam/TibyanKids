@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The content admin's workspace frame (tibyan v2, "content admin": the sidebar and top bar of every
 // frame, "Notifications dropdown" and "Navigation drawer open"), with synthetic data: the API

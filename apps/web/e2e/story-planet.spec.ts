@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 import { silence } from "./silence";
 
 // The Story planet (Figma "Child World · 6–8", section 11) with synthetic data: the API answers are

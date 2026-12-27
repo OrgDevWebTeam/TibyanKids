@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import { openSignedIn } from "./admin-session";
 
 // Coupons on their own page, with a mocked API. The rules are tested in

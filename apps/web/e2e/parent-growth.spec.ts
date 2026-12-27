@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // Child growth (FE-10) with the growth history (BE-18), on synthetic data: the API answers are
 // mocked, so 8 weeks with gaps can be shown without a real child. Calls the test does not answer

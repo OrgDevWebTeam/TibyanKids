@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The child's reminder of a booked lesson (Figma "Child World · 6–8", section 9c, "Live session
 // reminder"): 15 minutes before it the pet says so, with Join your class, and the bell keeps

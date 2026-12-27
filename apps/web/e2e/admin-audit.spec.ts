@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Route } from "@playwright/test";
+import { test, expect, type Page, type Route } from "./test";
 import { openSignedIn } from "./admin-session";
 
 // The audit log (FE-14) with synthetic data: the API answers are mocked, so every state of the

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 import { toneWav } from "./tone";
 
 // The teacher's recitation review (Figma "Teacher dashboard", 11 · Recitation review): what the AI

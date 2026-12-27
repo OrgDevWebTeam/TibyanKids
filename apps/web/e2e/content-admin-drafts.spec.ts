@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The content admin's Drafts page (tibyan v2, "content admin" · 13 · Drafts, 434-165388), its empty
 // state (434-166591), "Delete this draft?" (434-166010) and Continue editing, with synthetic data:

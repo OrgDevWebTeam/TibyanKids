@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The teacher's own profile (FE-08, Figma "tibyan v2", 1 · Profile): View, Edit with the item
 // forms, Empty sections and Saved, on Mousa's teacher-profile contract (v1.2). Synthetic data: the API

@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "./test";
 
 /** On a phone, upright and sideways, each of these is on the screen without scrolling. */
 export async function fitsPhones(page: Page, ...shown: Locator[]) {

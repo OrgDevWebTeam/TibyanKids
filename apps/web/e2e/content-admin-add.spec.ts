@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 import { silence } from "./silence";
 
 // The content admin's Add content page (tibyan v2, "content admin" · Add content): the Mission,

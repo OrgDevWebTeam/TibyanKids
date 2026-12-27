@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The content admin's Content page (tibyan v2, "content admin" · Content dashboard and its states,
 // "17 · Admin filter states"), with synthetic data: the API answers are mocked. Calls the test does

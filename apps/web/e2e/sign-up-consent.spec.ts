@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The parent's consent for their children on the sign-up form, and the public terms page it links to,
 // with synthetic data: the API answers are mocked.

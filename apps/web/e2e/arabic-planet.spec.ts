@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The Arabic planet (Figma "Child World · 6–8", section 7) with synthetic data: the API answers are
 // mocked. One mock gives the day's letter its questions, as the design draws them, and its

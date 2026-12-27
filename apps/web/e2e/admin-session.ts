@@ -1,4 +1,4 @@
-import { type Page } from "@playwright/test";
+import { type Page } from "./test";
 
 /**
  * Opens `path` already signed in as `role`, as a returning person is: the session is kept on the

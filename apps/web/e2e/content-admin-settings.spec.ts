@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The content admin's Settings, the same page as the reviewer's (Mousa, 2026-12-27): the details,
 // the email, the password, the language and the theme, with no notification switches. Synthetic

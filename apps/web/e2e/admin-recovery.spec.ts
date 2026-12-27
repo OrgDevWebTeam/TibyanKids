@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import { openSignedIn } from "./admin-session";
 
 // Account recovery with a mocked API: the API's own tests cover the rules

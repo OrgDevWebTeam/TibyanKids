@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 import { freeSlotsIn } from "./free-slots";
 
 // What the family's plan allows, on the parent's pages (docs/contracts/admin-plans.md, "Limits"): a

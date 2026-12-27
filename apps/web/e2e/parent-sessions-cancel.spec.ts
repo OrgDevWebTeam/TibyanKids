@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // Cancelling a one-to-one session (Figma "Parent Dashboard", 14 · Sessions: Cancel session hover,
 // pop-up, failed, Session cancelled and Cancel disabled in the last 15 minutes; Dev note · Cancel session

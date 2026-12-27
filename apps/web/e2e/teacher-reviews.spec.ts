@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The teacher's reviews, as in Ola's frames (Teacher dashboard, 7): the Waiting list with the
 // "AI wasn't sure" banner, Review sent, and Empty. Synthetic data: the API answers are mocked, and

@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Route } from "@playwright/test";
+import { test, expect, type Page, type Route } from "./test";
 
 // Teacher assignments (FE-14) with synthetic data: the API answers are mocked, so every state of
 // the Figma section (Default, Assign dialog, Conflict, Success, Empty) and the errors can be shown

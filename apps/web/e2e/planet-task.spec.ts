@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The task after a planet's lesson (Figma "Child World · 6–8", section "17· Mission after a
 // planet"), at the end of a Faith lesson of one question. Synthetic data: the API is mocked.

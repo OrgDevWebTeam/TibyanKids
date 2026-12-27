@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // Joining a one-to-one session (Figma "Parent Dashboard", 14 · Sessions: Join this session, Join
 // locked, How joining works). Join opens the lesson's Google Meet link from 15 minutes before it

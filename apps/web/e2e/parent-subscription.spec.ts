@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Route } from "@playwright/test";
+import { test, expect, type Page, type Route } from "./test";
 
 // Subscription (Figma "Parent Dashboard", sections 12 and 12A) with synthetic data: the API answers
 // are mocked, PayPal's page too. The design's own example: Family, paid until 18 December 2026,

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // Family Tasks' week switcher (#167) with synthetic data: the API answers are mocked, so this
 // week, last week and an empty week can be shown without a real child. The clock is fixed on

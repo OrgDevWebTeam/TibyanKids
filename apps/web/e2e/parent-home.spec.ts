@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The dashboard home's cards (Figma "Parent Dashboard", section 1) on synthetic data: the API
 // answers are mocked. Today's tasks with their count, Pending observations (the latest day's, and

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The content admin's In review page (tibyan v2, "content admin" · In review, 434-166809), its
 // Rejected tab (434-167526), empty state (434-168030) and phone cards (574-219142), with synthetic

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // Logging in before the email is verified (docs/contracts/login.md), with synthetic data: the API
 // answers are mocked. The right password leads to the code screen, not into the account.

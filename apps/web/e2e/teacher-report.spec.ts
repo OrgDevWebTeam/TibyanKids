@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 
 // The teacher's Report page with a mocked API: calls the test does not answer get a 404. That it
 // reaches the Platform Admin only is tested in apps/api/tests/api/admin-reports.test.js.

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 import { freeSlotsIn } from "./free-slots";
 
 // Booking a one-to-one session from a teacher's card: one pop-up with the free times, the child and a

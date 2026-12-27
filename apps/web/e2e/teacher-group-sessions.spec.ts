@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The teacher's group sessions (docs/contracts/lessons.md): Create group session on Reserved
 // sessions asks for the title, the Google Meet link and the time; once the session is over, the page

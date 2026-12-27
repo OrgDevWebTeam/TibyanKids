@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // Today's missions of a child (Figma "Child World · 6–8", section "6 · Mission flow"). The child has
 // no Done: the parent confirms a task about daily life, and finishing its lesson completes a linked

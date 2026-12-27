@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Route } from "@playwright/test";
+import { test, expect, type Page, type Route } from "./test";
 
 // The reviewers' Placement test (docs/contracts/placement-items.md): the versions waiting for a
 // review, approving one with a note, asking for changes to one they wrote, and the same pages

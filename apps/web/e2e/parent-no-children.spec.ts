@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./test";
 
 // A parent who just signed up and has no child yet, with a mocked API: the family's own pages work,
 // and only a child's pages ask for the first child.

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 import { toneWav } from "./tone";
 
 // The parent's Quran progress tab (SCR-P05, #173) with synthetic data: the API answers are

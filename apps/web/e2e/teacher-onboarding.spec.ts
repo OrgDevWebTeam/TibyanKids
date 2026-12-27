@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The teacher's first setup (FE-08, Figma "tibyan v2", 6 · Onboarding): a teacher who has never
 // saved a profile is sent there, goes through About you, What you teach and Time zone, and the
