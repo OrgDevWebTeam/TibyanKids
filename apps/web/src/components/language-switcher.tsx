@@ -1,4 +1,4 @@
-import { LanguagesIcon } from "@tibyan/ui";
+import { GlobeIcon } from "@tibyan/ui";
 import { Link, useLocation } from "react-router";
 import { LOCALES, LOCALE_NAMES, textDirection, type Locale } from "@/i18n/config";
 import { localizedPath } from "@/i18n/paths";
@@ -11,8 +11,8 @@ type LanguageSwitcherProps = {
 };
 
 /**
- * X01: opens the same page in the other language and remembers the choice. As in the design
- * system's website header, it shows the other language in its own script with the languages icon.
+ * X01: opens the same page in the other language and remembers the choice. The same pill as on the
+ * sign-in page and the dashboards: the globe, and the other language in its own script.
  */
 export function LanguageSwitcher({ current, label }: LanguageSwitcherProps) {
   const { pathname, search, state } = useLocation();
@@ -29,15 +29,15 @@ export function LanguageSwitcher({ current, label }: LanguageSwitcherProps) {
               // teacher shown) comes along, as it is the same page.
               state={state}
               hrefLang={locale}
-              lang={locale}
-              dir={textDirection(locale)}
               // The same page in the other language: keep the scroll position.
               preventScrollReset
               onClick={() => rememberLocale(locale)}
-              className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 font-medium underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              className="inline-flex h-12 items-center gap-2 rounded-full border-[1.5px] border-line bg-surface px-4 leading-6 font-bold text-ink hover:bg-background focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus active:bg-secondary"
             >
-              <LanguagesIcon className="size-5" />
-              {LOCALE_NAMES[locale]}
+              <GlobeIcon className="size-5 shrink-0 text-primary" />
+              <span lang={locale} dir={textDirection(locale)}>
+                {LOCALE_NAMES[locale]}
+              </span>
             </Link>
           </li>
         ))}

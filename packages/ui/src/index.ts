@@ -31,6 +31,7 @@ export {
   CircleAlertIcon,
   CircleCheckIcon,
   CloseIcon,
+  GlobeIcon,
   LanguagesIcon,
   MenuIcon,
   MoonIcon,

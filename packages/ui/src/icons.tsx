@@ -84,6 +84,14 @@ export const SunIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+export const GlobeIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+    <path d="M2 12h20" />
+  </Icon>
+);
+
 export const LanguagesIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="m5 8 6 6" />
