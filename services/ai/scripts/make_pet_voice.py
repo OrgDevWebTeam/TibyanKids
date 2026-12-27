@@ -6,8 +6,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import soundfile
 import torch
-import torchaudio
 from chatterbox.mtl_tts import ChatterboxMultilingualTTS
 
 REPOSITORY = Path(__file__).resolve().parents[3]
@@ -50,7 +50,7 @@ def make_takes(model, text, language, folder, takes):
         torch.manual_seed(take)
         audio = model.generate(text, language_id=language)
         wav_path = folder / f"take-{take}.wav"
-        torchaudio.save(str(wav_path), audio, model.sr)
+        soundfile.write(wav_path, audio.squeeze(0).cpu().numpy(), model.sr, subtype="FLOAT")
         to_mp3(wav_path, folder / f"take-{take}.mp3")
 
 

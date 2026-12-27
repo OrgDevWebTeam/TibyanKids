@@ -114,7 +114,9 @@ jobs:
           cache-dependency-path: services/voice/requirements*.txt
 
       - name: Install
-        run: pip install -r requirements-dev.txt
+        run: |
+          pip install -r requirements-dev.txt
+          pip install --no-deps -r requirements-chatterbox.txt
 
       # Also checks the welcome lines against apps/web/src/features/quran/pet-lines.json
       - name: Test

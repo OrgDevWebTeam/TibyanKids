@@ -23,7 +23,7 @@ Laptops (mock mode, the answer is the text with `[ar]` or `[en]` before it):
 With the real models (about 1 GB on disk; no graphics card needed):
 
 ```bash
-pip install huggingface-hub==0.36.2
+pip install huggingface-hub==2.8.0
 python scripts/download_models.py   # both models, at their pinned revisions
 docker compose -f docker-compose.yml -f docker-compose.translate.yml up --build translate
 ```

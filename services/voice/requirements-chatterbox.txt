@@ -1,0 +1,3 @@
+# Install with --no-deps, after requirements-gpu.txt: chatterbox-tts pins torch 2.6 and transformers 5.2,
+# which have known security problems. What it needs is listed in requirements-gpu.txt instead.
+chatterbox-tts==0.1.7

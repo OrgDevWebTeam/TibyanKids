@@ -5,8 +5,12 @@ Internal only, like the AI service: the API calls it, browsers never do. Owner: 
 
 ## Why a service of its own
 
-Chatterbox needs torch 2.6 and transformers 5, and the AI service's quran-muaalem needs
-transformers 4. They cannot share one Python environment, so the voice runs here.
+Chatterbox needs numpy 1 and the AI service needs numpy 2. They cannot share one Python
+environment, so the voice runs here.
+
+chatterbox-tts 0.1.7 also pins torch 2.6 and transformers 5.2, which have known security problems.
+So it is installed with `--no-deps`, and `requirements-gpu.txt` lists what it needs at safe versions.
+`pip check` complains about that; the clips were the same as with its own pins.
 
 ## What it does
 
@@ -47,4 +51,5 @@ A clip takes about 5 to 10 seconds on an RTX 3080. Licences: `docs/ai/model-regi
 
 ## Tests
 
-`pip install -r requirements-dev.txt` then `pytest` (mock mode, no model).
+`pip install -r requirements-dev.txt`, `pip install --no-deps -r requirements-chatterbox.txt`, then
+`pytest` (mock mode, no model).
