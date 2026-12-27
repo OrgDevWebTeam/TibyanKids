@@ -13,7 +13,7 @@ import ParentObservation from "../Models/ParentObservation.js";
 import TaskAssignment from "../Models/TaskAssignment.js";
 import { OBSERVATION_STATUSES } from "../tasks/familyLoopRules.js";
 import { AGE_BANDS, DOMAINS } from "../constants/index.js";
-import { publicationBlock, mappingsFor } from "../content/publication.js";
+import { byHand, publicationBlock, mappingsFor } from "../content/publication.js";
 import { dayOf, startOfDay, addDays } from "../summaries/days.js";
 import AppError from "../utils/AppError.js";
 import { recordAudit } from "../utils/audit.js";
@@ -78,8 +78,9 @@ export async function publicationQueue(req, res) {
       } = item;
       const live = item.status === "published";
       const declined = item.status === "rejected";
-      // Why approved content cannot go out yet: shown with it, it is still ready
-      const block = live || declined ? null : publicationBlock(item, map);
+      // Why approved content cannot go out yet: shown with it, it is still ready. Its day does not
+      // stop the reviewer, who may publish it before then or without one.
+      const block = live || declined ? null : byHand(publicationBlock(item, map));
       return {
         id: _id,
         code: item.code ?? null,
@@ -133,6 +134,73 @@ async function usedBy(live) {
     for (const id of ids) children.get(root).add(String(id));
   }
   return (item) => children.get(String(item.rootId ?? item._id))?.size ?? 0;
+}
+
+const distinct = (list) => new Set(list).size === list.length;
+const tagsInput = z.strictObject({
+  ageBands: z.array(z.enum(AGE_BANDS)).min(1).max(AGE_BANDS.length).refine(distinct),
+  levels: z
+    .array(z.preprocess(levelName, z.enum(LEVELS)))
+    .max(LEVELS.length)
+    .refine(distinct)
+    .default([]),
+});
+
+/**
+ * PATCH /content/:id/tags: Taxonomy's pen. The reviewer changes a published piece's age band and
+ * level, never its words or video (Mohammad, 2026-12-26). Tasks and stories may have several age
+ * bands, and stories several levels; a task has no level. Each competency's rules must allow them.
+ */
+export async function setTags(req, res) {
+  const input = tagsInput.safeParse(req.body);
+  if (!input.success) return invalidInput(res, input.error.issues);
+  if (!/^[a-f0-9]{24}$/i.test(req.params.id)) throw new AppError(404, "Content not found");
+  const { ageBands, levels } = input.data;
+  const item = await Content.findOne({ _id: { $eq: req.params.id }, status: "published" })
+    .select("type competencies ageBand ageBands level levels")
+    .lean();
+  if (!item) throw new AppError(404, "Only published content can be changed here");
+  const manyBands = item.type === "task" || item.type === "story";
+  const wrong = (field, message) => invalidInput(res, [{ path: [field], message }]);
+  if (!manyBands && ageBands.length > 1) return wrong("ageBands", "Choose one age band");
+  if (item.type === "task" && levels.length) return wrong("levels", "A task has no level");
+  if (item.type !== "task" && !levels.length) return wrong("levels", "Choose a level");
+  if (item.type !== "story" && levels.length > 1) return wrong("levels", "Choose one level");
+  const rules = await Competency.find({ _id: { $in: item.competencies ?? [] } })
+    .select("ageBands levels")
+    .lean();
+  const allowed = rules.every(
+    (rule) =>
+      (!rule.ageBands?.length || ageBands.every((band) => rule.ageBands.includes(band))) &&
+      (!rule.levels?.length || levels.every((level) => rule.levels.includes(level))),
+  );
+  if (!allowed) throw new AppError(409, "Its competency does not allow this age band or level");
+  const set = {
+    ageBand: ageBands[0],
+    ...(levels.length && { level: levels[0] }),
+  };
+  const unset = {
+    ...(ageBands.length > 1 ? {} : { ageBands: "" }),
+    ...(levels.length > 1 ? {} : { levels: "" }),
+  };
+  if (ageBands.length > 1) set.ageBands = ageBands;
+  if (levels.length > 1) set.levels = levels;
+  await inTransaction(async (session) => {
+    await Content.updateOne(
+      { _id: item._id },
+      { $set: set, ...(Object.keys(unset).length && { $unset: unset }) },
+      { session, timestamps: false },
+    );
+    await recordAudit({
+      actor: req.user,
+      action: "content.updated",
+      target: { type: "Content", id: item._id },
+      meta: { field: "ageBands,levels", reason: "taxonomy" },
+      session,
+    });
+  });
+  publishedContentCache.clear();
+  res.json({ status: "success", ageBands, levels });
 }
 
 /** PATCH /content/:id/visibility: Taxonomy's switch. Deactivated content stays published, hidden from children. */

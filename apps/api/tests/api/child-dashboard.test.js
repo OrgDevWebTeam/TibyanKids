@@ -222,12 +222,15 @@ describe("Child Dashboard", () => {
     assert.deepEqual((await call("/tasks")).json.meals, { eaten: 6, total: 7 });
     await forgetXp();
   });
-  it("allows QR story reports scoped to age and keeps reporter identity private", async () => {
+  it("allows QR story and lesson reports scoped to age and keeps reporter identity private", async () => {
     const report = (id) =>
       api("/content/" + id + "/reports", { method: "POST", token, body: { reason: "incorrect" } });
     for (const fields of [
       { ageBand: "6-8" },
-      { type: "lesson" },
+      { type: "task" },
+      // Only the Faith and Manners lessons have a video and its ⋯
+      { type: "lesson", domain: "arabic" },
+      { type: "lesson", domain: "quran" },
       { status: "draft" },
       { status: "archived" },
     ])
@@ -236,6 +239,8 @@ describe("Child Dashboard", () => {
     const res = await report(id);
     assert.equal(res.status, 201, JSON.stringify(res.json));
     assert.equal((await report(id)).status, 409);
+    for (const domain of ["faith", "character"])
+      assert.equal((await report(await insert({ type: "lesson", domain }))).status, 201);
     const list = await api("/content/reports", { token: reviewer.token });
     const row = list.json.reports.find((r) => r.id === res.json.report.id);
     assert.equal(row.reporterRole, "child");

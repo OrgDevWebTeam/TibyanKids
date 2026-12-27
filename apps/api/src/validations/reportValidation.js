@@ -56,9 +56,12 @@ const resolution = z
   })
   .strict();
 
+// Resolve, dismiss, unpublish, or a note to the content's author. The report itself is no longer
+// sent to the content admin (Mohammad, 2026-12-26).
 export const decideReportSchema = z.union([
   resolution,
-  z.strictObject({ action: z.enum(["forward", "unpublish"]) }),
+  z.strictObject({ action: z.literal("unpublish") }),
+  z.strictObject({ action: z.literal("note"), note: note("Note").min(1, "Write a note") }),
 ]);
 // GET /content/reports
 export const listReportsQuery = z

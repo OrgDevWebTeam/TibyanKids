@@ -53,20 +53,25 @@ export const EDITED = ["1", "7", "30"] as const;
 export type Edited = (typeof EDITED)[number];
 
 /**
- * The Content page's statuses, and the API's for each. Pending waits for the reviewer or, once
- * approved, for its publication day. Unsent work is on Drafts.
+ * The Content page's statuses, and the API's for each. Pending waits for the reviewer; Approved
+ * waits to be published (Mohammad, 2026-12-26: not only Pending). Unsent work is on Drafts.
  */
-export const STATUSES = ["published", "pending", "declined"] as const;
+export const STATUSES = ["published", "approved", "pending", "declined"] as const;
 export type Status = (typeof STATUSES)[number];
 const STATUS_QUERY: Record<Status, string> = {
   published: "published",
-  pending: "in_review,approved",
+  approved: "approved",
+  pending: "in_review",
   declined: "rejected",
 };
 
 /** What a row's status is called on the Content page. */
 export const statusOf = (row: Pick<ContentRow, "status">): Status =>
-  row.status === "published" ? "published" : row.status === "rejected" ? "declined" : "pending";
+  row.status === "published" || row.status === "approved"
+    ? row.status
+    : row.status === "rejected"
+      ? "declined"
+      : "pending";
 
 export const PAGE_SIZE = 8;
 
@@ -231,7 +236,7 @@ export async function listContent(
       : {
           statuses: filters.status
             ? STATUS_QUERY[filters.status]
-            : STATUSES.map((status) => STATUS_QUERY[status]).join(","),
+            : "published,in_review,approved,rejected",
         }),
     sort: "edited",
     page: String(page),

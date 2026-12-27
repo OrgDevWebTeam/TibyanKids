@@ -93,6 +93,10 @@ async function mockFamily(
     if (pathname === "/api/v1/content/wudu/media") {
       return route.fulfill({ contentType: "audio/wav", body: silence(4) });
     }
+    if (pathname === "/api/v1/content/wudu/reports") {
+      saved.push({ code: "REPORT", body: route.request().postDataJSON() as Saved["body"] });
+      return route.fulfill({ status: 201, json: { status: "success", report: { id: "r1" } } });
+    }
     if (pathname.endsWith("/faith/lesson/complete")) {
       saved.push({ code: "VIDEO", body: route.request().postDataJSON() as Saved["body"] });
       return route.fulfill({ json: { status: "success", reward: { xp: 15 } } });
@@ -279,6 +283,26 @@ test.describe("Faith planet", () => {
     await page.getByRole("radio", { name: "Rinse our mouth" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Lesson complete!" })).toBeVisible();
     expect(saved.map(({ code }) => code)).toEqual(["Q-FIRST", "Q-FIRST", "Q-NEXT"]);
+  });
+
+  test("reports the lesson's video from its ⋯, which pauses it", async ({ page }) => {
+    const saved = await mockFamily(page, {
+      content: { ...LESSON, video: { durationSeconds: 4 }, questions: [] },
+    });
+    await prepareDevice(page, true);
+    await openSpaceHome(page, "en");
+    await openPlanet(page, "en");
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await expect.poll(() => playing(page)).toBe(true);
+    await page.getByRole("button", { name: "More" }).click();
+    expect(await playing(page)).toBe(false);
+    await page.getByRole("button", { name: "Report content" }).click();
+    await page.getByRole("textbox", { name: "What is the problem?" }).fill("A scary sound");
+    await page.getByRole("button", { name: "Submit" }).click();
+    await expect(page.getByText("Our team will check this lesson soon.")).toBeVisible();
+    expect(saved.find(({ code }) => code === "REPORT")?.body).toMatchObject({ reason: "other" });
+    await page.getByRole("button", { name: "Back to the lesson" }).click();
+    await expect.poll(() => playing(page)).toBe(true);
   });
 
   test("finishes a lesson that is only a video", async ({ page }) => {

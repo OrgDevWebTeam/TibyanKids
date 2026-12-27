@@ -60,7 +60,10 @@ const contentReportSchema = new mongoose.Schema(
 
     status: { type: String, enum: ["open", "fixed", "dismissed"], default: "open" },
 
+    // When the reviewer last wrote to the content's author about it, and what (Mohammad,
+    // 2026-12-26: a note to the author, not the report itself). For the team only.
     forwardedAt: Date,
+    authorNote: { type: String, trim: true, maxlength: REPORT_TEXT_MAX },
     unpublishedAt: Date,
     decidedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
 

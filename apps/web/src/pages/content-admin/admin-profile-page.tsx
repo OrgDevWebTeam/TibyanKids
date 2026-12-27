@@ -1,12 +1,21 @@
 import { AlertBanner, Button, Skeleton, TextField } from "@tibyan/ui";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import {
+  type FormEvent,
+  createContext,
+  use,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useLocation, useNavigate } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import {
   ADMIN_NOTIFICATION_KEYS,
   type AdminNotificationKey,
-  CONTENT_ADMIN_EMAIL,
   type ContentAdminAccount,
+  ME,
   isNewEmail,
   nameChange,
   updateContentAdminAccount,
@@ -30,6 +39,7 @@ import { rememberLocale } from "@/i18n/preferred-locale";
 import { getSession, signOut, updateSession, useSession } from "@/lib/session/session-store";
 import { useThemeChoice } from "@/lib/theme";
 import { ChangeEmail } from "../dashboard/change-email";
+import { emailCalls } from "@/features/account/family-account";
 import {
   CARD,
   CHECKBOX,
@@ -47,13 +57,54 @@ import {
 // Log out. It follows Parent profile, whose cards it shares. Ola drew no pop-up for the password or a
 // new email: those are the parent's.
 
+/** Whose account the page shows: the content admin's, or the reviewer's Settings. */
+type Where = {
+  /** The account's API address. */
+  base: string;
+  title: string;
+  intro: string;
+  role: string;
+  logOutBody: string;
+  /** The reviewer has no notification switches. */
+  notifications: boolean;
+};
+const WhereContext = createContext<Where | undefined>(undefined);
+const useBase = () => use(WhereContext)?.base ?? ME;
+
 export function Component() {
+  const t = useI18n().dict.contentAdmin.profile;
+  return (
+    <AdminProfile
+      base={ME}
+      title={t.title}
+      intro={t.intro}
+      role={t.role}
+      logOutBody={t.logOutBody}
+      notifications
+    />
+  );
+}
+
+/**
+ * The page itself. The reviewer's Settings (Mohammad, 2026-12-26: email, password, language and
+ * theme) use it too: Ola drew none, so it follows the content admin's.
+ */
+export function AdminProfile(where: Where) {
+  return (
+    <WhereContext value={where}>
+      <ProfilePage />
+    </WhereContext>
+  );
+}
+
+function ProfilePage() {
   const { dict, locale } = useI18n();
-  const t = dict.contentAdmin.profile;
+  const where = use(WhereContext)!;
+  const t = { ...dict.contentAdmin.profile, ...where };
   const p = dict.parentProfile;
   const session = useSession();
   const navigate = useNavigate();
-  const { state, reload, keep } = useContentAdminAccount();
+  const { state, reload, keep } = useContentAdminAccount(where.base);
   const account = state.status === "ready" ? state.account : undefined;
   const signedIn = session.status === "signed-in" ? session : undefined;
   const name = account?.name ?? signedIn?.name;
@@ -130,7 +181,7 @@ export function Component() {
 
         <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
           <SecurityCard account={account} keep={keep} Icon={LockIcon} title={t.security} quiet />
-          <AdminNotificationsCard account={account} keep={keep} />
+          {where.notifications && <AdminNotificationsCard account={account} keep={keep} />}
           {/* Log out: the secondary button */}
           <section aria-labelledby="admin-log-out" className={`${CARD} ${PHONE_PADDING}`}>
             <div className="flex flex-wrap items-center gap-4 lg:gap-6">
@@ -170,6 +221,9 @@ function InfoCard({ account, keep }: CardProps) {
   const p = dict.parentProfile;
   const session = useSession();
   const [theme] = useThemeChoice();
+  const base = useBase();
+  // A new email: POST {base}/email, /resend and /confirm (as the parent's)
+  const calls = useMemo(() => emailCalls(base + "/email"), [base]);
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState<"changes" | "email">();
   // The new address typed in the form, for the email pop-up (the password, then the code)
@@ -250,7 +304,7 @@ function InfoCard({ account, keep }: CardProps) {
           key={newEmail ?? ""}
           open={newEmail !== undefined}
           account={account}
-          calls={CONTENT_ADMIN_EMAIL}
+          calls={calls}
           initialEmail={newEmail}
           onClose={() => {
             setNewEmail(undefined);
@@ -287,6 +341,7 @@ function EditForm({ account, keep, onCancel, onSaved }: EditFormProps) {
   const id = useId();
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const base = useBase();
   const [name, setName] = useState(account.name);
   const [email, setEmail] = useState(account.email);
   const [chosen, setChosen] = useState<Locale>();
@@ -311,7 +366,7 @@ function EditForm({ account, keep, onCancel, onSaved }: EditFormProps) {
     languageSaves.current = languageSaves.current.then(async () => {
       const session = getSession();
       if (session.status !== "signed-in") return;
-      const result = await updateContentAdminAccount(session.token, { locale: next });
+      const result = await updateContentAdminAccount(session.token, { locale: next }, base);
       if (result.ok) keep(result.data);
       else setFailed(true);
     });
@@ -334,7 +389,7 @@ function EditForm({ account, keep, onCancel, onSaved }: EditFormProps) {
     if (changed) {
       setSaving(true);
       setFailed(false);
-      const result = await updateContentAdminAccount(session.token, changes);
+      const result = await updateContentAdminAccount(session.token, changes, base);
       setSaving(false);
       if (!result.ok) return setFailed(true);
       saved = result.data;

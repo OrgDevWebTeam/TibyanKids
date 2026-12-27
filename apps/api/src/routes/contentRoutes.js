@@ -44,6 +44,7 @@ import {
   schedule,
   missions,
   setVisibility,
+  setTags,
   taskAnswers,
   taxonomy,
 } from "../controllers/reviewOperations.js";
@@ -153,6 +154,7 @@ router.get("/mission-statistics/:id", reviewer, taskAnswers);
 router.get("/taxonomy", staffAndReviewers, taxonomy);
 router.patch("/:id/publication-date", reviewer, schedule);
 router.patch("/:id/visibility", reviewers, setVisibility);
+router.patch("/:id/tags", authorize("reviewer"), setTags);
 router.get("/review-dashboard", authorize("reviewer"), reviewDashboard);
 router.get("/reviewers", staffAndReviewers, listReviewers);
 router.get("/sent", staff, listSent);

@@ -17,10 +17,11 @@ import { panel, Select, field, button, link, Empty, rowButton, sub } from "./con
 import {
   CircleXIcon,
   CloseIcon,
-  ShieldCheckIcon,
   UserIcon,
   ZapIcon,
   GraduationCapIcon,
+  CircleCheckIcon,
+  MessageCircleIcon,
 } from "@/features/dashboard/dashboard-icons";
 
 type Report = {
@@ -40,13 +41,19 @@ type Report = {
   /** The account that reported: a child reports with their parent's. Null once it is deleted. */
   reporter?: { id: string; name: string | null } | null;
   status: "open" | "fixed" | "dismissed" | "in_review";
+  /** The reviewer's last note to the content's author: the report is then "in_review". */
+  authorNote?: string | null;
 };
 type Page = Pager & { timeZone: string; items: Report[] };
-type Action = "unpublish" | "forward" | "dismiss";
+/**
+ * What the reviewer can do with an open report (Mohammad, 2026-12-26): resolve it, dismiss it, or
+ * send a note to the content's author; and unpublish the content. A note keeps it open.
+ */
+type Action = "unpublish" | "resolve" | "note" | "dismiss";
+const NOTE_MAX = 500;
 export function availableActions(item: Report): Action[] {
-  if (item.status === "in_review") return ["dismiss"];
-  if (item.status !== "open") return [];
-  const actions: Action[] = ["forward", "dismiss"];
+  if (item.status !== "open" && item.status !== "in_review") return [];
+  const actions: Action[] = ["resolve", "note", "dismiss"];
   if (item.contentId && item.contentStatus === "published" && !item.unpublishedAt)
     actions.unshift("unpublish");
   return actions;
@@ -69,7 +76,7 @@ function Badge({ status }: { status: Report["status"] }) {
     <span
       className={"rounded-control px-2 py-1 text-xs font-bold whitespace-nowrap " + color[status]}
     >
-      {status === "open" ? t.newReport : t[status]}
+      {status === "open" ? t.newReport : status === "in_review" ? t.noteSent : t[status]}
     </span>
   );
 }
@@ -147,6 +154,7 @@ function Reports() {
           <Select
             title={t.state}
             options={["open", "in_review", "dismissed", "fixed"]}
+            labels={{ in_review: t.noteSent }}
             value={f.query.get("status") ?? ""}
             change={(v) => f.change("status", v)}
           />
@@ -228,7 +236,8 @@ function ReportDetail({ id }: { id: string }) {
   const [action, set] = useState<Action>(),
     [busy, setBusy] = useState(false),
     [failed, error] = useState(false),
-    [message, success] = useState("");
+    [message, success] = useState(""),
+    [note, setNote] = useState("");
   const { state } = useLocation();
   const row = data?.items[0];
   async function confirm(a: Action) {
@@ -238,15 +247,31 @@ function ReportDetail({ id }: { id: string }) {
     const r = await apiRequest("/api/v1/content/reports/" + id, {
       token,
       method: "PATCH",
-      body: a === "dismiss" ? { status: "dismissed" } : { action: a },
+      body:
+        a === "dismiss"
+          ? { status: "dismissed" }
+          : a === "resolve"
+            ? { status: "fixed" }
+            : a === "note"
+              ? { action: "note", note: note.trim() }
+              : { action: a },
     });
     setBusy(false);
     if (!r.ok) {
       error(true);
       return;
     }
-    success(a === "dismiss" ? t.dismissed : a === "forward" ? t.in_review : t.unpublished);
+    success(
+      a === "dismiss"
+        ? t.dismissed
+        : a === "resolve"
+          ? t.fixed
+          : a === "note"
+            ? t.noteSent
+            : t.unpublished,
+    );
     set(undefined);
+    setNote("");
     reload();
     refresh();
   }
@@ -333,15 +358,38 @@ function ReportDetail({ id }: { id: string }) {
               {message}
             </p>
           )}
-          {(row.status === "dismissed" || row.status === "in_review") && (
+          {row.status !== "open" && (
             <div className="rounded-control border border-emerald-500 p-4 text-sm">
-              <strong>{row.status === "dismissed" ? t.dismissed : t.sentAdmin}</strong>
-              <p>{row.status === "dismissed" ? t.dismissInfo : t.sentInfo}</p>
+              <strong>
+                {row.status === "dismissed"
+                  ? t.dismissed
+                  : row.status === "fixed"
+                    ? t.fixed
+                    : t.noteSent}
+              </strong>
+              <p>
+                {row.status === "dismissed"
+                  ? t.dismissInfo
+                  : row.status === "fixed"
+                    ? t.fixedInfo
+                    : t.noteInfo}
+              </p>
+              {row.status === "in_review" && row.authorNote && (
+                <p dir="auto" className="mt-2 [overflow-wrap:anywhere] whitespace-pre-wrap italic">
+                  {row.authorNote}
+                </p>
+              )}
             </div>
           )}
           {availableActions(row).map((a) => {
             const Icon =
-              a === "unpublish" ? CircleXIcon : a === "forward" ? ShieldCheckIcon : CloseIcon;
+              a === "unpublish"
+                ? CircleXIcon
+                : a === "resolve"
+                  ? CircleCheckIcon
+                  : a === "note"
+                    ? MessageCircleIcon
+                    : CloseIcon;
             return (
               <button
                 key={a}
@@ -376,13 +424,34 @@ function ReportDetail({ id }: { id: string }) {
               <button className={link} disabled={busy} onClick={() => set(undefined)}>
                 {t.cancel}
               </button>
-              <button className={button} disabled={busy} onClick={() => void confirm(action)}>
+              <button
+                className={button}
+                disabled={busy || (action === "note" && !note.trim())}
+                onClick={() => void confirm(action)}
+              >
                 {failed ? t.retry : t[action]}
               </button>
             </>
           }
         >
           <p className="my-3">{t[`${action}Hint`]}</p>
+          {action === "note" && (
+            <label className="block text-sm font-bold">
+              {t.noteLabel}
+              <textarea
+                dir="auto"
+                rows={4}
+                maxLength={NOTE_MAX}
+                className={field + " mt-1 min-h-28 py-2"}
+                value={note}
+                disabled={busy}
+                onChange={(e) => setNote(e.target.value)}
+              />
+              <span className="mt-1 block text-end text-xs font-normal text-ink-muted tabular-nums">
+                {[note.length, NOTE_MAX].join("/")}
+              </span>
+            </label>
+          )}
           {failed && <AlertBanner tone="danger">{t.conflict}</AlertBanner>}
         </Dialog>
       )}

@@ -14,7 +14,8 @@ import { invalidInput } from "../middlewares/validate.js";
 
 const note = z.string().trim().min(1).max(REVIEW_NOTE_MAX_LENGTH);
 export const approval = z.strictObject({
-  publishDate: date.refine((value) => value >= today()),
+  // Without a day, the reviewer publishes it themselves from Publish (Mohammad, 2026-12-26)
+  publishDate: date.refine((value) => value >= today()).optional(),
   note: note.optional(),
 });
 export const commentSchema = z.strictObject({ note });

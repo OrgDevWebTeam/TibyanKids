@@ -78,23 +78,30 @@ describe("Review moderation", () => {
     assert.equal((await call(path + "&from=" + d + "&to=" + d)).json.total, 2);
     assert.equal((await call(path + "&from=" + addDays(d, 1) + "&to=" + d)).status, 400);
     const act = (id, body, user = reviewer) => call("/reports/" + id, user, body);
-    assert.equal((await act(a.id, { action: "forward" }, author)).status, 403);
+    const note = { action: "note", note: "Please fix the name on page 6" };
+    assert.equal((await act(a.id, note, author)).status, 403);
+    // The report itself is no longer sent to the content admin, and a note needs words
+    for (const body of [{ action: "forward" }, { action: "note" }, { action: "note", note: " " }])
+      assert.equal((await act(a.id, body)).status, 400);
     assert.equal((await act(a.id, { action: "unpublish" }, parent)).status, 403);
     assert.equal((await call("/review-dashboard")).json.badges.reported, 2);
-    const send = () => act(a.id, { action: "forward" });
-    const results = await Promise.all([send(), send()]);
-    assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
-    assert.equal((await call(path + "&status=in_review")).json.total, 1);
+    assert.equal((await act(a.id, note)).status, 200);
+    const noted = (await call(path + "&status=in_review")).json;
+    assert.equal(noted.total, 1);
+    assert.equal(noted.items[0].authorNote, note.note);
     const notices = await Notification.find({
       userId: author.id,
       contentId: p.slice(1),
       type: "content_reported",
     }).lean();
-    const forwarded = notices.filter((n) => n.title.en.startsWith("Report forwarded"));
-    assert.equal(forwarded.length, 1);
-    // The Content Admin gets the title and the description of the report
-    assert.equal(forwarded[0].details.en, "Please check the example");
+    const sent = notices.filter((n) => n.title.en.startsWith("A note from the reviewer"));
+    assert.equal(sent.length, 1);
+    // The author gets the reviewer's note, not what the family wrote
+    assert.equal(sent[0].details.en, note.note);
+    assert.ok(!JSON.stringify(sent).includes("Please check the example"));
+    // After a note it can still be resolved or dismissed
     assert.equal((await act(a.id, { status: "dismissed" })).status, 200);
+    assert.equal((await act(a.id, note)).status, 409);
     assert.equal((await act(a.id, { status: "dismissed" })).status, 409);
     assert.equal((await call("/review-dashboard")).json.badges.reported, 1);
     assert.equal((await call(p, parent)).status, 200);
@@ -145,8 +152,9 @@ describe("Review moderation", () => {
     const queue = async () =>
       (await call("/publication-queue")).json.items.find((i) => i.id === item._id);
     assert.equal((await queue()).publishDate, tomorrow);
-    assert.equal((await queue()).block, "future");
-    assert.equal((await call(next + "/publish", reviewer, {})).status, 409);
+    // Its day does not stop the reviewer (Mohammad, 2026-12-26); the author still waits for it
+    assert.equal((await queue()).block, null);
+    assert.equal((await call(next + "/publish", author, {})).status, 409);
     assert.equal((await call(next + "/publication-date", reviewer, today)).status, 200);
     assert.equal((await queue()).state, "ready");
     assert.equal((await call(next, parent)).status, 404);
@@ -179,8 +187,8 @@ describe("Review moderation", () => {
   });
   it("validates date, communicates privately, undoes only unpublished approvals", async () => {
     const p = await submit("New");
+    // No day is fine: the reviewer then publishes it by hand (Mohammad, 2026-12-26)
     for (const body of [
-      {},
       { publishDate: "2026-02-30" },
       { publishDate: addDays(approvalBody().publishDate, -1) },
     ])
@@ -197,7 +205,8 @@ describe("Review moderation", () => {
     };
     assert.equal((await call(p + "/approve", reviewer, tomorrow)).status, 200);
     assert.equal((await call(p, author)).json.content.reviewComments.length, 2);
-    assert.equal((await call(p + "/publish", reviewer, {})).status, 409);
+    // Before its day only the reviewer may publish it
+    assert.equal((await call(p + "/publish", author, {})).status, 409);
     assert.equal((await call(p + "/undo-approval", other, {})).status, 403);
     assert.equal((await call(p + "/undo-approval", reviewer, {})).status, 200);
     assert.ok(await AuditEvent.exists({ targetId: p.slice(1), "meta.reason": "approval_undone" }));

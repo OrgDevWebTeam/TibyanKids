@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import { type Locale } from "@/i18n/config";
 import { type ApiResult, apiRequest } from "@/lib/api/client";
 import { getSession } from "@/lib/session/session-store";
-import { emailCalls } from "./family-account";
 
 // The content admin's own Admin profile (docs/contracts/content-admin-profile.md): their details,
 // the site language, the notification switches and a new email. Both PATCH routes save only the
@@ -32,13 +31,16 @@ export type ContentAdminChanges = { name?: string; locale?: Locale };
 
 type AccountResponse = { account: ContentAdminAccount };
 
-const ME = "/api/v1/content-admin/me";
+/** The content admin's own account; the reviewer's is REVIEWER_ME, with no notification switches. */
+export const ME = "/api/v1/content-admin/me";
+export const REVIEWER_ME = "/api/v1/reviewer/me";
 
-/** GET /content-admin/me. */
+/** GET /content-admin/me (or the reviewer's). */
 export async function getContentAdminAccount(
   token: string,
+  base = ME,
 ): Promise<ApiResult<ContentAdminAccount>> {
-  const result = await apiRequest<AccountResponse>(ME, { token });
+  const result = await apiRequest<AccountResponse>(base, { token });
   return result.ok ? { ok: true, data: result.data.account } : result;
 }
 
@@ -46,8 +48,9 @@ export async function getContentAdminAccount(
 export async function updateContentAdminAccount(
   token: string,
   changes: ContentAdminChanges,
+  base = ME,
 ): Promise<ApiResult<ContentAdminAccount>> {
-  const result = await apiRequest<AccountResponse>(ME, { method: "PATCH", token, body: changes });
+  const result = await apiRequest<AccountResponse>(base, { method: "PATCH", token, body: changes });
   return result.ok ? { ok: true, data: result.data.account } : result;
 }
 
@@ -64,9 +67,6 @@ export async function updateContentAdminNotifications(
   return result.ok ? { ok: true, data: result.data.account } : result;
 }
 
-/** A new email: POST /content-admin/me/email, /resend and /confirm (as the parent's). */
-export const CONTENT_ADMIN_EMAIL = emailCalls(`${ME}/email`);
-
 /** The name to save: only when it changed, trimmed as the API keeps it. */
 export function nameChange(account: ContentAdminAccount, name: string): ContentAdminChanges {
   const trimmed = name.trim();
@@ -82,16 +82,16 @@ type AccountState =
   { status: "loading" } | { status: "failed" } | { status: "ready"; account: ContentAdminAccount };
 
 /** The account, read once; `keep` takes what an answer gave. */
-export function useContentAdminAccount() {
+export function useContentAdminAccount(base = ME) {
   const [state, setState] = useState<AccountState>({ status: "loading" });
 
   const reload = useCallback(async () => {
     const session = getSession();
     if (session.status !== "signed-in") return;
     setState({ status: "loading" });
-    const result = await getContentAdminAccount(session.token);
+    const result = await getContentAdminAccount(session.token, base);
     setState(result.ok ? { status: "ready", account: result.data } : { status: "failed" });
-  }, []);
+  }, [base]);
 
   useEffect(() => {
     void reload();

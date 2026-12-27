@@ -4,8 +4,12 @@ import User from "../Models/User.js";
 
 import ContentReport, { CONTENT_SCOPE } from "../Models/ContentReport.js";
 import { settings } from "../config/platformSettings.js";
-import { publicationBlock, mappingsFor } from "../content/publication.js";
+import { byHand, publicationBlock, mappingsFor } from "../content/publication.js";
 import { dayOf, addDays, startOfDay } from "../summaries/days.js";
+import { invalidInput } from "../middlewares/validate.js";
+
+/** Today, or the last 7 days with today (Mohammad, 2026-12-26: the dashboard filters by both). */
+export const RANGES = ["today", "week"];
 
 const recent = 5;
 const summary = (rows) => ({ total: rows.length, items: rows.slice(0, recent) });
@@ -45,13 +49,19 @@ async function inReview(period) {
   return summary(rows);
 }
 
-async function ready(date) {
-  const items = await Content.find({ status: "approved", publishDate: date })
+/** Approved content planned for these days, or with no day: the reviewer publishes it by hand. */
+async function ready(days) {
+  const items = await Content.find({
+    status: "approved",
+    $or: [{ publishDate: days }, { publishDate: null }],
+  })
     .sort({ approvedAt: -1, _id: -1 })
     .lean();
   const map = await mappingsFor(items);
   return summary(
-    items.filter((i) => !publicationBlock(i, map)).map((i) => contentRow(i, i.approvedAt)),
+    items
+      .filter((i) => !byHand(publicationBlock(i, map)))
+      .map((i) => ({ ...contentRow(i, i.approvedAt), publishDate: i.publishDate ?? null })),
   );
 }
 
@@ -104,12 +114,16 @@ async function team() {
 }
 
 export async function reviewDashboard(req, res) {
+  const range = req.query.range ?? "today";
+  if (typeof range !== "string" || !RANGES.includes(range))
+    return invalidInput(res, [{ path: ["range"], message: "Range must be today or week" }]);
   const timeZone = settings.timeZone;
   const date = dayOf(new Date(), timeZone);
-  const period = { $gte: startOfDay(date, timeZone), $lt: startOfDay(addDays(date, 1), timeZone) };
+  const from = range === "week" ? addDays(date, -6) : date;
+  const period = { $gte: startOfDay(from, timeZone), $lt: startOfDay(addDays(date, 1), timeZone) };
   const [review, publish, reported, pending, unresolved, admins] = await Promise.all([
     inReview(period),
-    ready(date),
+    ready(range === "week" ? { $gte: from, $lte: date } : date),
     reports(period),
     Content.countDocuments({ status: "in_review" }),
     ContentReport.countDocuments({ ...CONTENT_SCOPE, status: "open" }),
@@ -117,6 +131,8 @@ export async function reviewDashboard(req, res) {
   ]);
   res.set("Cache-Control", "no-store").json({
     date,
+    from,
+    range,
     timeZone,
     badges: { review: pending, reported: unresolved },
     refreshAfterMs: Math.max(0, period.$lt.getTime() - Date.now()),

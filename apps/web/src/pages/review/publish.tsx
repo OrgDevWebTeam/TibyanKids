@@ -130,9 +130,9 @@ export function Queue() {
     return (
       <>
         <span className="block">{item.block ? t[item.block] : t.canPublish}</span>
-        {item.publishDate && (
-          <span className={sub}>{t.publishesOn.replace("{date}", day(item.publishDate))}</span>
-        )}
+        <span className={sub}>
+          {item.publishDate ? t.publishesOn.replace("{date}", day(item.publishDate)) : t.noDay}
+        </span>
       </>
     );
   }
@@ -412,7 +412,13 @@ export function PublishAction({
       >
         <fieldset className="mb-4 grid gap-3" disabled={busy}>
           <legend className="mb-2 text-sm text-ink-muted">
-            {t.schedule} <bdi>{item.publishDate}</bdi>
+            {item.publishDate ? (
+              <>
+                {t.schedule} <bdi>{item.publishDate}</bdi>
+              </>
+            ) : (
+              t.noDay
+            )}
           </legend>
           <label className="flex items-center gap-3">
             <input

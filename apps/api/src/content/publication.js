@@ -23,6 +23,13 @@ export async function mappingsFor(items, session = null) {
     .lean();
   return new Map(rows.map((c) => [String(c._id), c]));
 }
+/**
+ * What still stops the reviewer: after approving, they pick a day or publish it themselves, at any
+ * time (Mohammad, 2026-12-26). The day is their plan; nothing publishes on its own. Others still
+ * wait for the day.
+ */
+export const byHand = (block) => (block === "unscheduled" || block === "future" ? null : block);
+
 export function publicationBlock(item, map, now = new Date()) {
   if (
     !item.reviewedBy ||

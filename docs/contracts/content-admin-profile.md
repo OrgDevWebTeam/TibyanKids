@@ -63,3 +63,11 @@ to the new address. Until the code is typed the account keeps its old email. Err
 `email_taken` (409), `email_not_sent` (503), `wrong_code` with `attemptsLeft`, `code_expired`. The old
 address is told once it changed, and the change is audited (`account.email_changed`) without the
 addresses.
+
+## The reviewer's Settings (Mohammad, 2026-12-26)
+
+`/api/v1/reviewer/me` is the same for a signed-in `reviewer`, with the same bodies and answers, minus
+the notification switches: GET and PATCH `/me` (name and `locale`), and POST `/me/email`, `/me/email/resend`
+and `/me/email/confirm`. The account it answers has no `notifications`. Other roles get 403, and the
+reviewer still gets 403 on `/content-admin/me`. The password is changed at `PATCH /auth/password`, as for
+every account; the theme stays in the browser. The page is `/:locale/review/settings`.

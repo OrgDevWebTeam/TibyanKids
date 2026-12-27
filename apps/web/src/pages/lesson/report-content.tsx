@@ -16,15 +16,25 @@ type ReportContentProps = {
   pausedAt: number;
   /** After ✕, Cancel, a tap on the scrim, Escape or "Back to the story". */
   onClose: () => void;
+  /** A Faith or Manners lesson's video says "lesson" where a story's says "story". */
+  lesson?: boolean;
 };
 
 /**
  * "Report content" (CW/Report content sheet): over the paused story, what was wrong and when it
  * showed, then the thank-you. Submit waits for the problem.
  */
-export function ReportContent({ storyId, pausedAt, onClose }: ReportContentProps) {
+export function ReportContent({ storyId, pausedAt, onClose, lesson = false }: ReportContentProps) {
   const { dict } = useI18n();
-  const t = dict.storyPlanet.report;
+  const story = dict.storyPlanet.report;
+  const t = lesson
+    ? {
+        ...story,
+        already: story.alreadyLesson,
+        thanksBody: story.thanksLesson,
+        back: story.backLesson,
+      }
+    : story;
   const dialog = useRef<HTMLDialogElement>(null);
   const thanks = useRef<HTMLHeadingElement>(null);
   const [problem, setProblem] = useState("");

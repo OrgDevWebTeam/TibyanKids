@@ -1,4 +1,4 @@
-# Parent and content reports contract (v1.1 proposal)
+# Parent and content reports contract (v1.2 proposal)
 
 - Owners: Mousa (the API), Osama (the screens, FE-08), Ola (the design).
 - Status: proposed on 2026-12-12, for Qussai to agree.
@@ -14,8 +14,8 @@ GET /api/v1/content/reports?scope=content returns items, total, page, pages and 
 PATCH /api/v1/content/reports/:reportId accepts these additional reviewer or Platform Admin commands on a new content report.
 
 - `{"action":"unpublish"}` archives the published version, clears the published cache and keeps the report open. Historical progress is unchanged.
-- `{"action":"forward"}` records forwardedAt and shows in_review. The stored open status preserves the unique unresolved report index. The active Content Admin author receives a notice. If there is no active Content Admin author the active Content Admin team receives it. The original description stays in the report. Absence of recipients returns 409.
-- The existing `{"status":"dismissed"}` closes an open or forwarded report without changing content. Closed or duplicate transitions return 409. State changes and audit writes share a transaction.
+- `{"action":"note","note":"…"}` (1–500 characters after trimming) sends the reviewer's note to the content's author and keeps the report open, shown as in_review ("Note sent"). It records forwardedAt and `authorNote`, which the scoped list returns. The active Content Admin author receives a `content_reported` notice whose details are the note, never what the reporter wrote. If there is no active Content Admin author the active Content Admin team receives it. Absence of recipients returns 409. A note can be sent again while the report is open. `{"action":"forward"}` is gone and returns 400: the report itself is no longer sent to the content admin (Mohammad, 2026-12-26).
+- `{"status":"fixed"}` (Resolve) and the existing `{"status":"dismissed"}` close an open report, with or without a note sent, without changing content. `unpublish` also works after a note. Closed or duplicate transitions return 409. State changes and audit writes share a transaction.
 
 ## General parent reports
 
@@ -100,13 +100,13 @@ notification recipient.
 
 All under `/api/v1`.
 
-| Route                              | Who                                                       | Body or query                      | Answer                            |
-| ---------------------------------- | --------------------------------------------------------- | ---------------------------------- | --------------------------------- |
-| `POST /content/:id/reports`        | parent, teacher, the content team or child (stories only) | `{ reason, details? }`             | 201 `{ report }`                  |
-| `GET /content/reports`             | the content team                                          | `status?`, `contentId?`, `before?` | `{ reports, next }`, 20 at a time |
-| `PATCH /content/reports/:reportId` | the content team                                          | `{ status, note? }`                | `{ report }`                      |
+| Route                              | Who                                                    | Body or query                      | Answer                            |
+| ---------------------------------- | ------------------------------------------------------ | ---------------------------------- | --------------------------------- |
+| `POST /content/:id/reports`        | parent, teacher, the content team or child (see below) | `{ reason, details? }`             | 201 `{ report }`                  |
+| `GET /content/reports`             | the content team                                       | `status?`, `contentId?`, `before?` | `{ reports, next }`, 20 at a time |
+| `PATCH /content/reports/:reportId` | the content team                                       | `{ status, note? }`                | `{ report }`                      |
 
-A QR child may report a published story matching their age band with active consent. The server resolves the child from the login. The owning account remains private and shares the existing one-open-report limit for that content. Reviewers see the role `child` and the submitted report text.
+A QR child may report a published story, or a Faith or Manners lesson (type `lesson`, domain `faith` or `character`: the ones with a video and its ⋯, Mohammad 2026-12-26), matching their age band with active consent. Other content gives 404. The server resolves the child from the login. The owning account remains private and shares the existing one-open-report limit for that content. Reviewers see the role `child` and the submitted report text.
 
 The content team is `content_admin`, `reviewer` and `platform_admin`.
 

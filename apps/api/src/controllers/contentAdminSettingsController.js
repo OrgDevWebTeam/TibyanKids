@@ -5,7 +5,7 @@ import User from "../Models/User.js";
 
 const SWITCHES = ["reviewDecisions", "contentReports", "productNews"];
 
-/** The Admin profile, read again from the database. */
+/** The Admin profile, read again from the database. The reviewer's Settings have no switches. */
 async function showAccount(userId) {
   // Not lean: an account from before these settings gets their defaults
   const user = await User.findById(userId);
@@ -18,7 +18,9 @@ async function showAccount(userId) {
     locale: user.preferences.locale,
     joinedAt: user.createdAt,
     passwordChangedAt: user.passwordChangedAt,
-    notifications: Object.fromEntries(SWITCHES.map((name) => [name, notifications[name]])),
+    ...(user.role === "content_admin" && {
+      notifications: Object.fromEntries(SWITCHES.map((name) => [name, notifications[name]])),
+    }),
   };
 }
 

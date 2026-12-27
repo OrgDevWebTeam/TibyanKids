@@ -428,6 +428,7 @@ export function PlanetLesson({
               saveFailed={saveFailed}
               onSaveAgain={() => void endFilm()}
               onSkip={lesson.steps.length > 0 ? () => setFilmOver(true) : undefined}
+              contentId={video.contentId}
             />
           </>
         )}

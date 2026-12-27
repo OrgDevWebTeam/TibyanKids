@@ -121,11 +121,16 @@ export async function notifySender(report, session) {
   return true;
 }
 
+/** What a child reports from their planets: a story, or a Faith or Manners lesson. */
+const childCanReport = (content) =>
+  content.type === "story" ||
+  (content.type === "lesson" && ["faith", "character"].includes(content.domain));
+
 /** POST /content/:id/reports: a parent, a teacher or the content team reports one piece. */
 export async function reportContent(req, res) {
   if (!mongoose.isValidObjectId(req.params.id)) throw new AppError(404, "Content not found");
   const content = await Content.findById(String(req.params.id))
-    .select("status title createdBy type ageBand ageBands hidden")
+    .select("status title createdBy type domain ageBand ageBands hidden")
     .lean();
   if (!content || !(SEEN.includes(content.status) || CAN_SEE_ALL.includes(req.user.role))) {
     throw new AppError(404, "Content not found");
@@ -135,7 +140,8 @@ export async function reportContent(req, res) {
     const child = await findChildInFamily(req, req.user.childId);
     if (child.status !== "active" || !(await ConsentRecord.hasActiveConsent(child._id)))
       throw new AppError(403, "Active consent is required");
-    if (content.type !== "story" || !eligibleForChild(content, child))
+    // A story, or the video of a Faith or Manners lesson, under its ⋯ (Mohammad, 2026-12-26)
+    if (!childCanReport(content) || !eligibleForChild(content, child))
       throw new AppError(404, "Content not found");
   }
   const { reason, details } = req.body;

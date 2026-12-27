@@ -206,6 +206,8 @@ function Detail({ id }: { id: string }) {
     [comment, setComment] = useState(""),
     [invalid, setInvalid] = useState(false),
     [date, setDate] = useState(""),
+    // After approving: on a day they pick, or they publish it themselves (Mohammad, 2026-12-26)
+    [when, setWhen] = useState<"day" | "hand">("day"),
     [modal, setModal] = useState<"approve" | "reject" | "undo">(),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(false),
@@ -217,7 +219,7 @@ function Detail({ id }: { id: string }) {
       action === "comment" ? "review-comments" : action === "undo" ? "undo-approval" : action;
     const body =
       action === "approve"
-        ? { publishDate: date, ...(note.trim() ? { note } : {}) }
+        ? { ...(when === "day" && { publishDate: date }), ...(note.trim() ? { note } : {}) }
         : action === "reject"
           ? { notes: [note] }
           : action === "comment"
@@ -433,7 +435,13 @@ function Detail({ id }: { id: string }) {
               <>
                 <p>{t.waitingPublish}</p>
                 <p>
-                  {t.schedule} <bdi>{c.publishDate}</bdi>
+                  {c.publishDate ? (
+                    <>
+                      {t.schedule} <bdi>{c.publishDate}</bdi>
+                    </>
+                  ) : (
+                    t.noDay
+                  )}
                 </p>
                 <Link className={link} to={base + "publish"}>
                   {t.publish}
@@ -502,7 +510,8 @@ function Detail({ id }: { id: string }) {
                 className={button}
                 disabled={busy}
                 onClick={() => {
-                  if (modal === "approve" && (!date || date < data.today)) setInvalid(true);
+                  if (modal === "approve" && when === "day" && (!date || date < data.today))
+                    setInvalid(true);
                   else void act(modal);
                 }}
               >
@@ -513,27 +522,49 @@ function Detail({ id }: { id: string }) {
         >
           {modal === "approve" ? (
             <>
-              <label className="my-4 block">
-                {t.dayRequired} <bdi>{data.timeZone}</bdi>
-                <input
-                  required
-                  type="date"
-                  aria-invalid={invalid}
-                  className={field + " aria-invalid:border-danger"}
-                  min={data.today}
-                  value={date}
-                  onChange={(e) => {
-                    setInvalid(false);
-                    setDate(e.target.value);
-                  }}
-                />
-              </label>
+              <fieldset className="mt-4 grid gap-2">
+                <legend className="mb-2 font-bold">{t.whenLabel}</legend>
+                {(["day", "hand"] as const).map((value) => (
+                  <label key={value} className="flex items-center gap-3">
+                    <input
+                      type="radio"
+                      name="approve-when"
+                      className="size-5 shrink-0 accent-primary"
+                      checked={when === value}
+                      onChange={() => {
+                        setInvalid(false);
+                        setWhen(value);
+                      }}
+                    />
+                    {value === "day" ? t.onDay : t.byHand}
+                  </label>
+                ))}
+              </fieldset>
+              {when === "day" && (
+                <label className="my-4 block">
+                  {t.dayRequired} <bdi>{data.timeZone}</bdi>
+                  <input
+                    required
+                    type="date"
+                    aria-invalid={invalid}
+                    className={field + " aria-invalid:border-danger"}
+                    min={data.today}
+                    value={date}
+                    onChange={(e) => {
+                      setInvalid(false);
+                      setDate(e.target.value);
+                    }}
+                  />
+                </label>
+              )}
               {invalid && (
                 <p className="text-danger" role="alert">
                   {t.chooseDay}
                 </p>
               )}
-              <p>{t.manual}</p>
+              <p className={when === "hand" ? "mt-4" : undefined}>
+                {when === "day" ? t.manual : t.byHandHelp}
+              </p>
             </>
           ) : modal === "reject" ? (
             <p>{note}</p>

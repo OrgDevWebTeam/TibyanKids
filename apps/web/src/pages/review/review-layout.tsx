@@ -28,12 +28,14 @@ import {
   TriangleAlertIcon,
   ChartColumnIcon,
   TargetIcon,
+  SettingsIcon,
 } from "@/features/dashboard/dashboard-icons";
 import {
   listNotifications,
   type ParentNotification,
 } from "@/features/notifications/notifications-api";
 import { NotificationsMenu } from "../notifications-menu";
+import { PageTitle } from "@/components/page-title";
 import { areaRedirect } from "@/lib/session/area-access";
 import { getSession, useSession } from "@/lib/session/session-store";
 import { useTheme } from "@/lib/theme";
@@ -52,7 +54,19 @@ const links = [
   ["reported", TriangleAlertIcon, "/reports"],
   ["stats", ChartColumnIcon, "/statistics"],
   ["inbox", BellIcon, "/notifications"],
+  // Email, password, language and theme (Mohammad, 2026-12-26)
+  ["settings", SettingsIcon, "/settings"],
 ] as const;
+
+/**
+ * The browser tab's title: the menu item the page belongs to, in the chosen language (Mohammad,
+ * 2026-12-26). Placement test sets its own, with the item's code.
+ */
+function pageOf(pathname: string, base: string) {
+  if (pathname.startsWith(base + "/placement")) return null;
+  const link = links.find(([, , path]) => path && pathname.startsWith(base + path));
+  return link ? link[0] : "dashboard";
+}
 
 type Counts = { review?: number; reported?: number };
 /** The badges, with the placement items waiting for a review. */
@@ -181,6 +195,7 @@ function Console({ token, name }: { token: string; name: string | undefined }) {
   const refresh = () => setVersion((value) => value + 1);
   const [inbox, setInbox] = useState<{ unread: number; lastId?: string }>({ unread: 0 });
   useEffect(() => setOpen(false), [pathname, hash]);
+  const page = pageOf(pathname, "/" + locale + "/review");
   useEffect(() => {
     let current = true;
     async function update() {
@@ -272,6 +287,7 @@ function Console({ token, name }: { token: string; name: string | undefined }) {
           <div className="sticky top-24">{sidebar}</div>
         </aside>
         <main className="mx-auto flex w-full max-w-[1480px] min-w-0 flex-col gap-6 px-4 py-6 sm:px-6 lg:p-8">
+          {page && <PageTitle title={t[page]} />}
           {nav.state === "loading" && nav.location.pathname !== pathname ? (
             <Skeleton className="h-64 w-full" />
           ) : (

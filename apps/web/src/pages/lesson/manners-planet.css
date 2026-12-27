@@ -52,7 +52,26 @@
   position: relative;
   min-height: 100dvh;
   overflow: hidden;
+  /* Not even a focused heading can scroll the cockpit sideways (it moved Home off a phone). */
+  overflow: clip;
   background: #1a0f4a;
+}
+
+/*
+ * A phone held upright, which the design has no frame for (Mohammad, 2026-12-26: the videos fit the
+ * screen): the window takes the width and the side windows go, so a video is not a strip.
+ */
+@media (max-width: 599px) and (orientation: portrait) {
+  .mp-cockpit {
+    --mp-window-x: 16px;
+    --mp-window-radius: 32px;
+    --mp-home-x: 24px;
+    --mp-pet-end: 20px;
+  }
+
+  .mp-side {
+    display: none;
+  }
 }
 
 @media (min-width: 768px) and (min-height: 501px) {
