@@ -31,6 +31,8 @@ export type QuranSession = {
   /** 0 once the session is over. */
   /** Ayat the teacher will check: the tries ran out, or the AI gave no answer. */
   forTeacher: number[];
+  /** Whether a teacher checks them. False on a plan without teacher review: the pet promises none. */
+  teacherReview?: boolean;
   /**
    * Every counted recording of the session, oldest first. `aiFailed`: the AI gave no answer, so its
    * "uncertain" moved on instead of asking for the ayah again.
@@ -71,6 +73,7 @@ export function toSession(session: QuranSession): QuranSession {
   const { id, surah, ayatInSurah, status, currentAyah, forTeacher } = session;
   const firstAyah = session.firstAyah ?? 1;
   const lastAyah = session.lastAyah ?? ayatInSurah;
+  const teacherReview = session.teacherReview ?? true;
   const tries = (session.tries ?? []).map(({ ayah, decision, aiFailed }) => ({
     ayah,
     decision,
@@ -86,6 +89,7 @@ export function toSession(session: QuranSession): QuranSession {
     status,
     currentAyah,
     forTeacher,
+    teacherReview,
     tries,
     unclearTries,
   };

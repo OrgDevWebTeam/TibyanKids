@@ -490,6 +490,7 @@ function Session({
   const ghunna = findings.some((finding) => finding.code === GHUNNA);
   const madd = screen === "correct" && findings.some((finding) => finding.code === MADD);
   const { endedAs } = state;
+  const noTeacher = state.session.teacherReview === false;
   useEffect(() => {
     if (welcoming) return;
     if (screen === "incorrect") {
@@ -514,7 +515,7 @@ function Session({
       say(linesFor(screen, { failed, tapToListen }), tapToListen ? undefined : listenByItself);
       return;
     }
-    say(linesFor(screen, { failed, lastTry, haraka, endedAs, madd }));
+    say(linesFor(screen, { failed, lastTry, haraka, endedAs, noTeacher, madd }));
   }, [
     welcoming,
     screen,
@@ -526,6 +527,7 @@ function Session({
     ghunna,
     madd,
     endedAs,
+    noTeacher,
     tapToListen,
     say,
     sayWords,
@@ -769,6 +771,7 @@ function Session({
               ghunna,
               madd,
               endedAs,
+              noTeacher,
             }}
             listening={listening}
             reminder={reminding}

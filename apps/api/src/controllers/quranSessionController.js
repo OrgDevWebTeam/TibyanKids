@@ -4,6 +4,7 @@
 import { assertPlanetOpen } from "../planets/planetTime.js";
 import mongoose from "mongoose";
 import AppError from "../utils/AppError.js";
+import { limitsOfFamily } from "../billing/planLimits.js";
 import ConsentRecord from "../Models/ConsentRecord.js";
 import QuranAttempt from "../Models/QuranAttempt.js";
 import QuranSession from "../Models/QuranSession.js";
@@ -35,7 +36,8 @@ const PROBLEMS = {
 };
 
 /** The time left is not here: it is the planet's (GET /children/:id/planet-time/quran). */
-export function showSession(session) {
+export async function showSession(session) {
+  const { teacherReview } = await limitsOfFamily(session.familyId);
   return {
     id: session._id,
     surah: session.surah,
@@ -61,6 +63,8 @@ export function showSession(session) {
     })),
     // The ayat the teacher checks: the child moved on after RETRY_LIMIT tries, or the AI failed
     forTeacher: Object.values(teacherAyat(session)).flat(),
+    // Whether the family's plan has a teacher for them: without one, the pet does not promise it
+    teacherReview,
   };
 }
 
@@ -95,7 +99,8 @@ export async function startSession(req, res) {
 export async function continueSession(req, res) {
   const child = await myActiveChild(req);
   const running = await activeSession(child._id);
-  if (running) return res.status(200).json({ status: "success", session: showSession(running) });
+  if (running)
+    return res.status(200).json({ status: "success", session: await showSession(running) });
   return openSession(child, res);
 }
 
@@ -115,7 +120,7 @@ async function openSession(child, res) {
   if (running) {
     // Asking again gives the same session
     if (running.surah === surah) {
-      return res.status(200).json({ status: "success", session: showSession(running) });
+      return res.status(200).json({ status: "success", session: await showSession(running) });
     }
     throw new AppError(409, "Another session is still running");
   }
@@ -142,13 +147,13 @@ async function openSession(child, res) {
       deadlineAt: deadlineFrom(startedAt),
       resumedFrom: resumed ? previous._id : null,
     });
-    res.status(201).json({ status: "success", session: showSession(session) });
+    res.status(201).json({ status: "success", session: await showSession(session) });
   } catch (error) {
     // Started at the same moment by another request: that one is the session
     if (error.code === 11000) {
       const first = await QuranSession.findOne({ childId: child._id, status: "active" });
       if (first?.surah === surah) {
-        return res.status(200).json({ status: "success", session: showSession(first) });
+        return res.status(200).json({ status: "success", session: await showSession(first) });
       }
       throw new AppError(409, "Another session is still running");
     }
@@ -159,7 +164,7 @@ async function openSession(child, res) {
 export async function getCurrentSession(req, res) {
   const child = await myActiveChild(req);
   const session = await activeSession(child._id);
-  res.status(200).json({ status: "success", session: session ? showSession(session) : null });
+  res.status(200).json({ status: "success", session: session ? await showSession(session) : null });
 }
 
 /** Counts one saved attempt (with its saved AI result) in the session. */
@@ -234,7 +239,7 @@ export async function countAttempt(req, res) {
   res.status(200).json({
     status: "success",
     decision,
-    session: showSession(updated),
+    session: await showSession(updated),
     ...(ayahReward === undefined ? {} : { ayahReward }),
     ...(updated.status === "completed" ? { reward: await rewardJustNow(child) } : {}),
   });
@@ -282,5 +287,5 @@ export async function countUnclearTry(childId, sessionId, recording, reason) {
   if (updated?.status === "completed" && updated.lessonId) {
     await finishLesson(updated.lessonId, now);
   }
-  return updated ? showSession(updated) : null;
+  return updated ? await showSession(updated) : null;
 }

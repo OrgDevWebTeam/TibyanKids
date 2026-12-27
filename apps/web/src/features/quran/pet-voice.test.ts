@@ -35,6 +35,9 @@ describe("the pet's lines", () => {
       }),
       ...linesFor(screen, { failed: false, endedAs: "error" }),
       ...linesFor(screen, { failed: false, endedAs: "uncertain" }),
+      ...linesFor(screen, { failed: false, noTeacher: true }),
+      ...linesFor(screen, { failed: false, noTeacher: true, endedAs: "error" }),
+      ...linesFor(screen, { failed: false, noTeacher: true, endedAs: "uncertain" }),
     ]);
     const shown = [
       "listening",
@@ -83,6 +86,28 @@ describe("the pet's lines", () => {
       "moved-on-unsure",
     ]);
     expect(linesFor("moved-on", { failed: false, endedAs: "unclear" })).toEqual(["moved-on"]);
+  });
+
+  it("promises no teacher on a plan without teacher review", () => {
+    const context = { failed: false, noTeacher: true };
+    const said = [
+      ...linesFor("not-sure", context),
+      ...linesFor("moved-on", { ...context, endedAs: "error" }),
+      ...linesFor("moved-on", { ...context, endedAs: "uncertain" }),
+      ...linesFor("moved-on", { ...context, endedAs: "unclear" }),
+    ];
+    expect(said).toEqual([
+      "no-teacher-not-sure",
+      "no-teacher-moved-on-wrong",
+      "no-teacher-moved-on-unsure",
+      "no-teacher-moved-on",
+    ]);
+    for (const key of said) {
+      expect(lineText("en", key)).not.toMatch(/teacher/i);
+      expect(lineText("ar-m", key)).not.toContain("معلم");
+      expect(lineText("ar-f", key)).not.toContain("معلم");
+    }
+    expect(linesFor("correct", context)).toEqual(["correct"]);
   });
 
   it("asks for the ayah once more when the checker is not sure, and says when it is the last try", () => {

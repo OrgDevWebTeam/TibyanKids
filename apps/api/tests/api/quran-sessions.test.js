@@ -9,6 +9,7 @@ import QuranAttempt from "../../src/Models/QuranAttempt.js";
 import QuranLesson from "../../src/Models/QuranLesson.js";
 import QuranPlan from "../../src/Models/QuranPlan.js";
 import QuranSession from "../../src/Models/QuranSession.js";
+import { DEFAULT_PLAN_VALUES } from "../../src/billing/plans.js";
 import { endTimedOutSessions } from "../../src/quran/quranSessions.js";
 import { RECITATION_LEVELS } from "../../src/quran/quranPlan.js";
 import { ayatInSurah } from "../../src/quran/sessionRules.js";
@@ -201,6 +202,21 @@ describe("Quran sessions (BE-02)", () => {
     const res = await count(session.id, await saved(112, 1, "accepted", { findings: [teacher] }));
     assert.equal(res.json.session.currentAyah, 2);
     assert.deepEqual(res.json.session.forTeacher, [1]);
+  });
+
+  it("says whether the family's plan has a teacher to check the ayat", async () => {
+    const { limits } = DEFAULT_PLAN_VALUES.free;
+    const { session } = (await start(112)).json;
+    assert.equal(session.teacherReview, true);
+    limits.teacherReview = false;
+    try {
+      const attemptId = await saved(112, 1, "error");
+      const res = await count(session.id, attemptId);
+      assert.equal(res.status, 200);
+      assert.equal(res.json.session.teacherReview, false);
+    } finally {
+      limits.teacherReview = true;
+    }
   });
 
   it("moves on after the third wrong try of an ayah, and sends it to the teacher", async () => {
