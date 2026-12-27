@@ -1,7 +1,7 @@
 # Platform Admin reports
 
-- Code: `apps/api/src/controllers/operationalReportController.js`,
-  `apps/api/src/services/operationalReports.js`, `apps/web/src/pages/admin/reports-page.tsx`.
+- Code: `apps/api/src/features/admin/controllers/operationalReportController.js`,
+  `apps/api/src/features/admin/services/operationalReports.js`, `apps/web/src/pages/admin/reports-page.tsx`.
 
 The page lists and counts every report of [content-reports.md](content-reports.md) (the
 `ContentReport` collection), open or closed. The Platform Admin handles those about the app: the general

@@ -3,8 +3,8 @@
 - Owners: Mousa (the API and the screen), Ola (the design).
 - Status: proposed on 2026-12-15, for Qussai to agree.
 - Design: Figma "tibyan v2", page Teacher dashboard, 13 · Dashboard (teacher home).
-- Code: `apps/api/src/controllers/teacherDashboardController.js`; the replies come from
-  `parentReplies` in `apps/api/src/controllers/messageController.js`, the same as `GET /teacher/messages`.
+- Code: `apps/api/src/features/teaching/controllers/teacherDashboardController.js`; the replies come from
+  `parentReplies` in `apps/api/src/features/teaching/controllers/messageController.js`, the same as `GET /teacher/messages`.
 
 `GET /api/v1/teacher/dashboard`, for a signed-in teacher: their home in one request.
 

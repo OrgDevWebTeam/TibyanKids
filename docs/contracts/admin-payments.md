@@ -1,6 +1,6 @@
 # Platform Admin payment account
 
-- Code: `apps/api/src/billing/paymentAccount.js`, `apps/api/src/controllers/adminPaymentsController.js`,
+- Code: `apps/api/src/features/billing/services/paymentAccount.js`, `apps/api/src/features/admin/controllers/adminPaymentsController.js`,
   `apps/web/src/pages/admin/payment-account.tsx` (the Payments section of Settings).
 
 The company's own PayPal business account. What parents pay goes to its balance, less PayPal's fees. The

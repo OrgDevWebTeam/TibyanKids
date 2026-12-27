@@ -3,7 +3,7 @@
 - Owners: Mousa (the API), Osama (the screens), Ola (the design: "Platform admin", Audit log and
   Assignments).
 - Status: proposed on 2026-12-15, for Qussai to agree.
-- Code: `apps/api/src/controllers/adminController.js`, `adminChildrenController.js`.
+- Code: `apps/api/src/features/admin/controllers/adminController.js`, `adminChildrenController.js`.
 
 All routes are for platform admins only. Unknown or invalid parameters give a 400.
 

@@ -2,9 +2,9 @@
 
 - Owners: Mousa (the API and the screens), Ola (the design).
 - Status: proposed, waiting for Qussai.
-- Code: `apps/api/src/Models/StoryTask.js`, `apps/api/src/validations/storyValidation.js`
-  (`savePackageSchema`), `apps/api/src/tasks/storyTaskService.js` (`saveDraftPackage`),
-  `apps/api/src/tasks/storySubmission.js`, `apps/api/src/controllers/storyController.js`.
+- Code: `apps/api/src/features/tasks/models/StoryTask.js`, `apps/api/src/features/tasks/validation/storyValidation.js`
+  (`savePackageSchema`), `apps/api/src/features/tasks/services/storyTaskService.js` (`saveDraftPackage`),
+  `apps/api/src/features/tasks/services/storySubmission.js`, `apps/api/src/features/tasks/controllers/storyController.js`.
 
 Ola's Building a Story (tibyan v2, "content admin" · 233-243391) has five steps: Story, Challenge,
 Mission, Outcomes, Preview. Steps 1 and 3 are in `content-add.md` ("Stories"). This contract adds

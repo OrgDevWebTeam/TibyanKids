@@ -402,7 +402,7 @@ const SWITCH_KINDS = {
 export const limitLabel = (field: LineRule, kinds: PlanSettings["kinds"]) =>
   kinds[LIMIT_KINDS[field]] ?? { en: field, ar: field };
 
-/** The lines of a plan's card, as the API makes them (apps/api/src/billing/plans.js, linesOfPlan). */
+/** The lines of a plan's card, as the API makes them (apps/api/src/features/billing/services/plans.js, linesOfPlan). */
 export function cardLines(
   { items, limits }: Pick<PlanOfferValues, "items" | "limits">,
   kinds: PlanSettings["kinds"],

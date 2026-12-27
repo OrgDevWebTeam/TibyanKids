@@ -32,7 +32,7 @@ The story asset in the CRS is the story `Content` itself, so it has no field of 
 
 ## The rules
 
-All of them are in `src/tasks/contentLinking.js`, as plain functions without a database. The CRS gives no numbers, so these are the project's chosen starting rules.
+All of them are in `src/features/tasks/services/contentLinking.js`, as plain functions without a database. The CRS gives no numbers, so these are the project's chosen starting rules.
 
 **A package may be published only if `packageProblems` finds nothing wrong:**
 
@@ -184,9 +184,9 @@ The content list was already limited to published content for a parent, but it s
 
 ## Files and tests
 
-Files: `src/tasks/contentLinking.js`, `src/Models/StoryTask.js`, `src/validations/storyValidation.js`, `src/tasks/storyTaskService.js`, `src/controllers/storyController.js`, `src/routes/storyRoutes.js`, `src/utils/findChildInFamily.js`. Changed: `src/tasks/taskService.js` (the linked task and the shared open-tasks check), `src/routes/childrenRoutes.js` and `src/app.js` (the new routes), and `src/controllers/contentController.js`, `src/routes/contentRoutes.js` and `src/validations/contentValidation.js` (`?childId=` on the content list).
+Files: `src/features/tasks/services/contentLinking.js`, `src/features/tasks/models/StoryTask.js`, `src/features/tasks/validation/storyValidation.js`, `src/features/tasks/services/storyTaskService.js`, `src/features/tasks/controllers/storyController.js`, `src/features/tasks/routes/storyRoutes.js`, `src/shared/security/findChildInFamily.js`. Changed: `src/features/tasks/services/taskService.js` (the linked task and the shared open-tasks check), `src/features/children/routes/childrenRoutes.js` and `src/app.js` (the new routes), and `src/features/content/controllers/contentController.js`, `src/features/content/routes/contentRoutes.js` and `src/features/content/validation/contentValidation.js` (`?childId=` on the content list).
 
-Tests: `tests/tasks/contentLinking.test.js`, `tests/models/storyTask.test.js`, `tests/validations/stories.test.js`, `tests/tasks/storyTaskService.test.js`, `tests/api/stories.test.js`, `tests/tasks/storyLinkAssign.test.js`, `tests/api/story-completion.test.js`, `tests/api/content-age.test.js`.
+Tests: `tests/features/tasks/contentLinking.test.js`, `tests/features/tasks/storyTask.test.js`, `tests/features/tasks/story-validation.test.js`, `tests/features/tasks/storyTaskService.test.js`, `tests/features/tasks/stories.test.js`, `tests/features/tasks/storyLinkAssign.test.js`, `tests/features/tasks/story-completion.test.js`, `tests/features/content/content-age.test.js`.
 
 ## Not built yet
 

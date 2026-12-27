@@ -2,7 +2,7 @@ import { expect, test, type Page } from "./test";
 import { openSignedIn } from "./admin-session";
 
 // Support flags with a mocked API: who may handle one is decided and tested in
-// apps/api/tests/api/support-flags.test.js.
+// apps/api/tests/features/children/support-flags.test.js.
 const self = "a".repeat(24);
 const me = { id: self, name: "Rania Saleh" };
 const other = { id: "b".repeat(24), name: "Omar Haddad" };

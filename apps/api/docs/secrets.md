@@ -14,17 +14,17 @@ This file explains where secrets live, how they are kept out of source control, 
 
 ## Current secrets
 
-| Name                                         | What it is                                                                                                                                                                                                                                                          | Where it is used                   |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| `DATABASE_PASSWORD`                          | Password of the MongoDB Atlas database user                                                                                                                                                                                                                         | `src/config/env.js`                |
-| `JWT_SECRET`                                 | Key used to sign login tokens. Anyone who has it can create a valid token for any user                                                                                                                                                                              | `src/config/env.js`                |
-| `AUDIO_ENCRYPTION_KEY`                       | Key that encrypts stored recordings (64 hex characters). Anyone with it and the files can play every recording. **Back it up apart from the bucket**: without it every recording is lost                                                                            | `src/utils/childRecordings.js`     |
-| `AUDIO_TOKEN_SECRET`                         | Signs the short-lived links to a recording. Must differ from `JWT_SECRET`                                                                                                                                                                                           | `src/utils/childRecordings.js`     |
-| `SESSION_VIDEO_ENCRYPTION_KEY`               | Key that encrypts the session videos teachers upload (64 hex characters). Must differ from the other keys. Unset, teachers cannot upload videos. **Back it up apart from the videos**: without it every video is lost                                               | `src/utils/sessionVideoStorage.js` |
-| `PHOTO_ENCRYPTION_KEY`                       | Key that encrypts the children's and teachers' profile pictures (64 hex characters). Must differ from `AUDIO_ENCRYPTION_KEY`. **Back it up apart from the bucket**: without it every picture is lost                                                                | `src/utils/childPhotos.js`         |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Access to the recordings and the photos bucket (for R2, a token with Object Read and Write on those two buckets only). Read by the AWS SDK                                                                                                                          | `src/utils/s3ObjectStore.js`       |
-| `RESEND_API_KEY`                             | Key that sends email from our domain with Resend. Anyone who has it can send email as us. Permission: sending only. One key for each environment                                                                                                                    | `src/config/env.js`                |
-| `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`   | The PayPal app that charges the families' saved accounts. Anyone who has them can take and refund payments. One app for each environment; the live one in production, and on staging only for the last tests with real money. `PAYPAL_WEBHOOK_ID` is kept with them | `src/config/paypalRules.js`        |
+| Name                                         | What it is                                                                                                                                                                                                                                                          | Where it is used                            |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `DATABASE_PASSWORD`                          | Password of the MongoDB Atlas database user                                                                                                                                                                                                                         | `src/shared/settings/env.js`                |
+| `JWT_SECRET`                                 | Key used to sign login tokens. Anyone who has it can create a valid token for any user                                                                                                                                                                              | `src/shared/settings/env.js`                |
+| `AUDIO_ENCRYPTION_KEY`                       | Key that encrypts stored recordings (64 hex characters). Anyone with it and the files can play every recording. **Back it up apart from the bucket**: without it every recording is lost                                                                            | `src/shared/storage/childRecordings.js`     |
+| `AUDIO_TOKEN_SECRET`                         | Signs the short-lived links to a recording. Must differ from `JWT_SECRET`                                                                                                                                                                                           | `src/shared/storage/childRecordings.js`     |
+| `SESSION_VIDEO_ENCRYPTION_KEY`               | Key that encrypts the session videos teachers upload (64 hex characters). Must differ from the other keys. Unset, teachers cannot upload videos. **Back it up apart from the videos**: without it every video is lost                                               | `src/shared/storage/sessionVideoStorage.js` |
+| `PHOTO_ENCRYPTION_KEY`                       | Key that encrypts the children's and teachers' profile pictures (64 hex characters). Must differ from `AUDIO_ENCRYPTION_KEY`. **Back it up apart from the bucket**: without it every picture is lost                                                                | `src/shared/storage/childPhotos.js`         |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Access to the recordings and the photos bucket (for R2, a token with Object Read and Write on those two buckets only). Read by the AWS SDK                                                                                                                          | `src/shared/storage/s3ObjectStore.js`       |
+| `RESEND_API_KEY`                             | Key that sends email from our domain with Resend. Anyone who has it can send email as us. Permission: sending only. One key for each environment                                                                                                                    | `src/shared/settings/env.js`                |
+| `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`   | The PayPal app that charges the families' saved accounts. Anyone who has them can take and refund payments. One app for each environment; the live one in production, and on staging only for the last tests with real money. `PAYPAL_WEBHOOK_ID` is kept with them | `src/shared/settings/paypalRules.js`        |
 
 `MAIL_FROM`, the address emails are sent from, is not a secret, but it stays out of the repository too, because the repository is public.
 
@@ -45,15 +45,15 @@ Future secrets must be added to `.env.example` as names only, and listed in the 
 
 - Development, staging and production each use their own values and their own database.
 - `NODE_ENV` selects the environment. It must be `development`, `staging` or `production`.
-- `src/config/env.js` checks the configuration when the server starts. If a variable is missing or invalid, the server prints what is wrong and exits. It never starts with a bad configuration.
+- `src/shared/settings/env.js` checks the configuration when the server starts. If a variable is missing or invalid, the server prints what is wrong and exits. It never starts with a bad configuration.
 - The password is URL-encoded before it is placed in the connection string, so special characters do not break the connection.
-- Outside development, `src/config/envRules.js` also refuses a database connection that is not encrypted or is local (see the next section).
+- Outside development, `src/shared/settings/envRules.js` also refuses a database connection that is not encrypted or is local (see the next section).
 
 ## Encryption of sensitive data (SEC-003)
 
 ### In transit
 
-- **Database.** The server connects to MongoDB Atlas over TLS. In staging and production the server refuses to start unless `DATABASE` uses `mongodb+srv://` (TLS is on by default) or `tls=true`, TLS is not turned off (`tls=false`, `ssl=false`), and the host is not local. The rule is in `src/config/envRules.js` and tested in `tests/config/envRules.test.js`. Development is not restricted, so a local database still works on a laptop.
+- **Database.** The server connects to MongoDB Atlas over TLS. In staging and production the server refuses to start unless `DATABASE` uses `mongodb+srv://` (TLS is on by default) or `tls=true`, TLS is not turned off (`tls=false`, `ssl=false`), and the host is not local. The rule is in `src/shared/settings/envRules.js` and tested in `tests/shared/envRules.test.js`. Development is not restricted, so a local database still works on a laptop.
 - **API.** HTTPS is provided by the hosting platform in front of the container. No host is chosen yet (see `docs/DEPLOYMENT.md`), so this is not verified. The hosting decision must allow HTTPS only. The server already sends the HSTS header (through `helmet`).
 - **AI service.** It is internal and never exposed to browsers. On a laptop it is reached over plain HTTP on localhost. For staging and production the connection must stay on a private network or use TLS. This is not decided yet (open question below).
 
@@ -62,7 +62,7 @@ Future secrets must be added to `.env.example` as names only, and listed in the 
 - **Passwords** are stored only as bcrypt hashes and are never returned by a query (`select: false`).
 - **Email verification codes** are stored only as keyed hashes (HMAC-SHA256, with a key derived from `JWT_SECRET` and the user id mixed in), because a plain hash of 4 digits can be reversed by trying all 10,000. They expire after 10 minutes.
 - **Admin sign-in codes** (2-step verification) are kept the same way, with a key of their own, for 10 minutes and 5 tries.
-- **Keys entered in Settings** (the PayPal secret and the Resend key) are encrypted with AES-256-GCM and a key made from `JWT_SECRET` (`src/utils/secretBox.js`), and never returned. A new `JWT_SECRET` means entering them again.
+- **Keys entered in Settings** (the PayPal secret and the Resend key) are encrypted with AES-256-GCM and a key made from `JWT_SECRET` (`src/shared/security/secretBox.js`), and never returned. A new `JWT_SECRET` means entering them again.
 - **Audio** is not stored without `AUDIO_ENCRYPTION_KEY`. With it, the recordings a teacher reviews are kept for 14 days (`AUDIO_RETENTION_DAYS`), encrypted with AES-256-GCM (`AUDIO_ENCRYPTION_KEY`) before it is written to the bucket or folder (`audio-storage.md`).
 - **Database storage.** Encryption at rest is a property of the MongoDB Atlas cluster (ADR-0003). It cannot be checked from the code, so it must be confirmed for the chosen Atlas tier and recorded here.
 
@@ -92,8 +92,8 @@ Secrets should also be rotated when a team member who knew them leaves the proje
 ## Logs
 
 - Never log secrets, tokens, passwords or full request bodies.
-- One development-only exception: with no `RESEND_API_KEY`, or for an address that belongs to nobody (such as `@example.com`), `src/utils/mailer.js` prints the email, with its code, to the console when `NODE_ENV` is `development`. Tests turn it off with `MAIL_LOG=off`. Staging and production never print a code. The code is also single-use, allows 5 attempts and expires after 10 minutes (15 for a password).
-- When Resend refuses an email, only its status and a one-word reason are logged (`src/utils/resend.js`), never the address or the code.
+- One development-only exception: with no `RESEND_API_KEY`, or for an address that belongs to nobody (such as `@example.com`), `src/shared/email/mailer.js` prints the email, with its code, to the console when `NODE_ENV` is `development`. Tests turn it off with `MAIL_LOG=off`. Staging and production never print a code. The code is also single-use, allows 5 attempts and expires after 10 minutes (15 for a password).
+- When Resend refuses an email, only its status and a one-word reason are logged (`src/shared/email/resend.js`), never the address or the code.
 - Audit entries only accept `meta` keys from `ALLOWED_META_KEYS`, and only short text values, for this reason (see `authorization-review.md`).
 
 ## Checks before every commit

@@ -1,7 +1,7 @@
 # Entity Relationship Diagram
 
 Date: 2026-11-22
-Source: the Mongoose models in `apps/api/src/Models`.
+Source: the Mongoose models in `apps/api/src/features/*/models`.
 
 The database is MongoDB, so an arrow from one table to another is an `ObjectId` field that points at the other collection. MongoDB does not enforce it. The models and the API check it (for example, a record is refused when the child does not belong to the family).
 

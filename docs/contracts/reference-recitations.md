@@ -3,8 +3,8 @@
 - Owners: Mousa (the API and the screen), Qussai (the AI check).
 - Status: proposed, for Qussai to agree.
 - Design: none from Ola yet; the screen follows the content admin's pages.
-- Code: `apps/api/src/controllers/referenceRecitationController.js`,
-  `apps/api/src/Models/ReferenceRecitation.js`, `apps/api/src/quran/referenceUploads.js`,
+- Code: `apps/api/src/features/quran/controllers/referenceRecitationController.js`,
+  `apps/api/src/features/quran/models/ReferenceRecitation.js`, `apps/api/src/features/quran/services/referenceUploads.js`,
   `services/ai/app/reference_check.py`.
 
 The content admin uploads the reciter's (Husary's) recitation of a surah, one mp3 per ayah. The
@@ -106,6 +106,6 @@ file with no sign-in, as the prototype's do, also before the surah is complete.
 | 415    | Not an mp3                                                  |
 | 503    | `REFERENCE_AUDIO_DIR` is not set, or the AI service is down |
 
-The API reads the uploaded surahs when it starts and every minute (`src/quran/referenceUploads.js`),
+The API reads the uploaded surahs when it starts and every minute (`src/features/quran/services/referenceUploads.js`),
 and right after an upload. Since only complete surahs are used, a surah whose files are being
 replaced keeps working with the files and timings it has.

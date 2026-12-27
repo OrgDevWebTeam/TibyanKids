@@ -24,7 +24,7 @@ So it is installed with `--no-deps`, and `requirements-gpu.txt` lists what it ne
    the line needs is a repeat or babble, so up to 3 takes are made and the first that is not too
    long is kept (otherwise the shortest).
 
-The API (`apps/api/src/utils/childNameClips.js`) decides when to ask: when a parent adds or renames
+The API (`apps/api/src/shared/storage/childNameClips.js`) decides when to ask: when a parent adds or renames
 a child, and when the Quran planet asks for a clip that is missing. It asks only in the letters of
 the name (an Arabic name gets no English clip), and keeps the clip encrypted in the photo store.
 

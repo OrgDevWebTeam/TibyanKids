@@ -2,9 +2,9 @@
 
 - Owners: Ismail (the items), Mousa (the API), Osama (the screens).
 - Status: agreed with Ismail on 2026-12-22. The API and the screens are built.
-- Code: `apps/api/src/controllers/placementItemController.js`, `apps/api/src/placement/placementBank.js`,
-  `apps/api/src/placement/placementItems.js`, `apps/api/src/placement/bankHealth.js`,
-  `apps/api/src/Models/PlacementItem.js`, `apps/api/src/Models/PlacementBank.js`.
+- Code: `apps/api/src/features/placement/controllers/placementItemController.js`, `apps/api/src/features/placement/services/placementBank.js`,
+  `apps/api/src/features/placement/services/placementItems.js`, `apps/api/src/features/placement/services/bankHealth.js`,
+  `apps/api/src/features/placement/models/PlacementItem.js`, `apps/api/src/features/placement/models/PlacementBank.js`.
 
 The content team writes, reviews, publishes and archives the questions of the placement test
 (`docs/ai/placement-test-design.md`). The items are in the database. `packages/contracts/data/placement_items.json`

@@ -1,5 +1,5 @@
 // Every action the audit log records, by its area of the platform and its risk. A copy of
-// apps/api/src/utils/auditCatalog.js, which says why each is where it is. Change both: an API test
+// apps/api/src/shared/security/auditCatalog.js, which says why each is where it is. Change both: an API test
 // (tests/utils/audit-catalog.test.js) fails when they differ.
 export const AUDIT_CATALOG = {
   security: {

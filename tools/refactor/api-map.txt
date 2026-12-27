@@ -1,0 +1,136 @@
+# start and shared
+apps/api/src/config > apps/api/src/shared/settings: audioRules.js env.js envRules.js mailAccount.js mailRules.js paypalRules.js photoRules.js platformSettings.js platformZone.js
+apps/api/src/constants > apps/api/src/shared: index.js=constants.js
+apps/api/src/Models > apps/api/src/shared/models: AuditEvent.js Counter.js EmailTally.js PlatformSettings.js voiceSchema.js
+apps/api/src/middlewares > apps/api/src/shared/middleware: adminConfirmation.js audioUpload.js audited.js authenticate.js authorize.js confirmGoogle.js confirmPassword.js contentMediaUpload.js letterUpload.js loadFamily.js noStore.js openChild.js photoUpload.js planetVideoUpload.js rateLimiter.js referenceUpload.js requireVerifiedEmail.js validate.js videoUpload.js
+apps/api/src/validations > apps/api/src/shared: helpers.js=validationHelpers.js
+apps/api/src/ai > apps/api/src/shared/clients: aiClient.js
+apps/api/src/voice > apps/api/src/shared/clients: voiceClient.js nameLetters.js
+apps/api/src/translate > apps/api/src/shared/clients: translateClient.js
+apps/api/src/mail > apps/api/src/shared/email: accountEmails.js billingEmails.js codeEmails.js layout.js lessonEmails.js lessonNoticeWords.js logo.js logo.png newsEmails.js words.js
+apps/api/src/utils > apps/api/src/shared/email: accountMails.js emailTally.js mailer.js resend.js
+apps/api/src/utils > apps/api/src/shared/storage: audioCipher.js audioExpiry.js audioStorage.js audioType.js childNameClips.js childPhotos.js childRecordings.js contentMediaStorage.js localObjectStore.js photoStorage.js processPhoto.js profilePhotos.js recordingRemoval.js s3ObjectStore.js sessionVideoStorage.js videoConverter.js voiceFiles.js
+apps/api/src/utils > apps/api/src/shared/security: accountPlaces.js adminActivity.js adminCode.js assertChildInFamily.js audioToken.js audit.js auditCatalog.js auditCrossFamily.js auditTargets.js childAccess.js childLogin.js childPin.js closedAccount.js emailChangeCode.js findChildInFamily.js findMyChild.js googleToken.js ipCountry.js lastActive.js recoveryCode.js resetCode.js secretBox.js token.js verificationCode.js
+apps/api/src/utils > apps/api/src/shared/database: inTransaction.js cache.js readCaches.js firstAdmin.js
+apps/api/src/utils > apps/api/src/shared: AppError.js csv.js
+apps/api/src/summaries > apps/api/src/shared: days.js weeks.js
+apps/api/src/utils > apps/api/src/shared: familyZone.js
+# accounts
+apps/api/src/Models > apps/api/src/features/accounts/models: User.js Family.js ConsentRecord.js Notification.js
+apps/api/src/controllers > apps/api/src/features/accounts/controllers: authController.js consentController.js emailChangeController.js familyDataController.js familyPlanController.js familySettingsController.js googleAuthController.js notificationController.js passwordResetController.js
+apps/api/src/routes > apps/api/src/features/accounts/routes: authRoutes.js consentRoutes.js familyRoutes.js notificationRoutes.js
+apps/api/src/validations > apps/api/src/features/accounts/validation: authValidation.js consentValidation.js familyValidation.js googleValidation.js notificationValidation.js
+apps/api/src/privacy > apps/api/src/features/accounts/services: childData.js deleteAccount.js deleteChildData.js
+# children
+apps/api/src/Models > apps/api/src/features/children/models: Child.js ChildReflection.js ParentObservation.js SupportFlag.js
+apps/api/src/controllers > apps/api/src/features/children/controllers: childHistoryController.js childLoginController.js childNameClipController.js childPhotoController.js childPinController.js childStatusController.js childrenController.js supportFlagController.js
+apps/api/src/routes > apps/api/src/features/children/routes: childrenRoutes.js
+apps/api/src/validations > apps/api/src/features/children/validation: childValidation.js supportFlagValidation.js
+apps/api/src/services > apps/api/src/features/children/services: supportFlags.js
+# progress
+apps/api/src/Models > apps/api/src/features/progress/models: Competency.js DailySummary.js EvidenceEvent.js GrowthState.js LearnerProfile.js PlanetTime.js Progress.js RewardEvent.js SessionState.js WeeklyInsight.js WeeklyValue.js
+apps/api/src/controllers > apps/api/src/features/progress/controllers: curriculumController.js growthController.js learnerController.js levelUpController.js planetTimeController.js rewardController.js weeklyInsightController.js weeklyValueController.js
+apps/api/src/routes > apps/api/src/features/progress/routes: curriculumRoutes.js
+apps/api/src/validations > apps/api/src/features/progress/validation: analyticsValidation.js curriculumValidation.js growthValidation.js progressAccessValidation.js summaryValidation.js weeklyValueValidation.js
+apps/api/src/growth > apps/api/src/features/progress/services: growthHistory.js growthRules.js growthService.js planetCards.js planetMinutes.js planetPractice.js
+apps/api/src/learner > apps/api/src/features/progress/services: arabicStage.js childLevel.js learnerProfile.js levelName.js tracks.js
+apps/api/src/planets > apps/api/src/features/progress/services: planetTime.js
+apps/api/src/rewards > apps/api/src/features/progress/services: rewardRules.js rewardService.js
+apps/api/src/summaries > apps/api/src/features/progress/services: childStatusSummary.js dailySummaries.js journeyWeek.js learningTime.js learningTimeRules.js planetActivity.js planetXp.js storyParticipation.js weekOverview.js weeklyInsights.js weeklyPercentages.js weeklyRecommendations.js
+apps/api/src/tasks > apps/api/src/features/progress/services: weeklyValueService.js
+apps/api/src/utils > apps/api/src/features/progress/services: applyCompetency.js
+# quran
+apps/api/src/Models > apps/api/src/features/quran/models: AudioRecording.js QuranAttempt.js QuranLesson.js QuranPlan.js QuranReport.js QuranSession.js ReferenceRecitation.js
+apps/api/src/controllers > apps/api/src/features/quran/controllers: memorizedSurahController.js quranController.js quranLessonController.js quranPlanController.js quranProgressController.js quranReportController.js quranSessionController.js recitationController.js recordingController.js referenceRecitationController.js
+apps/api/src/routes > apps/api/src/features/quran/routes: quranRoutes.js recordingRoutes.js
+apps/api/src/validations > apps/api/src/features/quran/validation: quranPlanValidation.js quranReportValidation.js recitationValidation.js
+apps/api/src/quran > apps/api/src/features/quran/services: childLesson.js childPlan.js levelUp.js quranLessons.js quranPlan.js quranProgress.js quranSessions.js referenceAyat.js referenceUploads.js sessionRules.js
+# arabic
+apps/api/src/Models > apps/api/src/features/arabic/models: ArabicAttempt.js ArabicItem.js ArabicPlan.js LetterRecording.js
+apps/api/src/controllers > apps/api/src/features/arabic/controllers: arabicController.js arabicItemController.js arabicOrderController.js arabicReviewController.js arabicVoiceController.js letterRecordingController.js
+apps/api/src/routes > apps/api/src/features/arabic/routes: arabicRoutes.js
+apps/api/src/validations > apps/api/src/features/arabic/validation: arabicItemValidation.js arabicValidation.js
+apps/api/src/arabic > apps/api/src/features/arabic/services: arabicContent.js arabicDay.js arabicItems.js arabicLevelUp.js arabicOrder.js arabicReviews.js
+# placement
+apps/api/src/Models > apps/api/src/features/placement/models: Assessment.js PlacementBank.js PlacementItem.js
+apps/api/src/controllers > apps/api/src/features/placement/controllers: placementController.js placementItemController.js
+apps/api/src/routes > apps/api/src/features/placement/routes: placementItemRoutes.js
+apps/api/src/validations > apps/api/src/features/placement/validation: placementItemValidation.js placementValidation.js
+apps/api/src/placement > apps/api/src/features/placement/services: bankHealth.js placementBank.js placementFlow.js placementItems.js
+# content
+apps/api/src/Models > apps/api/src/features/content/models: Content.js ContentReport.js FaithAttempt.js PlanetOrder.js
+apps/api/src/controllers > apps/api/src/features/content/controllers: contentAdminSettingsController.js contentController.js contentMediaController.js contentReportController.js contentTextsController.js draftController.js faithController.js moderation.js planetContentController.js planetVideoController.js reportModeration.js reviewDashboardController.js reviewOperations.js sentController.js withdrawController.js
+apps/api/src/routes > apps/api/src/features/content/routes: contentAdminRoutes.js contentRoutes.js reportRoutes.js reviewerRoutes.js
+apps/api/src/validations > apps/api/src/features/content/validation: contentAdminValidation.js contentMaterialValidation.js contentValidation.js planetOrderValidation.js reportValidation.js
+apps/api/src/content > apps/api/src/features/content/services: contentCode.js contentHistory.js contentLevels.js contentNotices.js contentProblems.js contentTexts.js editorLimits.js finishedContent.js planetLessons.js planetVideos.js publication.js reviewRules.js
+apps/api/src/planets > apps/api/src/features/content/services: planetCatalog.js planetOrder.js
+# tasks
+apps/api/src/Models > apps/api/src/features/tasks/models: DailyPlan.js StoryTask.js TaskAssignment.js
+apps/api/src/controllers > apps/api/src/features/tasks/controllers: plannerController.js storyController.js taskController.js
+apps/api/src/routes > apps/api/src/features/tasks/routes: storyRoutes.js taskRoutes.js
+apps/api/src/validations > apps/api/src/features/tasks/validation: storyValidation.js taskValidation.js
+apps/api/src/tasks > apps/api/src/features/tasks/services: contentLinking.js familyLoopRules.js missionSchedule.js scheduledTasks.js selectTask.js storySubmission.js storyTaskService.js storyTasks.js taskDays.js taskMeals.js taskReminders.js taskService.js
+apps/api/src/planner > apps/api/src/features/tasks/services: dailyPlans.js planDay.js
+# teaching
+apps/api/src/Models > apps/api/src/features/teaching/models: Booking.js GroupEnrollment.js GroupRecording.js GroupSession.js SessionNote.js SessionRecording.js TeacherAssignment.js TeacherAvailability.js TeacherMessage.js TeacherNote.js TeacherProfile.js
+apps/api/src/controllers > apps/api/src/features/teaching/controllers: bookingController.js bookingRequestController.js groupRecordingController.js groupSessionController.js lessonCancelController.js lessonRoomController.js lessonTopicController.js messageController.js reviewTeacherController.js sessionNoteController.js sessionRecordingController.js sessionSubmitController.js teacherAssignmentController.js teacherController.js teacherDashboardController.js teacherNoteController.js teacherPhotoController.js
+apps/api/src/routes > apps/api/src/features/teaching/routes: sessionVideoRoutes.js teacherRoutes.js
+apps/api/src/validations > apps/api/src/features/teaching/validation: messageValidation.js teacherValidation.js
+apps/api/src/teaching > apps/api/src/features/teaching/services: assignAtStart.js assignedChild.js busyTimes.js groupSeats.js lessonDate.js lessonHistory.js lessonMails.js lessonReminders.js lessonRoom.js meetingLink.js meetingUrl.js nextFreeSlot.js noteNotices.js pastLessons.js planLessons.js progressAccess.js reminderEmails.js reviewTeacher.js sessionContext.js sessionDrafts.js sessionNotes.js=pastSessionNotes.js studentSummaries.js teacherNotices.js teacherProfile.js teacherZone.js weeklyTime.js
+apps/api/src/notes > apps/api/src/features/teaching/services: noteRules.js sessionNotes.js teacherLabels.js
+# billing
+apps/api/src/Models > apps/api/src/features/billing/models: BillingAccount.js Coupon.js Payment.js PaymentSettings.js PlanSettings.js
+apps/api/src/controllers > apps/api/src/features/billing/controllers: subscriptionController.js
+apps/api/src/routes > apps/api/src/features/billing/routes: paypalWebhookRoutes.js subscriptionRoutes.js
+apps/api/src/validations > apps/api/src/features/billing/validation: subscriptionValidation.js
+apps/api/src/billing > apps/api/src/features/billing/services: accountTypes.js adminChange.js billingJob.js billingLock.js billingNotices.js coupons.js forgetBilling.js onPayPalEvent.js payers.js paymentAccount.js payments.js paypalClient.js periods.js planLimits.js planSettings.js plans.js quote.js refunds.js renewals.js revenue.js revenuePeriods.js showBilling.js
+# admin
+apps/api/src/Models > apps/api/src/features/admin/models: AdminCode.js AdminConfirmation.js ProductNews.js RecoveryCase.js
+apps/api/src/controllers > apps/api/src/features/admin/controllers: adminChildrenController.js adminController.js adminCouponsController.js adminDashboardController.js adminEmailsController.js adminObservationController.js adminPaymentsController.js adminPlansController.js adminRevenueController.js adminSessionsController.js adminSubscriptionsController.js adminTwoStepController.js adminUserController.js adminUserExportController.js aiStatsController.js mailSettingsController.js operationalReportController.js platformSettingsController.js recoveryController.js
+apps/api/src/routes > apps/api/src/features/admin/routes: adminRoutes.js productNewsRoutes.js
+apps/api/src/validations > apps/api/src/features/admin/validation: adminCouponsValidation.js adminEmailsValidation.js adminPaymentsValidation.js adminRevenueValidation.js adminSubscriptionsValidation.js adminUserValidation.js adminValidation.js mailSettingsValidation.js operationalReportValidation.js recoveryValidation.js
+apps/api/src/services > apps/api/src/features/admin/services: aiStatsService.js operationalReports.js
+apps/api/src/news > apps/api/src/features/admin/services: audience.js productNews.js stopToken.js
+# tests
+apps/api/tests/ai > apps/api/tests/shared: aiClient.test.js nameLetters.test.js voiceClient.test.js
+apps/api/tests/config > apps/api/tests/shared: audioRules.test.js envRules.test.js mailRules.test.js photoRules.test.js
+apps/api/tests/middlewares > apps/api/tests/shared: photoUpload.test.js
+apps/api/tests/mail > apps/api/tests/shared: code-emails.test.js lesson-emails.test.js notice-emails.test.js
+apps/api/tests/utils > apps/api/tests/shared: audioCipher.test.js audioStorage.test.js audioToken.test.js audit-catalog.test.js cache.test.js days.test.js mailer.test.js photoStorage.test.js processPhoto.test.js s3ObjectStore.test.js verificationCode.test.js
+apps/api/tests/api > apps/api/tests/shared: audit-coverage.test.js caching.test.js database-unavailable.test.js no-store.test.js rate-limits.test.js security-hardening.test.js first-admin.test.js
+apps/api/tests/models > apps/api/tests/shared: audit.test.js
+apps/api/tests/validations > apps/api/tests/shared: limits.test.js
+apps/api/tests/api > apps/api/tests/features/accounts: account-recovery.test.js change-email.test.js change-password.test.js consents-objectlevel.test.js email-gate.test.js family-data.test.js family-settings.test.js family-time-zone.test.js google-sign-in.test.js last-active.test.js login-unverified.test.js registration.test.js reset-password.test.js shared-login.test.js verification.test.js verified-email-change.test.js
+apps/api/tests/models > apps/api/tests/features/accounts: userSettings.test.js
+apps/api/tests/api > apps/api/tests/features/children: child-avatar.test.js child-dashboard.test.js child-gender.test.js child-login-flows.test.js child-login.test.js child-name-clip.test.js child-nickname.test.js child-photo.test.js child-pin.test.js child-status.test.js children-objectlevel.test.js support-flags.test.js
+apps/api/tests/models > apps/api/tests/features/children: childLinked.test.js observationEvidence.test.js
+apps/api/tests/api > apps/api/tests/features/progress: child-level.test.js daily-summary.test.js growth-planets.test.js growth.test.js level-up.test.js rewards.test.js week-overview.test.js weekly-insight-time.test.js weekly-insight.test.js weekly-value.test.js
+apps/api/tests/growth > apps/api/tests/features/progress: growthPeriods.test.js growthRules.test.js timeNarrative.test.js
+apps/api/tests/models > apps/api/tests/features/progress: growth.test.js=growth-models.test.js growthService.test.js
+apps/api/tests/utils > apps/api/tests/features/progress: childLevel.test.js=childLevelRules.test.js learning-time.test.js rewardRules.test.js
+apps/api/tests/validations > apps/api/tests/features/progress: analytics.test.js
+apps/api/tests/data > apps/api/tests/features/quran: check-recordings.test.js quranCompetencies.test.js
+apps/api/tests/api > apps/api/tests/features/quran: memorized-surahs.test.js quran-lessons.test.js quran-plans.test.js quran-progress.test.js quran-reports.test.js quran-sessions.test.js recordings.test.js reference-recitations.test.js
+apps/api/tests/quran > apps/api/tests/features/quran: learner-profile.test.js quran-lessons.test.js=quran-lesson-order.test.js recitation.test.js recording-kept.test.js recording-off.test.js recording-removal.test.js recording-s3.test.js reference-audio.test.js reference-ayat.test.js reference-uploads.test.js session-rules.test.js
+apps/api/tests/models > apps/api/tests/features/quran: audioRecording.test.js
+apps/api/tests/api > apps/api/tests/features/arabic: arabic-items.test.js arabic-order.test.js arabic-review.test.js arabic-voice.test.js arabic.test.js letter-audio.test.js
+apps/api/tests/utils > apps/api/tests/features/arabic: arabicDay.test.js arabicItems.test.js
+apps/api/tests/api > apps/api/tests/features/placement: placement-items.test.js placement-order.test.js placement.test.js
+apps/api/tests/placement > apps/api/tests/features/placement: placementChecks.test.js placementFlow.test.js
+apps/api/tests/utils > apps/api/tests/features/placement: questionFiles.test.js
+apps/api/tests/api > apps/api/tests/features/content: content-add-mission.test.js content-add-planet.test.js content-add-story.test.js content-admin-list.test.js content-admin-profile.test.js content-age.test.js content-drafts.test.js content-editor-fields.test.js content-editor-story.test.js content-history.test.js content-last-editor.test.js content-lesson-video.test.js content-material.test.js content-reports.test.js content-review.test.js content-reviewer-notices.test.js content-sent.test.js content-translation.test.js content-versioning.test.js moderation.test.js planet-order.test.js review-dashboard.test.js review-workspace.test.js reviewer-settings.test.js
+apps/api/tests/models > apps/api/tests/features/content: taskContent.test.js
+apps/api/tests/api > apps/api/tests/features/tasks: family-tasks-enhancements.test.js planet-task.test.js planned-tasks.test.js stories.test.js story-completion.test.js story-steps.test.js story-tasks.test.js task-reminders.test.js tasks-crs-paths.test.js tasks.test.js today.test.js
+apps/api/tests/data > apps/api/tests/features/tasks: migrate-missions-to-tasks.test.js migrate-plans-to-days.test.js
+apps/api/tests/tasks > apps/api/tests/features/tasks: autoAssign.test.js contentLinking.test.js familyLoopRules.test.js selectTask.test.js storyLinkAssign.test.js storyTaskService.test.js taskService.test.js
+apps/api/tests/models > apps/api/tests/features/tasks: familyLoop.test.js storyTask.test.js
+apps/api/tests/planner > apps/api/tests/features/tasks: plan-day.test.js
+apps/api/tests/validations > apps/api/tests/features/tasks: stories.test.js=story-validation.test.js tasks.test.js=task-validation.test.js
+apps/api/tests/api > apps/api/tests/features/teaching: booking-requests.test.js group-recordings.test.js group-sessions.test.js lesson-cancel.test.js lesson-mails.test.js lesson-room.test.js messages.test.js past-sessions.test.js session-recordings.test.js teacher-cancel.test.js teacher-dashboard.test.js teacher-listening.test.js teacher-notes.test.js teacher-notices.test.js teacher-past-lessons.test.js teacher-photo.test.js teacher-profile.test.js teacher-review.test.js teacher-settings.test.js teacher-students.test.js teacher-time-zone.test.js teachers.test.js
+apps/api/tests/notes > apps/api/tests/features/teaching: note-rules.test.js teacher-labels.test.js
+apps/api/tests/data > apps/api/tests/features/teaching: export-teacher-labels.test.js
+apps/api/tests/models > apps/api/tests/features/teaching: teacherProfile.test.js
+apps/api/tests/utils > apps/api/tests/features/teaching: lesson-window.test.js next-free-slot.test.js past-lessons.test.js weekly-time.test.js
+apps/api/tests/api > apps/api/tests/features/billing: plan-limits.test.js subscription.test.js
+apps/api/tests/billing > apps/api/tests/features/billing: paypalClient.test.js quote.test.js revenuePeriods.test.js
+apps/api/tests/api > apps/api/tests/features/admin: admin-ai-stats.test.js admin-audit.test.js admin-change-plan.test.js admin-children.test.js admin-dashboard.test.js admin-emails.test.js admin-observations.test.js admin-payments.test.js admin-query-input.test.js admin-reports.test.js admin-revenue-test-mode.test.js admin-revenue.test.js admin-server-settings.test.js admin-sessions.test.js admin-settings.test.js admin-staff.test.js admin-subscriptions.test.js admin-two-step.test.js admin-users.test.js

@@ -197,7 +197,7 @@ passage), `step` (`letters`, `words`, `reading`, `quran_circle`), `difficulty` (
 `passages` with `surah` and `ayat`. The zod schemas check the seed at start, and each item when the
 content team saves it (§7).
 
-**API (`placementController.js`, new `placement/placementFlow.js`).** The test is server-led, with one
+**API (`placementController.js`, new `features/placement/services/placementFlow.js`).** The test is server-led, with one
 Assessment for each part as before. `POST /placement` with a track starts that part and returns its
 first item, or the open one; each answer or reading returns the next item, or what follows the part, so
 the browser never sees an answer or a rule, nor a level before the end. The drawn items and the order of
@@ -210,7 +210,7 @@ counts, so two requests at the same moment count once. The rules of §3 to
 §5 are pure functions (`nextItem`, `arabicLevel`, `quranLevel`, `circleScore`) with unit tests for every
 row of the tables above. The requests and answers are in `docs/contracts/child-dashboard.md`.
 
-**Starting level (`learner/childLevel.js`).** No change: the test sets the two track levels and calls
+**Starting level (`features/progress/services/childLevel.js`).** No change: the test sets the two track levels and calls
 `setStartingLevel`, as before.
 
 **Web (`placement-page.tsx`, `placement-read-aloud.tsx`).** Three new item views: listen and circle

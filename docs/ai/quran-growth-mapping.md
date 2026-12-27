@@ -101,7 +101,7 @@ A tajweed skill is never "read correctly" just because no tajweed finding was re
 ## 6. Loading the list
 
 Each entry of `quran_competencies.json` is a valid body for `POST /api/v1/curriculum/competencies`
-(`tests/data/quranCompetencies.test.js` in the API checks this with the API's own schema). As a
+(`tests/features/quran/quranCompetencies.test.js` in the API checks this with the API's own schema). As a
 content admin or platform admin:
 
 ```bash

@@ -1,7 +1,7 @@
 # MongoDB core schema
 
 Owners: Mohammad / Osama. Decision record: `docs/adr/0003-mongodb.md`. The source of truth is the
-mongoose models in `apps/api/src/Models/`; this page is the overview. Who may read and change each
+mongoose models in `apps/api/src/features/*/models`; this page is the overview. Who may read and change each
 collection: `apps/api/docs/authorization-matrix.md`.
 
 ## Rules
@@ -9,7 +9,7 @@ collection: `apps/api/docs/authorization-matrix.md`.
 - Ids are MongoDB ObjectIds. Access never depends on an id being hard to guess.
 - Every child-owned document carries `familyId` and `childId`, and every lookup uses the family
   from the server (`Child.findOwned`). Model hooks check that the child belongs to the family
-  (`utils/assertChildInFamily.js`).
+  (`shared/security/assertChildInFamily.js`).
 - Teachers will see a child only through an active teacher assignment (no teacher routes yet).
 - Multi-document changes use transactions (replica set).
 

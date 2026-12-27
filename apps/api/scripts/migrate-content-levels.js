@@ -1,6 +1,6 @@
 // One-off database migration for the named levels (Osama, 17/12): Content.level and
 // Competency.levels change from numbers (1 to 5) to beginner, intermediate or advanced
-// (src/content/contentLevels.js). Back up the database, then run from apps/api:
+// (src/features/content/services/contentLevels.js). Back up the database, then run from apps/api:
 //   node --env-file=.env scripts/migrate-content-levels.js
 // It is safe to run again. The audit log is append-only, so its old entries are not changed.
 import { pathToFileURL } from "node:url";
@@ -35,7 +35,7 @@ export async function migrateContentLevels(db) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { default: config } = await import("../src/config/env.js");
+  const { default: config } = await import("../src/shared/settings/env.js");
   dns.setServers(["8.8.8.8", "1.1.1.1"]);
   await mongoose.connect(config.databaseUrl, { autoIndex: false, autoCreate: false });
   try {

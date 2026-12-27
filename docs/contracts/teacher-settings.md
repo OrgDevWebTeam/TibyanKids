@@ -2,8 +2,8 @@
 
 - Owners: Mousa (the API), Osama (the teacher settings screen, FE-08), Ola (the design).
 - Status: proposed on 2026-12-11, for Qussai to agree.
-- Code: `teacherSettingsSchema` in `apps/api/src/validations/teacherValidation.js`, the
-  `preferences` of `apps/api/src/Models/User.js`.
+- Code: `teacherSettingsSchema` in `apps/api/src/features/teaching/validation/teacherValidation.js`, the
+  `preferences` of `apps/api/src/features/accounts/models/User.js`.
 
 The teacher's settings screen has the language, the theme, the time zone and a log out button.
 Log out needs no API (the web app forgets the token), and neither does the theme: it stays in the

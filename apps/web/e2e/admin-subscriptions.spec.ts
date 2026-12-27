@@ -2,7 +2,7 @@ import { expect, test, type Page } from "./test";
 import { openSignedIn } from "./admin-session";
 
 // Parents and their plans with a mocked API. The rules are tested in
-// apps/api/tests/api/admin-subscriptions.test.js.
+// apps/api/tests/features/admin/admin-subscriptions.test.js.
 const row = (more: object = {}) => ({
   id: "a".repeat(24),
   name: "Huda Khalil",

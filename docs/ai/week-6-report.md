@@ -8,7 +8,7 @@
 - Uses: [the week 4 evaluation](week-4-evaluation.md) (W4) and Ismail's
   [week 6 evaluation report](week-6-evaluation-report.md) (AI-07).
 - Code: `services/ai/app/policy.py` (`check_pronunciation`), `app/pipeline.py`,
-  `app/saved_outputs.py`; `apps/api/src/planner/planDay.js`.
+  `app/saved_outputs.py`; `apps/api/src/features/tasks/services/planDay.js`.
 
 Numbers only. The recordings, labels and run files stay in `datasets/tibyan-eval/` on the GPU
 machine (ignored by git). The same frozen week 4 dataset was used: every rule was tried on dev, and
@@ -157,7 +157,7 @@ Rules only, as in ADR-0008: no model and no generated text for children.
   branch with `processingMs` removed: identical (75 of 75 `accepted`). The adult reference reciter
   has no pronunciation error muaalem is sure of, so this check shows nothing else changed.
 - `scripts/evaluate.py` on dev and on test (§5).
-- The planner tests (`tests/planner/plan-day.test.js`: the day's size by age band, an unknown band
+- The planner tests (`tests/features/tasks/plan-day.test.js`: the day's size by age band, an unknown band
   refused) and the API test suite.
 
 ## 9. Not done, and open questions

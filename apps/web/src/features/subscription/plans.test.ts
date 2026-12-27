@@ -64,7 +64,7 @@ const picked: Picked = {
 
 describe("customPrice", () => {
   it("adds up every thing by itself, for each child", () => {
-    // The same sum as apps/api/tests/billing/quote.test.js
+    // The same sum as apps/api/tests/features/billing/quote.test.js
     const price = customPrice(rates, picked, { children: 2, discount: 15, months: 6 });
     expect(price).toEqual({
       planets: [

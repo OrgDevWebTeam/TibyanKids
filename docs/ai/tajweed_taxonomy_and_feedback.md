@@ -279,7 +279,7 @@ again without end.
   waiting recitations or the AI statistics.
 - The ayah does not count as done: only an accepted reading, or the teacher's `correct`, does.
 - The session engine in the API counts the tries (`RETRY_LIMIT` in
-  `apps/api/src/quran/sessionRules.js`), not the result contract.
+  `apps/api/src/features/quran/services/sessionRules.js`), not the result contract.
 
 ### 4.2 The teacher's review labels
 

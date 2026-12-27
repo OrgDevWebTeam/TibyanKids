@@ -2,8 +2,8 @@
 
 - Owners: Mousa (the API and the screens).
 - Status: proposed on 2026-12-21, waiting for Qussai. Mohammad asked for it the same day.
-- Code: `apps/api/src/controllers/contentTextsController.js`, `apps/api/src/content/contentTexts.js`,
-  `apps/api/src/translate/translateClient.js`, `services/translate`.
+- Code: `apps/api/src/features/content/controllers/contentTextsController.js`, `apps/api/src/features/content/services/contentTexts.js`,
+  `apps/api/src/shared/clients/translateClient.js`, `services/translate`.
 - Why this translator: `docs/adr/0012-content-translation-opus-mt.md`.
 
 The author writes only the language they use the app in. Our own translator writes the other one when

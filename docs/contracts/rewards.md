@@ -2,7 +2,7 @@
 
 - Owners: Mousa (the API), Osama (the screens), Ola (the design).
 - Status: proposed on 2026-12-13, for Qussai to agree. The numbers are for Mohammad to confirm.
-- Code: `apps/api/src/rewards/`, `apps/api/src/Models/RewardEvent.js`.
+- Code: `apps/api/src/features/progress/services/`, `apps/api/src/features/progress/models/RewardEvent.js`.
 
 A child earns XP for finishing things, and has a level and a streak (FR-GAM-001, FR-GAM-002, SCR-C06).
 The server works everything out. The app never sends points.

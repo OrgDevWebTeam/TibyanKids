@@ -2,8 +2,8 @@
 
 - Owners: Mousa (the API and the screens), Ola (the design).
 - Status: proposed, waiting for Qussai.
-- Code: `apps/api/src/controllers/contentController.js`, `apps/api/src/content/contentCode.js`,
-  `apps/api/src/validations/contentValidation.js`.
+- Code: `apps/api/src/features/content/controllers/contentController.js`, `apps/api/src/features/content/services/contentCode.js`,
+  `apps/api/src/features/content/validation/contentValidation.js`.
 
 The content admin's Content page (tibyan v2, "content admin" · Content dashboard) shows a readable
 code under each title, such as "CW-0124". It searches by title or code, filters by level,

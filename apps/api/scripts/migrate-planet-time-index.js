@@ -19,7 +19,7 @@ export async function migratePlanetTimeIndex(db) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { default: config } = await import("../src/config/env.js");
+  const { default: config } = await import("../src/shared/settings/env.js");
   dns.setServers(["8.8.8.8", "1.1.1.1"]);
   await mongoose.connect(config.databaseUrl, { autoIndex: false, autoCreate: false });
   try {

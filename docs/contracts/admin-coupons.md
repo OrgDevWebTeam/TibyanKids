@@ -1,6 +1,6 @@
 # Platform Admin coupons
 
-- Code: `apps/api/src/billing/coupons.js`, `apps/api/src/controllers/adminCouponsController.js`,
+- Code: `apps/api/src/features/billing/services/coupons.js`, `apps/api/src/features/admin/controllers/adminCouponsController.js`,
   `apps/web/src/pages/admin/coupons-page.tsx`.
 
 A coupon is a code that takes 1 to 100 percent off one payment, for the families and the plans it says. It is made, saved, turned off and deleted by

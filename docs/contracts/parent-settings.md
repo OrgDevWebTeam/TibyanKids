@@ -3,7 +3,7 @@
 - Owners: Mousa (the API), Osama (the parent settings screen, FE-08), Ola (the design).
 - Status: proposed on 2026-12-12, for Qussai to agree. v1.1 (2026-12-13) adds `timeZone`. v1.2 (2026-12-19) adds changing the
   email.
-- Code: `apps/api/src/controllers/familySettingsController.js`, `changePassword` in
+- Code: `apps/api/src/features/accounts/controllers/familySettingsController.js`, `changePassword` in
   `authController.js`, and the schemas in `familyValidation.js` and `authValidation.js`.
 
 ## Routes

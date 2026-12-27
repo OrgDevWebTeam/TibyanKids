@@ -1,7 +1,7 @@
 # Platform Admin subscriptions
 
-- Code: `apps/api/src/billing/accountTypes.js` (the definitions, which Revenue will use too),
-  `apps/api/src/controllers/adminSubscriptionsController.js`,
+- Code: `apps/api/src/features/billing/services/accountTypes.js` (the definitions, which Revenue will use too),
+  `apps/api/src/features/admin/controllers/adminSubscriptionsController.js`,
   `apps/web/src/pages/admin/subscriptions-page.tsx`.
 
 Who is on which plan, and changing or cancelling one parent's plan. It uses the plans and payments of
@@ -21,7 +21,7 @@ Who is on which plan, and changing or cancelling one parent's plan. It uses the 
   called "paid", because a trial and an overdue plan are in it.
 - **Paying** (`paying`): on a plan, and money came in for the time that is open now. A free trial, a plan an admin
   gave, a plan a coupon of 100% made free, an overdue plan and a payment that was given back are not paying. Test
-  payments never count beside real ones (`apps/api/src/billing/payers.js`).
+  payments never count beside real ones (`apps/api/src/features/billing/services/payers.js`).
 - **Payment activated** (`activated`: `at`, `coupon`): the day the plan was activated: the last payment
   that started a plan, or, after a free trial, the first payment. A renewal or a change of plan does
   not move it. A payment of 0, which a coupon of 100% covered, counts here too, and the page says which

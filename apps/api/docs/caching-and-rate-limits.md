@@ -15,16 +15,16 @@ All limits are counted over 15 minutes. A request over the limit gets `429` with
 | `uploadLimiter`      | Recitation and picture uploads, one shared count, on top of `apiLimiter`                                                                                                                                   | 60         | Account     | Every request        | `UPLOAD_RATE_LIMIT` |
 | `messageLimiter`     | Sending a message between a parent and a teacher, text or voice, on top of `apiLimiter`                                                                                                                    | 30         | Account     | Every request        | None                |
 
-`GET /api/v1/health` has no limit. The limiters are in `src/middlewares/rateLimiter.js`.
+`GET /api/v1/health` has no limit. The limiters are in `src/shared/middleware/rateLimiter.js`.
 
-- A new route under `/auth` must be given a limiter in `src/routes/authRoutes.js`. `src/app.js` does not add one.
+- A new route under `/auth` must be given a limiter in `src/features/accounts/routes/authRoutes.js`. `src/app.js` does not add one.
 - After the failed login limit is reached, the right password is refused too, until the window ends.
-- A password reset code has limits of its own, per account: 5 codes an hour and 5 tries a code (`src/utils/resetCode.js`).
+- A password reset code has limits of its own, per account: 5 codes an hour and 5 tries a code (`src/shared/security/resetCode.js`).
 - The login limit is per IP only. Guessing one account's password from many addresses is not limited per account.
 
 ## Browser and proxy caches
 
-Every `/api` answer, errors included, carries `Cache-Control: no-store` (`src/middlewares/noStore.js`), because answers can hold family and child data.
+Every `/api` answer, errors included, carries `Cache-Control: no-store` (`src/shared/middleware/noStore.js`), because answers can hold family and child data.
 
 ## Server cache
 
@@ -62,4 +62,4 @@ Never cache child, family, task, growth, consent, admin or login data. A new wri
 
 ## Tests
 
-`tests/utils/cache.test.js`, `tests/api/caching.test.js`, `tests/api/rate-limits.test.js`, `tests/api/no-store.test.js`.
+`tests/shared/cache.test.js`, `tests/shared/caching.test.js`, `tests/shared/rate-limits.test.js`, `tests/shared/no-store.test.js`.

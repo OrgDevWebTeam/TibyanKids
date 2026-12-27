@@ -1,5 +1,5 @@
 // Tibyan Kids database (MongoDB). Paste this file into https://dbdiagram.io to see and edit the diagram.
-// Source: the Mongoose models in apps/api/src/Models. Every table that holds a child's data also has
+// Source: the Mongoose models in apps/api/src/features/*/models. Every table that holds a child's data also has
 // familyId (a reference to Family._id); those references are left out of the Ref lines to keep the picture readable.
 
 Table "User" {

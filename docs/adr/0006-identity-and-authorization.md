@@ -17,12 +17,12 @@
     the listed roles; a refusal returns 403 and writes an `access.denied` audit event.
     `loadFamily` gives parent routes the parent's active family.
   - **Roles:** `child`, `parent`, `teacher`, `content_admin`, `reviewer`, `platform_admin`
-    (`apps/api/src/constants/index.js`). Who may do what is in
+    (`apps/api/src/shared/constants.js`). Who may do what is in
     `apps/api/docs/authorization-matrix.md`.
   - **Family isolation.** A child is always looked up with the family from the server
     (`Child.findOwned(childId, familyId)`). Another family's child gets 404, the same answer as
     "missing". Records linked to a child check that the child belongs to that family
-    (`utils/assertChildInFamily.js`).
+    (`shared/security/assertChildInFamily.js`).
   - **Audit.** Consent changes, content publishing and denied access write append-only audit events
     (ids only). Consent and publishing write the event in the same transaction as the change.
 - Not built yet: teacher routes, staff MFA, a child PIN or child mode, refresh tokens and token

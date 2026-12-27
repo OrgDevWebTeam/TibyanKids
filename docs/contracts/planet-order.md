@@ -1,8 +1,8 @@
 # Planet order contract (v1.2)
 
 - Status: proposed on 2026-12-21, for Qussai to agree. No design from Ola yet.
-- Code: `apps/api/src/planets/planetOrder.js`, `apps/api/src/controllers/planetContentController.js`,
-  `apps/api/src/Models/PlanetOrder.js`; the page is `planets-content-page.tsx` in the web app.
+- Code: `apps/api/src/features/content/services/planetOrder.js`, `apps/api/src/features/content/controllers/planetContentController.js`,
+  `apps/api/src/features/content/models/PlanetOrder.js`; the page is `planets-content-page.tsx` in the web app.
 
 The content admin's Planets Content page shows each planet with its content, in the order children get
 it. Each planet has three levels: Beginner, Intermediate and Advanced. The admin drags an item to another

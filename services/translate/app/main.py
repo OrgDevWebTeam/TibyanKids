@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from app import translator
 from app.sentences import translate_all
 
-# The API's limits (apps/api/src/validations/contentValidation.js)
+# The API's limits (apps/api/src/features/content/validation/contentValidation.js)
 MAX_TEXTS = 200
 MAX_TEXT_LENGTH = 500
 

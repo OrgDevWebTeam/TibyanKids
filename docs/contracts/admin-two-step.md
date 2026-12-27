@@ -1,7 +1,7 @@
 # 2-step verification for admins
 
-- Code: `apps/api/src/controllers/adminTwoStepController.js`, `apps/api/src/utils/adminCode.js`,
-  `apps/api/src/Models/AdminCode.js`, `apps/web/src/pages/admin/two-step.tsx`, `AdminCodeForm` in
+- Code: `apps/api/src/features/admin/controllers/adminTwoStepController.js`, `apps/api/src/shared/security/adminCode.js`,
+  `apps/api/src/features/admin/models/AdminCode.js`, `apps/web/src/pages/admin/two-step.tsx`, `AdminCodeForm` in
   `apps/web/src/pages/auth-page.tsx`.
 
 While the setting `adminTwoStep` is on ([admin-settings.md](admin-settings.md)), a Content Admin, Review Admin or

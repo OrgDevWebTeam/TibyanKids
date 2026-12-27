@@ -2,7 +2,7 @@
 
 - Owners: Mousa and Maya (the API), Osama (the weekly report screen, FE-12), Ola (the design).
 - Status: proposed on 2026-12-13, for Qussai to agree.
-- Code: `learningTime.js` and `learningTimeRules.js` in `apps/api/src/summaries`, and `weeklyInsightController.js`.
+- Code: `learningTime.js` and `learningTimeRules.js` in `apps/api/src/features/progress/services`, and `weeklyInsightController.js`.
 - Only the fields added on that date are here. The rest of the report did not change.
 
 ## Reinforcement and recommended competencies

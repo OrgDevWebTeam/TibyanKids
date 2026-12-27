@@ -5,7 +5,7 @@ import { type ApiResult, apiRequest } from "@/lib/api/client";
 // consent is recorded. Only the fields the screens use.
 
 /**
- * The planner's rules (apps/api/src/planner/planDay.js), in the order it applies them.
+ * The planner's rules (apps/api/src/features/tasks/services/planDay.js), in the order it applies them.
  * "next_arabic" is in plans made before rules version 4 only.
  */
 export type PlanRule =

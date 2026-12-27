@@ -4,8 +4,8 @@
 import dns from "node:dns";
 import readline from "node:readline";
 import mongoose from "mongoose";
-import config from "../src/config/env.js";
-import { createFirstAdmin } from "../src/utils/firstAdmin.js";
+import config from "../src/shared/settings/env.js";
+import { createFirstAdmin } from "../src/shared/database/firstAdmin.js";
 
 const terminal = readline.createInterface({
   input: process.stdin,

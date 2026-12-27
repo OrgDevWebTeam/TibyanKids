@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import mongoose from "mongoose";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 
-// Settings must exist BEFORE the app is imported, because config/env.js checks them on import.
+// Settings must exist BEFORE the app is imported, because shared/settings/env.js checks them on import.
 // The JWT secret is random on every run, so no secret-looking value is written in this file.
 process.env.NODE_ENV = "development";
 process.env.DATABASE = "mongodb://x:<PASSWORD>@localhost/x";
@@ -16,7 +16,7 @@ process.env.AUTH_RATE_LIMIT = "1000";
 // Tests write to the database directly, so the read cache is off unless a test turns it on
 process.env.CACHE_TTL_SECONDS = "0";
 // The older lesson tests were written for 30-minute lessons on a 30-minute grid. The app's default
-// is a 45-minute lesson in an hour's slot (tests/api/booking-requests.test.js sets it back).
+// is a 45-minute lesson in an hour's slot (tests/features/teaching/booking-requests.test.js sets it back).
 process.env.BOOKING_MINUTES = "30";
 process.env.LESSON_MINUTES = "30";
 
@@ -28,8 +28,9 @@ let counter = 0;
 export async function startTestApp() {
   const { default: app } = await import("../../src/app.js");
   // Most tests are about families that can use everything. The free plan's own limits are tested in
-  // tests/api/plan-limits.test.js.
-  const { DEFAULT_PLAN_VALUES, onEachPlanet } = await import("../../src/billing/plans.js");
+  // tests/features/billing/plan-limits.test.js.
+  const { DEFAULT_PLAN_VALUES, onEachPlanet } =
+    await import("../../src/features/billing/services/plans.js");
   DEFAULT_PLAN_VALUES.free.limits = {
     children: null,
     oneToOne: null,
@@ -57,7 +58,7 @@ const BOOKING_PATH = /^\/children\/[^/]+\/bookings$/;
 /**
  * A parent's booking is a request until the teacher accepts it. The tests of lessons (rooms,
  * reminders, cancelling ...) are about lessons, so a booking made here is accepted at once, as the
- * teacher would; `keepPending` leaves it a request (tests/api/booking-requests.test.js).
+ * teacher would; `keepPending` leaves it a request (tests/features/teaching/booking-requests.test.js).
  */
 export async function api(path, { method = "GET", token, body, keepPending = false } = {}) {
   const res = await fetch(`${base}/api/v1${path}`, {
@@ -93,7 +94,7 @@ export async function apiRaw(path, { method = "GET", token } = {}) {
 
 /** Verifies a parent's email with the code the placeholder mailer recorded. */
 export async function verifyEmailFor(email, token) {
-  const { outbox } = await import("../../src/utils/mailer.js");
+  const { outbox } = await import("../../src/shared/email/mailer.js");
   const mail = outbox.findLast((m) => m.to === email);
   const res = await api("/auth/verify-email-code", {
     method: "POST",
@@ -127,8 +128,8 @@ export async function registerParent({ verified = true } = {}) {
 
 /** A staff account that is ready to use, without the emailed code for its first password. */
 export async function makeStaff(role) {
-  const { default: User } = await import("../../src/Models/User.js");
-  const { signToken } = await import("../../src/utils/token.js");
+  const { default: User } = await import("../../src/features/accounts/models/User.js");
+  const { signToken } = await import("../../src/shared/security/token.js");
   counter += 1;
   const user = await User.create({
     name: role,

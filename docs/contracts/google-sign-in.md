@@ -2,7 +2,7 @@
 
 - Owners: Osama (the API and the screens).
 - Status: proposed on 2026-12-16, for Qussai and Mousa to review.
-- Code: `apps/api/src/controllers/googleAuthController.js`, `apps/api/src/utils/googleToken.js`.
+- Code: `apps/api/src/features/accounts/controllers/googleAuthController.js`, `apps/api/src/shared/security/googleToken.js`.
 
 It sits next to the email and password (`login.md`), which did not change. For parents and teachers.
 

@@ -2,8 +2,8 @@
 
 - Owners: Qussai (the API and the child's screen); the teacher panel team (the teacher's screen).
 - Status: proposed on 2026-12-20.
-- Code: `apps/api/src/quran/quranLessons.js` (the rules), `apps/api/src/quran/childLesson.js`,
-  `apps/api/src/Models/QuranLesson.js`, `apps/api/src/controllers/quranLessonController.js`.
+- Code: `apps/api/src/features/quran/services/quranLessons.js` (the rules), `apps/api/src/features/quran/services/childLesson.js`,
+  `apps/api/src/features/quran/models/QuranLesson.js`, `apps/api/src/features/quran/controllers/quranLessonController.js`.
 
 A child gets **the Quran lessons of their level one after the other**. A lesson is the next day of the
 Content admin's plan of the child's level (see "The Content admin" below), and never crosses into

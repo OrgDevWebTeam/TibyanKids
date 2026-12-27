@@ -2,7 +2,7 @@
 
 Date: 2026-11-16
 Status: schema and tests only. There is no endpoint, storage or pseudonymisation code yet.
-Schema: `src/validations/analyticsValidation.js`. Tests: `tests/validations/analytics.test.js`.
+Schema: `src/features/progress/validation/analyticsValidation.js`. Tests: `tests/features/progress/analytics.test.js`.
 
 ## Principles (CRS 12.1)
 

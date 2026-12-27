@@ -2,7 +2,7 @@ import { expect, test, type Page } from "./test";
 import { openSignedIn } from "./admin-session";
 
 // Where the parents' money goes, in Settings, with a mocked API. The rules are tested in
-// apps/api/tests/api/admin-payments.test.js.
+// apps/api/tests/features/admin/admin-payments.test.js.
 const ID = "A".repeat(40);
 const SECRET = "S".repeat(40);
 const OFF = {

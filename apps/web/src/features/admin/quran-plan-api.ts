@@ -1,6 +1,6 @@
 import { type ApiResult, apiRequest } from "@/lib/api/client";
 
-// The Quran plan of each checker level (apps/api/src/quran/quranPlan.js): GET, PUT and DELETE
+// The Quran plan of each checker level (apps/api/src/features/quran/services/quranPlan.js): GET, PUT and DELETE
 // /api/v1/content/quran-plans. Content admins and platform admins only. A plan is a list of days,
 // each a range of ayat of one surah; children get one day a day. A level without a plan practises
 // every ayah of the app, 5 ayat a lesson.

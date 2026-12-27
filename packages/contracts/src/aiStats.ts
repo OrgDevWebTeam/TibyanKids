@@ -20,10 +20,10 @@ export const AI_STATS_MAX_DAYS = 90;
 /** Window used when the request gives no dates, in days (today included). */
 export const AI_STATS_DEFAULT_DAYS = 7;
 
-/** The same values as AGE_BANDS in apps/api/src/constants. */
+/** The same values as AGE_BANDS in apps/api/src/shared/constants.js. */
 export const AI_STATS_AGE_BANDS = ["6-8", "9-11", "12-14"] as const;
 
-/** Why the API saved a fallback result (AI_FAILURES in apps/api/src/Models/QuranAttempt.js). */
+/** Why the API saved a fallback result (AI_FAILURES in apps/api/src/features/quran/models/QuranAttempt.js). */
 export const AI_STATS_FAILURES = [
   "timeout",
   "unreachable",
@@ -32,7 +32,7 @@ export const AI_STATS_FAILURES = [
   "invalid_result",
 ] as const;
 
-/** Where a teacher note came from (NOTE_SOURCES in apps/api/src/notes/noteRules.js). */
+/** Where a teacher note came from (NOTE_SOURCES in apps/api/src/features/teaching/services/noteRules.js). */
 export const AI_STATS_NOTE_SOURCES = [
   "uncertain_ayah",
   "retry_limit",

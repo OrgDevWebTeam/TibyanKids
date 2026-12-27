@@ -5,8 +5,8 @@
   zone, the lesson's topic,
   cancelling one lesson and the cancelling rule. v1.2 (2026-12-16) adds `biggestGap` to the
   teacher's bookings (Reserved sessions · Session details).
-- Code: `lessonRoomController.js`, `lessonCancelController.js`, `lessonTopicController.js`, `groupSessionController.js` in `apps/api/src/controllers`, and
-  `lessonRoom.js`, `lessonReminders.js`, `teacherNotices.js` in `apps/api/src/teaching`.
+- Code: `lessonRoomController.js`, `lessonCancelController.js`, `lessonTopicController.js`, `groupSessionController.js` in `apps/api/src/features/*/controllers`, and
+  `lessonRoom.js`, `lessonReminders.js`, `teacherNotices.js` in `apps/api/src/features/teaching/services`.
 
 Lessons use **Google Meet**. Jitsi is removed. All routes are under `/api/v1`.
 

@@ -4,8 +4,8 @@
 - Status: proposed, for Qussai to agree.
 - Design: tibyan v2, "content admin" · Admin profile, 434-168251 (and its Editing, tablet, phone,
   Arabic and dark frames).
-- Code: `apps/api/src/routes/contentAdminRoutes.js`,
-  `apps/api/src/controllers/contentAdminSettingsController.js`.
+- Code: `apps/api/src/features/content/routes/contentAdminRoutes.js`,
+  `apps/api/src/features/content/controllers/contentAdminSettingsController.js`.
 
 The content admin's own account: their details, their site language, which notices they get, and a
 new email. It follows the parent's settings (`parent-settings.md`). Every route is for the signed-in

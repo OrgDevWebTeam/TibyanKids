@@ -11,10 +11,10 @@
 - Design: tibyan v2, "content admin" · 16 · Add content (`/admin/content/new`): Choose type and Task.
 - The type list has the four types of the Content page: Task, Faith, Manners and Story (Mohammad,
   2026-12-21). The Quran plans and the Arabic items open from Planets Content.
-- Code: `apps/api/src/Models/Content.js`, `apps/api/src/validations/contentValidation.js`,
-  `apps/api/src/content/contentProblems.js`, `apps/api/src/tasks/missionSchedule.js`,
-  `apps/api/src/content/planetLessons.js`, `apps/api/src/content/planetVideos.js`,
-  `apps/api/src/controllers/planetVideoController.js`.
+- Code: `apps/api/src/features/content/models/Content.js`, `apps/api/src/features/content/validation/contentValidation.js`,
+  `apps/api/src/features/content/services/contentProblems.js`, `apps/api/src/features/tasks/services/missionSchedule.js`,
+  `apps/api/src/features/content/services/planetLessons.js`, `apps/api/src/features/content/services/planetVideos.js`,
+  `apps/api/src/features/content/controllers/planetVideoController.js`.
 
 Adds to the content editor contract (`content-editor.md`). `POST /api/v1/content` and
 `PATCH /api/v1/content/:id` accept the new fields, and the content team gets them back.

@@ -5,7 +5,7 @@
 - Supersedes: Architecture v1.0 ADR-004 (PostgreSQL as primary transactional store).
 - Context: The project team decided to use MongoDB instead of PostgreSQL.
 - Decision: MongoDB (managed MongoDB Atlas for staging/production), accessed with **mongoose**.
-  The models are in `apps/api/src/Models/`. Local development can use the single-node replica set
+  The models are in `apps/api/src/features/*/models`. Local development can use the single-node replica set
   in Docker Compose (`pnpm --filter @tibyan/api db:up`); tests start their own throwaway database.
 - Consequences and required safeguards:
   - **Tenant isolation lives in application code.** There are no foreign keys and no row-level
@@ -14,7 +14,7 @@
   - **Ids.** Ids are MongoDB ObjectIds. They are not secret, so access never depends on an id
     being hard to guess: the family check always runs.
   - **Referential integrity** (child belongs to family, child is active) is checked in model hooks
-    (`utils/assertChildInFamily.js`) and covered by tests. Multi-document changes use transactions
+    (`shared/security/assertChildInFamily.js`) and covered by tests. Multi-document changes use transactions
     (replica set required): registration, consent changes, publishing.
   - **Audit immutability.** MongoDB has no triggers. The `AuditEvent` model blocks updates with
     hooks, and the application only inserts. 🔶 Deployed environments should also use a database

@@ -1,5 +1,5 @@
 // Writes the teachers' saved decisions on notes (BE-10) as labelled data for the AI evaluation
-// (AI-08, src/notes/teacherLabels.js). Run from apps/api with the settings of the environment:
+// (AI-08, src/features/teaching/services/teacherLabels.js). Run from apps/api with the settings of the environment:
 //   node --env-file=.env scripts/export-teacher-labels.js [--out <file>]
 // It only reads: nothing is changed. It prints counts only, never ids.
 // The file holds only the fields in LABEL_FIELDS: no family, child or teacher id, no audio, no
@@ -16,10 +16,14 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import dns from "node:dns";
 import mongoose from "mongoose";
-import QuranAttempt from "../src/Models/QuranAttempt.js";
-import TeacherNote from "../src/Models/TeacherNote.js";
-import { ARABIC_SOURCES } from "../src/notes/noteRules.js";
-import { allowedFieldsOnly, confusionSummary, labelRows } from "../src/notes/teacherLabels.js";
+import QuranAttempt from "../src/features/quran/models/QuranAttempt.js";
+import TeacherNote from "../src/features/teaching/models/TeacherNote.js";
+import { ARABIC_SOURCES } from "../src/features/teaching/services/noteRules.js";
+import {
+  allowedFieldsOnly,
+  confusionSummary,
+  labelRows,
+} from "../src/features/teaching/services/teacherLabels.js";
 
 // Only what the rows need is read from the database
 const NOTE_FIELDS = "status source surah ayah attemptId aiDecision decision errors";
@@ -76,7 +80,7 @@ export function outsideIgnoredFolder(file) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { default: config } = await import("../src/config/env.js");
+  const { default: config } = await import("../src/shared/settings/env.js");
   const out = outputPath(process.argv.slice(2));
   if (outsideIgnoredFolder(out)) {
     process.stderr.write(

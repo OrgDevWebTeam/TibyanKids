@@ -57,7 +57,7 @@ export type RecitationLevel = "beginner" | "intermediate" | "advanced";
 
 /**
  * The checker's level for a child's Quran level (0–5), as the API counts it for the level-up
- * (apps/api/src/quran/levelUp.js, recitationLevelFor): 0–1 beginner, 2–3 intermediate, 4–5
+ * (apps/api/src/features/quran/services/levelUp.js, recitationLevelFor): 0–1 beginner, 2–3 intermediate, 4–5
  * advanced. A child without a level yet is a beginner. Sending "beginner" for every child kept
  * the pronunciation check (policy v1) off and children from level 2 up from ever levelling up.
  */

@@ -3,8 +3,8 @@
 - Owners: Mousa (the API and the screen).
 - Status: proposed, for Qussai to agree.
 - Design: none from Ola yet; the screen follows the content admin's pages.
-- Code: `apps/api/src/controllers/arabicItemController.js`, `apps/api/src/Models/ArabicItem.js`,
-  `apps/api/src/arabic/arabicContent.js`, `apps/api/src/arabic/arabicItems.js`.
+- Code: `apps/api/src/features/arabic/controllers/arabicItemController.js`, `apps/api/src/features/arabic/models/ArabicItem.js`,
+  `apps/api/src/features/arabic/services/arabicContent.js`, `apps/api/src/features/arabic/services/arabicItems.js`.
 
 The content admin writes Arabic items of their own, added to the app's 68
 (`packages/contracts/data/arabic_items.json`: 28 letters, 20 words with their meaning questions,

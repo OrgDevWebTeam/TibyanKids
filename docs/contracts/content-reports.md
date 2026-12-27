@@ -2,7 +2,7 @@
 
 - Owners: Mousa (the API), Osama (the screens, FE-08), Ola (the design).
 - Status: proposed on 2026-12-12, for Qussai to agree.
-- Code: `apps/api/src/controllers/contentReportController.js`, `apps/api/src/Models/ContentReport.js`.
+- Code: `apps/api/src/features/content/controllers/contentReportController.js`, `apps/api/src/features/content/models/ContentReport.js`.
 
 A parent or a teacher reports a lesson, story or task that is wrong or not suitable (SEC-013). The
 content team reads the reports and closes them.

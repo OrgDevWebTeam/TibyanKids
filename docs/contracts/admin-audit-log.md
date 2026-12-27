@@ -4,7 +4,7 @@ All routes below use /api/v1/admin/audit-events. An authenticated Platform Admin
 
 ## What is recorded
 
-`apps/api/src/utils/auditCatalog.js` lists every action once, under its **area** (`category`) and its **risk**:
+`apps/api/src/shared/security/auditCatalog.js` lists every action once, under its **area** (`category`) and its **risk**:
 
 - Areas: `security`, `accounts`, `children`, `consent`, `sessions`, `content`, `payments`, `support`, `platform`.
 - `high`: changes who can do what, closes or deletes an account, moves money or prices, writes to many people, or takes data out of the platform. The dashboard's high-risk numbers count exactly these.
@@ -17,7 +17,7 @@ Not recorded, on purpose: a child's answers, reading, time and rewards (learning
 
 Plans and coupons: `subscription.plan_changed` and `subscription.cancelled` are an admin's, `billing.plan_changed`, `billing.cancelled`, `billing.paused` and `billing.resumed` a parent's, and `billing.plan_ended` the platform's. Each has the plan before and after in `oldValue` and `newValue` ("family, monthly, active", "ends 2027-01-31"). `billing.coupon_added` is a coupon kept for the next payment. `coupon.used` is written when a payment with a coupon went through: the parent is the actor, the coupon the target, and `newValue` has the percentage, the amount taken off and the plan.
 
-Changes to rights, consent, deletions and plans are written in the same transaction as the change: without the event there is no change. Everyday changes are written once they worked, before the answer (`middlewares/audited.js`). If that write fails, the change stays and the server's log says so. A failed sign-in has no actor, because nobody proved who they are; for an email without an account it has no target either.
+Changes to rights, consent, deletions and plans are written in the same transaction as the change: without the event there is no change. Everyday changes are written once they worked, before the answer (`shared/middleware/audited.js`). If that write fails, the change stays and the server's log says so. A failed sign-in has no actor, because nobody proved who they are; for an email without an account it has no target either.
 
 ## GET /
 

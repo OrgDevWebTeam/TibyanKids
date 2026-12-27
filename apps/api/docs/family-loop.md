@@ -7,13 +7,13 @@ Status: working. A completed lesson or story assigns a home task, a parent recor
 
 The Family Loop connects learning to real life. After a child finishes a lesson or a story, the family gets a small task to practise at home. The parent watches and says what happened. The child says how it felt. The parent's observation counts as weak evidence for the competencies the task trains.
 
-| CRS requirement | What it says                                                                 | Where it is built                                                                               |
-| --------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| FR-FAM-001      | A lesson or story can assign a family task linked to a competency            | `assignTask`, `assignTaskForProgress`, and the hook in `Progress.js`                            |
-| FR-FAM-002      | A parent records independent, after a reminder, or not observed, with a note | `ParentObservation`, `observeTask`, `POST .../observe`                                          |
-| FR-FAM-003      | A child submits a simple reflection                                          | `ChildReflection`, `reflectOnTask`, `POST .../reflect`                                          |
-| FR-FAM-004      | Task evidence updates the Growth Map, and one observation is never proof     | `recordObservationEvidence`, weight 0.3, the level cap in `growthRules.js`                      |
-| API-005         | Family task endpoints, idempotent observation and reflection                 | `src/controllers/taskController.js`, `src/routes/taskRoutes.js`, `src/routes/childrenRoutes.js` |
+| CRS requirement | What it says                                                                 | Where it is built                                                                                                                               |
+| --------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR-FAM-001      | A lesson or story can assign a family task linked to a competency            | `assignTask`, `assignTaskForProgress`, and the hook in `Progress.js`                                                                            |
+| FR-FAM-002      | A parent records independent, after a reminder, or not observed, with a note | `ParentObservation`, `observeTask`, `POST .../observe`                                                                                          |
+| FR-FAM-003      | A child submits a simple reflection                                          | `ChildReflection`, `reflectOnTask`, `POST .../reflect`                                                                                          |
+| FR-FAM-004      | Task evidence updates the Growth Map, and one observation is never proof     | `recordObservationEvidence`, weight 0.3, the level cap in `growthRules.js`                                                                      |
+| API-005         | Family task endpoints, idempotent observation and reflection                 | `src/features/tasks/controllers/taskController.js`, `src/features/tasks/routes/taskRoutes.js`, `src/features/children/routes/childrenRoutes.js` |
 
 ## The three records
 
@@ -23,7 +23,7 @@ The Family Loop connects learning to real life. After a child finishes a lesson 
 | `ParentObservation` | What the parent saw. A fact, never edited         | assignment, status, note (500 characters at most), `clientObservationId`, who saved it                 | The parent                             |
 | `ChildReflection`   | How the child felt. Fixed choices, never evidence | assignment, choice                                                                                     | The child, through the parent's device |
 
-There is no stored status on an assignment. It is worked out from its dates: **completed** (observed), **expired** (its 7 days passed without an observation) or **pending**. A story's own task never expires: it is shown for as long as its story is published and active (`src/tasks/storyTasks.js`).
+There is no stored status on an assignment. It is worked out from its dates: **completed** (observed), **expired** (its 7 days passed without an observation) or **pending**. A story's own task never expires: it is shown for as long as its story is published and active (`src/features/tasks/services/storyTasks.js`).
 
 ## How it works
 
@@ -38,7 +38,7 @@ A **suggestion for the parent** (`forParent`) is a family task on no planet. It 
 
 ## The rules
 
-All numbers are in `FAMILY_LOOP_RULES` in `src/tasks/familyLoopRules.js`. The CRS gives no numbers, so these are the project's chosen starting rules.
+All numbers are in `FAMILY_LOOP_RULES` in `src/features/tasks/services/familyLoopRules.js`. The CRS gives no numbers, so these are the project's chosen starting rules.
 
 | Rule                        | Value                                                                                                                 |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -159,9 +159,9 @@ The CRS paths (`/tasks`, `/tasks/{id}/observe`, `/tasks/{id}/reflect`) and the i
 
 ## Files and tests
 
-Files: `src/tasks/familyLoopRules.js`, `src/tasks/taskService.js`, `src/Models/TaskAssignment.js`, `src/Models/ParentObservation.js`, `src/Models/ChildReflection.js`, `src/validations/taskValidation.js`, `src/controllers/taskController.js`, `src/routes/taskRoutes.js`, `src/utils/inTransaction.js`, and the evidence function `recordObservationEvidence` in `src/growth/growthService.js`.
+Files: `src/features/tasks/services/familyLoopRules.js`, `src/features/tasks/services/taskService.js`, `src/features/tasks/models/TaskAssignment.js`, `src/features/children/models/ParentObservation.js`, `src/features/children/models/ChildReflection.js`, `src/features/tasks/validation/taskValidation.js`, `src/features/tasks/controllers/taskController.js`, `src/features/tasks/routes/taskRoutes.js`, `src/shared/database/inTransaction.js`, and the evidence function `recordObservationEvidence` in `src/features/progress/services/growthService.js`.
 
-Tests: `tests/tasks/familyLoopRules.test.js`, `tests/tasks/taskService.test.js`, `tests/tasks/autoAssign.test.js`, `tests/models/familyLoop.test.js`, `tests/models/observationEvidence.test.js`, `tests/validations/tasks.test.js`, `tests/api/tasks.test.js`, `tests/api/tasks-crs-paths.test.js`.
+Tests: `tests/features/tasks/familyLoopRules.test.js`, `tests/features/tasks/taskService.test.js`, `tests/features/tasks/autoAssign.test.js`, `tests/features/tasks/familyLoop.test.js`, `tests/features/children/observationEvidence.test.js`, `tests/features/tasks/task-validation.test.js`, `tests/features/tasks/tasks.test.js`, `tests/features/tasks/tasks-crs-paths.test.js`.
 
 The story packages that link a story to its task, and the endpoint that completes a story, are described in `story-tasks.md`.
 

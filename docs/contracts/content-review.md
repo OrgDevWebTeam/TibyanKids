@@ -3,7 +3,7 @@
 - Owners: Mousa (the API), Osama (the screens), Ola (the design).
 - Status: Qussai agreed to the `approved` and `rejected` statuses on 2026-12-13. `rejection`,
   the chosen reviewer, the notifications, the problems and the history are proposed, for Qussai to agree.
-- Code: `apps/api/src/controllers/contentController.js`, `apps/api/src/Models/Content.js`.
+- Code: `apps/api/src/features/content/controllers/contentController.js`, `apps/api/src/features/content/models/Content.js`.
 
 A content admin sends content to review. A reviewer approves it, or rejects it with notes. The
 author fixes rejected content and sends it again.

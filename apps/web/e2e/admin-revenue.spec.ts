@@ -2,7 +2,7 @@ import { expect, test, type Page } from "./test";
 import { openSignedIn } from "./admin-session";
 
 // The platform's revenue with a mocked API. The numbers themselves are tested in
-// apps/api/tests/api/admin-revenue.test.js.
+// apps/api/tests/features/admin/admin-revenue.test.js.
 const day = (n: number) => `2026-12-0${n}`;
 const values = { revenue: 730050, newUsers: 187, subscribedUsers: 83, payments: 594 };
 const week = {

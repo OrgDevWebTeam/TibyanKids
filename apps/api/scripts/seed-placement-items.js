@@ -3,8 +3,8 @@
 // run again, and in any environment: the API does the same when it starts.
 //   npm run seed:placement
 import mongoose from "mongoose";
-import config from "../src/config/env.js";
-import { seedPlacementBank } from "../src/placement/placementBank.js";
+import config from "../src/shared/settings/env.js";
+import { seedPlacementBank } from "../src/features/placement/services/placementBank.js";
 
 try {
   await mongoose.connect(config.databaseUrl);
