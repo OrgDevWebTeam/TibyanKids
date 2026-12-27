@@ -191,6 +191,9 @@ for (const width of [390, 1280])
     await page.setViewportSize({ width, height: 800 });
     await page.emulateMedia({ colorScheme: "light" });
     await page.goto("/en/terms");
+    // No blank, such as "[DATE]", is left to fill in
+    await expect(page.locator("article")).toContainText("Provider: Tibyan Kids");
+    await expect(page.locator("article")).not.toContainText("[");
     const root = page.locator("html");
     const dark = page.getByRole("button", { name: "Dark mode" });
     await expect(dark).toHaveAttribute("aria-pressed", "false");
