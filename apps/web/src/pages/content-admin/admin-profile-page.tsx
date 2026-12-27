@@ -12,14 +12,11 @@ import {
 import { useLocation, useNavigate } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import {
-  ADMIN_NOTIFICATION_KEYS,
-  type AdminNotificationKey,
   type ContentAdminAccount,
   ME,
   isNewEmail,
   nameChange,
   updateContentAdminAccount,
-  updateContentAdminNotifications,
   useContentAdminAccount,
 } from "@/features/account/content-admin-account";
 import {
@@ -29,7 +26,7 @@ import {
   fill,
   nameError,
 } from "@/features/auth/auth-rules";
-import { CheckIcon, LockIcon, LogOutIcon, PencilIcon } from "@/features/dashboard/dashboard-icons";
+import { LockIcon, LogOutIcon, PencilIcon } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING, initials } from "@/features/dashboard/parent-frame";
 import { type Locale } from "@/i18n/config";
 import { formatDate } from "@/i18n/format";
@@ -42,7 +39,6 @@ import { ChangeEmail } from "../dashboard/change-email";
 import { emailCalls } from "@/features/account/family-account";
 import {
   CARD,
-  CHECKBOX,
   Detail,
   LanguageChoice,
   PHONE_PADDING,
@@ -65,22 +61,25 @@ type Where = {
   intro: string;
   role: string;
   logOutBody: string;
-  /** The reviewer has no notification switches. */
-  notifications: boolean;
 };
 const WhereContext = createContext<Where | undefined>(undefined);
 const useBase = () => use(WhereContext)?.base ?? ME;
 
+/**
+ * The content admin's Settings: the same page as the reviewer's (pages/review/settings.tsx), with
+ * the details, the email, the password, the language and the theme, and no notification switches.
+ * It replaced Ola's Admin profile (Mousa, 2026-12-27).
+ */
 export function Component() {
-  const t = useI18n().dict.contentAdmin.profile;
+  const { dict } = useI18n();
+  const t = dict.contentAdmin.profile;
   return (
     <AdminProfile
       base={ME}
-      title={t.title}
-      intro={t.intro}
+      title={dict.reviewAdmin.settings}
+      intro={dict.reviewAdmin.settingsIntro}
       role={t.role}
       logOutBody={t.logOutBody}
-      notifications
     />
   );
 }
@@ -181,7 +180,6 @@ function ProfilePage() {
 
         <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
           <SecurityCard account={account} keep={keep} Icon={LockIcon} title={t.security} quiet />
-          {where.notifications && <AdminNotificationsCard account={account} keep={keep} />}
           {/* Log out: the secondary button */}
           <section aria-labelledby="admin-log-out" className={`${CARD} ${PHONE_PADDING}`}>
             <div className="flex flex-wrap items-center gap-4 lg:gap-6">
@@ -445,72 +443,5 @@ function EditForm({ account, keep, onCancel, onSaved }: EditFormProps) {
         </Button>
       </div>
     </form>
-  );
-}
-
-/**
- * Notifications: Review decisions, Reports on my content and Product news. As on Parent profile,
- * each one saves when it changes; it shows at once and goes back if the API refuses.
- */
-function AdminNotificationsCard({ account, keep }: CardProps) {
-  const { dict } = useI18n();
-  const t = dict.contentAdmin.profile;
-  const p = dict.parentProfile;
-  const id = useId();
-  const [saving, setSaving] = useState<AdminNotificationKey>();
-  const [status, setStatus] = useState<"saved" | "failed">();
-
-  async function toggle(key: AdminNotificationKey, on: boolean) {
-    const session = getSession();
-    if (!account || session.status !== "signed-in") return;
-    setSaving(key);
-    setStatus(undefined);
-    keep({ ...account, notifications: { ...account.notifications, [key]: on } });
-    const result = await updateContentAdminNotifications(session.token, { [key]: on });
-    setSaving(undefined);
-    keep(result.ok ? result.data : account);
-    setStatus(result.ok ? "saved" : "failed");
-  }
-
-  return (
-    <section
-      aria-labelledby={`${id}-title`}
-      className={`flex flex-col gap-3 lg:gap-4 ${CARD} ${PHONE_PADDING}`}
-    >
-      <h2 id={`${id}-title`} className={TITLE}>
-        {p.notifications}
-      </h2>
-      {account ? (
-        <ul className="flex flex-col gap-3 lg:gap-4">
-          {ADMIN_NOTIFICATION_KEYS.map((key) => (
-            <li key={key}>
-              <label className="flex min-h-14 cursor-pointer items-center gap-3 leading-6 font-bold text-ink">
-                <span className="relative grid size-6 shrink-0">
-                  <input
-                    type="checkbox"
-                    checked={account.notifications[key]}
-                    // Not disabled, which would drop the keyboard focus: a change waits instead
-                    aria-disabled={saving !== undefined || undefined}
-                    aria-busy={saving === key || undefined}
-                    onChange={(event) => {
-                      if (saving === undefined) void toggle(key, event.target.checked);
-                    }}
-                    className={CHECKBOX}
-                  />
-                  <CheckIcon className="pointer-events-none absolute inset-0 m-auto size-4 text-on-primary opacity-0 peer-checked:opacity-100" />
-                </span>
-                {t.notificationLabels[key]}
-              </label>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Skeleton className="h-[200px] w-full rounded-xl" />
-      )}
-      <p role="status" className="sr-only">
-        {status === "saved" ? p.notificationsSaved : ""}
-      </p>
-      {status === "failed" && <AlertBanner tone="danger">{p.notificationsFailed}</AlertBanner>}
-    </section>
   );
 }

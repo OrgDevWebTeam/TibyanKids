@@ -11,6 +11,7 @@ import {
   createChild,
 } from "../helpers/api.js";
 import AuditEvent from "../../src/Models/AuditEvent.js";
+import Child from "../../src/Models/Child.js";
 import Content from "../../src/Models/Content.js";
 import Progress from "../../src/Models/Progress.js";
 import StoryTask from "../../src/Models/StoryTask.js";
@@ -132,7 +133,11 @@ describe("Faith and Manners lessons with a video", () => {
     assert.equal(first.status, 200, JSON.stringify(first.json));
     assert.ok(first.json.reward.xp > 0);
     assert.equal((await done()).json.reward.xp, 0);
-    assert.equal(await open(), null);
+    // Every lesson done, the child stays on the level until a teacher moves them up (Mousa,
+    // 2026-12-27), and plays the lesson again
+    assert.equal((await open())?.id, String(id));
+    // Never placed, so never saved: beginner
+    assert.equal((await Child.findById(child._id ?? child.id).lean()).level ?? null, null);
   });
 
   it("does not finish a lesson with questions that way, nor another planet's", async () => {

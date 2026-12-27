@@ -193,6 +193,33 @@ describe("the child's level (Osama, 17/12)", () => {
     assert.deepEqual([level.name, level.complete, level.last], ["advanced", true, true]);
   });
 
+  it("never moves a child up alone, with no track for a teacher to confirm", async () => {
+    // Mousa, 2026-12-27: only the teacher moves a child up. No placement test, every lesson done
+    await Child.updateOne(
+      { _id: child._id },
+      { $unset: { quranLevel: 1, arabicLevel: 1 }, $set: { level: "beginner" } },
+    );
+    await finish(await lesson("beginner"));
+    const { level } = (await call("/planet-progress")).json;
+    assert.deepEqual(
+      [level.name, level.complete, level.waitingForTeacher],
+      ["beginner", true, true],
+    );
+    assert.equal((await Child.findById(child.id).lean()).level, "beginner");
+  });
+
+  it("refuses the parent's change of a placed Quran or Arabic level", async () => {
+    for (const field of ["quranLevel", "arabicLevel"]) {
+      const changed = await call("", "PATCH", { [field]: 5 });
+      assert.equal(changed.status, 409, field);
+      assert.match(changed.json.message, /require teacher confirmation/);
+    }
+    const saved = await Child.findById(child.id).lean();
+    assert.deepEqual([saved.quranLevel, saved.arabicLevel], [3, 2]);
+    // The same level again changes nothing, and is fine
+    assert.equal((await call("", "PATCH", { arabicLevel: 2 })).status, 200);
+  });
+
   it("starts at the lower placement level, and a placement test sets it", async () => {
     await Child.updateOne({ _id: child._id }, { $set: { quranLevel: 0, arabicLevel: 4 } });
     await setStartingLevel(child._id);

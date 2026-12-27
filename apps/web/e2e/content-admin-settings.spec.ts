@@ -1,7 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 
-// The content admin's Admin profile (tibyan v2, "content admin" · Admin profile, 434-168251), with
-// synthetic data: the API answers are mocked. Calls the test does not answer get a 404.
+// The content admin's Settings, the same page as the reviewer's (Mousa, 2026-12-27): the details,
+// the email, the password, the language and the theme, with no notification switches. Synthetic
+// data: the API answers are mocked. Calls the test does not answer get a 404.
 
 const CONTENT_ADMIN = {
   token: "e2e-content-admin-token",
@@ -14,7 +15,6 @@ type Account = {
   locale: "en" | "ar";
   joinedAt: string;
   passwordChangedAt: string | null;
-  notifications: { reviewDecisions: boolean; contentReports: boolean; productNews: boolean };
 };
 
 /** Signs the synthetic content admin in, with an account the mocked API keeps. */
@@ -25,7 +25,6 @@ async function signIn(page: Page) {
     locale: "en",
     joinedAt: "2025-09-02T08:00:00.000Z",
     passwordChangedAt: null,
-    notifications: { reviewDecisions: true, contentReports: true, productNews: false },
   };
   const calls: { path: string; body: unknown }[] = [];
   await page.route("**/api/v1/**", async (route) => {
@@ -43,7 +42,6 @@ async function signIn(page: Page) {
     if (path.startsWith("/api/v1/content-admin/me")) {
       calls.push({ path, body });
       if (path.endsWith("/me") && request.method() === "PATCH") Object.assign(account, body);
-      if (path.endsWith("/notifications")) Object.assign(account.notifications, body);
       if (path.endsWith("/email")) return route.fulfill({ json: { status: "success" } });
       return route.fulfill({ json: { status: "success", account } });
     }
@@ -56,42 +54,39 @@ async function signIn(page: Page) {
   return calls;
 }
 
-async function openProfile(page: Page) {
+async function openSettings(page: Page) {
   const nav = page.getByRole("navigation", { name: "Content pages" }).first();
-  await nav.getByRole("link", { name: "Admin profile" }).click();
-  await expect(page).toHaveURL(/\/en\/admin\/profile$/);
-  await expect(page.getByRole("heading", { name: "Admin profile", exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Admin profile" })).toHaveCount(0);
+  await nav.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/\/en\/admin\/settings$/);
+  await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
 }
 
-test("shows the details, security, the switches and log out", async ({ page }) => {
+test("shows the details, the password, the language, the theme and log out, with no switches", async ({
+  page,
+}) => {
   await signIn(page);
-  await openProfile(page);
+  await openSettings(page);
 
-  await expect(page.getByText("Your details, security and notifications.")).toBeVisible();
-  await expect(page.getByText("Content Admin · member since Sep 2025")).toBeVisible();
+  await expect(page.getByText("Your details, password, language and theme.")).toBeVisible();
   await expect(page.getByText("huda@example.com")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Security" })).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: "Review decisions" })).toBeChecked();
-  await expect(page.getByRole("checkbox", { name: "Reports on my content" })).toBeChecked();
-  await expect(page.getByRole("checkbox", { name: "Product news by email" })).not.toBeChecked();
+  await expect(page.getByText("Website language", { exact: true })).toBeVisible();
+  await expect(page.getByText("Theme", { exact: true })).toBeVisible();
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
   await expect(page.getByText("Your drafts stay saved.")).toBeVisible();
 });
 
-test("saves a switch as soon as it changes", async ({ page }) => {
-  const calls = await signIn(page);
-  await openProfile(page);
-
-  await page.getByText("Reports on my content", { exact: true }).click();
-  await expect(page.getByRole("checkbox", { name: "Reports on my content" })).not.toBeChecked();
-  expect(calls).toContainEqual({
-    path: "/api/v1/content-admin/me/notifications",
-    body: { contentReports: false },
-  });
+test("opens Settings from the old Admin profile address", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/en/admin/profile");
+  await expect(page).toHaveURL(/\/en\/admin\/settings$/);
+  await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
 });
 
 test("saves a new name, and asks for the password before a new email", async ({ page }) => {
   const calls = await signIn(page);
-  await openProfile(page);
+  await openSettings(page);
 
   await page.getByRole("button", { name: "Edit profile information" }).click();
   await page.getByLabel("Full name").fill("Huda Kamal");
@@ -109,9 +104,9 @@ test("saves a new name, and asks for the password before a new email", async ({ 
 
 test("shows the page in Arabic", async ({ page }) => {
   await signIn(page);
-  await page.goto("/ar/admin/profile");
-  await expect(page.getByRole("heading", { name: "ملف المسؤول", exact: true })).toBeVisible();
-  await expect(page.getByText("بياناتك والأمان والإشعارات.")).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: "قرارات المراجعة" })).toBeChecked();
+  await page.goto("/ar/admin/settings");
+  await expect(page.getByRole("heading", { name: "الإعدادات", exact: true })).toBeVisible();
+  await expect(page.getByText("بياناتك وكلمة المرور واللغة والمظهر.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "الأمان" })).toBeVisible();
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
 });

@@ -158,6 +158,10 @@ a word is one of that ayah's words.
 | Quran passages, phase 1 | Al-Falaq 1–3, Al-Ikhlas 1–4, Al-Kawthar 1–3                                     | read aloud, recitation check                                                                            |
 | Quran passages, phase 2 | Al-Buruj 1–3, At-Tariq 1–3, Al-Fajr 1–3, Al-Alaq 1–2                            | needs reference data (§8)                                                                               |
 
+> **Since 2026-12-27** the content admin orders the questions and the passages
+> (`docs/contracts/placement-items.md` v1.1): each step asks the first one in that order, so every
+> child gets the same items. The draw below is how it was before.
+
 Drawing at random means brothers and sisters rarely meet the same items. Where the letter recordings are
 not set up (`LETTER_AUDIO_DIR`), only the items that can be shown are drawn: AR-L-1 and AR-L-4. Circle
 questions and passages never share an ayah, and an ayah's text is never copied into the file: the API

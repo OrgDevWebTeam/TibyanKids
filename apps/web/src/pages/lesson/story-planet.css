@@ -54,6 +54,15 @@
   background: #2a1f5c;
 }
 
+/* Shown for a few seconds after a touch or a hover, and while the video is not playing. */
+.sp-timeline {
+  transition: opacity 300ms;
+}
+
+.ap-cockpit:not(.is-active) .sp-timeline {
+  opacity: 0;
+}
+
 .sp-timeline-fill {
   display: block;
   height: 100%;
@@ -77,6 +86,10 @@
   position: absolute;
   top: var(--sp-more-top);
   inset-inline-end: var(--sp-more-end);
+}
+
+/* The ⋯ and the view buttons beside it: CW/Story more button's look. */
+.sp-round {
   display: grid;
   place-items: center;
   width: var(--sp-more);
@@ -88,12 +101,114 @@
   cursor: pointer;
 }
 
-.sp-more:hover {
+.sp-round:hover {
   background: rgb(255 255 255 / 0.16);
 }
 
-.sp-more[aria-expanded="true"] {
+.sp-round[aria-expanded="true"],
+.sp-round[aria-pressed="true"] {
   background: rgb(255 255 255 / 0.32);
+}
+
+.sp-round:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.sp-round:focus-visible {
+  outline: 3px solid var(--tibyan-focus);
+  outline-offset: 2px;
+}
+
+/* Cinema mode and fullscreen (video-view.tsx): before the ⋯, at the same height. */
+.sp-view {
+  position: absolute;
+  top: var(--sp-more-top);
+  inset-inline-end: calc(var(--sp-more-end) + var(--sp-more) + 8px);
+  display: flex;
+  gap: 8px;
+}
+
+.sp-view-glyph {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Cinema: the window takes the whole screen in black, with no frame, sky, clock or side windows.
+   The console stays under it for Play and Home. Fullscreen looks the same. */
+.ap-cockpit.is-cinema {
+  --mp-window-top: 0px;
+  --mp-window-x: 0px;
+  --mp-window-radius: 0px;
+  --mp-window-border: 0px;
+  --mp-window-glow: 0px;
+  --mp-console-gap: 0px;
+  --sp-top: 0px;
+  --sp-x: 0px;
+  --sp-bottom: 0px;
+  --sp-radius: 0px;
+
+  background: #000;
+}
+
+.ap-cockpit.is-cinema .mp-window {
+  outline: 0;
+  background: #000;
+  box-shadow: none;
+}
+
+.ap-cockpit.is-cinema .mp-window .cw-space,
+.ap-cockpit.is-cinema .mp-clock,
+.ap-cockpit.is-cinema .mp-side,
+.ap-cockpit.is-cinema .mp-plate {
+  display: none;
+}
+
+.ap-cockpit.is-cinema .sp-player {
+  border: 0;
+}
+
+.ap-cockpit.is-cinema .mp-console {
+  border-color: rgb(155 132 255 / 0.3);
+  background: rgb(20 11 58 / 0.92);
+}
+
+/* Fullscreen: the video to the screen's bottom, with no console, Home or pet. Play floats in the
+   video's middle while the child touches it, so the video can still be paused. */
+.ap-cockpit.is-full {
+  --mp-window-bottom: 0px;
+}
+
+.ap-cockpit.is-full .mp-console {
+  border: 0;
+  background: none;
+  pointer-events: none;
+}
+
+.ap-cockpit.is-full .mp-home,
+.ap-cockpit.is-full > .mp-pet {
+  display: none;
+}
+
+.ap-cockpit.is-full .sp-play {
+  --ap-audio: 88px;
+
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  pointer-events: auto;
+  transition: opacity 300ms;
+}
+
+.ap-cockpit.is-full:not(.is-active) .sp-play {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .sp-more-glyph {

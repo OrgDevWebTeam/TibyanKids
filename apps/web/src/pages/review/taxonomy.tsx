@@ -282,7 +282,7 @@ export function Taxonomy() {
 }
 
 /** An on and off switch with no label of its own: the row says what it is. */
-function Toggle({
+export function Toggle({
   on,
   label,
   onChange,

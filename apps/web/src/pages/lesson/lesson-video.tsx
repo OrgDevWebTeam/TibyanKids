@@ -5,6 +5,7 @@ import { getStoryVideo } from "@/features/story/story-planet-api";
 import { useI18n } from "@/i18n/locale-data";
 import { getSession } from "@/lib/session/session-store";
 import { ReportContent } from "./report-content";
+import { type VideoView, VideoViewButtons } from "./video-view";
 import "./story-planet.css";
 
 // The video of a planet's window: a story's, or a Faith or Manners lesson's, which stops at its
@@ -95,6 +96,8 @@ type LessonVideoProps = {
   onSkip?: () => void;
   /** The lesson, for "Report content" under the ⋯ (Mohammad, 2026-12-26, as on a story). */
   contentId?: string;
+  /** Cinema mode and fullscreen (video-view.tsx). */
+  view?: VideoView;
 };
 
 /** The lesson's video in the window, with its timeline and what to do when it cannot be opened. */
@@ -110,6 +113,7 @@ export function LessonVideo({
   onSaveAgain,
   onSkip,
   contentId,
+  view,
 }: LessonVideoProps) {
   const { dict } = useI18n();
   const t = dict.lessonVideo;
@@ -168,6 +172,7 @@ export function LessonVideo({
           </div>
         )}
       </div>
+      {view && !hidden && video.url && <VideoViewButtons view={view} />}
       {contentId && !hidden && video.url && (
         <ReportMenu playerRef={playerRef} contentId={contentId} />
       )}
@@ -236,7 +241,7 @@ function ReportMenu({
       <button
         ref={more}
         type="button"
-        className="sp-more"
+        className="sp-more sp-round"
         aria-label={t.more}
         aria-expanded={open}
         onClick={() => {

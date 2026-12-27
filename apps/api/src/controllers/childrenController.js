@@ -88,17 +88,18 @@ export async function updateChild(req, res) {
     return res.status(404).json({ message: "Child not found" });
   }
 
-  // Initial Quran placement is allowed, but subsequent
-  // level changes require teacher confirmation (BE-16).
-  if (
-    "quranLevel" in req.body &&
-    child.quranLevel != null &&
-    req.body.quranLevel !== child.quranLevel
-  ) {
-    return res.status(409).json({
-      status: "fail",
-      message: "Quran level changes require teacher confirmation",
-    });
+  // The first Quran or Arabic level is allowed, but a later change needs the teacher's
+  // confirmation (BE-16; the Arabic one too since 2026-12-27, Mousa)
+  for (const [field, name] of [
+    ["quranLevel", "Quran"],
+    ["arabicLevel", "Arabic"],
+  ]) {
+    if (field in req.body && child[field] != null && req.body[field] !== child[field]) {
+      return res.status(409).json({
+        status: "fail",
+        message: `${name} level changes require teacher confirmation`,
+      });
+    }
   }
 
   const oldName = child.name;

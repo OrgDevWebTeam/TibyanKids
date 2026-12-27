@@ -7,7 +7,7 @@ import {
   ListChecksIcon,
   PencilIcon,
   PlayIcon,
-  UserIcon,
+  SettingsIcon,
 } from "./dashboard-icons";
 import { FOCUS_RING } from "./parent-frame";
 import { useI18n } from "@/i18n/locale-data";
@@ -25,14 +25,15 @@ export const CONTENT_PAGES = [
   { key: "drafts", path: "drafts", Icon: PencilIcon },
   { key: "inReview", path: "in-review", Icon: ClockIcon },
   { key: "notifications", path: "notifications", Icon: BellIcon },
-  { key: "profile", path: "profile", Icon: UserIcon },
+  // Settings, as the reviewer's, in place of Ola's Admin profile (Mousa, 2026-12-27)
+  { key: "settings", path: "settings", Icon: SettingsIcon },
 ] as const;
 
 type PageKey = (typeof CONTENT_PAGES)[number]["key"];
 
 /** The content admin's pages that are built; the others come with their steps. */
 const BUILT: ReadonlySet<PageKey> = new Set([
-  "profile",
+  "settings",
   "content",
   "planets",
   "placement",

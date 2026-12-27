@@ -73,7 +73,9 @@ const POINTS = Object.freeze({
 });
 
 const inStep = (asked, step) => asked.filter(({ item }) => item.step === step);
-const pick = (list, random) => list[Math.floor(random() * list.length)] ?? null;
+// The first one the child may get, in the content admin's order (the bank's, from its release):
+// every child gets the same questions in each step (Mousa, 2026-12-27; it was a random one)
+const first = (list) => list[0] ?? null;
 // By its code: the bank a test reads may be another copy of the same items (placementBank.js)
 const wasAsked = (asked, item) => asked.some((entry) => entry.item.code === item.code);
 
@@ -89,17 +91,17 @@ export function shuffled(list, random) {
 
 // --- What comes next (§3) -------------------------------------------------------------------------
 
-function nextArabic(asked, items, random) {
+function nextArabic(asked, items) {
   const left = (step) => items.filter((item) => item.step === step && !wasAsked(asked, item));
 
   const letters = inStep(asked, "letters");
   if (!letters.some(({ correct }) => correct)) {
     // Two wrong easy items end the Arabic part
-    return letters.length < 2 ? pick(left("letters"), random) : null;
+    return letters.length < 2 ? first(left("letters")) : null;
   }
 
   const words = inStep(asked, "words");
-  if (words.length < 2) return pick(left("words"), random);
+  if (words.length < 2) return first(left("words"));
 
   // Reading a word can change the level only when exactly one of the two was right
   if (words.filter(({ correct }) => correct).length !== 1) return null;
@@ -112,7 +114,7 @@ function nextArabic(asked, items, random) {
   return left("reading").find(({ difficulty }) => difficulty !== "spare") ?? null;
 }
 
-function nextQuran(asked, { items, passages }, firstAyahOnly, random) {
+function nextQuran(asked, { items, passages }, firstAyahOnly) {
   const circle = inStep(asked, "quran_circle");
   const left = (difficulty) =>
     items.filter(
@@ -125,15 +127,15 @@ function nextQuran(asked, { items, passages }, firstAyahOnly, random) {
 
   if (!read.length) {
     if (!easyRight && easy.length < 2) {
-      const item = pick(left("easy"), random);
+      const item = first(left("easy"));
       if (item) return item;
     }
     // Two wrong easy items leave out the hard one only: the passage is still read
     if (easyRight && circle.length === easy.length) {
-      const item = pick(left("hard"), random);
+      const item = first(left("hard"));
       if (item) return item;
     }
-    return pick(passages, random)?.ayat[0] ?? null;
+    return first(passages)?.ayat[0] ?? null;
   }
   if (firstAyahOnly) return null;
   return read[0].item.passage.ayat[read.length] ?? null;
@@ -143,14 +145,11 @@ function nextQuran(asked, { items, passages }, firstAyahOnly, random) {
  * The next item of a test, or null when it is over. An open item is given back as it is, so a child
  * who left goes on from it.
  * state: { track, asked, firstAyahOnly }. bank: { items, passages }, only what can be shown.
- * random: a number from 0 up to 1, like Math.random.
  */
-export function nextItem({ track, asked, firstAyahOnly = false }, bank, random) {
+export function nextItem({ track, asked, firstAyahOnly = false }, bank) {
   const open = asked.find(({ done }) => !done);
   if (open) return open.item;
-  return track === "arabic"
-    ? nextArabic(asked, bank.items, random)
-    : nextQuran(asked, bank, firstAyahOnly, random);
+  return track === "arabic" ? nextArabic(asked, bank.items) : nextQuran(asked, bank, firstAyahOnly);
 }
 
 // --- What one reading says ------------------------------------------------------------------------

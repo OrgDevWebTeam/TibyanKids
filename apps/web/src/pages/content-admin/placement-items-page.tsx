@@ -1,5 +1,5 @@
 import { AlertBanner, Button, Dialog, Skeleton } from "@tibyan/ui";
-import { useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { PageTitle } from "@/components/page-title";
 import { EDITOR_KINDS, type EditorKind } from "@/features/content-admin/placement-form";
@@ -26,6 +26,7 @@ import {
   useKindName,
   useStepName,
 } from "./placement-parts";
+import { PlacementOrder } from "./placement-order";
 
 // Placement test (docs/contracts/placement-items.md): every question, passage and the reading prompt
 // of the placement test, with the bank's health over them. The filters are in the address, so a
@@ -54,7 +55,10 @@ export function Component() {
   useEffect(() => {
     let live = true;
     setList(undefined);
-    void listPlacementItems(token, Object.fromEntries(new URLSearchParams(query))).then(
+    // Only the filters go to the API: "view" is the page's own
+    const sent = new URLSearchParams(query);
+    sent.delete("view");
+    void listPlacementItems(token, Object.fromEntries(sent)).then(
       (result) => live && setList(result),
     );
     return () => {
@@ -84,6 +88,8 @@ export function Component() {
   }
 
   const filtered = FILTER_KEYS.some((key) => params.get(key));
+  // "Order in the test" (Mousa, 2026-12-27): the whole published bank, in the address too
+  const ordering = params.get("view") === "order";
 
   return (
     <>
@@ -93,75 +99,114 @@ export function Component() {
       </TeacherPageHeader>
       <HealthBanner token={token} />
 
-      <section aria-label={t.filters.label} className="flex flex-wrap items-end gap-3">
-        <FilterSelect
-          label={t.filters.track}
-          value={filters.track ?? ""}
-          options={(["arabic", "quran"] as const).map((value) => [value, t.tracks[value]])}
-          onChange={(value) => setFilter("track", value)}
-        />
-        <FilterSelect
-          label={t.filters.step}
-          value={filters.step ?? ""}
-          options={PLACEMENT_STEPS.map((value) => [value, t.steps[value]])}
-          onChange={(value) => setFilter("step", value)}
-        />
-        <FilterSelect
-          label={t.filters.ageBand}
-          value={filters.ageBand ?? ""}
-          options={PLACEMENT_AGE_BANDS.map((value) => [value, ageLabel(value, locale)])}
-          onChange={(value) => setFilter("ageBand", value)}
-        />
-        <FilterSelect
-          label={t.filters.status}
-          value={filters.status ?? ""}
-          options={PLACEMENT_STATUSES.map((value) => [value, t.statuses[value]])}
-          onChange={(value) => setFilter("status", value)}
-        />
-        <label className="flex min-w-40 flex-1 flex-col gap-1 text-sm font-bold text-ink">
-          {t.filters.search}
-          <input
-            type="search"
-            dir="ltr"
-            value={search}
-            maxLength={40}
-            onChange={(event) => setSearch(event.target.value)}
-            className={SELECT + " font-normal"}
-          />
-        </label>
-        {filtered && (
+      <div role="group" aria-label={t.order.views} className="flex flex-wrap gap-2">
+        {([false, true] as const).map((one) => (
           <button
+            key={String(one)}
             type="button"
-            onClick={() => {
-              setSearch("");
-              setParams(new URLSearchParams(), { replace: true });
-            }}
-            className={`min-h-12 rounded-control px-3 font-bold text-primary underline ${FOCUS_RING}`}
+            aria-pressed={ordering === one}
+            onClick={() => setParams(one ? { view: "order" } : {}, { replace: true })}
+            className={`min-h-11 rounded-full border-2 px-4 font-bold ${FOCUS_RING} ${
+              ordering === one
+                ? "border-primary bg-secondary text-on-secondary"
+                : "border-control bg-surface text-ink hover:border-control-hover"
+            }`}
           >
-            {t.filters.clear}
+            {one ? t.order.title : t.order.questions}
           </button>
-        )}
-      </section>
+        ))}
+      </div>
 
-      {!list ? (
-        <Skeleton className="h-64 w-full rounded-card" />
-      ) : !list.ok ? (
-        <AlertBanner
-          tone="danger"
-          action={
-            <Button variant="secondary" onClick={() => setRevision((n) => n + 1)}>
-              {t.retry}
-            </Button>
-          }
-        >
-          {t.loadFailed}
-        </AlertBanner>
-      ) : list.data.items.length ? (
-        <ItemList rows={list.data.items} base={`/${locale}/admin/placement/edit`} />
+      {ordering ? (
+        list?.ok ? (
+          <PlacementOrder key={revision} rows={list.data.items} token={token} />
+        ) : !list ? (
+          <Skeleton className="h-64 w-full rounded-card" />
+        ) : (
+          <AlertBanner
+            tone="danger"
+            action={
+              <Button variant="secondary" onClick={() => setRevision((n) => n + 1)}>
+                {t.retry}
+              </Button>
+            }
+          >
+            {t.loadFailed}
+          </AlertBanner>
+        )
       ) : (
-        <p className="rounded-card bg-surface p-6 text-center text-ink-muted">
-          {filtered ? t.noMatch : t.empty}
-        </p>
+        <>
+          <section aria-label={t.filters.label} className="flex flex-wrap items-end gap-3">
+            <FilterSelect
+              label={t.filters.track}
+              value={filters.track ?? ""}
+              options={(["arabic", "quran"] as const).map((value) => [value, t.tracks[value]])}
+              onChange={(value) => setFilter("track", value)}
+            />
+            <FilterSelect
+              label={t.filters.step}
+              value={filters.step ?? ""}
+              options={PLACEMENT_STEPS.map((value) => [value, t.steps[value]])}
+              onChange={(value) => setFilter("step", value)}
+            />
+            <FilterSelect
+              label={t.filters.ageBand}
+              value={filters.ageBand ?? ""}
+              options={PLACEMENT_AGE_BANDS.map((value) => [value, ageLabel(value, locale)])}
+              onChange={(value) => setFilter("ageBand", value)}
+            />
+            <FilterSelect
+              label={t.filters.status}
+              value={filters.status ?? ""}
+              options={PLACEMENT_STATUSES.map((value) => [value, t.statuses[value]])}
+              onChange={(value) => setFilter("status", value)}
+            />
+            <label className="flex min-w-40 flex-1 flex-col gap-1 text-sm font-bold text-ink">
+              {t.filters.search}
+              <input
+                type="search"
+                dir="ltr"
+                value={search}
+                maxLength={40}
+                onChange={(event) => setSearch(event.target.value)}
+                className={SELECT + " font-normal"}
+              />
+            </label>
+            {filtered && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setParams(new URLSearchParams(), { replace: true });
+                }}
+                className={`min-h-12 rounded-control px-3 font-bold text-primary underline ${FOCUS_RING}`}
+              >
+                {t.filters.clear}
+              </button>
+            )}
+          </section>
+
+          {!list ? (
+            <Skeleton className="h-64 w-full rounded-card" />
+          ) : !list.ok ? (
+            <AlertBanner
+              tone="danger"
+              action={
+                <Button variant="secondary" onClick={() => setRevision((n) => n + 1)}>
+                  {t.retry}
+                </Button>
+              }
+            >
+              {t.loadFailed}
+            </AlertBanner>
+          ) : list.data.items.length ? (
+            <ItemList rows={list.data.items} base={`/${locale}/admin/placement/edit`} />
+          ) : (
+            <p className="rounded-card bg-surface p-6 text-center text-ink-muted">
+              {filtered ? t.noMatch : t.empty}
+            </p>
+          )}
+        </>
       )}
 
       <NewItemDialog open={choosing} onClose={() => setChoosing(false)} />
@@ -208,12 +253,15 @@ export function ItemList({
   rows,
   base,
   action,
+  extra,
 }: {
   rows: readonly PlacementRow[];
   /** The page that opens an item. */
   base: string;
   /** The words of the link: Open, or Review. */
   action?: string;
+  /** One more column: the reviewer's switch on Placement test (Mousa, 2026-12-27). */
+  extra?: { header: string; cell: (row: PlacementRow) => ReactNode };
 }) {
   const { dict, locale } = useI18n();
   const t = dict.placementAdmin;
@@ -250,6 +298,7 @@ export function ItemList({
               <th scope="col">{t.columns.ages}</th>
               <th scope="col">{t.columns.status}</th>
               <th scope="col">{t.columns.approval}</th>
+              {extra && <th scope="col">{extra.header}</th>}
               <th scope="col">
                 <span className="sr-only">{t.open}</span>
               </th>
@@ -277,6 +326,7 @@ export function ItemList({
                 <td>
                   <ApprovalLine version={row} />
                 </td>
+                {extra && <td>{extra.cell(row)}</td>}
                 <td className="text-end">{open(row)}</td>
               </tr>
             ))}
@@ -298,6 +348,7 @@ export function ItemList({
             </span>
             {working(row) && <span className="text-xs text-ink-muted">{working(row)}</span>}
             <ApprovalLine version={row} />
+            {extra?.cell(row)}
             <div className="self-end">{open(row)}</div>
           </li>
         ))}

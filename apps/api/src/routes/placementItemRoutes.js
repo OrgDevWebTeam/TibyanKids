@@ -22,6 +22,8 @@ import {
   previewPlacementItem,
   publishPlacementItem,
   rejectPlacementItem,
+  savePlacementOrder,
+  setPlacementItemActive,
   submitPlacementItem,
   updatePlacementItem,
   withdrawPlacementItem,
@@ -29,6 +31,8 @@ import {
 import {
   approvePlacementItemSchema,
   createPlacementItemSchema,
+  placementActiveSchema,
+  placementOrderSchema,
   rejectPlacementItemSchema,
   updatePlacementItemSchema,
 } from "../validations/placementItemValidation.js";
@@ -51,6 +55,8 @@ router.get("/ayat", team, listPlacementAyat);
 router.get("/letters", team, listPlacementLetters);
 
 router.post("/", writers, validate(createPlacementItemSchema), createPlacementItem);
+// The order children get them in, as on the Quran planet (Mousa, 2026-12-27)
+router.put("/order", writers, validate(placementOrderSchema), savePlacementOrder);
 router.get("/:id", team, getPlacementItem);
 router.get("/:id/versions", team, listPlacementItemVersions);
 router.get("/:id/history", team, listPlacementItemHistory);
@@ -64,6 +70,8 @@ router.patch("/:id/withdraw", writers, withdrawPlacementItem);
 router.patch("/:id/approve", reviewers, validate(approvePlacementItemSchema), approvePlacementItem);
 router.patch("/:id/reject", reviewers, validate(rejectPlacementItemSchema), rejectPlacementItem);
 router.patch("/:id/publish", publishers, publishPlacementItem);
+// The reviewers' switch, as Taxonomy's (Mousa, 2026-12-27)
+router.patch("/:id/active", reviewers, validate(placementActiveSchema), setPlacementItemActive);
 // Delete means archive: a version is never removed
 router.delete("/:id", writers, archivePlacementItem);
 

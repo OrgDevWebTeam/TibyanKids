@@ -135,11 +135,17 @@ async function lessonParts(child, name) {
   );
 }
 
-/** Whether the teacher moved every placed track past the level. */
-const tracksPast = async (child, name) =>
-  Object.values(await tracksOf(child))
+/**
+ * Whether the teacher moved every placed track past the level. A child with no placed track has
+ * nothing a teacher confirmed, so never moves up alone: the teacher sets the level (PATCH
+ * /teacher/children/:childId/level). Mousa, 2026-12-27: only the teacher moves a child up.
+ */
+const tracksPast = async (child, name) => {
+  const placed = Object.values(await tracksOf(child))
     .map(trackLevel)
-    .every((track) => track === null || levelIndex(track) > levelIndex(name));
+    .filter((track) => track !== null);
+  return placed.length > 0 && placed.every((track) => levelIndex(track) > levelIndex(name));
+};
 
 /**
  * How much the child finished of what the Quran and Arabic planets teach them, for the planets'

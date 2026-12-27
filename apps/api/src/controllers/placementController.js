@@ -68,7 +68,7 @@ const askedOf = (bank, assessment) =>
 /** The next item to save on the test, with its choices shuffled for this child; null at the end. */
 function drawNext(bank, { track, firstAyahOnly }, child, asked) {
   const drawn = bankFor(bank, track, child.ageBand, { canListen: Boolean(config.letterAudioDir) });
-  const item = nextItem({ track, asked, firstAyahOnly }, drawn, Math.random);
+  const item = nextItem({ track, asked, firstAyahOnly }, drawn);
   if (!item) return null;
   return {
     itemCode: item.code,
