@@ -24,7 +24,7 @@ export function accountType(subscription, now) {
   return { type: plan.key, state: status };
 }
 
-/** A plan for the audit log: "family, monthly". The web says it in words (admin/audit-change.ts). */
+/** A plan for the audit log: "family, monthly". The web says it in words (audit-change.ts). */
 export const planLine = ({ key, cycle }) => `${plainName(key)}, ${cycle}`;
 
 /** What a family has now, for the audit log: "family, monthly, active", or "free". */
