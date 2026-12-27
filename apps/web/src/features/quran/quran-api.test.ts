@@ -53,6 +53,7 @@ describe("toRecitationCheck", () => {
       status: "active" as const,
       currentAyah: 2,
       forTeacher: [1],
+      teacherReview: false,
       tries: [],
       unclearTries: [{ ayah: 1, reason: "too_quiet", at: "2026-12-15T10:00:00Z" }],
     };

@@ -90,6 +90,7 @@ async function mockFamily(
     finishes = false,
     haraka = false,
     planDone = false,
+    teacherReview = true,
     time = { limitMinutes: 30, usedSeconds: 0 } as {
       limitMinutes: number | null;
       usedSeconds: number;
@@ -246,8 +247,8 @@ async function mockFamily(
       return ok({
         session:
           wrongTries < 3
-            ? { ...SESSION, tries }
-            : { ...SESSION, tries, currentAyah: 2, forTeacher: [1] },
+            ? { ...SESSION, teacherReview, tries }
+            : { ...SESSION, teacherReview, tries, currentAyah: 2, forTeacher: [1] },
       });
     }
     return route.fulfill({ status: 404, json: { message: "Not found" } });
@@ -411,6 +412,27 @@ test.describe("Quran planet", () => {
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Next ayah" })).toBeVisible();
     await expect(page.locator(".qp-practise")).toHaveCount(0);
+  });
+
+  test("promises no teacher after the third wrong try on a plan without teacher review", async ({
+    page,
+  }) => {
+    test.slow();
+    await mockFamily(page, { teacherReview: false });
+    await prepareDevice(page, true);
+    await openQuranPlanet(page);
+    await expect(page.getByText("Your turn!", { exact: true })).toBeVisible({
+      timeout: PET_TALKS,
+    });
+    for (let tries = 0; tries < 3; tries += 1) {
+      await page.getByRole("button", { name: "Record the Ayah" }).click();
+      await page.getByRole("button", { name: "Stop" }).click();
+    }
+    await expect(page.getByText("This ayah isn't right yet.", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("Keep practising it! Let's move on: tap “Next ayah”."),
+    ).toBeVisible();
+    await expect(page.getByText(/teacher will/i)).toHaveCount(0);
   });
 });
 

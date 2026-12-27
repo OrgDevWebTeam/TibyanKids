@@ -24,7 +24,9 @@ another surah. The child cannot repeat a finished lesson or skip one, and since
 4. **No daily limit** (Mohammad, 2026-12-26; it was one a day): once a lesson is done, the next one opens.
    Only the plan's minutes on the Quran planet stop the child ([limits](admin-plans.md#limits)).
 5. **Wrong ayat move on:** after the third try of an ayah, the session moves on, and the ayah goes
-   to the teacher (`forTeacher`). The lesson is still done when the last ayah is reached.
+   to the teacher (`forTeacher`). The lesson is still done when the last ayah is reached. On a plan
+   without teacher review the session has `teacherReview: false`: no note is made, and the pet does not
+   say that a teacher will help.
 6. **The end of the plan:** after the plan's last lesson, only ayat that are not finished open again: those
    a teacher marked wrong, and those of days the content admin added since. So the level can reach
    100%. Then there is no next lesson: the child waits for

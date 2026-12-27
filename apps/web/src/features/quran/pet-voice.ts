@@ -78,6 +78,8 @@ export type LineContext = {
   madd?: boolean;
   /** "moved-on": how the ayah's last try ended. */
   endedAs?: AyahEnd;
+  /** "not-sure" and "moved-on": the family's plan has no teacher review, so none is promised. */
+  noTeacher?: boolean;
 };
 
 /** The pet's last word on an ayah the child moves on from: wrong, unsure, or not heard. */
@@ -86,6 +88,10 @@ const MOVED_ON: Record<AyahEnd, string> = {
   uncertain: "moved-on-unsure",
   unclear: "moved-on",
 };
+
+/** The line, or the one that promises no teacher on a plan without teacher review. */
+const lastWord = (key: string, { noTeacher }: LineContext) =>
+  noTeacher ? `no-teacher-${key}` : key;
 
 /** The code of a missing qalqala: the pet adds its reminder (FEEDBACK_QALQALA_REMINDER). */
 export const QALQALA = "ERR_TAJ_QALQALA_OMIT";
@@ -148,7 +154,9 @@ export function linesFor(screen: SessionScreen, context: LineContext): string[] 
     case "record-again":
       return context.lastTry ? [screen, "one-more-try"] : [screen];
     case "moved-on":
-      return [MOVED_ON[context.endedAs ?? "unclear"]];
+      return [lastWord(MOVED_ON[context.endedAs ?? "unclear"], context)];
+    case "not-sure":
+      return [lastWord(screen, context)];
     case "correct":
       return context.madd ? [screen, "madd-hint"] : [screen];
     case "ended":
