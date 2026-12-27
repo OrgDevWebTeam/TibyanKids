@@ -230,6 +230,9 @@ async function send<T>(
 
 export const getBilling = () => send<Billing>();
 export const getCatalog = () => send<Catalog>("/plans");
+/** The same plans for a visitor, on the landing page: without the custom plan's rates. */
+export const getPublicPlans = () =>
+  apiRequest<Pick<Catalog, "free" | "plans" | "cycles">>("/api/v1/plans", {});
 
 export async function getPayments(): Promise<ApiResult<Payment[]>> {
   const result = await send<{ payments: Payment[] }>("/payments");

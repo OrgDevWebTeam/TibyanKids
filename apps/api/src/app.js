@@ -28,6 +28,8 @@ import productNewsRoutes from "./routes/productNewsRoutes.js";
 import placementItemRoutes from "./routes/placementItemRoutes.js";
 import paypalWebhookRoutes from "./routes/paypalWebhookRoutes.js";
 import { FROM_SERVER, usePayments } from "./billing/paymentAccount.js";
+import { withPlans } from "./billing/planSettings.js";
+import { getPublicPlans } from "./controllers/subscriptionController.js";
 import { createAiClient } from "./ai/aiClient.js";
 import { createVoiceClient } from "./voice/voiceClient.js";
 import { createTranslateClient } from "./translate/translateClient.js";
@@ -110,6 +112,7 @@ app.get("/api/v1/health", (req, res) => {
 
 // Routes
 app.get("/api/v1/platform", apiLimiter, withSettings, getPublicSettings);
+app.get("/api/v1/plans", apiLimiter, withPlans, getPublicPlans);
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/children", childrenRoutes);
 app.use("/api/v1/tasks", taskRoutes);

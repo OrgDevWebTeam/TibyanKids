@@ -97,6 +97,12 @@ export function getPlans(_req, res) {
   res.json({ status: "success", ...catalog() });
 }
 
+/** GET /api/v1/plans: the plans for anyone, for the landing page. Not the custom plan's rates. */
+export function getPublicPlans(_req, res) {
+  const { currency, free, plans, cycles } = catalog();
+  res.json({ status: "success", currency, free, plans, cycles });
+}
+
 export async function getPayments(req, res) {
   const payments = await Payment.find({ familyId: req.family._id, status: { $ne: "pending" } })
     .sort({ createdAt: -1 })

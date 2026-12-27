@@ -37,6 +37,8 @@ All routes are under `/api/v1/families/me/subscription`, for the signed-in paren
 
 `plan` is `{ key, cycle }`: the `key` of a plan from `/plans` ([an admin can add and delete them](admin-plans.md)), `monthly` or `yearly`. A custom plan is `{ key: "custom", cycle, children, planets, oneToOne, groupSessions, teacherReview, levelUp }`, and can also be `six_months`. `planets` has the minutes a day of each picked planet, such as `{ "quran": 30 }`, in steps of 5; everything is [for each child](admin-plans.md#custom-plan). A custom plan from before this is paid again with `{ key: "custom", cycle }`.
 
+One route is for anyone, without signing in: `GET /api/v1/plans`, for the landing page. It has what `GET /plans` has (`free`, `plans` and `cycles`), without the custom plan's rates.
+
 `requestId` is a new UUID for each purchase. **After a lost answer, send the same one:** it is the same payment, never a second one. After a declined payment, send a new one.
 
 A quote says whether there is a payment a coupon can lower (`takesCoupon`; the page then always asks for a code), and what one took off (`coupon`:

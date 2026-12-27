@@ -21,7 +21,7 @@ export function Component() {
   const child = useSelectedChild();
 
   const age = childAge(child.dateOfBirth, new Date());
-  const band = child.ageBand && dict.landing.preview[BAND_KEYS[child.ageBand]].name;
+  const band = child.ageBand && dict.landing.ages[BAND_KEYS[child.ageBand]].name;
   const week =
     child.journeyWeek && t.journeyWeek.replace("{week}", formatNumber(locale, child.journeyWeek));
   const details = [age === undefined ? undefined : plural(locale, age, t.age), band, week]

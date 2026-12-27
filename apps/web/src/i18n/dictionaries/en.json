@@ -360,155 +360,287 @@
     "navLabel": "Main",
     "menu": "Menu",
     "nav": {
-      "worlds": "Worlds",
-      "preview": "Child's view",
-      "how": "How it works"
+      "worlds": "Learning",
+      "ages": "Home spaces",
+      "parents": "For parents",
+      "how": "How it works",
+      "plans": "Plans",
+      "faq": "Questions"
     },
     "start": "Get started",
-    "signup": "Sign up",
+    "login": "Log in",
+    "create": "Create account",
+    "createChild": "Create your child's account",
     "characters": {
       "asia": "Asia",
       "sham": "Sham"
     },
     "hero": {
-      "titleStart": "Help your child ",
-      "titleEm": "fall in love",
-      "titleEnd": " with Arabic and the Quran",
-      "sub": "Start at your child's level, then guide them word by word through short challenges, with stories for each child and a pet who loves to see them learn.",
-      "seeHow": "See how it works",
-      "altAsia": "{asia}, wearing glasses, a navy hijab and a space suit, standing beside {sham} on the moon",
-      "altSham": "{sham}, wearing a lavender hijab and space suit, standing on the moon"
+      "titleStart": "Arabic and Quran, ",
+      "titleEm": "on a journey through space",
+      "sub": "Five learning planets for children aged {range}, a home space that grows with your child, and a clear weekly view for you.",
+      "alt": "{asia} and {sham}, side by side in their space suits, float gently just above the moon."
     },
     "worlds": {
-      "titleStart": "Everything Your Child Learns,",
-      "titleLine": "in ",
-      "titleEm": "Five Connected Worlds",
-      "label": "Five learning worlds",
+      "eyebrow": "Five learning planets",
+      "title": "Everything your child learns",
+      "sub": "Every planet feels like play: listen, tap, try again and feed a pet. It is also a safe space with no ads, and a child needs a parent's password to leave it.",
+      "label": "Five learning planets",
       "role": "carousel",
       "roleSlide": "slide",
       "slide": "{n} of {t}: {name}",
-      "prev": "Previous world",
-      "next": "Next world",
-      "goto": "Show world {n} of {t}: {name}",
-      "status": "World {n} of {t}: {name}",
+      "prev": "Previous planet",
+      "next": "Next planet",
+      "goto": "Show planet {n} of {t}: {name}",
+      "status": "Planet {n} of {t}: {name}",
+      "keys": "Learning planets. Use the left and right arrow keys to move between planets.",
+      "kicker": "Learning planet",
       "quran": {
-        "subject": "Quran",
-        "name": "Moonlight Observatory",
-        "desc": "A calm, focused space for recitation, memorisation and understanding, guided by a teacher.",
-        "b1": "Correct recitation (tajweed), step by step",
-        "b2": "Memorisation at your child's pace",
-        "b3": "Simple meanings and stories"
+        "name": "Quran",
+        "desc": "Your child listens to the reciter first, then repeats the ayah and records it. A smart AI helper checks the recitation and shows which word to try again. If it isn't sure, a teacher listens and decides.",
+        "b1": "Listen to the ayah as many times as they need",
+        "b2": "Repeat, record and get clear, gentle feedback",
+        "b3": "A real teacher reviews when needed"
       },
       "arabic": {
-        "subject": "Arabic language",
-        "name": "Letter Galaxy",
-        "desc": "From first letters to confident reading, writing and speaking, through stories, songs and games.",
-        "b1": "Letters, sounds and handwriting",
-        "b2": "Reading and vocabulary that grow with age",
-        "b3": "Speaking with confidence"
+        "name": "Arabic",
+        "desc": "Your child hears a letter, finds it, traces its shape, then meets it in real words. Small steps lead from the first letter to reading with meaning.",
+        "b1": "Hear each letter and choose the right one",
+        "b2": "Trace letters with a finger",
+        "b3": "Learn what new words mean"
       },
-      "akhlaq": {
-        "subject": "Manners (Akhlaq)",
-        "name": "Coral Sunrise",
-        "desc": "Kindness, honesty, gratitude and respect, practised through real-life tasks.",
-        "b1": "Everyday manners and kindness",
-        "b2": "Stories of the Prophets and Companions",
-        "b3": "Tasks to try at home with family"
+      "manners": {
+        "name": "Manners",
+        "desc": "Your child meets moments from everyday life and chooses what to do. A friend drops her crayons: do you help? Then they try the same kindness at home.",
+        "b1": "Kindness, honesty and respect",
+        "b2": "Real situations children understand",
+        "b3": "Small tasks to do with the family"
       },
       "faith": {
-        "subject": "Faith (Iman)",
-        "name": "Faith Nebula",
-        "desc": "The foundations of belief, explained gently and with love, so children understand what they believe and why.",
-        "b1": "The pillars of Islam and iman, made simple",
-        "b2": "Wudu, salah and daily duas, step by step",
-        "b3": "Stories from the life of the Prophet ﷺ"
+        "name": "Faith",
+        "desc": "Your child learns daily worship one step at a time, by listening, choosing and trying again. What do we wash first in wudu? What comes next?",
+        "b1": "Wudu, step by step",
+        "b2": "Salah, made simple and clear",
+        "b3": "Duas for every day"
       },
-      "future": {
-        "subject": "Future skills",
-        "name": "Star Quest",
-        "desc": "Thinking, creating and working together: practical skills for a changing world, taught with the same values.",
-        "b1": "Problem solving and logic puzzles",
-        "b2": "Digital safety and healthy screen habits",
-        "b3": "Teamwork, presenting and creative projects, in Arabic and English"
-      },
-      "keys": "Learning worlds. Use the left and right arrow keys to move between worlds."
-    },
-    "preview": {
-      "title": "Step inside your child's universe",
-      "sub": "The app grows with your child. Choose an age band to see what they see at each stage.",
-      "caption": "This is what your child sees.",
-      "agesLabel": "Age band",
-      "range": "Ages {range}",
-      "changes": "What changes at this stage",
-      "explorer": {
-        "name": "Explorer",
-        "text": "Bright, playful and picture-led. Short lessons, big star rewards and plenty of encouragement for every small win.",
-        "b1": "Letters and sounds through songs and games",
-        "b2": "Short surahs with gentle repetition",
-        "b3": "Mostly icons, so very little reading is needed",
-        "aria": "App preview for ages {range}: big planets, star rewards and a meter showing how many meals their pet has had today."
-      },
-      "navigator": {
-        "name": "Discoverer",
-        "text": "More reading and more independence. Streaks, constellation maps and team challenges add a sense of strategy.",
-        "b1": "Reading fluency and new vocabulary",
-        "b2": "Steady memorisation with tajweed basics",
-        "b3": "Daily streaks and a friendly team league",
-        "aria": "App preview for ages {range}: a constellation map of lessons, a daily streak and a team league table."
-      },
-      "captain": {
-        "name": "Builder",
-        "text": "Feels like a premium app, never babyish. A calmer design, deeper content and progress shown as goals and charts.",
-        "b1": "Writing, grammar and expressive speaking",
-        "b2": "Deeper understanding of meanings",
-        "b3": "Self-set goals and mastery tracking",
-        "aria": "App preview for ages {range}: a weekly focus-time goal, a progress chart and mastery bars for each subject."
+      "story": {
+        "name": "Story",
+        "desc": "Your child joins {asia} and {sham} in a story, helps with a decision, learns the idea behind it, then tries it in real life.",
+        "steps": "The four steps of every story",
+        "s1": "Watch",
+        "s2": "Decide",
+        "s3": "Learn",
+        "s4": "Do"
       }
     },
-    "mock": {
-      "level": "Level {n}",
-      "locked": "Locked",
-      "pet": "Pet's meals",
-      "meals": "{a} / {b}",
-      "streak": "{n}-day streak",
-      "map": "Constellation map",
-      "league": "Team league",
-      "team1": "Comet Crew",
-      "team2": "Nova Team",
-      "team3": "Orbit Owls",
-      "goals": "Weekly goals",
-      "week": "This week",
-      "hours": "{a} / {b} h",
-      "focus": "Focus time",
-      "trend": "Last {n} days",
-      "mastery": "Mastery"
+    "ages": {
+      "eyebrow": "Three stages",
+      "title": "A home space for each age",
+      "sub": "The screen your child starts from grows with them. Here it is at each age.",
+      "tabs": "Choose an age",
+      "range": "Ages {range}",
+      "short": {
+        "few": "{min}–{max}",
+        "other": "{min}–{max}"
+      },
+      "shortOpen": {
+        "few": "{min}+",
+        "other": "{min}+"
+      },
+      "example": "Example",
+      "exampleNote": "Names and scores are samples.",
+      "scroll": "Home space path. Scroll sideways to see every planet.",
+      "explorer": {
+        "name": "Little Explorer",
+        "text": "For children just starting out. One winding path shows them where to go next, and their pet cheers them on.",
+        "b1": "One clear next step",
+        "b2": "Listening and pictures, with little reading",
+        "b3": "A pet to feed with every challenge",
+        "alt": "Example home space for ages {range}: five planets along one winding dashed path, with the rocket at Arabic, a pet in its spaceship saying hello, the pet meals bar, the streak and tasks."
+      },
+      "navigator": {
+        "name": "Star Navigator",
+        "text": "For children ready to choose for themselves. All five planets are open, and the rocket flies to the one they pick.",
+        "b1": "They choose their next planet",
+        "b2": "Daily tasks and a learning streak",
+        "b3": "More reading and steady memorisation",
+        "alt": "Example home space for ages {range}: five planets on one open orbit, with the rocket beside Arabic, a pet in its spaceship, the streak and tasks."
+      },
+      "captain": {
+        "name": "Space Captain",
+        "text": "For young teens who want to lead their own learning. A calm map shows their progress on every planet.",
+        "b1": "Progress on all planets at a glance",
+        "b2": "They decide what to work on next",
+        "b3": "Deeper understanding of meanings",
+        "alt": "Example home space for ages {range}: five joined planets on a calm map, each with its progress ring, and the rocket in the middle."
+      }
+    },
+    "parents": {
+      "eyebrow": "Parent dashboard",
+      "title": "What parents see",
+      "sub": "A calm, clear view of how your child is doing, and one small next step.",
+      "tabs": "Dashboard screens",
+      "p1": {
+        "title": "Weekly report",
+        "text": "Progress, what needs practice, and one small thing to try at home."
+      },
+      "p2": {
+        "title": "Quran progress",
+        "text": "Listen, record, check, with a teacher reviewing when needed."
+      },
+      "p3": {
+        "title": "Notes from the teacher",
+        "text": "Short notes on what went well and what to practise."
+      },
+      "p4": {
+        "title": "Live sessions",
+        "text": "Group or one-to-one, booked at a time that suits your family."
+      },
+      "p5": {
+        "title": "Family tasks",
+        "text": "Small tasks to do together, each linked to a value."
+      },
+      "example": "Example",
+      "exampleNote": "Dashboard design with sample names and numbers.",
+      "dash": {
+        "name": "Dashboard",
+        "alt": "Example parent dashboard in dark mode: a summary of the week, progress on each planet, and today's family tasks."
+      },
+      "report": {
+        "name": "Weekly report",
+        "alt": "Example weekly report: a summary, progress compared with last week, active days and recommended actions."
+      },
+      "quran": {
+        "name": "Quran progress",
+        "alt": "Example Quran progress screen: the current surah, how practice works (listen, record, check, repeat) and memorised surahs."
+      }
     },
     "how": {
       "eyebrow": "How it works",
       "title": "Getting started takes a few minutes",
-      "s1": "Create your account",
-      "s1t": "Sign up as a parent in a few minutes and add your child.",
-      "s2": "Take a short assessment",
-      "s2t": "A short, child-friendly assessment helps us find the right starting level for your child.",
-      "s3": "Explore the worlds",
-      "s3t": "Your child joins live classes and practises between them in the app.",
-      "s4": "Feed their pet",
-      "s4t": "Every challenge your child finishes feeds their pet and keeps it healthy."
+      "s1": {
+        "title": "Create your account",
+        "text": "Sign up as a parent and add your child."
+      },
+      "s2": {
+        "title": "Choose their age",
+        "text": "This sets the home space your child starts from."
+      },
+      "s3": {
+        "title": "A short assessment",
+        "text": "A short, child-friendly check confirms the right starting level."
+      },
+      "s4": {
+        "title": "Lift off",
+        "text": "Your child starts on their first planet, and you follow along in your dashboard."
+      }
     },
-    "pet": {
-      "eyebrow": "Their learning pet",
+    "pets": {
+      "eyebrow": "A pet to look after",
       "title": "Every challenge is a meal",
-      "text": "Each stage your child completes feeds their space pet. Keep learning and it stays healthy, happy and by their side. Stop for too long and it gets hungry.",
-      "meter": "{a} of {b} meals today",
-      "meterAria": "Pet meter: {a} of {b} meals today"
+      "text": "Your child chooses a pet. Each challenge they finish feeds it, and it cheers them on along the way.",
+      "meals": "Pets Meals",
+      "mealsCount": "{a} / {b}",
+      "mealsAria": "Pets Meals: {a} of {b}",
+      "choose": "Choose a pet",
+      "rabbit": "Rabbit",
+      "cat": "Cat",
+      "dog": "Dog",
+      "bird": "Bird"
     },
-    "final": {
-      "title": "Ready for lift-off?",
-      "sub": "Join the crew and watch your child light up. Creating your parent account takes a few minutes."
+    "safety": {
+      "eyebrow": "Safety",
+      "title": "Safe for children, clear for parents",
+      "s1": {
+        "title": "No ads",
+        "text": "Nothing to buy and nothing to click away to while your child learns."
+      },
+      "s2": {
+        "title": "We never sell personal data",
+        "text": "Your family's information is not sold to anyone."
+      },
+      "s3": {
+        "title": "Accounts run by parents",
+        "text": "You create your child's account and stay in charge of it."
+      },
+      "s4": {
+        "title": "A parent password to leave",
+        "text": "Leaving the child's space needs your password, so your child stays where they belong."
+      }
+    },
+    "plans": {
+      "eyebrow": "Plans",
+      "title": "Choose a plan",
+      "sub": "Start free, or pick the plan that suits your family.",
+      "billing": "Billing period",
+      "monthly": "Monthly",
+      "yearly": "Yearly",
+      "save": "Save {n}%",
+      "recommended": "Recommended",
+      "perMonth": "/ month",
+      "perYear": "/ year",
+      "billedMonthly": "Billed every month",
+      "billedYearly": "Billed once a year",
+      "billedFree": "Nothing to pay",
+      "equal": "Equal to {m} a month · you save {s}",
+      "startFree": "Start free",
+      "choose": "Choose {plan}",
+      "note": "Prices in US dollars.",
+      "loading": "Loading the plans",
+      "failed": "We couldn't load the plans.",
+      "retry": "Try again"
+    },
+    "faq": {
+      "title": "Questions parents ask",
+      "sub": "Short answers to what parents ask most. Still unsure? Create an account and start for free.",
+      "q1": {
+        "question": "Which ages is it for?",
+        "answer": "Children aged {range}, in three stages: Little Explorer, Star Navigator and Space Captain. Each stage has its own home space."
+      },
+      "q2": {
+        "question": "How do you find my child's level?",
+        "answer": "After you add your child, a short, child-friendly assessment confirms where they should start."
+      },
+      "q3": {
+        "question": "Do I need to speak Arabic to help?",
+        "answer": "No. Lessons guide your child step by step, and the weekly report suggests one small thing to try at home."
+      },
+      "q4": {
+        "question": "Are there live sessions with a teacher?",
+        "answer": "Yes. Live sessions can be group or one-to-one, booked at a time that suits your family. How many are included depends on the plan."
+      },
+      "q5": {
+        "question": "Is it safe for my child?",
+        "answer": "There are no ads, we never sell personal data, parents run the accounts, and leaving the child's space needs a parent password."
+      },
+      "q6": {
+        "question": "Can we use it in Arabic and English?",
+        "answer": "Yes. You can switch between Arabic and English at any time."
+      },
+      "q7": {
+        "question": "Can we start for free?",
+        "answer": "Yes. The Free plan lets you create an account and start at no cost."
+      }
     },
     "footer": {
-      "tag": "Arabic, Quran, manners, faith and future skills for children aged {range}.",
+      "tag": "Quran, Arabic, Manners, Faith and Story for children aged {range}.",
       "explore": "Explore",
+      "company": "Company",
+      "help": "Help",
+      "contact": "Contact",
+      "links": {
+        "about": "About us",
+        "teachers": "Our teachers",
+        "careers": "Careers",
+        "help": "Help centre",
+        "privacy": "Privacy policy",
+        "safety": "Child safety",
+        "terms": "Terms",
+        "instagram": "Instagram",
+        "youtube": "YouTube",
+        "facebook": "Facebook",
+        "whatsapp": "WhatsApp"
+      },
       "note": "Child safety and privacy: we never show ads or sell personal data. Children's accounts are created and managed by parents.",
       "copy": "© {year} Tibyan Kids. All rights reserved.",
       "quranText": "The Quran's text: Tanzil Quran Text (Uthmani, version 1.1), Copyright (C) 2007-2024 Tanzil Project, CC BY 3.0, used unchanged.",
@@ -523,15 +655,16 @@
       "other": "{min}+"
     },
     "rail": {
-      "label": "Page sections",
-      "hero": "Welcome"
+      "label": "Journey through the page",
+      "hero": "Start",
+      "how": "Getting started",
+      "safety": "Safety"
     },
     "langShort": "ع",
     "langAria": "العربية · Switch to Arabic",
     "themeAria": "Dark theme",
-    "metaTitle": "{brand} — Arabic, Quran & manners for kids {range}",
-    "metaDesc": "Joyful lessons in Arabic and English, Quran, manners, faith and future skills for children aged {range}, in a safe, ad-free world of planets and stars. Parents follow every step.",
-    "petAlt": "Their learning pet, a small purple space creature, happy and well fed"
+    "metaTitle": "{brand} — Arabic, Quran and good manners for ages {range}",
+    "metaDesc": "Five learning planets for children aged {range}: Quran, Arabic, Manners, Faith and Story. A home space that grows with your child, and a clear weekly view for parents."
   },
   "screens": {
     "childPin": "Child PIN",
