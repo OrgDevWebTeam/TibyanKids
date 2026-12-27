@@ -1,6 +1,7 @@
 // Every email about a session and about a plan, without sending them: each is in English only, with
 // every detail and nothing missing. Synthetic names.
 import "../helpers/env.js";
+import { besidesLogo } from "../helpers/mailLogo.js";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { ACCOUNT_NOTICES, accountStatusEmail } from "../../src/mail/accountEmails.js";
@@ -20,7 +21,7 @@ function complete({ subject, text, html }) {
     assert.doesNotMatch(body, /undefined|null|NaN|\[object|Invalid/);
     assert.ok(body.includes(url("en")));
   }
-  assert.doesNotMatch(html, /<(?:img|script|link|iframe)\b|url\(/i);
+  assert.doesNotMatch(besidesLogo(html), /<(?:img|script|link|iframe)\b|url\(/i);
 }
 
 describe("the emails about a session", () => {

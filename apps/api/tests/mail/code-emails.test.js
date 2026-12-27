@@ -11,6 +11,7 @@ import {
   verificationEmail,
 } from "../../src/mail/codeEmails.js";
 import { escapeHtml, paragraph } from "../../src/mail/layout.js";
+import { besidesLogo } from "../helpers/mailLogo.js";
 
 const CASES = [
   ["verify", verificationEmail({ code: "0042", minutes: 10 }), "0042", "10 minutes"],
@@ -21,7 +22,7 @@ const CASES = [
 const inEnglishOnly = ({ subject, html, text }) => {
   assert.doesNotMatch(`${subject}${html}${text}`, /\p{Script=Arabic}/u);
   assert.doesNotMatch(html, /lang="ar"|dir="rtl"/);
-  assert.match(html, />Tibyan Kids<\/td>/);
+  assert.match(html, /<img src="cid:tibyan-kids-logo"[^>]* alt="Tibyan Kids"/);
 };
 
 describe("emails with a code", () => {
@@ -44,7 +45,10 @@ describe("emails with a code", () => {
     });
 
     it(`${name}: loads nothing and has no links`, () => {
-      assert.doesNotMatch(email.html, /<(?:img|script|link|iframe|a)\b|https?:|url\(/i);
+      assert.doesNotMatch(
+        besidesLogo(email.html),
+        /<(?:img|script|link|iframe|a)\b|https?:|url\(/i,
+      );
     });
   }
 
@@ -63,7 +67,7 @@ describe("emails with a code", () => {
     inEnglishOnly(email);
     assert.ok(!email.subject.includes("073910"));
     assert.ok(!email.html.slice(0, email.html.indexOf("<table")).includes("073910"));
-    assert.doesNotMatch(email.html, /<(?:img|script|link|iframe)\b|url\(/i);
+    assert.doesNotMatch(besidesLogo(email.html), /<(?:img|script|link|iframe)\b|url\(/i);
   });
 
   it("the email after a recovery has the code and the English page", () => {
@@ -87,7 +91,7 @@ describe("emails with a code", () => {
     for (const body of [email.html, email.text])
       assert.ok(body.includes("Your email address has been changed"));
     inEnglishOnly(email);
-    assert.doesNotMatch(email.html, /<(?:img|script|link|iframe|a)\b|https?:|url\(/i);
+    assert.doesNotMatch(besidesLogo(email.html), /<(?:img|script|link|iframe|a)\b|https?:|url\(/i);
   });
 
   it("makes typed text safe", () => {
