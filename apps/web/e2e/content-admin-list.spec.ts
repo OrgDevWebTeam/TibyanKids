@@ -113,7 +113,7 @@ test("shows each item's status, why it was declined, and filters by status", asy
   const table = page.getByRole("table", { name: "Content" });
   const row = (title: string) => table.getByRole("row").filter({ hasText: title });
   await expect(row("Synthetic waiting")).toContainText("Pending");
-  await expect(row("Synthetic approved")).toContainText("Pending");
+  await expect(row("Synthetic approved")).toContainText("Approved");
   await expect(row("Synthetic published")).toContainText("Published");
   await expect(row("Synthetic declined")).toContainText("Declined");
   // Everything can be edited until it is published
@@ -124,6 +124,14 @@ test("shows each item's status, why it was declined, and filters by status", asy
   await expect(row("Synthetic published")).toContainText("is published, so it can’t be edited");
 
   await page.getByRole("combobox", { name: "Status" }).click();
+  // Approved has its own status, apart from Pending
+  await expect(page.getByRole("option")).toHaveText([
+    "All statuses",
+    "Published",
+    "Approved",
+    "Pending",
+    "Declined",
+  ]);
   await page.getByRole("option", { name: "Declined" }).click();
   await expect(page).toHaveURL(/status=declined/);
   await expect(row("Synthetic waiting")).toHaveCount(0);

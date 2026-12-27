@@ -85,10 +85,10 @@ describe("listContent", () => {
 });
 
 describe("a row's status", () => {
-  it("is published, pending until then, or declined", () => {
+  it("is published, approved, pending until then, or declined", () => {
     expect(
       ["published", "in_review", "approved", "rejected"].map((status) => statusOf({ status })),
-    ).toEqual(["published", "pending", "pending", "declined"]);
+    ).toEqual(["published", "pending", "approved", "declined"]);
   });
 
   it("is in the address of the Content page only", () => {

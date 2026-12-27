@@ -1207,11 +1207,12 @@ function ReviewCard({ row }: { row: ContentRow }) {
 
 const STATUS_LOOK = {
   published: [GlobeIcon, "bg-secondary text-on-secondary"],
+  approved: [CircleCheckIcon, "bg-success-tint text-success"],
   pending: [ClockIcon, "bg-info-tint text-info"],
   declined: [CircleXIcon, "bg-danger-tint text-danger"],
 } as const;
 
-/** Status: Published (globe), Pending (clock) or Declined (cross). */
+/** Status: Published (globe), Approved (tick), Pending (clock) or Declined (cross). */
 export function StatusPill({ row }: { row: ContentRow }) {
   const { dict } = useI18n();
   const status = statusOf(row);

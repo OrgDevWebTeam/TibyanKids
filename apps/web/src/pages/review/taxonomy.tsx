@@ -57,6 +57,7 @@ export function Taxonomy() {
   const [state, setState] = useState("");
   const [chosen, choose] = useState<string>();
   const [editing, setEditing] = useState<Rule>();
+  const [tagging, setTagging] = useState<Live>();
   const [turning, setTurning] = useState<Live>();
   const [message, setMessage] = useState("");
   const words = search.trim().toLowerCase();
@@ -198,17 +199,12 @@ export function Taxonomy() {
                   <td>
                     <button
                       type="button"
-                      aria-label={t.editRules.replace("{title}", titleOf(item))}
-                      title={t.editRules.replace("{title}", titleOf(item))}
-                      disabled={
-                        !data.entries.some((entry) => item.competencies.includes(entry._id))
-                      }
+                      aria-label={t.editTags.replace("{title}", titleOf(item))}
+                      title={t.editTags.replace("{title}", titleOf(item))}
                       onClick={(event) => {
                         event.stopPropagation();
                         choose(item.id);
-                        setEditing(
-                          data.entries.find((entry) => item.competencies.includes(entry._id)),
-                        );
+                        setTagging(item);
                       }}
                       className={
                         "grid size-10 place-items-center rounded-control text-ink-muted hover:bg-secondary hover:text-primary disabled:opacity-30 " +
@@ -251,6 +247,21 @@ export function Taxonomy() {
         >
           <p>{t.deactivateBody}</p>
         </Dialog>
+      )}
+      {tagging && data && (
+        <TagsEditor
+          item={tagging}
+          title={titleOf(tagging)}
+          rules={data.entries.filter((entry) => tagging.competencies.includes(entry._id))}
+          ageBands={data.ageBands}
+          token={token}
+          close={() => setTagging(undefined)}
+          done={() => {
+            setMessage(t.tagsSaved.replace("{title}", titleOf(tagging)));
+            setTagging(undefined);
+            reload();
+          }}
+        />
       )}
       {editing && data && (
         <Editor
@@ -440,8 +451,6 @@ function Editor({
   done: () => void;
 }) {
   const t = useI18n().dict.reviewAdmin;
-  const [name, setName] = useState(entry.name);
-  const [domain, setDomain] = useState<string>(entry.domain);
   const [bands, setBands] = useState(entry.ageBands ?? data.ageBands);
   const [allowed, setAllowed] = useState(entry.levels ?? levels);
   const [busy, setBusy] = useState(false),
@@ -451,8 +460,6 @@ function Editor({
     !toggle &&
     (!bands.length ||
       !allowed.length ||
-      !name.ar.trim() ||
-      !name.en.trim() ||
       entry.mapped.some((m) => !bands.includes(m.ageBand) || !allowed.includes(m.level)));
   async function save() {
     if (!confirm) {
@@ -465,9 +472,7 @@ function Editor({
       {
         token,
         method: "PATCH",
-        body: toggle
-          ? { active: !entry.active }
-          : { name, domain, ageBands: bands, levels: allowed },
+        body: toggle ? { active: !entry.active } : { ageBands: bands, levels: allowed },
       },
     );
     if (result.ok) done();
@@ -507,27 +512,7 @@ function Editor({
         </p>
       ) : (
         <fieldset disabled={confirm} className="grid gap-4">
-          {(["en", "ar"] as const).map((lang) => (
-            <label key={lang}>
-              {lang === "en" ? t.enName : t.arName}
-              <input
-                dir={lang === "ar" ? "rtl" : "ltr"}
-                maxLength={100}
-                className={field}
-                value={name[lang]}
-                onChange={(e) => setName({ ...name, [lang]: e.target.value })}
-              />
-            </label>
-          ))}
-          <fieldset disabled={!!entry.mapped.length}>
-            <Select
-              title={t.domain}
-              options={data.domains}
-              value={domain}
-              change={setDomain}
-              required
-            />
-          </fieldset>
+          {/* The reviewer changes which age bands and levels may carry it, not its names or planet */}
           <fieldset className={controls}>
             <legend>{t.bands}</legend>
             {data.ageBands.map((b) => (
@@ -562,6 +547,118 @@ function Editor({
       )}
       {invalid && <p role="alert">{t.invalid}</p>}
       {error && <p role="alert">{t.conflict}</p>}
+    </Dialog>
+  );
+}
+
+/**
+ * Taxonomy's pen (Mohammad, 2026-12-26): a published piece's age band and level, nothing else. Its
+ * competencies decide which ones it may have. A task or a story can have several age bands, a story
+ * several levels, and a task no level.
+ */
+function TagsEditor({
+  item,
+  title,
+  rules,
+  ageBands,
+  token,
+  close,
+  done,
+}: {
+  item: Live;
+  title: string;
+  rules: Rule[];
+  ageBands: string[];
+  token: string;
+  close: () => void;
+  done: () => void;
+}) {
+  const { dict, locale } = useI18n();
+  const t = dict.reviewAdmin;
+  const allowedBands = ageBands.filter((band) =>
+    rules.every((rule) => !rule.ageBands?.length || rule.ageBands.includes(band)),
+  );
+  const allowedLevels = levels.filter((level) =>
+    rules.every((rule) => !rule.levels?.length || rule.levels.includes(level)),
+  );
+  const manyBands = item.type === "task" || item.type === "story";
+  const manyLevels = item.type === "story";
+  const hasLevel = item.type !== "task";
+  const [bands, setBands] = useState(item.ageBands);
+  const [chosen, setChosen] = useState<string[]>(hasLevel ? levelsOf(item) : []);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const valid =
+    bands.length > 0 &&
+    bands.every((band) => allowedBands.includes(band)) &&
+    (!hasLevel || (chosen.length > 0 && chosen.every((level) => allowedLevels.includes(level))));
+  const pick = (list: string[], value: string, on: boolean, many: boolean) =>
+    many ? (on ? [...list, value] : list.filter((x) => x !== value)) : [value];
+  async function save() {
+    setBusy(true);
+    setFailed(false);
+    const result = await apiRequest("/api/v1/content/" + item.id + "/tags", {
+      token,
+      method: "PATCH",
+      body: { ageBands: bands, levels: chosen },
+    });
+    setBusy(false);
+    if (result.ok) done();
+    else setFailed(true);
+  }
+  return (
+    <Dialog
+      open
+      title={t.tagsTitle + " · " + title}
+      closeLabel={t.cancel}
+      onClose={() => {
+        if (!busy) close();
+      }}
+      actions={
+        <>
+          <button className={link} disabled={busy} onClick={close}>
+            {t.cancel}
+          </button>
+          <button className={button} disabled={!valid || busy} onClick={() => void save()}>
+            {failed ? t.retry : t.save}
+          </button>
+        </>
+      }
+    >
+      <p className="mb-4 text-sm text-ink-muted">{t.tagsHint}</p>
+      <fieldset disabled={busy} className="grid gap-4">
+        <fieldset className={controls}>
+          <legend>{t.ageBandsLabel}</legend>
+          {allowedBands.map((band) => (
+            <label key={band}>
+              <input
+                type={manyBands ? "checkbox" : "radio"}
+                name="tags-band"
+                checked={bands.includes(band)}
+                onChange={(e) => setBands(pick(bands, band, e.target.checked, manyBands))}
+              />{" "}
+              <bdi>{ageLabel(band, locale)}</bdi>
+            </label>
+          ))}
+        </fieldset>
+        {hasLevel && (
+          <fieldset className={controls}>
+            <legend>{t.levelsLabel}</legend>
+            {allowedLevels.map((level) => (
+              <label key={level}>
+                <input
+                  type={manyLevels ? "checkbox" : "radio"}
+                  name="tags-level"
+                  checked={chosen.includes(level)}
+                  onChange={(e) => setChosen(pick(chosen, level, e.target.checked, manyLevels))}
+                />{" "}
+                {t[level as keyof typeof t] ?? level}
+              </label>
+            ))}
+          </fieldset>
+        )}
+      </fieldset>
+      {failed && <p role="alert">{t.conflict}</p>}
     </Dialog>
   );
 }

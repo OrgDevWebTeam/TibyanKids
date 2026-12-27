@@ -73,7 +73,100 @@ describe("Review Admin", () => {
     assert.equal((await request("/content/taxonomy", author)).status, 200);
     assert.equal((await request("/content/taxonomy", parent)).status, 403);
   });
-  it("requires midnight for all publishers and records one successful publication", async () => {
+  it("lets the reviewer change a published piece's age band and level, and nothing else", async () => {
+    const rule = await Competency.create({
+      domain: "faith",
+      code: "TAGS",
+      name: { en: "Tags", ar: "وسوم" },
+      ageBands: ["6-8", "9-11"],
+      levels: ["beginner", "intermediate"],
+    });
+    const insert = async (fields) => {
+      const _id = oid();
+      await Content.collection.insertOne({
+        _id,
+        title: "Synthetic lesson",
+        type: "lesson",
+        domain: "faith",
+        ageBand: "6-8",
+        level: "beginner",
+        status: "published",
+        competencies: [rule._id],
+        createdBy: new mongoose.Types.ObjectId(author.id),
+        ...fields,
+      });
+      return "/content/" + _id + "/tags";
+    };
+    const lesson = await insert({});
+    const change = { ageBands: ["9-11"], levels: ["intermediate"] };
+    assert.equal((await request(lesson, author, "PATCH", change)).status, 403);
+    assert.equal((await request(lesson, admin, "PATCH", change)).status, 403);
+    assert.equal((await request(lesson, reviewer, "PATCH", change)).status, 200);
+    const saved = await Content.findOne({
+      title: "Synthetic lesson",
+      level: "intermediate",
+    }).lean();
+    assert.equal(saved.ageBand, "9-11");
+    assert.equal(saved.title, "Synthetic lesson");
+    assert.ok(
+      await AuditEvent.exists({
+        action: "content.updated",
+        targetId: saved._id,
+        actorId: reviewer.id,
+      }),
+    );
+    // Not the words: only the two lists are accepted
+    assert.equal(
+      (await request(lesson, reviewer, "PATCH", { ...change, title: "New" })).status,
+      400,
+    );
+    // A lesson has one age band and one level; its competency decides which
+    for (const body of [
+      { ageBands: ["6-8", "9-11"], levels: ["beginner"] },
+      { ageBands: ["6-8"], levels: ["beginner", "intermediate"] },
+      { ageBands: ["6-8"] },
+      { ageBands: ["6-8", "6-8"], levels: ["beginner"] },
+    ])
+      assert.equal((await request(lesson, reviewer, "PATCH", body)).status, 400);
+    assert.equal(
+      (await request(lesson, reviewer, "PATCH", { ageBands: ["12-14"], levels: ["beginner"] }))
+        .status,
+      409,
+    );
+    // A story may have several of both, and a task has no level
+    const story = await insert({ type: "story" });
+    assert.equal(
+      (
+        await request(story, reviewer, "PATCH", {
+          ageBands: ["6-8", "9-11"],
+          levels: ["beginner", "intermediate"],
+        })
+      ).status,
+      200,
+    );
+    const task = await insert({ type: "task", level: undefined });
+    assert.equal(
+      (await request(task, reviewer, "PATCH", { ageBands: ["6-8"], levels: ["beginner"] })).status,
+      400,
+    );
+    assert.equal(
+      (await request(task, reviewer, "PATCH", { ageBands: ["6-8", "9-11"] })).status,
+      200,
+    );
+    // Only what children already have
+    const draft = await insert({ status: "draft" });
+    assert.equal((await request(draft, reviewer, "PATCH", change)).status, 404);
+    // The competency: its age bands and levels, not its names or domain
+    const rulePath = "/curriculum/competencies/" + rule.id;
+    for (const body of [{ name: { en: "X", ar: "س" } }, { domain: "character" }])
+      assert.equal((await request(rulePath, reviewer, "PATCH", body)).status, 403);
+    assert.equal(
+      (await request(rulePath, reviewer, "PATCH", { ageBands: ["6-8", "9-11", "12-14"] })).status,
+      200,
+    );
+  });
+
+  it("makes others wait for the day, and records one successful publication", async () => {
     const comp = await Competency.create({
       domain: "character",
       code: "DATE",
@@ -108,7 +201,12 @@ describe("Review Admin", () => {
     const map = new Map([[comp.id, comp]]);
     assert.equal(publicationBlock(item, map, new Date(midnight.getTime() - 1)), "future");
     assert.equal(publicationBlock(item, map, midnight), null);
-    for (const actor of [reviewer, author, admin]) assert.equal((await publish(actor)).status, 409);
+    // The reviewer may publish before the day (Mohammad, 2026-12-26); others wait for it
+    for (const actor of [author, admin]) assert.equal((await publish(actor)).status, 409);
+    assert.equal(
+      (await request("/content/publication-queue")).json.items.find((i) => i.id === item.id).block,
+      null,
+    );
     assert.equal((await schedule(today)).status, 200);
     assert.equal(
       (await request("/content/publication-queue")).json.items.find((i) => i.id === item.id).state,
@@ -141,6 +239,55 @@ describe("Review Admin", () => {
       ).status,
       409,
     );
+  });
+  it("approves without a day, and then only the reviewer publishes it, at any time", async () => {
+    const comp = await Competency.create({
+      domain: "character",
+      code: "HAND",
+      name: { ar: "يد", en: "Hand" },
+    });
+    const item = await Content.create({
+      title: "By hand",
+      type: "activity",
+      domain: "character",
+      ageBand: "6-8",
+      level: 1,
+      estimatedMinutes: 5,
+      competencies: [comp._id],
+      status: "in_review",
+      createdBy: author.id,
+      reviewRequired: true,
+    });
+    const path = "/content/" + item.id;
+    const approved = await request(path + "/approve", reviewer, "PATCH", {});
+    assert.equal(approved.status, 200);
+    const saved = await Content.findById(item._id).lean();
+    assert.equal(saved.status, "approved");
+    assert.equal(saved.publishDate, undefined);
+    assert.ok(
+      await AuditEvent.exists({
+        action: "content.approved",
+        targetId: item._id,
+        "meta.reason": "by hand",
+      }),
+    );
+    // A past day is still refused
+    assert.equal(
+      (await request(path + "/approve", other, "PATCH", { publishDate: "2020-01-01" })).status,
+      400,
+    );
+    // Ready on the dashboard every day until it is published, and in the queue with nothing in the way
+    const board = (await request(dashboard)).json.publish;
+    assert.ok(board.items.some((i) => i.id === item.id && i.publishDate === null));
+    const row = (await request("/content/publication-queue")).json.items.find(
+      (i) => i.id === item.id,
+    );
+    assert.equal(row.state, "ready");
+    assert.equal(row.block, null);
+    for (const actor of [author, admin])
+      assert.equal((await request(path + "/publish", actor, "PATCH")).status, 409);
+    assert.equal((await request(path + "/publish", reviewer, "PATCH")).status, 200);
+    assert.equal((await Content.findById(item._id)).status, "published");
   });
   it("aggregates only parent answers, even without completion flags", async () => {
     const path = "/content/mission-statistics";
@@ -265,6 +412,21 @@ describe("Review Admin", () => {
     assert.equal(reported.total, 7);
     assert.equal(reported.items.length, 5);
     assert.doesNotMatch(JSON.stringify(response.json), /private|reporterId|familyId|reviewedBy/);
+    assert.equal(response.json.range, "today");
+    assert.equal(response.json.from, response.json.date);
+    assert.equal(publish.items[0].publishDate, publishDate);
+
+    // The last 7 days with today: the submission and the report of two days ago count too, while
+    // tomorrow's publication does not
+    const week = await request(dashboard + "?range=week");
+    assert.equal(week.status, 200);
+    assert.equal(week.json.range, "week");
+    assert.equal(week.json.from, addDays(week.json.date, -6));
+    assert.equal(week.json.review.total, 2);
+    assert.equal(week.json.reported.total, 8);
+    assert.equal(week.json.publish.total, 1);
+    for (const range of ["month", "", "week,today"])
+      assert.equal((await request(dashboard + "?range=" + range)).status, 400, range);
     await Competency.updateOne({ _id: competency._id }, { $set: { active: false } });
     assert.equal((await request(dashboard)).json.publish.total, 0);
   });

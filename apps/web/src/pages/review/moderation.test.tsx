@@ -15,10 +15,22 @@ it("prevents invalid moderation controls", () => {
     contentStatus: "published",
     status: "open" as const,
   };
-  expect(availableActions(item)).toEqual(["unpublish", "forward", "dismiss"]);
-  expect(availableActions({ ...item, contentStatus: "archived" })).toEqual(["forward", "dismiss"]);
-  expect(availableActions({ ...item, status: "in_review" })).toEqual(["dismiss"]);
+  // Resolve, a note to the author, or dismiss; no "send to Content Admin" (Mohammad, 2026-12-26)
+  expect(availableActions(item)).toEqual(["unpublish", "resolve", "note", "dismiss"]);
+  expect(availableActions({ ...item, contentStatus: "archived" })).toEqual([
+    "resolve",
+    "note",
+    "dismiss",
+  ]);
+  // After a note it stays open
+  expect(availableActions({ ...item, status: "in_review" })).toEqual([
+    "unpublish",
+    "resolve",
+    "note",
+    "dismiss",
+  ]);
   expect(availableActions({ ...item, status: "dismissed" })).toEqual([]);
+  expect(availableActions({ ...item, status: "fixed" })).toEqual([]);
 });
 it("only marks an authored answer", () => {
   const q = { prompt: "Question", choices: [{ code: "one", label: { en: "Option", ar: "نعم" } }] };

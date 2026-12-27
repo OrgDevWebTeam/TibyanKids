@@ -23,6 +23,7 @@ import notificationRoutes from "./routes/notificationRoutes.js";
 import teacherRoutes from "./routes/teacherRoutes.js";
 import familyRoutes from "./routes/familyRoutes.js";
 import contentAdminRoutes from "./routes/contentAdminRoutes.js";
+import reviewerRoutes from "./routes/reviewerRoutes.js";
 import productNewsRoutes from "./routes/productNewsRoutes.js";
 import placementItemRoutes from "./routes/placementItemRoutes.js";
 import paypalWebhookRoutes from "./routes/paypalWebhookRoutes.js";
@@ -126,6 +127,7 @@ app.use("/api/v1/notifications", notificationRoutes);
 app.use("/api/v1/teacher", teacherRoutes);
 app.use("/api/v1/families", familyRoutes);
 app.use("/api/v1/content-admin", contentAdminRoutes);
+app.use("/api/v1/reviewer", reviewerRoutes);
 app.use("/api/v1/placement-items", placementItemRoutes);
 app.use("/api/v1/product-news", productNewsRoutes);
 

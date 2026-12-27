@@ -89,6 +89,7 @@ export async function reportPage(req, res, view) {
         : null,
       assigned: c?.assignedReviewer?.name ?? null,
       forwardedAt: r.forwardedAt,
+      authorNote: r.authorNote ?? null,
       unpublishedAt: r.unpublishedAt,
     };
   });
@@ -107,8 +108,7 @@ export async function moderate(req, res) {
       ...CONTENT_SCOPE,
     }).session(session);
     if (!report) throw new AppError(404, "Report not found");
-    if (report.status !== "open" || report.forwardedAt)
-      throw new AppError(409, "Report is no longer new");
+    if (report.status !== "open") throw new AppError(409, "Report is already closed");
     const content = report.contentId
       ? await Content.findById(report.contentId).session(session)
       : null;
@@ -122,25 +122,26 @@ export async function moderate(req, res) {
         .select("_id")
         .session(session)
         .lean();
+      // The one who made the content; without them, the content admins
       const author = recipients.find((u) => u._id.equals(content?.createdBy));
       if (!recipients.length) throw new AppError(409, "No active content administrator");
       const title = content?.title?.slice(0, 100) ?? report.reference ?? String(report._id);
-      // The Content Admin gets the title and the description of the report
-      const description = (report.details || report.description || "").slice(0, 300);
+      const { note } = req.body;
       await Notification.insertMany(
         (author ? [author] : recipients).map((u) => ({
           userId: u._id,
           type: "content_reported",
           contentId: report.contentId,
           title: {
-            en: "Report forwarded for review: " + title,
-            ar: "بلاغ محوّل للمراجعة: " + title,
+            en: "A note from the reviewer about a report: " + title,
+            ar: "ملاحظة من المراجع حول بلاغ: " + title,
           },
-          ...(description ? { details: { en: description, ar: description } } : {}),
+          details: { en: note, ar: note },
         })),
         { session },
       );
       report.forwardedAt = new Date();
+      report.authorNote = note;
     }
     await report.save({ session });
     await recordAudit({

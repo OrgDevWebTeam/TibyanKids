@@ -2,7 +2,7 @@ import { separator } from "./moderation-list";
 import { useDayRefresh } from "./controls";
 import { PublishAction } from "./publish";
 import { useCallback, useEffect, useState } from "react";
-import { Link, useLocation } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { Skeleton, AlertBanner } from "@tibyan/ui";
 import {
   InboxIcon,
@@ -10,7 +10,6 @@ import {
   ClockIcon,
   CircleCheckIcon,
   TriangleAlertIcon,
-  RotateCcwIcon,
 } from "@/features/dashboard/dashboard-icons";
 import { FOCUS_RING } from "@/features/dashboard/parent-frame";
 import { useI18n } from "@/i18n/locale-data";
@@ -22,10 +21,15 @@ const sections = [
   ["publish", CircleCheckIcon, "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"],
   ["reported", TriangleAlertIcon, "bg-orange-500/15 text-orange-700 dark:text-orange-300"],
 ] as const;
+/** Today, or the last 7 days with today (Mohammad, 2026-12-26). In the address, so it stays. */
+const RANGES = ["today", "week"] as const;
+type Range = (typeof RANGES)[number];
 type Data = {
   badges: { review: number; reported: number };
   refreshAfterMs: number;
   date: string;
+  /** The first day counted: the date itself, or six days before it. */
+  from: string;
   timeZone: string;
   /** Each content admin's content: waiting for review, ready to publish, declined and live. */
   team?: TeamRow[];
@@ -34,7 +38,13 @@ type Data = {
   {
     total: number;
     /** `by`: the content admin who sent it, for what waits for review. */
-    items: Array<{ id: string; title: string | null; at: string; by?: string | null }>;
+    items: Array<{
+      id: string;
+      title: string | null;
+      at: string;
+      by?: string | null;
+      publishDate?: string | null;
+    }>;
   }
 >;
 type TeamRow = {
@@ -51,6 +61,12 @@ export function Component() {
   const t = dict.reviewAdmin;
   const { token, name, setCounts } = useReview();
   const { hash } = useLocation();
+  const [params, setParams] = useSearchParams();
+  const range: Range = params.get("range") === "week" ? "week" : "today";
+  const week = range === "week";
+  /** A word for today, or its "last 7 days" form. */
+  const w = <K extends keyof typeof t>(key: K) =>
+    week ? (t[(key + "Week") as keyof typeof t] as string) : (t[key] as string);
   const [published, setPublished] = useState("");
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<ApiResult<Data>>();
@@ -60,16 +76,19 @@ export function Component() {
   }, []);
   useEffect(() => {
     let current = true;
-    void apiRequest<Data>("/api/v1/content/review-dashboard", { token }).then((r) => {
-      if (current) {
-        setResult(r);
-        setCounts(r.ok ? r.data.badges : {});
-      }
-    });
+    setResult(undefined);
+    void apiRequest<Data>("/api/v1/content/review-dashboard?range=" + range, { token }).then(
+      (r) => {
+        if (current) {
+          setResult(r);
+          setCounts(r.ok ? r.data.badges : {});
+        }
+      },
+    );
     return () => {
       current = false;
     };
-  }, [token, revision, setCounts]);
+  }, [token, revision, range, setCounts]);
   useEffect(() => {
     if (result?.ok && sections.some(([key]) => hash === "#" + key))
       document.getElementById(hash.slice(1))?.scrollIntoView({ block: "nearest" });
@@ -97,33 +116,52 @@ export function Component() {
           {data && (
             <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink-muted">
               {t.role} <span aria-hidden className="size-1 rounded-full bg-ink-muted" />
-              {new Intl.DateTimeFormat(locale, { dateStyle: "full", timeZone: "UTC" }).format(
-                new Date(data.date),
-              )}
+              {week
+                ? new Intl.DateTimeFormat(locale, {
+                    dateStyle: "medium",
+                    timeZone: "UTC",
+                  }).formatRange(new Date(data.from), new Date(data.date))
+                : new Intl.DateTimeFormat(locale, { dateStyle: "full", timeZone: "UTC" }).format(
+                    new Date(data.date),
+                  )}
               <span aria-hidden className="size-1 rounded-full bg-ink-muted" />
-              {t.intro}
+              {w("intro")}
             </p>
           )}
         </div>
-        <button
-          type="button"
-          disabled={!result}
-          className={
-            "flex min-h-11 items-center gap-2 rounded-control border border-line bg-surface px-4 font-bold text-primary hover:bg-secondary " +
-            FOCUS_RING
-          }
-          onClick={refresh}
+        <div
+          role="radiogroup"
+          aria-label={t.rangeLabel}
+          className="flex items-center gap-1 rounded-full bg-surface-muted p-1.5"
         >
-          <RotateCcwIcon className="size-4" />
-          {result && !result.ok ? t.retry : t.refresh}
-        </button>
+          {RANGES.map((value) => (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={range === value}
+              className={
+                "min-h-11 rounded-full px-4 text-sm font-bold text-ink-muted aria-checked:bg-surface aria-checked:text-primary aria-checked:shadow-sm " +
+                FOCUS_RING
+              }
+              onClick={() =>
+                setParams(value === "week" ? { range: "week" } : {}, { replace: true })
+              }
+            >
+              {value === "week" ? t.rangeWeek : t.rangeToday}
+            </button>
+          ))}
+        </div>
       </div>
       {result && !result.ok && (
         <AlertBanner tone="danger">
-          {result.error.kind === "forbidden" ? t.denied : t.fail}
+          {result.error.kind === "forbidden" ? t.denied : t.fail}{" "}
+          <button className={"font-bold underline " + FOCUS_RING} onClick={refresh}>
+            {t.retry}
+          </button>
         </AlertBanner>
       )}
-      <section aria-label={t.today} aria-busy={!result} className="grid gap-4 md:grid-cols-3">
+      <section aria-label={w("today")} aria-busy={!result} className="grid gap-4 md:grid-cols-3">
         {sections.map(([key, Icon, color]) => (
           <Link
             key={key}
@@ -145,7 +183,7 @@ export function Component() {
                 {data?.[key].total.toLocaleString(locale) ?? "—"}
               </strong>
             )}
-            <div className="text-sm text-ink-muted">{t[`${key}Count`]}</div>
+            <div className="text-sm text-ink-muted">{w(`${key}Count`)}</div>
           </Link>
         ))}
       </section>
@@ -160,7 +198,7 @@ export function Component() {
             }
           >
             <h2 className="mb-3 flex items-center gap-2 font-bold">
-              {t[`${key}Count`]}
+              {w(`${key}Count`)}
               <span className="text-sm font-normal text-ink-muted">
                 {data?.[key].total.toLocaleString(locale)}
               </span>
@@ -205,22 +243,42 @@ export function Component() {
                           (item.title ?? t.unavailable)
                         )}
                       </bdi>
-                      <span className="text-xs text-ink-muted">
-                        <time dateTime={item.at}>
-                          {new Intl.DateTimeFormat(locale, {
-                            timeZone: data.timeZone,
-                            timeStyle: "short",
-                          }).format(new Date(item.at))}
-                        </time>
-                        {item.by && <bdi>{separator + t.sentBy.replace("{name}", item.by)}</bdi>}
-                      </span>
+                      {key === "publish" ? (
+                        // Its publication day, not when it was approved: that is what it waits for
+                        <span className="text-xs text-ink-muted">
+                          {item.publishDate ? (
+                            <time dateTime={item.publishDate}>
+                              {t.publishesOn.replace(
+                                "{date}",
+                                new Intl.DateTimeFormat(locale, {
+                                  timeZone: "UTC",
+                                  dateStyle: "medium",
+                                }).format(new Date(item.publishDate + "T00:00:00Z")),
+                              )}
+                            </time>
+                          ) : (
+                            t.noDayShort
+                          )}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-ink-muted">
+                          <time dateTime={item.at}>
+                            {new Intl.DateTimeFormat(locale, {
+                              timeZone: data.timeZone,
+                              ...(week && { dateStyle: "medium" }),
+                              timeStyle: "short",
+                            }).format(new Date(item.at))}
+                          </time>
+                          {item.by && <bdi>{separator + t.sentBy.replace("{name}", item.by)}</bdi>}
+                        </span>
+                      )}
                     </div>
                     {key === "publish" && (
                       <PublishAction
                         item={{
                           id: item.id,
                           title: item.title ?? t.unavailable,
-                          publishDate: data.date,
+                          ...(item.publishDate && { publishDate: item.publishDate }),
                         }}
                         done={() => {
                           setPublished(item.title ?? t.unavailable);
@@ -244,7 +302,7 @@ export function Component() {
                 <span className="grid size-16 place-items-center rounded-full bg-secondary text-on-secondary">
                   <InboxIcon className="size-8" />
                 </span>
-                <strong>{t[`${key}Empty`]}</strong>
+                <strong>{key === "review" ? t.reviewEmpty : w(`${key}Empty`)}</strong>
                 <p className="text-sm text-ink-muted">{t[`${key}Hint`]}</p>
               </div>
             )}

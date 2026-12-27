@@ -419,6 +419,7 @@ export const routes: RouteObject[] = [
                     lazy: () => import("@/pages/review/operations"),
                   })),
                   { path: "notifications", lazy: () => import("@/pages/review/notifications") },
+                  { path: "settings", lazy: () => import("@/pages/review/settings") },
                 ],
               },
               // FE-14: the platform admin's console (Figma "Platform Admin"). Private like the

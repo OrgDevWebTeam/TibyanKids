@@ -58,6 +58,10 @@ export async function updateCompetency(req, res) {
   }
 
   const { domain, name } = req.body;
+  // The reviewer changes only which age bands and levels may carry it (Mohammad, 2026-12-26)
+  if (req.user.role === "reviewer" && (domain !== undefined || name !== undefined)) {
+    throw new AppError(403, "A reviewer can change only the age bands and levels");
+  }
 
   if (domain !== undefined && domain !== competency.domain) {
     const inUse = await Content.exists({ competencies: competency._id });

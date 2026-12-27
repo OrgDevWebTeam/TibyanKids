@@ -2,7 +2,7 @@ import { arrange, orderOf } from "../planets/planetOrder.js";
 import { settings } from "../config/platformSettings.js";
 import { today } from "./reviewOperations.js";
 import mongoose from "mongoose";
-import { mappingsFor, matchesMapping, publicationBlock } from "../content/publication.js";
+import { byHand, mappingsFor, matchesMapping, publicationBlock } from "../content/publication.js";
 import AuditEvent from "../Models/AuditEvent.js";
 import Content from "../Models/Content.js";
 import ContentReport from "../Models/ContentReport.js";
@@ -711,7 +711,7 @@ export async function approveContent(req, res) {
     found.status = "approved";
     found.reviewedBy = req.user._id;
     found.approvedAt = new Date();
-    found.publishDate = req.body.publishDate;
+    found.publishDate = req.body.publishDate ?? undefined;
     if (req.body.note)
       await Content.updateOne(
         { _id: found._id },
@@ -728,7 +728,7 @@ export async function approveContent(req, res) {
     await recordAudit({
       actor: req.user,
       action: "content.approved",
-      meta: { field: "publishDate", reason: req.body.publishDate },
+      meta: { field: "publishDate", reason: req.body.publishDate ?? "by hand" },
       target: { type: "Content", id: found._id },
       session,
     });
@@ -830,7 +830,8 @@ export async function publishContent(req, res) {
         return;
       }
       if (content.status === "approved" || req.user.role === "reviewer" || content.publishDate) {
-        const block = publicationBlock(content, await mappingsFor([content], session));
+        const found = publicationBlock(content, await mappingsFor([content], session));
+        const block = req.user.role === "reviewer" ? byHand(found) : found;
         if (block) throw new AppError(409, "Publication blocked: " + block);
       } else if (content.status === "in_review" && !content.approvedAt)
         throw new AppError(409, "Review is pending");
