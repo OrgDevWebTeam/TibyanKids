@@ -1,12 +1,26 @@
-# The voice model, installed everywhere (GPU machine, CI, both Docker images).
-# chatterbox-tts 0.1.7 needs torch 2.6 and transformers 5.2: that is why this is not the AI service
-# (quran-muaalem needs transformers 4). torch for CUDA 12.4, the newest build of torch 2.6.
---extra-index-url https://download.pytorch.org/whl/cu124
-torch==2.6.0
-torchaudio==2.6.0
-chatterbox-tts==0.1.7
+# The voice model's packages, installed everywhere (GPU machine, CI, both Docker images).
+# chatterbox-tts itself is in requirements-chatterbox.txt, installed after this file with --no-deps.
+# torch for CUDA 12.6, like the AI service.
+--extra-index-url https://download.pytorch.org/whl/cu126
+torch==2.14.1+cu126
+torchaudio==2.11.0+cu126
+transformers==5.25.0
+# What chatterbox-tts 0.1.7 needs, except gradio (its demo page). Check this list when changing its version.
+numpy>=1.24,<2
+librosa==0.11.0
+s3tokenizer==0.3.0
+diffusers==0.43.0
+resemble-perth==1.0.1
+conformer==0.3.2
+safetensors==0.8.0
+spacy-pkuseg==1.0.2
+pykakasi==2.3.0
+pyloudnorm==0.2.0
+omegaconf==2.4.0
+# Writes the WAV clips (torchaudio 2.9 and later need another package for it)
+soundfile==0.14.0
 # Adds the vowel marks to an Arabic name, so the voice reads it right (MIT, ONNX, CPU)
 ichkil==1.1.0
-huggingface-hub>=0.30
+huggingface-hub==2.8.0
 # Chatterbox's watermarker (resemble-perth) imports pkg_resources, which setuptools 81 removed
 setuptools<81

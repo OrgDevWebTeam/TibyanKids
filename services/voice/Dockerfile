@@ -4,8 +4,9 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-COPY requirements.txt requirements-gpu.txt ./
-RUN pip install --no-cache-dir -r requirements.txt -r requirements-gpu.txt
+COPY requirements.txt requirements-gpu.txt requirements-chatterbox.txt ./
+RUN pip install --no-cache-dir -r requirements.txt -r requirements-gpu.txt \
+    && pip install --no-cache-dir --no-deps -r requirements-chatterbox.txt
 
 COPY app ./app
 

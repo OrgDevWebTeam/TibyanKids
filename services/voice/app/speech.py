@@ -4,8 +4,8 @@ import os
 import threading
 from pathlib import Path
 
+import soundfile
 import torch
-import torchaudio
 from chatterbox.mtl_tts import ChatterboxMultilingualTTS
 
 TAKES = 3
@@ -30,7 +30,7 @@ def longest_seconds(text):
 def to_wav(audio, rate):
     """The model's audio as the bytes of a WAV file."""
     buffer = io.BytesIO()
-    torchaudio.save(buffer, audio, rate, format="wav")
+    soundfile.write(buffer, audio.squeeze(0).cpu().numpy(), rate, format="WAV", subtype="FLOAT")
     return buffer.getvalue()
 
 
