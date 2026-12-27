@@ -243,16 +243,35 @@ export function Component() {
                           (item.title ?? t.unavailable)
                         )}
                       </bdi>
-                      <span className="text-xs text-ink-muted">
-                        <time dateTime={item.at}>
-                          {new Intl.DateTimeFormat(locale, {
-                            timeZone: data.timeZone,
-                            ...(week && { dateStyle: "medium" }),
-                            timeStyle: "short",
-                          }).format(new Date(item.at))}
-                        </time>
-                        {item.by && <bdi>{separator + t.sentBy.replace("{name}", item.by)}</bdi>}
-                      </span>
+                      {key === "publish" ? (
+                        // Its publication day, not when it was approved: that is what it waits for
+                        <span className="text-xs text-ink-muted">
+                          {item.publishDate ? (
+                            <time dateTime={item.publishDate}>
+                              {t.publishesOn.replace(
+                                "{date}",
+                                new Intl.DateTimeFormat(locale, {
+                                  timeZone: "UTC",
+                                  dateStyle: "medium",
+                                }).format(new Date(item.publishDate + "T00:00:00Z")),
+                              )}
+                            </time>
+                          ) : (
+                            t.noDayShort
+                          )}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-ink-muted">
+                          <time dateTime={item.at}>
+                            {new Intl.DateTimeFormat(locale, {
+                              timeZone: data.timeZone,
+                              ...(week && { dateStyle: "medium" }),
+                              timeStyle: "short",
+                            }).format(new Date(item.at))}
+                          </time>
+                          {item.by && <bdi>{separator + t.sentBy.replace("{name}", item.by)}</bdi>}
+                        </span>
+                      )}
                     </div>
                     {key === "publish" && (
                       <PublishAction

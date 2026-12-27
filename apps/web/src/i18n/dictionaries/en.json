@@ -313,7 +313,8 @@
     "fixedInfo": "This report was marked as resolved.",
     "settings": "Settings",
     "settingsIntro": "Your details, password, language and theme.",
-    "settingsLogOut": "Sign out of the review workspace on this device."
+    "settingsLogOut": "Sign out of the review workspace on this device.",
+    "noDayShort": "No publication day"
   },
   "reviewTexts": {
     "title": "Wording in both languages",
