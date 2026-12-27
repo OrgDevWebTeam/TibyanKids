@@ -204,6 +204,58 @@ describe("the limits of a plan", () => {
     assert.equal(await Child.countDocuments({ familyId, status: { $ne: "archived" } }), 3);
   });
 
+  it("children beyond the plan are locked: the ones added first stay open", async () => {
+    await limit("free", { children: 3 });
+    const second = await addChild();
+    const third = await addChild();
+    const { code } = (
+      await api(`/children/${third.id}/child-login`, { method: "POST", token: parent.token })
+    ).json;
+    const login = await api("/auth/child-login", { method: "POST", body: { code } });
+    assert.equal(login.status, 200);
+    const own = () => api(`/children/${third.id}`, { token: login.json.token });
+    assert.equal((await own()).status, 200);
+    const unused = (
+      await api(`/children/${second.id}/child-login`, { method: "POST", token: parent.token })
+    ).json.code;
+
+    await limit("free", { children: 1 });
+    const locked = async () =>
+      (await api("/families/me/plan", { token: parent.token })).json.lockedChildren;
+    const call = (id, path = "", method = "GET", body) =>
+      api(`/children/${id}${path}`, { method, token: parent.token, body });
+    const isLocked = (res) => assert.deepEqual([res.status, res.json.error], [409, "child_locked"]);
+    assert.deepEqual(await locked(), [second.id, third.id]);
+    assert.equal((await mine("")).status, 200);
+    isLocked(await call(second.id));
+    isLocked(await call(second.id, "", "PATCH", { name: "Other" }));
+    isLocked(await call(second.id, "/today"));
+    isLocked(await call(second.id, "/pin/verify", "POST", { pin: "1234" }));
+    isLocked(await call(second.id, "/child-login", "POST"));
+    isLocked(await api(`/tasks?childId=${second.id}`, { token: parent.token }));
+    isLocked(await api(`/content?childId=${second.id}`, { token: parent.token }));
+    // The child's own device, and a QR made before
+    assert.equal((await own()).status, 401);
+    const scan = await api("/auth/child-login", { method: "POST", body: { code: unused } });
+    assert.equal(scan.status, 401);
+    // Another family's child is still not found, locked or not
+    const other = await registerParent();
+    const strange = await api(`/children/${second.id}`, { token: other.token });
+    assert.equal(strange.status, 404);
+
+    // A bigger plan opens the next one, and a child taken away leaves its place
+    await limit("free", { children: 2 });
+    assert.deepEqual(await locked(), [third.id]);
+    assert.equal((await call(second.id)).status, 200);
+    assert.equal((await call(second.id, "/archive", "PATCH")).status, 200);
+    assert.deepEqual(await locked(), []);
+    assert.equal((await own()).status, 200);
+    // A locked child can still be deleted
+    await limit("free", { children: 1 });
+    const gone = await call(third.id, "", "DELETE", { confirmName: third.name });
+    assert.equal(gone.status, 200);
+  });
+
   it("tells the parent's pages what is left, from the admin's last save", async () => {
     const plan = async () => {
       const { status, json } = await api("/families/me/plan", { token: parent.token });
@@ -336,6 +388,29 @@ describe("the limits of a plan", () => {
       );
       const lastMonth = [...left.keys()].sort().at(-1);
       assert.ok(left.get(lastMonth).length >= 7);
+    });
+
+    it("a locked child has no lessons, and gets them back with the place", async () => {
+      await limit("free", { children: 2, oneToOne: 8 });
+      // The child of the other tests is added first, so a second one is locked
+      const first = child;
+      child = await addChild();
+      assert.equal((await book()).status, 201);
+      const soon = Date.now() + 2 * DAY;
+      const taken = async () =>
+        (await perMonth()).booking.skipped.filter(
+          (skip) => new Date(`${skip.date}T00:00:00Z`).getTime() > soon,
+        ).length;
+      await syncPlanLessons(familyId);
+      assert.equal(await taken(), 0);
+      await limit("free", { children: 1 });
+      await syncPlanLessons(familyId);
+      assert.ok((await taken()) >= 8);
+      const plan = (await api("/families/me/plan", { token: parent.token })).json;
+      assert.deepEqual(plan.canBookFor, [first.id]);
+      await limit("free", { children: 2 });
+      await syncPlanLessons(familyId);
+      assert.equal(await taken(), 0);
     });
 
     it("stops the lessons when a paid plan ends, and gives them back with a new one", async () => {

@@ -13,6 +13,7 @@ import { Router } from "express";
 import authenticate from "../middlewares/authenticate.js";
 import authorize from "../middlewares/authorize.js";
 import loadFamily from "../middlewares/loadFamily.js";
+import openChild from "../middlewares/openChild.js";
 import validate from "../middlewares/validate.js";
 import {
   petSchema,
@@ -160,6 +161,8 @@ router.use(apiLimiter);
 // A child's own login gets no further than the list in src/utils/childAccess.js
 
 router.use(authenticate, authorize("parent", "child"), loadFamily);
+// A child the plan has no place for is locked
+router.use("/:id", openChild);
 
 router.post(
   "/",

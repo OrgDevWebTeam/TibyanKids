@@ -3,6 +3,7 @@ import { type CSSProperties, type ReactNode } from "react";
 import { redirect, useLoaderData, useNavigate, type LoaderFunctionArgs } from "react-router";
 import { LoadFailed } from "@/components/load-failed";
 import { PageTitle } from "@/components/page-title";
+import { isChildLocked } from "@/components/plan-limit";
 import { ChildLessonBubble } from "./child-lesson-bubble";
 import { ChildWorldBar } from "./child-world-bar";
 import { useChildLesson } from "./use-child-lesson";
@@ -62,7 +63,7 @@ import { plural } from "@/i18n/format";
 import { type Locale } from "@/i18n/config";
 import { useI18n } from "@/i18n/locale-data";
 import { type ApiError } from "@/lib/api/client";
-import { getSession } from "@/lib/session/session-store";
+import { clearActiveChild, getSession } from "@/lib/session/session-store";
 
 // C01 — the child's home (FE-02, BE-04): Figma "Child World · 6–8", by age: section "5· home space
 // 9-11" (the planets on one orbit) for ages 9–11, section "14· Space home 12–14 · planet map" for ages
@@ -102,6 +103,11 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<TodayData 
   // The placement tests first, before the API makes today's plan from the child's levels. When the
   // list fails, the day opens as it is: the tests can come next time.
   const placements = await listPlacements(session.token, child.id);
+  // The plan got smaller while the child was here, and has no place for them now
+  if (!placements.ok && isChildLocked(placements.error)) {
+    clearActiveChild();
+    return redirect(`/${params.locale}/dashboard`);
+  }
   if (placements.ok && tracksToPlace(child.id, placements.data).length > 0) {
     return redirect(`/${params.locale}/placement`);
   }

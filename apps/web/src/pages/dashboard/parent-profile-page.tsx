@@ -30,14 +30,14 @@ export function Component() {
   const { dict, locale } = useI18n();
   const p = dict.parentProfile;
   const session = useSession();
-  const { kids } = useDashboard();
+  const { allKids } = useDashboard();
   const navigate = useNavigate();
   const family = useFamilyAccount();
   const account = family.state.status === "ready" ? family.state.account : undefined;
 
   const name = account?.name ?? (session.status === "signed-in" ? session.name : undefined);
   const email = session.status === "signed-in" ? session.email : undefined;
-  const children = kids.filter((kid) => kid.status !== "archived").length;
+  const children = allKids.filter((kid) => kid.status !== "archived").length;
   const summary = [
     p.account,
     plural(locale, children, p.children),

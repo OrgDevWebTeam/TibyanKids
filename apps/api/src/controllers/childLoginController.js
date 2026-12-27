@@ -1,6 +1,7 @@
 // A child signs in on their own device by scanning a QR on the parent's screen. The QR holds a code
 // that works once, for 1 hour. The login it gives is the child's own: it reaches only this child
 // and only the child's screens (src/utils/childAccess.js).
+import { isChildLocked } from "../billing/planLimits.js";
 import AppError from "../utils/AppError.js";
 import Child from "../Models/Child.js";
 import ConsentRecord from "../Models/ConsentRecord.js";
@@ -88,6 +89,7 @@ export async function childLogin(req, res) {
     { returnDocument: "after" },
   ).select("+loginVersion +photoKey");
   if (!child || !(await ConsentRecord.hasActiveConsent(child._id))) return refuse();
+  if (await isChildLocked(child._id, child.familyId)) return refuse();
 
   const family = await Family.findOne({ _id: child.familyId, status: "active" }).lean();
   const parent =

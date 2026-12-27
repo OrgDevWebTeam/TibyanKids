@@ -6,6 +6,7 @@ import { freeSlotsIn } from "./free-slots";
 // Synthetic data: the API answers are mocked and the clock is fixed.
 
 const LAYLA = "c00000000000000000000001";
+const OMAR = "c00000000000000000000002";
 const TEACHER = "64b000000000000000000001";
 const NOW = new Date(Date.UTC(2026, 11, 3, 14, 10));
 
@@ -21,6 +22,7 @@ const FREE = {
   },
   canAddChild: false,
   canBookFor: [] as string[],
+  lockedChildren: [] as string[],
 };
 const OPEN = {
   plan: { key: "family", name: { en: "Family", ar: "العائلة" } },
@@ -34,10 +36,16 @@ const OPEN = {
   },
   canAddChild: true,
   canBookFor: [LAYLA],
+  lockedChildren: [] as string[],
 };
 
 /** The parent's API. The plan can be changed while the page is open. */
-async function openAt(page: Page, path: string, plan: typeof FREE, locale = "en") {
+async function openAt(
+  page: Page,
+  path: string,
+  plan: typeof FREE,
+  { locale = "en", omar = false } = {},
+) {
   const now = { plan };
   await page.route("**/api/v1/**", (route) => {
     const { pathname } = new URL(route.request().url());
@@ -61,6 +69,20 @@ async function openAt(page: Page, path: string, plan: typeof FREE, locale = "en"
             status: "active",
             hasPin: true,
           },
+          // Older than Layla, and added after her
+          ...(omar
+            ? [
+                {
+                  id: OMAR,
+                  name: "Omar",
+                  gender: "male",
+                  dateOfBirth: "2016-05-01T00:00:00.000Z",
+                  ageBand: "9-11",
+                  status: "active",
+                  hasPin: true,
+                },
+              ]
+            : []),
         ],
       });
     if (pathname.startsWith("/api/v1/consents/"))
@@ -168,6 +190,28 @@ test("free: Quran progress promises no teacher's review", async ({ page }) => {
   // Said once: the empty cards about reviews are left out
   await expect(main.getByText("Pending review")).toHaveCount(0);
   await expect(main.getByText("Teacher reviews")).toHaveCount(0);
+});
+
+test("a child the plan has no place for is locked, until it has one", async ({ page }) => {
+  const now = await openAt(
+    page,
+    `quran?child=${OMAR}`,
+    { ...FREE, lockedChildren: [OMAR] },
+    { omar: true },
+  );
+  const children = page.getByRole("navigation", { name: "Your children" });
+  await expect(children.getByText("Omar")).toBeVisible();
+  await expect(children.getByText("Locked: not in your plan")).toBeVisible();
+  await expect(children.getByRole("link", { name: /Omar/ })).toHaveCount(0);
+  await expect(children.getByRole("button", { name: /Omar/ })).toHaveCount(0);
+  await expect(children.getByRole("link", { name: /Layla/ })).toBeVisible();
+  // The locked child's address opens the other one
+  await expect(page).toHaveURL(new RegExp(`child=${LAYLA}`));
+  // A bigger plan opens them on the same page
+  now.plan = OPEN;
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(children.getByRole("link", { name: /Omar/ })).toBeVisible();
+  await expect(children.getByText("Locked: not in your plan")).toHaveCount(0);
 });
 
 test("a change of the plan reaches the open page", async ({ page }) => {

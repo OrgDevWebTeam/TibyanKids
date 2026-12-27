@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import { isChildLocked } from "../billing/planLimits.js";
 import config from "../config/env.js";
 import { loadSettings } from "../config/platformSettings.js";
 import Child from "../Models/Child.js";
@@ -12,11 +13,15 @@ import requireVerifiedEmail from "./requireVerifiedEmail.js";
 
 // A child's own login: it must still be good, and may only do what is on the child's list
 async function authenticateChild(req, res, next, { payload, user }) {
-  const child = await Child.findById(payload.childId).select("+loginVersion status").lean();
+  const child = await Child.findById(payload.childId)
+    .select("+loginVersion status familyId")
+    .lean();
   if (
     user.role !== "parent" ||
     child?.status !== "active" ||
-    (child.loginVersion ?? 0) !== payload.childVersion
+    (child.loginVersion ?? 0) !== payload.childVersion ||
+    // The family's plan has no place for this child now
+    (await isChildLocked(child._id, child.familyId))
   ) {
     return res.status(401).json({ status: "fail", message: "Invalid or expired token" });
   }

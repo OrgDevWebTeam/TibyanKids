@@ -16,6 +16,7 @@ import {
   CreditCardIcon,
   EyeIcon,
   GlobeIcon,
+  LockIcon,
   LogOutIcon,
   MenuIcon,
   MoonIcon,
@@ -440,7 +441,14 @@ function AccountMenu({
 }
 
 /** A child in the sidebar: the page works out the details line ("Age 7"). */
-export type SidebarChild = { id: string; name: string; details: string; photo?: string };
+export type SidebarChild = {
+  id: string;
+  name: string;
+  details: string;
+  photo?: string;
+  /** The family's plan has no place for this child: the row shows a lock and opens nothing. */
+  locked?: boolean;
+};
 
 type SidebarProps = {
   kids: SidebarChild[];
@@ -506,6 +514,23 @@ function ParentPages() {
   );
 }
 
+/** A child the plan has no place for: nothing to press, only who it is and why. */
+function LockedChild({ child }: { child: SidebarChild }) {
+  const { dict } = useI18n();
+  return (
+    <li className="flex h-15 items-center gap-3 rounded-2xl border-[1.5px] border-transparent px-3 py-1 text-ink-muted">
+      <span className="shrink-0 opacity-60">
+        <Avatar name={child.name} size="sidebar" photo={child.photo} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <bdi className="max-w-full self-start truncate leading-6 font-bold">{child.name}</bdi>
+        <span className="text-caption">{dict.planLimit.childLocked}</span>
+      </span>
+      <LockIcon className="size-5 shrink-0" />
+    </li>
+  );
+}
+
 /**
  * PD/Sidebar's content: the children youngest first, the chosen child's menu open under its card,
  * "Add child" (only that, before the family has a child), a divider, then the family's pages.
@@ -540,6 +565,7 @@ export function ParentSidebar({ kids, selectedId, onSelect, onShowQr, subscribe 
         <ul className="flex flex-col gap-1 empty:hidden">
           {kids.map((child) => {
             const selected = child.id === selectedId;
+            if (child.locked) return <LockedChild key={child.id} child={child} />;
             return (
               <li key={child.id} className="flex flex-col gap-1">
                 <div

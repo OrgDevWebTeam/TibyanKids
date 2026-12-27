@@ -1,4 +1,5 @@
 import { getWeeklyValue } from "../tasks/weeklyValueService.js";
+import { assertChildOpen } from "../billing/planLimits.js";
 import Child from "../Models/Child.js";
 import TaskAssignment from "../Models/TaskAssignment.js";
 import { invalidInput } from "../middlewares/validate.js";
@@ -42,6 +43,7 @@ async function childById(req, childId) {
     await auditIfOtherFamily(req, childId);
     throw new AppError(404, "Child not found");
   }
+  await assertChildOpen(child._id, child.familyId);
   return child;
 }
 
@@ -60,6 +62,7 @@ async function childOfAssignment(req) {
     .where("status")
     .ne("archived");
   if (!child) throw new AppError(404, "Task not found");
+  await assertChildOpen(child._id, child.familyId);
   return child;
 }
 

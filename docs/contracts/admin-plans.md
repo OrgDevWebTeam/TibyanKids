@@ -104,8 +104,13 @@ is saved (`apps/api/src/billing/planLimits.js`). null is no limit.
   until an admin says something else; so also for plans saved before it was a limit. Without it `POST /placement`
   and its answers are 409 `plan_limit`, and a child with no tested level reads as a beginner, with nothing
   saved (`apps/api/src/learner/tracks.js`). Once the plan has it, a child without a tested level takes the test first.
-- **Children and seats are kept.** A family over a limit keeps its children and the group seats it has, and cannot
-  add more: 409 `plan_limit`.
+- **Seats are kept.** A family over the limit keeps the group seats it has, and cannot add more: 409 `plan_limit`.
+- **Children beyond the plan are locked.** A family with more children than its plan has places for keeps them all
+  and nothing is deleted, but only the ones added first are open; it cannot add more (409 `plan_limit`). For a
+  locked child everything under `/children/:id`, their tasks and their content is 409 `child_locked`, the child's own
+  login and QR stop working (401), no task reminder is sent, and their weekly lessons are left out as below. The
+  parent can still get the photo, archive or delete the child, and end the child's logins. The lock is worked out on
+  every request and never saved: a bigger plan, or a child taken away, opens the next one at once.
 - **Weekly lessons.** A booking is a lesson every week, so the first ones of a month take place and the rest are
   left out (`apps/api/src/teaching/planLessons.js`). They are in the booking's `notInPlan`, not in
   `cancelledDates`. A lesson that was cancelled does not count, so a later one takes its place. The plan
@@ -122,7 +127,8 @@ is saved (`apps/api/src/billing/planLimits.js`). null is no limit.
   The API then opens no new Quran, Arabic, Faith or Character lesson (409 `plan_limit`). The Story planet is
   closed by the app only: its stories are also read outside the planet.
 - **The parent's pages.** `GET /api/v1/families/me/plan` answers `plan` (`key`, `name`), `limits`, `canAddChild` and
-  `canBookFor` (the children another one-to-one session can be booked for). Each group session in
+  `canBookFor` (the children another one-to-one session can be booked for), and `lockedChildren` (the ids of the children
+  the plan has no place for: the sidebar shows them with a lock, and they cannot be opened). Each group session in
   `GET /children/:id/group-sessions` has `inPlan`. Where nothing is left, Add child and Book become a way to the plans:
   "Subscribe" on the free plan, "Upgrade plan" on another. Teachers and sessions can still be looked at. The pages
   read it on every page, back on the tab and every minute, so an admin's change shows without a reload.
