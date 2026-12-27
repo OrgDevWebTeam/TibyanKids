@@ -1,8 +1,8 @@
 # Platform Admin revenue
 
-- Code: `apps/api/src/billing/revenue.js` (the numbers), `apps/api/src/billing/revenuePeriods.js` (the
-  dates), `apps/api/src/controllers/adminRevenueController.js`,
-  `apps/web/src/pages/admin/revenue-page.tsx` and `revenue-chart.tsx`.
+- Code: `apps/api/src/features/billing/services/revenue.js` (the numbers), `apps/api/src/features/billing/services/revenuePeriods.js` (the
+  dates), `apps/api/src/features/admin/controllers/adminRevenueController.js`,
+  `apps/web/src/features/admin/pages/revenue-page.tsx` and `revenue-chart.tsx`.
 
 What the platform received, from its own payment records ([subscription.md](subscription.md)). Nothing is estimated from prices or plans.
 
@@ -43,7 +43,7 @@ who has a plan now, with trials and overdue plans. The Dashboard shows no revenu
 
 ## Currency
 
-- The page shows the platform's billing currency, `CURRENCY` in `apps/api/src/billing/plans.js`: US
+- The page shows the platform's billing currency, `CURRENCY` in `apps/api/src/features/billing/services/plans.js`: US
   dollars today. Changing it there changes this page.
 - Each payment counts in the currency it was made in. Currencies are never added or converted. Those in
   another one are in no number on the page, and a note says how many there are and what they come to.
@@ -161,7 +161,7 @@ here, `waiting` a refund that PayPal has not finished.
 ### Refunds
 
 `POST /api/v1/admin/revenue/payments/:id/refund` with `{ amountCents, refundedCents }` and
-[the password](admin-reauthentication.md). Code: `apps/api/src/billing/refunds.js`. The answer has `refund`: `done` or
+[the password](admin-reauthentication.md). Code: `apps/api/src/features/billing/services/refunds.js`. The answer has `refund`: `done` or
 `waiting`.
 
 - It works for every way to pay (card and PayPal): PayPal returns the money to where it came from.

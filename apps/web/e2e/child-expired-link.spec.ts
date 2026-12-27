@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // "Entry · Expired link" (Figma "Child World · 6–8", section 1c): a QR code the API refuses.
 // The API is mocked and the codes are synthetic.

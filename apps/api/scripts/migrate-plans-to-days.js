@@ -1,16 +1,16 @@
 // One-off database migration for plans made of days (2026-12-23): a Quran plan's surah, range and
 // ayat per lesson, and an Arabic plan's list of items, become the same lessons as a list of days
-// (src/quran/quranPlan.js, src/arabic/arabicOrder.js). So a child in the middle of a plan keeps their
+// (src/features/quran/services/quranPlan.js, src/features/arabic/services/arabicOrder.js). So a child in the middle of a plan keeps their
 // place. Back up the database, then run from apps/api:
 //   node --env-file=.env scripts/migrate-plans-to-days.js
 // It is safe to run again: a plan that has days is left as it is.
 import { pathToFileURL } from "node:url";
 import dns from "node:dns";
 import mongoose from "mongoose";
-import { PER_DAY } from "../src/arabic/arabicDay.js";
-import { LEVEL_STAGES, cutIntoDays } from "../src/arabic/arabicOrder.js";
-import { DEFAULT_AYAT_PER_LESSON, daysOf } from "../src/quran/quranLessons.js";
-import { AYAT } from "../src/quran/referenceAyat.js";
+import { PER_DAY } from "../src/features/arabic/services/arabicDay.js";
+import { LEVEL_STAGES, cutIntoDays } from "../src/features/arabic/services/arabicOrder.js";
+import { DEFAULT_AYAT_PER_LESSON, daysOf } from "../src/features/quran/services/quranLessons.js";
+import { AYAT } from "../src/features/quran/services/referenceAyat.js";
 
 /** An old Quran plan's lessons, as days. */
 function quranDays({ surah, fromAyah, toAyah, ayatPerLesson }) {
@@ -44,7 +44,7 @@ export async function migratePlansToDays(db) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { default: config } = await import("../src/config/env.js");
+  const { default: config } = await import("../src/shared/settings/env.js");
   dns.setServers(["8.8.8.8", "1.1.1.1"]);
   await mongoose.connect(config.databaseUrl, { autoIndex: false, autoCreate: false });
   try {

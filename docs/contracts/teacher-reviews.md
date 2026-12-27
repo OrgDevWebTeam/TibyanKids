@@ -3,12 +3,12 @@
 - Owners: Mousa (the API), Osama (the screens), Ola (the design, section 11).
 - Status: proposed on 2026-12-15, for Qussai to agree. `confidence`, `aiChecked` and
   `earlierAttempts` are new. The rest already worked and had no contract.
-- Code: `apps/api/src/controllers/teacherNoteController.js`.
+- Code: `apps/api/src/features/teaching/controllers/teacherNoteController.js`.
 
 ## Who reviews a child
 
 One teacher reviews a child's recitations and one their Arabic reading, often the same one
-(`apps/api/src/teaching/reviewTeacher.js`, Mohammad, 2026-12-19). For each subject, only teachers who
+(`apps/api/src/features/teaching/services/reviewTeacher.js`, Mohammad, 2026-12-19). For each subject, only teachers who
 give it count; one who has not said which gives both:
 
 1. **The first teacher** the child had a one-to-one session with. The child becomes their student the
@@ -34,7 +34,7 @@ kept for one.
 ## Arabic reading
 
 A word or a sentence the child read 3 times with no right reading goes to the teacher
-(`apps/api/src/arabic/arabicReviews.js`). Only the recording of the third try is kept, 14 days, and
+(`apps/api/src/features/arabic/services/arabicReviews.js`). Only the recording of the third try is kept, 14 days, and
 only while `TEACHER_RECORDING_ACCESS` is on; otherwise there is no review.
 
 - `source`: `unsure_reading` (the AI was not sure, or did not answer) or `reading_limit` (it was wrong).

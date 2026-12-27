@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./test";
 
 // These requests go through the web server (port 3000), so they also prove
 // that the /api proxy reaches the API.

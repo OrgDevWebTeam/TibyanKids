@@ -56,12 +56,8 @@ jobs:
         run: pnpm typecheck
 
       - name: Test
-        run: pnpm test
-        env:
-          # The api tests start a throwaway MongoDB (mongodb-memory-server). Pin a build that
-          # exists for the runner, because newer Ubuntu images have no MongoDB binary yet.
-          MONGOMS_DISTRO: ubuntu-22.04
-          MONGOMS_VERSION: 7.0.14
+        # The API's tests run in integration.yml
+        run: pnpm test --filter=!@tibyan/api
 
       - name: Build
         run: pnpm build
@@ -118,7 +114,7 @@ jobs:
           pip install -r requirements-dev.txt
           pip install --no-deps -r requirements-chatterbox.txt
 
-      # Also checks the welcome lines against apps/web/src/features/quran/pet-lines.json
+      # Also checks the welcome lines against apps/web/src/features/child/utils/pet-lines.json
       - name: Test
         run: pytest
 

@@ -1,4 +1,4 @@
-# The voice service's HTTP endpoints (internal only): a child's welcome by Chatterbox, or silence in mock mode.
+# The voice service's endpoints (internal only): a child's welcome by Chatterbox, or silence in mock mode.
 import os
 from contextlib import asynccontextmanager
 from typing import Literal
@@ -12,7 +12,7 @@ from app.mock import silent_wav
 
 # A child's name in the API is at most 50 characters (CHILD_NAME_MAX_LENGTH)
 MAX_NAME_LENGTH = 50
-# An Arabic sentence of the app is at most 80 characters (src/arabic/arabicItems.js)
+# An Arabic sentence of the app is at most 80 characters (src/features/arabic/services/arabicItems.js)
 MAX_TEXT_LENGTH = 80
 MAX_SEED = 40
 

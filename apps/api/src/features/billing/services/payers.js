@@ -1,0 +1,53 @@
+// Who really pays. A free trial, a full coupon or a plan an admin gave never counts as paying.
+import Payment from "../models/Payment.js";
+import { FREE } from "./accountTypes.js";
+import { isTest } from "./revenue.js";
+
+const TEST = ["mock", "sandbox"];
+/** Payments that count here: test payments never count beside real ones. */
+const countedMode = () => (isTest() ? { $in: TEST } : { $nin: TEST });
+
+/** Money that came in, also when it was given back later. A coupon can make a payment of 0. */
+const isMoney = ({ amountCents }) => amountCents !== 0;
+
+/** How each plan was activated, when its money began to come in, and who pays, by parent. */
+export async function payersOf(plans, session) {
+  const parents = new Map(
+    [...plans]
+      .filter(([, account]) => account.type !== FREE && account.state !== "granted")
+      .map(([parentId, account]) => [String(account.familyId), parentId]),
+  );
+  const payments = await Payment.find({
+    familyId: { $in: [...parents.keys()] },
+    receiptNumber: { $exists: true },
+    mode: countedMode(),
+  })
+    .select("familyId kind amountCents status paidAt coupon.code coupon.percent")
+    .sort({ paidAt: 1, _id: 1 })
+    .session(session)
+    .lean();
+  const byParent = Map.groupBy(payments, ({ familyId }) => parents.get(String(familyId)));
+
+  const activated = new Map();
+  const starts = new Map();
+  const paying = new Set();
+  for (const [parentId, all] of byParent) {
+    // Only this plan's: a free start after an older plan that was paid has no payment yet
+    const from = all.findLastIndex(({ kind }) => kind === "start");
+    const own = all.slice(Math.max(0, from));
+    const { paidAt, coupon } = own[0];
+    activated.set(parentId, {
+      at: paidAt,
+      coupon: coupon?.code ? { code: coupon.code, percent: coupon.percent } : null,
+    });
+    const first = own.find(isMoney);
+    if (first) starts.set(parentId, first.paidAt);
+
+    const { state, trial, paidCents } = plans.get(parentId);
+    const open = ["active", "cancelled"].includes(state) && !trial;
+    // paidCents is what was paid for the time that is open now; it is only kept when that is not the price
+    if (open && paidCents !== 0 && first && all.findLast(isMoney).status !== "refunded")
+      paying.add(parentId);
+  }
+  return { activated, starts, paying };
+}

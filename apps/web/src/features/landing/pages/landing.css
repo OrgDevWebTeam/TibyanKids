@@ -1,0 +1,1278 @@
+/* G01, the landing page's frame: the header, the opening, the footer and the rail. The night parts stay dark. */
+
+.landing {
+  --lp-violet-200: #c1baff;
+  --lp-violet-300: #9c8eff;
+  --lp-violet-400: #7c5cff;
+  --lp-violet-500: #5b2eff;
+  --lp-coral-400: #ff987d;
+  --lp-coral-500: #ff7a59;
+  --lp-coral-600: #d46247;
+  --lp-yellow-500: #ffc53d;
+  --lp-pink-500: #ff8ad8;
+  --lp-mint-500: #3ddc97;
+  --lp-mint-700: #1f9968;
+  --lp-ink-900: #1a1238;
+  /* Behind a row of tabs: ink/50 by day, and the deepest night. */
+  --lp-sunken: var(--tibyan-sunken, var(--tibyan-surface-muted));
+  --lp-shadow-2:
+    0 4px 12px -2px color-mix(in srgb, var(--tibyan-shadow) 14%, transparent),
+    0 2px 4px color-mix(in srgb, var(--tibyan-ink) 6%, transparent);
+  --lp-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --lp-header-h: 64px;
+  --lp-gutter: 16px;
+  --lp-maxw: 1120px;
+  --lp-sec-pad: clamp(56px, 6vw, 96px);
+
+  isolation: isolate;
+  min-height: 100dvh;
+  /* Regular, as the file has it; the app's own body text is Medium */
+  font-weight: 400;
+  overflow-x: clip;
+  background: var(--tibyan-background);
+  color: var(--tibyan-ink);
+}
+
+@media (min-width: 768px) {
+  .landing {
+    --lp-gutter: 32px;
+    --lp-header-h: 72px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .landing {
+    --lp-gutter: 40px;
+  }
+}
+
+/* The one sky behind the whole page. The sections have no background of their own. */
+.lp-sky {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
+.landing [data-theme="dark"] {
+  color: var(--tibyan-ink);
+}
+
+.landing h1,
+.landing h2,
+.landing h3,
+.landing h4 {
+  margin: 0 0 0.4em;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+:lang(ar) .landing :is(h1, h2, h3, h4) {
+  letter-spacing: 0;
+}
+
+.landing h2 {
+  font-size: clamp(28px, 1.8vw + 20px, 44px);
+  line-height: 1.18;
+}
+
+.landing h3 {
+  font-size: clamp(20px, 0.5vw + 17px, 24px);
+  line-height: 1.33;
+}
+
+:lang(ar) .landing h2 {
+  line-height: 1.45;
+}
+
+:lang(ar) .landing h3 {
+  line-height: 1.5;
+}
+
+.landing p {
+  margin: 0 0 1em;
+  text-wrap: pretty;
+}
+
+.landing figure,
+.landing fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.landing ul,
+.landing ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lp-wrap {
+  width: 100%;
+  max-width: calc(var(--lp-maxw) + 2 * var(--lp-gutter));
+  margin-inline: auto;
+  padding-inline: var(--lp-gutter);
+}
+
+.lp-icon {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lp-glint {
+  width: 1em;
+  height: 1em;
+  flex: none;
+  fill: currentColor;
+}
+
+[dir="rtl"] .landing .lp-flip {
+  transform: scaleX(-1);
+}
+
+.landing :focus-visible {
+  outline: 3px solid var(--tibyan-focus);
+  outline-offset: 2px;
+}
+
+.lp-skip {
+  position: absolute;
+  top: -80px;
+  inset-inline-start: 12px;
+  z-index: 200;
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: var(--tibyan-primary);
+  color: var(--tibyan-on-primary);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.lp-skip:focus {
+  top: 12px;
+}
+
+/* A section reached from a link holds the focus for the keyboard, without a ring around it all. */
+.landing :is(main, section)[tabindex="-1"]:focus {
+  outline: none;
+}
+
+.lp-sec {
+  position: relative;
+  padding-block: var(--lp-sec-pad);
+  scroll-margin-top: var(--lp-header-h);
+}
+
+.lp-night {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  background: var(--tibyan-background);
+}
+
+/* The night sky canvas fills its section, behind the content. */
+.landing .auth-sky {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.lp-head {
+  max-width: 720px;
+  margin: 0 auto clamp(28px, 3.5vw, 44px);
+  text-align: center;
+}
+
+.lp-head p {
+  max-width: 58ch;
+  margin: 0 auto;
+  color: var(--tibyan-ink-muted);
+  font-size: 18px;
+  line-height: 1.56;
+}
+
+:lang(ar) .lp-head p {
+  line-height: 1.75;
+}
+
+.lp-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding-block: 6px;
+  padding-inline: 10px 14px;
+  border-radius: 999px;
+  background: var(--tibyan-secondary);
+  color: var(--tibyan-link);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+:lang(ar) .lp-eyebrow {
+  line-height: 1.7;
+}
+
+.lp-eyebrow .lp-icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* Buttons: 56px, radius 20, a 4px darker bottom edge that presses down. */
+.lp-btn {
+  --b: var(--tibyan-primary);
+  --bh: var(--tibyan-primary-hover);
+  --e: var(--tibyan-primary-edge);
+  --f: var(--tibyan-on-primary);
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: var(--tibyan-control-height);
+  margin-bottom: 4px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: var(--tibyan-radius-button);
+  background: var(--b);
+  box-shadow: 0 4px 0 var(--e);
+  color: var(--f);
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform 80ms ease-out,
+    box-shadow 80ms ease-out,
+    background-color 0.15s;
+}
+
+:lang(ar) .lp-btn {
+  line-height: 1.5;
+}
+
+.lp-btn:hover {
+  background: var(--bh);
+}
+
+.lp-btn:active {
+  box-shadow: 0 0 0 var(--e);
+  transform: translateY(4px);
+}
+
+/* action/fun: coral with ink text, the playful call to action. */
+.lp-btn-fun {
+  --b: var(--lp-coral-500);
+  --bh: var(--lp-coral-400);
+  --e: var(--lp-coral-600);
+  /* text/onFun: dark ink on coral, in the light and the dark parts alike. */
+  --f: var(--tibyan-on-bubble, var(--tibyan-ink));
+}
+
+.lp-btn-secondary {
+  --b: var(--tibyan-secondary);
+  --bh: var(--tibyan-secondary-hover);
+  --e: var(--tibyan-secondary-edge);
+  --f: var(--tibyan-on-secondary);
+}
+
+.lp-btn .lp-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.lp-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  margin-bottom: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--tibyan-secondary);
+  box-shadow: 0 4px 0 var(--tibyan-secondary-edge);
+  color: var(--tibyan-on-secondary);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.lp-icon-btn:hover {
+  background: var(--tibyan-secondary-hover);
+}
+
+.lp-icon-btn .lp-icon {
+  width: 22px;
+  height: 22px;
+}
+
+/* ---------- Header ---------- */
+
+/* Clear at the very top, blurred over the opening's night sky, solid in the page's mode past it. */
+.lp-header {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 100;
+  height: var(--lp-header-h);
+  background: transparent;
+  transition:
+    background-color 0.3s,
+    box-shadow 0.3s;
+}
+
+.lp-header.lp-is-scrolled {
+  background: color-mix(in srgb, var(--tibyan-background) 82%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+.lp-header.lp-is-solid {
+  background: var(--tibyan-surface);
+  box-shadow:
+    0 1px 0 var(--tibyan-line),
+    0 8px 24px -18px rgb(26 18 56 / 40%);
+}
+
+.lp-header-in {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+}
+
+.lp-logo {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  border-radius: 12px;
+}
+
+.lp-logo img {
+  width: clamp(92px, 24vw, 156px);
+  height: auto;
+}
+
+.lp-nav {
+  display: none;
+  margin-inline-start: auto;
+}
+
+.lp-nav ul {
+  display: flex;
+  gap: 2px;
+}
+
+.lp-nav a,
+.lp-mobile-nav a:not(.lp-btn) {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  color: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.lp-nav a:hover {
+  background: var(--tibyan-secondary);
+}
+
+/* The section on screen. */
+.lp-nav a[aria-current="true"] {
+  background: var(--tibyan-secondary);
+  color: var(--tibyan-link);
+}
+
+.lp-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+
+.lp-lang {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  justify-content: center;
+  min-width: 44px;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* "ع" or "EN" on narrow screens, the language's full name from 640px. */
+.lp-lang-long {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .lp-lang {
+    padding-inline: 14px;
+  }
+
+  .lp-lang-long {
+    display: inline;
+  }
+
+  .lp-lang-short {
+    display: none;
+  }
+}
+
+.lp-login {
+  display: none;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.lp-login:hover {
+  background: var(--tibyan-secondary);
+}
+
+.lp-header-cta {
+  display: none;
+  min-height: 44px;
+  padding: 0 18px;
+}
+
+.lp-mobile-nav {
+  position: fixed;
+  inset: var(--lp-header-h) 0 auto;
+  max-height: calc(100dvh - var(--lp-header-h));
+  overflow: auto;
+  padding: 8px var(--lp-gutter) 20px;
+  border-radius: 0 0 28px 28px;
+  background: var(--tibyan-surface);
+  box-shadow: 0 28px 56px -16px color-mix(in srgb, var(--tibyan-sunken) 60%, transparent);
+  opacity: 0;
+  transform: translateY(-8px);
+  visibility: hidden;
+  transition:
+    opacity 0.2s,
+    transform 0.25s var(--lp-ease),
+    visibility 0s 0.25s;
+}
+
+.lp-mobile-nav.lp-open {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  transition:
+    opacity 0.2s,
+    transform 0.25s var(--lp-ease);
+}
+
+.lp-mobile-nav a:not(.lp-btn) {
+  min-height: 48px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--tibyan-line);
+  border-radius: 0;
+}
+
+.lp-mobile-nav .lp-btn {
+  width: 100%;
+  margin-top: 16px;
+}
+
+@media (min-width: 640px) {
+  .lp-header-cta {
+    display: inline-flex;
+  }
+}
+
+@media (min-width: 768px) {
+  .lp-login {
+    display: inline-flex;
+  }
+}
+
+@media (min-width: 1180px) {
+  .lp-nav {
+    display: block;
+  }
+
+  .lp-actions {
+    margin-inline-start: 8px;
+  }
+
+  .lp-menu-btn,
+  .lp-mobile-nav {
+    display: none !important;
+  }
+}
+
+/* ---------- Opening: Asia and Sham float over the moon ---------- */
+
+/* --ah is Asia's height, and everything in the picture is sized from it. */
+.lp-hero {
+  --ah: clamp(240px, 72vw, 280px);
+
+  padding-block: calc(var(--lp-header-h) + env(safe-area-inset-top) + 20px) 0;
+}
+
+.lp-hero-grid {
+  display: grid;
+  gap: 12px;
+  align-items: center;
+}
+
+.lp-hero-copy {
+  position: relative;
+  z-index: 3;
+}
+
+.lp-hero h1 {
+  max-width: 18ch;
+  margin: 0 0 14px;
+  font-size: clamp(32px, 2.6vw + 22px, 54px);
+  line-height: 1.14;
+}
+
+:lang(ar) .lp-hero h1 {
+  line-height: 1.45;
+}
+
+.lp-hero h1 em {
+  color: var(--lp-coral-400);
+  font-style: normal;
+}
+
+.landing .lp-hero-sub {
+  max-width: 46ch;
+  margin: 0 0 22px;
+  color: color-mix(in srgb, var(--tibyan-ink) 86%, transparent);
+  font-size: 18px;
+  line-height: 1.556;
+}
+
+:lang(ar) .landing .lp-hero-sub {
+  line-height: 1.75;
+}
+
+.lp-hero-ctas {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Never mirrored inside: Asia is on the left and Sham on the right in both languages. */
+.lp-hero-art {
+  position: relative;
+  direction: ltr;
+  align-self: end;
+  width: 100%;
+  max-width: 520px;
+  margin-inline: auto;
+}
+
+@media (min-width: 600px) {
+  .lp-hero-ctas {
+    flex-flow: row wrap;
+    align-items: center;
+  }
+}
+
+/* The girls change sides with the language (review, 30/11). The words stay first for screen readers. */
+@media (min-width: 768px) {
+  .lp-hero {
+    --ah: 340px;
+
+    padding-block-start: calc(var(--lp-header-h) + 32px);
+  }
+
+  .lp-hero-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .lp-hero-copy {
+    align-self: start;
+    margin-top: calc(16px + 0.66 * var(--ah));
+    transform: translateY(-50%);
+  }
+}
+
+@media (min-width: 1024px) {
+  .lp-hero {
+    --ah: clamp(400px, 21vw + 160px, 460px);
+  }
+
+  .lp-hero-grid {
+    grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr);
+    gap: 40px;
+  }
+}
+
+/* --lp-leave goes from 0 to 1 as the page scrolls (landing-page.tsx), and the moon sinks with it. */
+.lp-stage {
+  --sink: calc(var(--lp-leave, 0) * (0.46 * var(--ah) + 4px));
+
+  position: relative;
+  width: 100%;
+  height: calc(16px + 1.4684 * var(--ah));
+}
+
+/* The moonlight behind the girls. Many small steps, so no edge or band shows. */
+.lp-glow {
+  position: absolute;
+  top: calc(16px + 1.01 * var(--ah));
+  left: 50%;
+  z-index: 0;
+  width: calc(3.8 * var(--ah));
+  height: calc(2.4 * var(--ah));
+  background:
+    radial-gradient(
+      46% 40% at 50% 50%,
+      rgb(193 186 255 / 10%),
+      rgb(193 186 255 / 8.8%) 15%,
+      rgb(193 186 255 / 6.1%) 32%,
+      rgb(193 186 255 / 3.4%) 50%,
+      rgb(193 186 255 / 1.4%) 68%,
+      rgb(193 186 255 / 0.3%) 85%,
+      rgb(193 186 255 / 0%)
+    ),
+    radial-gradient(
+      50% 50% at 50% 50%,
+      rgb(124 92 255 / 20%),
+      rgb(124 92 255 / 17.6%) 15%,
+      rgb(124 92 255 / 12.3%) 32%,
+      rgb(124 92 255 / 6.8%) 50%,
+      rgb(124 92 255 / 2.8%) 68%,
+      rgb(124 92 255 / 0.7%) 85%,
+      rgb(124 92 255 / 0%)
+    );
+  mask-image: linear-gradient(
+    #000 44%,
+    rgb(0 0 0 / 85%) 49%,
+    rgb(0 0 0 / 50%) 56%,
+    rgb(0 0 0 / 15%) 63%,
+    transparent 68%
+  );
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.lp-moon {
+  position: absolute;
+  inset: 0 -100vw;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.lp-moon img {
+  position: absolute;
+  top: calc(16px + 1.0112 * var(--ah));
+  left: calc(50% - 0.817 * var(--ah));
+  width: calc(1.61 * var(--ah));
+  max-width: none;
+  height: auto;
+  transform: translate3d(0, var(--sink), 0);
+  will-change: transform;
+}
+
+/* They drift as if weightless, each with its own length, so the three never seem to repeat. */
+.lp-girl {
+  --drift: cubic-bezier(0.37, 0, 0.63, 1);
+
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.lp-asia {
+  --bob: 10.7s;
+  --bob-at: -1.6s;
+  --sway: 9.1s;
+  --sway-at: -3.4s;
+  --tilt: 10.1s;
+  --tilt-at: -6.2s;
+  --rise: -11.5px;
+  --side: 1.75px;
+  --turn: 0.6deg;
+  --shadow-y: calc(-0.036 * var(--ah));
+  --shadow-turn: -10deg;
+
+  top: calc(16px + 0.0176 * var(--ah));
+  left: calc(50% - 0.324 * var(--ah));
+  width: calc(0.336 * var(--ah));
+  height: var(--ah);
+}
+
+.lp-sham {
+  --bob: 8.3s;
+  --bob-at: -5.3s;
+  --sway: 6.7s;
+  --sway-at: -1.1s;
+  --tilt: 7.6s;
+  --tilt-at: -4.5s;
+  --rise: -13.5px;
+  --side: 2px;
+  --turn: 0.9deg;
+  --shadow-y: calc(-0.041 * var(--ah));
+  --shadow-turn: 14deg;
+
+  top: calc(16px + 0.2248 * var(--ah));
+  left: calc(50% + 0.052 * var(--ah));
+  width: calc(0.2727 * var(--ah));
+  height: calc(0.8 * var(--ah));
+}
+
+.lp-girl-float {
+  height: 100%;
+  animation: lp-girl-bob var(--bob) var(--drift) var(--bob-at) infinite;
+  will-change: transform;
+}
+
+.lp-girl-float img {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  animation:
+    lp-girl-sway var(--sway) var(--drift) var(--sway-at) infinite,
+    lp-girl-tilt var(--tilt) var(--drift) var(--tilt-at) infinite;
+  will-change: translate, rotate;
+}
+
+/* The shadow lies on the moon, turned to follow its curve, and is lighter while its girl is up. */
+.lp-girl-shadow {
+  position: absolute;
+  right: 8%;
+  bottom: var(--shadow-y);
+  left: 8%;
+  z-index: -1;
+  height: calc(0.035 * var(--ah));
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgb(18 12 43 / 50%),
+    rgb(18 12 43 / 34%) 35%,
+    rgb(18 12 43 / 12%) 70%,
+    rgb(18 12 43 / 0%)
+  );
+  translate: 0 var(--sink);
+  rotate: var(--shadow-turn);
+  animation: lp-girl-shadow var(--bob) var(--drift) var(--bob-at) infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes lp-girl-bob {
+  0%,
+  100% {
+    transform: translateY(-0.5px);
+  }
+
+  50% {
+    transform: translateY(var(--rise));
+  }
+}
+
+@keyframes lp-girl-sway {
+  0%,
+  100% {
+    translate: calc(-1 * var(--side)) 0;
+  }
+
+  50% {
+    translate: var(--side) 0;
+  }
+}
+
+@keyframes lp-girl-tilt {
+  0%,
+  100% {
+    rotate: calc(-1 * var(--turn));
+  }
+
+  50% {
+    rotate: var(--turn);
+  }
+}
+
+@keyframes lp-girl-shadow {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.45;
+    transform: scale(0.72);
+  }
+}
+
+/* ---------- Footer ---------- */
+
+.lp-footer {
+  padding-block: 32px calc(24px + env(safe-area-inset-bottom));
+  color: var(--tibyan-ink-muted);
+}
+
+/* The brand, Explore, Help, and Contact once an admin has added something to it. */
+.lp-foot-grid {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: 1fr 1fr;
+}
+
+.lp-foot-brand,
+.lp-foot-contact {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 800px) {
+  .lp-foot-grid {
+    grid-template-columns: 1.4fr repeat(2, 1fr) 1.2fr;
+  }
+
+  .lp-foot-brand,
+  .lp-foot-contact {
+    grid-column: auto;
+  }
+}
+
+.lp-footer .lp-logo {
+  margin-block-end: 10px;
+}
+
+.lp-footer .lp-logo img {
+  width: 156px;
+}
+
+.lp-footer h3 {
+  margin-bottom: 6px;
+  color: var(--tibyan-ink);
+  font-size: 16px !important;
+  line-height: 1.5 !important;
+}
+
+:lang(ar) .lp-footer h3 {
+  line-height: 1.75 !important;
+}
+
+.lp-footer a:not(.lp-logo) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--tibyan-ink-muted);
+  text-decoration: none;
+}
+
+.lp-footer a:not(.lp-logo):hover {
+  color: var(--tibyan-ink);
+  text-decoration: underline;
+}
+
+/* A long email address breaks instead of widening a phone's page */
+.lp-footer bdi {
+  overflow-wrap: anywhere;
+}
+
+.lp-socials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.lp-socials > * {
+  justify-content: center;
+  width: 44px;
+  border-radius: 14px;
+  background: var(--tibyan-raised);
+}
+
+.lp-socials .lp-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.lp-safety {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--tibyan-border);
+}
+
+@media (min-width: 800px) {
+  .lp-safety {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+}
+
+.lp-safety p {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0;
+}
+
+/* The Quran text's source: one line of text, with its link in it */
+.lp-safety p:last-child {
+  display: block;
+  grid-column: 1 / -1;
+}
+
+.lp-safety p:last-child a {
+  display: inline;
+}
+
+.lp-safety .lp-icon {
+  width: 20px;
+  height: 20px;
+  margin-top: 0.15em;
+  color: var(--tibyan-success);
+}
+
+/* ---------- Scroll reveals ---------- */
+
+.lp-reveal {
+  opacity: 0;
+  transform: translateY(20px);
+  transition:
+    opacity 0.6s var(--lp-ease),
+    transform 0.6s var(--lp-ease);
+}
+
+.lp-reveal[data-in] {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing *,
+  .landing *::before,
+  .landing *::after {
+    animation: none !important;
+    transition-duration: 0.001ms !important;
+  }
+
+  .lp-reveal {
+    transform: none;
+  }
+
+  /* Also when the setting changes halfway down the page */
+  .lp-stage {
+    --sink: 0px;
+  }
+}
+
+/* ---------- Scroll progress: a 3px coral line across the top ---------- */
+
+.lp-top-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 120;
+  height: 3px;
+  pointer-events: none;
+}
+
+.lp-top-progress span {
+  display: block;
+  height: 100%;
+  background: var(--lp-coral-500);
+  transform: scaleX(var(--lp-progress, 0));
+  transform-origin: left;
+}
+
+[dir="rtl"] .lp-top-progress span {
+  transform-origin: right;
+}
+
+/* ---------- Journey rail: a glass line, a dot per section and a rocket (from 1240px) ---------- */
+
+/* The rocket rail and the progress bar replace the scrollbar. With reduced motion, below the rail, it stays. */
+@media (prefers-reduced-motion: no-preference), (min-width: 1240px) {
+  html:has(.landing) {
+    scrollbar-width: none;
+  }
+
+  html:has(.landing)::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.lp-rail {
+  position: fixed;
+  z-index: 90;
+  inset-inline-end: 14px;
+  top: 50%;
+  display: none;
+  width: 44px;
+  height: min(60vh, 520px);
+  transform: translateY(-50%);
+}
+
+@media (min-width: 1240px) {
+  .lp-rail {
+    display: block;
+  }
+}
+
+.lp-rail-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  inset-inline-start: 50%;
+  width: 4px;
+  margin-inline-start: -2px;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 50%);
+  border-radius: 4px;
+  background: rgb(255 255 255 / 20%);
+  box-shadow:
+    inset 0 0 3px rgb(255 255 255 / 45%),
+    0 0 0 2px rgb(255 255 255 / 12%),
+    0 2px 8px rgb(18 12 43 / 18%);
+  backdrop-filter: blur(8px);
+}
+
+/* The line fills in behind the rocket, showing the sections already seen (designer's update). */
+.lp-rail-line span {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--lp-mint-500) 55%, white),
+    var(--lp-mint-500)
+  );
+  box-shadow: 0 0 6px color-mix(in srgb, var(--lp-mint-500) 60%, transparent);
+  transform: scaleY(var(--lp-progress, 0));
+  transform-origin: top;
+  transition: transform 100ms linear;
+}
+
+.lp-rail-track {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  transform: translateY(calc(var(--lp-progress, 0) * 100%));
+  transition: transform 100ms linear;
+}
+
+/* The rocket points down the page while scrolling down, and up when going back. */
+.lp-rail-vehicle {
+  position: absolute;
+  inset-block-start: -22px;
+  inset-inline-start: 50%;
+  width: 24px;
+  height: 44px;
+  margin-inline-start: -12px;
+  transform: rotate(180deg);
+  transition: transform 0.25s var(--lp-ease);
+}
+
+.lp-rail.lp-up .lp-rail-vehicle {
+  transform: rotate(0deg);
+}
+
+.lp-rail-rocket {
+  display: block;
+  width: 24px;
+  height: 44px;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--lp-violet-400) 35%, transparent));
+}
+
+.lp-rail-flame {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: lp-flame 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes lp-flame {
+  0% {
+    opacity: 0.88;
+    transform: scaleY(0.9);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scaleY(1.08);
+  }
+
+  100% {
+    opacity: 0.94;
+    transform: scaleY(0.96);
+  }
+}
+
+.lp-rail-trail {
+  position: absolute;
+  inset-block-start: -90px;
+  inset-inline-start: 50%;
+  width: 10px;
+  height: 78px;
+  margin-inline-start: -5px;
+  border-radius: 999px;
+  background: linear-gradient(0deg, var(--lp-mint-500), transparent);
+  opacity: 0.25;
+  filter: blur(5px);
+  transition:
+    transform 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.lp-rail.lp-up .lp-rail-trail {
+  background: linear-gradient(180deg, var(--lp-mint-500), transparent);
+  transform: translateY(102px);
+}
+
+.lp-rail.lp-is-scrolling .lp-rail-trail {
+  opacity: 0.55;
+}
+
+.lp-rail ol {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lp-rail li {
+  position: absolute;
+  inset-inline-start: 0;
+  top: calc(var(--pos, 0) * 100%);
+  transform: translateY(-50%);
+}
+
+.lp-rail a {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  text-decoration: none;
+}
+
+/* A glass dot; the current section's gets a primary centre. */
+.lp-rail a::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border: 1px solid rgb(255 255 255 / 65%);
+  border-radius: 50%;
+  background: rgb(193 186 255 / 24%);
+  box-shadow:
+    inset 0 1px 2px rgb(255 255 255 / 50%),
+    0 0 0 3px color-mix(in srgb, var(--tibyan-border) 65%, transparent),
+    0 2px 6px rgb(18 12 43 / 18%);
+  backdrop-filter: blur(8px);
+  transition:
+    transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.2s;
+}
+
+.lp-rail a:hover::before {
+  transform: scale(1.25);
+}
+
+.lp-rail a::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: var(--tibyan-primary);
+  pointer-events: none;
+  transform: scale(0);
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.lp-rail a[aria-current="true"]::after {
+  transform: scale(1);
+}
+
+.lp-rail a[aria-current="true"]::before {
+  box-shadow:
+    inset 0 1px 2px rgb(255 255 255 / 50%),
+    0 0 0 3px color-mix(in srgb, var(--tibyan-border) 65%, transparent),
+    0 0 8px color-mix(in srgb, var(--tibyan-primary) 40%, transparent),
+    0 2px 6px rgb(18 12 43 / 18%);
+}
+
+/* The dots the rocket has reached turn mint, as seen. */
+.lp-rail li.lp-is-passed a::before {
+  border-color: color-mix(in srgb, var(--lp-mint-500) 70%, white);
+  background: var(--lp-mint-500);
+  box-shadow:
+    inset 0 1px 2px rgb(255 255 255 / 50%),
+    0 0 0 3px color-mix(in srgb, var(--lp-mint-500) 30%, transparent),
+    0 0 8px color-mix(in srgb, var(--lp-mint-500) 45%, transparent);
+}
+
+.lp-rail a:focus-visible {
+  outline: 3px solid var(--tibyan-focus);
+  outline-offset: 2px;
+}
+
+/* The section's name beside its dot, on hover or keyboard focus. */
+.lp-rail-tip {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: calc(100% + 4px);
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: var(--tibyan-surface);
+  box-shadow: var(--lp-shadow-2);
+  color: var(--tibyan-ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition: opacity 0.15s;
+}
+
+.lp-rail a:hover .lp-rail-tip,
+.lp-rail a:focus-visible .lp-rail-tip {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-top-progress,
+  .lp-rail-track,
+  .lp-rail-trail {
+    display: none;
+  }
+}

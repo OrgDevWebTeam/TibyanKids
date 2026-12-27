@@ -1,0 +1,110 @@
+// Security gate 2 (SEC-002, VAL-007): every teacher request about a child goes through here, never Child.
+import mongoose from "mongoose";
+import Child from "../../children/models/Child.js";
+import Family from "../../accounts/models/Family.js";
+import TeacherAssignment from "../models/TeacherAssignment.js";
+import { recordAudit } from "../../../shared/security/audit.js";
+
+/** The few fields a teacher sees of a child. */
+export const teacherView = (child) => ({
+  id: child._id,
+  name: child.name,
+  nickname: child.nickname ?? null,
+  ageBand: child.ageBand ?? null,
+  quranLevel: child.quranLevel ?? null,
+  arabicLevel: child.arabicLevel ?? null,
+});
+
+/** The active children of these assignments whose families are active too. */
+export async function reachableChildren(assignments) {
+  const children = await Child.find({
+    _id: { $in: assignments.map((a) => a.childId) },
+    status: "active",
+  });
+  const activeFamilies = new Set(
+    (
+      await Family.find({ _id: { $in: children.map((c) => c.familyId) }, status: "active" })
+        .select("_id")
+        .lean()
+    ).map((family) => String(family._id)),
+  );
+  return children.filter((child) => activeFamilies.has(String(child.familyId)));
+}
+
+/** The active children a teacher may see in their lessons and group sessions. */
+export async function lessonChildren(teacherId, bookings) {
+  const assignments = await TeacherAssignment.find({ teacherId, status: "active" })
+    .select("childId")
+    .lean();
+  // A booking opens its child only before the child is assigned (bookedChildFor)
+  const unassigned = bookings.filter((booking) => !booking.assignmentId);
+  return reachableChildren([...assignments, ...unassigned.map(({ childId }) => ({ childId }))]);
+}
+
+/** The child and the assignment if the teacher may see the child now, or null; not audited. */
+export async function assignedChildFor(teacherId, childId) {
+  if (!mongoose.isValidObjectId(childId)) return null;
+  const assignment = await TeacherAssignment.findOne({
+    teacherId,
+    childId: { $eq: String(childId) },
+    status: "active",
+  }).lean();
+  const [child] = assignment ? await reachableChildren([assignment]) : [];
+  return child ? { child, assignment } : null;
+}
+
+/** The child of one of the teacher's bookings, assigned to them yet or not. */
+export async function bookedChildFor(teacherId, booking) {
+  if (!booking || String(booking.teacherId) !== String(teacherId)) return null;
+  const [child] = await reachableChildren([{ childId: booking.childId }]);
+  if (!child) return null;
+  const assignment = await TeacherAssignment.findOne({
+    teacherId,
+    childId: booking.childId,
+    status: "active",
+  }).lean();
+  // Once assigned for this booking, the booking alone no longer opens the child after the assignment ends
+  if (booking.assignmentId && !assignment) return null;
+  return { child, assignment };
+}
+
+/** The same for a seat in one of the teacher's group sessions. A seat never assigns the child. */
+export const seatedChildFor = (teacherId, seat) =>
+  bookedChildFor(teacherId, seat && { ...seat, teacherId });
+
+/** As bookedChildFor, for a request: a refusal for a child who exists is audited. */
+export async function findBookedChild(req, booking) {
+  const found = await bookedChildFor(req.user._id, booking);
+  if (found) return found;
+  if (booking) await auditRefusal(req, String(booking.childId));
+  return null;
+}
+
+/** The teacher's own student, or null; a refusal is audited. */
+export async function findAssignedChild(req, childId) {
+  if (!mongoose.isValidObjectId(childId)) return null;
+  const id = String(childId);
+
+  const found = await assignedChildFor(req.user._id, id);
+  if (found) return found;
+  await auditRefusal(req, id);
+  return null;
+}
+
+/** Writes in the audit log that a teacher asked for another's student. */
+export async function auditRefusal(req, id) {
+  try {
+    if (await Child.exists({ _id: { $eq: id } })) {
+      await recordAudit({
+        actor: req.user,
+        action: "access.denied",
+        result: "denied",
+        target: { type: "Child", id },
+        meta: { reason: `${req.method} ${req.baseUrl}`.slice(0, 200) },
+      });
+    }
+  } catch (error) {
+    // A failed audit write must never change the answer
+    console.error("Failed to record audit event:", error.message);
+  }
+}

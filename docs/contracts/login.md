@@ -2,7 +2,7 @@
 
 - Owners: Mousa (the API), Osama (the sign-in screens, G03, G04 and G06).
 - Status: proposed on 2026-12-13, for Qussai to agree.
-- Code: `apps/api/src/controllers/authController.js` and `src/middlewares/authenticate.js`.
+- Code: `apps/api/src/features/accounts/controllers/authController.js` and `src/shared/middleware/authenticate.js`.
 
 ## The rule
 

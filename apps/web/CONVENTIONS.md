@@ -45,9 +45,9 @@ CI runs all of them through `pnpm check`. ESLint applies the config closest to e
 - Prefer pure functions: same input, same output, no hidden state.
 - No magic values. Put strings and numbers that carry meaning in a named constant (`LOCALE_STORAGE_KEY`, not `"tibyan.locale"` inline).
 - Components:
-  - Screens in `src/pages` export `Component`, the name React Router's `lazy` expects, so each screen downloads only when it is opened.
+  - Screens in `src/features/*/pages` export `Component`, the name React Router's `lazy` expects, so each screen downloads only when it is opened.
   - Props are a named `type` (`type MissionCardProps = { ... }`), not inline object types.
-  - No business logic in components. Data shaping lives in the feature's `lib/` or in the API.
+  - No business logic in components. Data shaping lives in the feature's `utils/` or in the API.
 
 ## 4. TypeScript
 
@@ -68,11 +68,11 @@ CI runs all of them through `pnpm check`. ESLint applies the config closest to e
 ## 6. Text and translation
 
 - No hard-coded UI text in JSX. Lint rejects it (`react/jsx-no-literals`).
-- Every string lives in `src/i18n/dictionaries/en.json` and `ar.json`. Both files have the same shape; a missing Arabic key fails the type check.
-- Strings that must work when a dictionary cannot download (error pages, offline notice) live in `src/i18n/shell-dictionaries/`, inside the main bundle. Keep this set small.
-- Numbers, dates and plurals go through `src/i18n/format.ts` (`Intl`), never string concatenation. Arabic has six plural forms.
+- Every string lives in `src/shared/i18n/dictionaries/en.json` and `ar.json`. Both files have the same shape; a missing Arabic key fails the type check.
+- Strings that must work when a dictionary cannot download (error pages, offline notice) live in `src/shared/i18n/shell-dictionaries/`, inside the main bundle. Keep this set small.
+- Numbers, dates and plurals go through `src/shared/i18n/format.ts` (`Intl`), never string concatenation. Arabic has six plural forms.
 - Names and other user-typed text inside a sentence go in `<bdi>`; text inputs use `dir="auto"`.
-- Pages under `src/pages/dev` are exempt from the text rule: they hold sample text for design review only.
+- Pages under `src/app/dev` are exempt from the text rule: they hold sample text for design review only.
 - Arabic copy is written for Arabic readers, not translated word by word. Child-facing copy avoids shame and labels (UI spec, language rules).
 
 ## 7. Comments
@@ -95,7 +95,7 @@ Write comments for the reader who has the code but not the context.
   // VITE_ values are inlined at build time and public; never put secrets here.
   ```
 
-**Use TSDoc (`/** ... */`)** on exported functions, types and constants in shared code (`src/i18n`, `src/lib`, `src/components`, a feature's public `index.ts`). One sentence is usually enough. Say what it is for, not how it works.
+**Use TSDoc (`/** ... */`)** on exported functions, types and constants in shared code (`src/shared`). One sentence is usually enough. Say what it is for, not how it works.
 
 ```ts
 /** Remembers the language the user picked last (X01). */
@@ -118,7 +118,7 @@ export const LOCALE_STORAGE_KEY = "tibyan.locale";
 
 ## 8. Errors and logging
 
-- Handle errors where you can do something useful. Otherwise let them reach the route's error page (`src/pages/error-page.tsx`).
+- Handle errors where you can do something useful. Otherwise let them reach the route's error page (`src/app/components/error-page.tsx`).
 - User-facing errors come from dictionary keys, never from raw error messages or provider text (UI spec, AI rules).
 - `console.log` is not allowed. `console.warn` and `console.error` are allowed until the shared logger exists.
 - Never log child data: names, notes, reflections, audio references or free text (NFR-OBS-001).

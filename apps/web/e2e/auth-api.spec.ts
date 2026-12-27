@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./test";
 
 // A new address for every run, so the test can be repeated on the same database.
 const email = `e2e-parent-${Date.now()}@example.test`;

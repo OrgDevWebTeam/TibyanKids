@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // Parent profile's settings (docs/contracts/parent-settings.md) with synthetic data: the API
 // answers are mocked. The clock is fixed on 12 Dec 2026, so an account from 1 Sep 2026 whose

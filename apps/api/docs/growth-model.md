@@ -12,7 +12,7 @@ The Growth Map (FR-GRW-001) shows a child's growth across Faith, Quran, Arabic, 
 | `EvidenceEvent` | One fact that supports a growth inference             | child, family, competency, domain (from the competency), source type, source id, weight (0 to 1), result, time                  |
 | `GrowthState`   | The current derived state of one child and competency | child, family, competency, domain, status (`not_assessed` or `assessed`), level (0 to 5), confidence, evidence count, next goal |
 
-Files: `src/Models/EvidenceEvent.js`, `src/Models/GrowthState.js`, `src/growth/growthRules.js`, `src/growth/growthService.js`, `src/controllers/growthController.js`. Tests: `tests/models/growth.test.js`, `tests/growth/growthRules.test.js`, `tests/models/growthService.test.js`, `tests/api/growth.test.js`.
+Files: `src/features/progress/models/EvidenceEvent.js`, `src/features/progress/models/GrowthState.js`, `src/features/progress/services/growthRules.js`, `src/features/progress/services/growthService.js`, `src/features/progress/controllers/growthController.js`. Tests: `tests/features/progress/growth-models.test.js`, `tests/features/progress/growthRules.test.js`, `tests/features/progress/growthService.test.js`, `tests/features/progress/growth.test.js`.
 
 ## How evidence is created
 
@@ -25,7 +25,7 @@ Files: `src/Models/EvidenceEvent.js`, `src/Models/GrowthState.js`, `src/growth/g
 
 ## Practice on the planets
 
-Most planet work has no competency on its content, so it gives no `EvidenceEvent`. `src/growth/planetPractice.js` reads it from its own records when the Growth Map is asked for, in the same shape and with the same rules. Nothing extra is saved, and earlier work counts.
+Most planet work has no competency on its content, so it gives no `EvidenceEvent`. `src/features/progress/services/planetPractice.js` reads it from its own records when the Growth Map is asked for, in the same shape and with the same rules. Nothing extra is saved, and earlier work counts.
 
 | Record                 | Domain             | Result                                                                                                                      |
 | ---------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
@@ -39,7 +39,7 @@ A record that is already an `EvidenceEvent` is not counted again. In a domain th
 
 ## How the growth state is derived
 
-All numbers are in `GROWTH_RULES` in `src/growth/growthRules.js`. The CRS gives no numbers, so these are the project's chosen starting rules. Changing them means changing that one object and its tests.
+All numbers are in `GROWTH_RULES` in `src/features/progress/services/growthRules.js`. The CRS gives no numbers, so these are the project's chosen starting rules. Changing them means changing that one object and its tests.
 
 | Rule                               | Value                                                                                                                                      |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |

@@ -1,6 +1,6 @@
 import { api } from "./api.js";
-import { dayOf } from "../../src/summaries/days.js";
-import config from "../../src/config/env.js";
+import { dayOf } from "../../src/shared/days.js";
+import config from "../../src/shared/settings/env.js";
 import assert from "node:assert/strict";
 export const approvalBody = () => ({ publishDate: dayOf(new Date(), config.familyTimeZone) });
 export async function scheduleToday(id, reviewer) {

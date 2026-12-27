@@ -1,0 +1,282 @@
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import rocketUrl from "@/assets/home/rocket.webp";
+import type { Pet } from "@/features/child/utils/pet-choice";
+import { useI18n } from "@/shared/i18n/locale-data";
+import { fly } from "@/features/child/utils/flight";
+import { HomeBottom, HomeSky, MissionsPopup, type TodaysCount } from "./home-parts";
+import {
+  type HomePlanet,
+  PLANET_COLOR,
+  lastPlanet,
+  setHomePlanet,
+} from "@/features/child/utils/home-world";
+import { ContinueCard, type PlanetStop } from "./orbit-home";
+import { onScreenChange, screenSize } from "@/features/child/utils/orbit-size";
+import type { PlanetProgress } from "@/features/child/utils/planet-progress";
+import {
+  EDGES,
+  LINE,
+  type Size,
+  type Spot,
+  cardPlace,
+  edgeLine,
+  mapFlight,
+  mapLayout,
+  parkSpot,
+} from "@/features/child/utils/planet-map";
+import "./orbit-home.css";
+import "./planet-map-home.css";
+import "./space-home.css";
+import { MapStops } from "./map-stops";
+
+// The Space home of ages 12–14: the planets still, as a constellation, each with its progress.
+
+/** How the rocket leans before its first flight. */
+const MIDDLE_LEAN = { en: 28, ar: -28 };
+
+/** Changes whenever the screen's size does. */
+const screenKey = () => `${screenSize()}:${window.innerWidth}:${window.innerHeight}`;
+
+/** The map laid out on this screen, again when its size changes. */
+function useMapLayout() {
+  const key = useSyncExternalStore(onScreenChange, screenKey);
+  return useMemo(() => {
+    const [size, width, height] = key.split(":") as [Size, string, string];
+    return mapLayout(size, Number(width), Number(height));
+  }, [key]);
+}
+
+type PlanetMapHomeProps = TodaysCount & {
+  childId: string;
+  childName: string;
+  pet?: Pet;
+  /** Days in a row; missing when the API did not say. */
+  streak?: number;
+  /** How much of each planet is done, for its ring. */
+  progress: PlanetProgress;
+  /** Today's missions, the body of the missions pop-up (its heading comes from here). */
+  missions: ReactNode;
+  /** What the pet says in place of its greeting: the lesson about to start. */
+  reminder?: ReactNode;
+  stopFor: (planet: HomePlanet) => PlanetStop;
+};
+
+/** The planets on a map, for children aged seven to nine. */
+export function PlanetMapHome({
+  childId,
+  childName,
+  pet,
+  streak,
+  count,
+  done,
+  flow,
+  progress,
+  missions,
+  reminder,
+  stopFor,
+}: PlanetMapHomeProps) {
+  const progressId = useId();
+  const cardId = useId();
+  const { dict, locale } = useI18n();
+  const t = dict.spaceHome;
+  const rtl = locale === "ar";
+  // The map has the Manners words in its own order, on a curve; the Story planet has none.
+  const words = { ...dict.placement.welcome.words, manners: t.mannersWords, story: undefined };
+  const map = useMapLayout();
+  const { rocket } = map;
+  const line = LINE[map.size];
+  /** The rocket's planet; none before its first flight, when it rests in the middle. */
+  const [home, setHome] = useState(() => lastPlanet(childId));
+  const [selected, setSelected] = useState<HomePlanet>();
+  const [flyingTo, setFlyingTo] = useState<HomePlanet>();
+  const flightLine = useRef<SVGPathElement>(null);
+  const flyer = useRef<HTMLImageElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const popup = useRef<HTMLDialogElement>(null);
+
+  // The map is laid out in English: Arabic mirrors it.
+  const spotOf = useCallback(
+    (planet: HomePlanet): Spot => {
+      const spot = map.spots[planet];
+      return rtl ? { ...spot, x: map.width - spot.x } : spot;
+    },
+    [map, rtl],
+  );
+
+  const placeAt = useCallback(
+    (card: HTMLDivElement) =>
+      selected &&
+      cardPlace(spotOf(selected), { width: card.offsetWidth, height: card.offsetHeight }, map, rtl),
+    [selected, spotOf, map, rtl],
+  );
+
+  const parked = home ? parkSpot(home, spotOf(home), map) : map.middle[locale];
+
+  function choose(planet: HomePlanet) {
+    if (flyingTo) return;
+    if (planet === home || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      land(planet);
+      return;
+    }
+    setSelected(undefined);
+    setFlyingTo(planet);
+  }
+
+  function land(planet: HomePlanet) {
+    setFlyingTo(undefined);
+    setHome(planet);
+    setHomePlanet(childId, planet);
+    setSelected(planet);
+  }
+
+  useEffect(() => {
+    if (!flyingTo || !flightLine.current || !flyer.current) return;
+    const lean = home ? 0 : MIDDLE_LEAN[locale];
+    return fly(flightLine.current, flyer.current, () => land(flyingTo), { angle: lean, scale: 1 });
+    // land only changes state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flyingTo]);
+
+  // Escape lets go of the chosen planet, and focus goes back to it.
+  useEffect(() => {
+    if (!selected) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || popup.current?.open) return;
+      const planet = selected;
+      setSelected(undefined);
+      stage.current?.querySelector<HTMLButtonElement>(`[data-planet="${planet}"] button`)?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [selected]);
+
+  const bar = (
+    <HomeBottom
+      childId={childId}
+      childName={childName}
+      pet={pet}
+      streak={streak}
+      count={count}
+      done={done}
+      flow={flow}
+      reminder={reminder}
+      onMissions={() => popup.current?.showModal()}
+    />
+  );
+
+  return (
+    <main className="absolute inset-0">
+      <h1 className="sr-only">{dict.screens.today}</h1>
+      <HomeSky orbit />
+      {/* A tap on the sky lets go of the chosen planet. */}
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+      <div
+        className="cw-map-sky"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) setSelected(undefined);
+        }}
+      >
+        {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+        <div
+          ref={stage}
+          className="cw-map-stage"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setSelected(undefined);
+          }}
+        >
+          <svg
+            className="cw-map-lines"
+            viewBox={`0 0 ${map.width} ${map.height}`}
+            style={{ strokeWidth: line.stroke }}
+            aria-hidden="true"
+          >
+            {EDGES.map(([from, to]) => (
+              <line key={`${from}-${to}`} {...edgeLine(spotOf(from), spotOf(to), line.gap)} />
+            ))}
+          </svg>
+
+          <MapStops
+            spotOf={spotOf}
+            selected={selected}
+            flyingTo={flyingTo}
+            progress={progress}
+            rtl={rtl}
+            words={words}
+            progressId={progressId}
+            cardId={cardId}
+            setSelected={setSelected}
+            choose={choose}
+          />
+
+          {flyingTo ? (
+            <>
+              <svg className="cw-orbit-flight" aria-hidden="true">
+                <path
+                  ref={flightLine}
+                  d={mapFlight(
+                    parked,
+                    parkSpot(flyingTo, spotOf(flyingTo), map),
+                    [home, flyingTo],
+                    map,
+                  )}
+                  stroke={home ? PLANET_COLOR[home] : "#a99bdb"}
+                />
+              </svg>
+              <img
+                ref={flyer}
+                src={rocketUrl}
+                alt=""
+                className="cw-orbit-flying max-w-none"
+                style={{ width: rocket.width, height: rocket.height }}
+              />
+            </>
+          ) : (
+            // A new rocket by each planet, so it fades in there with reduced motion.
+            <span
+              key={`rocket-${home ?? "middle"}`}
+              aria-hidden="true"
+              className="cw-map-rocket"
+              data-parked={home}
+              style={{
+                left: parked.x,
+                top: parked.y,
+                width: rocket.width,
+                height: rocket.height,
+                rotate: home ? undefined : `${MIDDLE_LEAN[locale]}deg`,
+              }}
+            >
+              <img src={rocketUrl} alt="" />
+            </span>
+          )}
+
+          {selected && (
+            <ContinueCard
+              key={selected}
+              id={cardId}
+              planet={selected}
+              stage={stage}
+              rtl={rtl}
+              stop={stopFor(selected)}
+              placeAt={placeAt}
+            />
+          )}
+        </div>
+      </div>
+
+      {bar}
+
+      <MissionsPopup ref={popup} count={count} flow={flow} bar={bar}>
+        {missions}
+      </MissionsPopup>
+    </main>
+  );
+}

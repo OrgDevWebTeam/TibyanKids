@@ -2,7 +2,7 @@
 
 - Owners: Mousa (the API), Osama (the screens, FE-08), Ola (the design).
 - Status: proposed on 2026-12-12, for Qussai to agree. v1.1 (2026-12-15) adds `GET /teacher/messages`.
-- Code: `apps/api/src/controllers/messageController.js`, `apps/api/src/Models/TeacherMessage.js`.
+- Code: `apps/api/src/features/teaching/controllers/messageController.js`, `apps/api/src/features/teaching/models/TeacherMessage.js`.
 
 A teacher and the parent of a child assigned to them write to each other about that child. There is
 one conversation for each teacher and child.

@@ -1,4 +1,4 @@
-import { type Page } from "@playwright/test";
+import { type Page } from "./test";
 
 /**
  * The content admin's translator, mocked: every text comes back with its language before it. Call

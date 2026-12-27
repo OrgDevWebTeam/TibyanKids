@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Route } from "@playwright/test";
+import { test, expect, type Page, type Route } from "./test";
 
 // Teacher assignments (FE-14) with synthetic data: the API answers are mocked, so every state of
 // the Figma section (Default, Assign dialog, Conflict, Success, Empty) and the errors can be shown
@@ -137,7 +137,7 @@ test("Users keeps active navigation and assignment filters across tab history", 
   await page.goBack();
   await expect(page.getByLabel("Search")).toHaveValue("sara");
   await page.goForward();
-  await expect(page.getByRole("heading", { name: "Staff" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Staff", exact: true })).toBeVisible();
   await users.click();
   await expect(page.getByRole("heading", { name: "Customers", exact: true })).toBeVisible();
   await page.goto("/en/admin/assignments");

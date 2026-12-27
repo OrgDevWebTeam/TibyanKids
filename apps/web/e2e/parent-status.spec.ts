@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "./test";
 
 // Status at a glance on the dashboard home (#176), on synthetic data: the API answers are mocked.
 // Calls the test does not answer get a 404, which every card shows as an error of its own.

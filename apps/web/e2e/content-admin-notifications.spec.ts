@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The content admin's Notifications (tibyan v2, "content admin" · Notifications, 217-166464), with
 // synthetic data: the API answers are mocked. Calls the test does not answer get a 404.

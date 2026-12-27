@@ -1,0 +1,152 @@
+import { type Locale } from "@/shared/i18n/config";
+import { formatDate } from "@/shared/i18n/format";
+import { type CalendarDay, dayAsDate, sameDay, toMinute, zonedNow } from "./weekly-time";
+
+// Days and hours as the design writes them. They are already in their time zone, so they are formatted in UTC.
+
+const UTC = { timeZone: "UTC" } as const;
+
+/** Fills `{name}` slots in dictionary text, e.g. "For {child}". */
+export function fill(template: string, values: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (slot, key: string) => values[key] ?? slot);
+}
+
+/** Isolates a name from the text around it, so it keeps its own direction. */
+export const isolate = (name: string) => `⁨${name}⁩`;
+
+/** "Layla and Yusuf": the names together, each keeping its own direction. */
+export const nameList = (locale: Locale, names: string[]) =>
+  new Intl.ListFormat(locale, { type: "conjunction" }).format(names.map(isolate));
+
+/** A teacher's two initials. */
+export function initials(name: string): string {
+  // A zero-width non-joiner keeps two Arabic letters from joining into a word
+  return name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0]?.toUpperCase() ?? "")
+    .join("‌");
+}
+
+/** Minutes after midnight as a Date, to format as a time of day. */
+const timeAsDate = (minute: number) =>
+  new Date(Date.UTC(2000, 0, 1, Math.floor(minute / 60), minute % 60));
+
+const TIME: Intl.DateTimeFormatOptions = { ...UTC, hour: "numeric", minute: "2-digit" };
+
+/** How times are written. */
+function timeFormat(locale: Locale): Intl.DateTimeFormat {
+  return new Intl.DateTimeFormat(locale === "ar" ? "ar-u-nu-latn" : locale, TIME);
+}
+
+/** "5:00 PM" */
+export function formatTime(locale: Locale, minute: number): string {
+  return timeFormat(locale).format(timeAsDate(minute));
+}
+
+/** "5:00–5:30 PM": a lesson from its start to its end ("HH:MM"). */
+export function formatTimeRange(locale: Locale, start: string, end: string): string {
+  return (
+    timeFormat(locale)
+      // Midnight is 0, not 1440: a range over two dates would write the dates too.
+      .formatRange(timeAsDate(toMinute(start)), timeAsDate(toMinute(end) % (24 * 60)))
+      .replace(/\s*–\s*/, "–")
+  );
+}
+
+/** The parts of a day's date tile: "FRI", "4", "Dec" ("جمعة", "4", "ديسمبر" in Arabic). */
+export function dateTile(locale: Locale, day: CalendarDay) {
+  const date = dayAsDate(day);
+  const weekday = formatDate(locale, date, { ...UTC, weekday: "short" });
+  return {
+    weekday: locale === "ar" ? weekday.replace(/^ال/, "") : weekday,
+    day: formatDate(locale, date, { ...UTC, day: "numeric" }),
+    month: formatDate(locale, date, { ...UTC, month: "short" }),
+  };
+}
+
+/** "Thu 3 Dec" in English, "الخميس 3 ديسمبر" in Arabic. */
+export function shortDay(locale: Locale, day: CalendarDay): string {
+  const date = dayAsDate(day);
+  const { day: number, month } = dateTile(locale, day);
+  return `${formatDate(locale, date, { ...UTC, weekday: "short" })} ${number} ${month}`;
+}
+
+/** The chosen day in the calendar, as each language writes it. */
+export function pickedDay(locale: Locale, day: CalendarDay): string {
+  if (locale !== "ar") return shortDay(locale, day);
+  const { day: number, month } = dateTile(locale, day);
+  return `${number} ${month}`;
+}
+
+/** "December 2026" */
+export function monthTitle(locale: Locale, day: CalendarDay): string {
+  return formatDate(locale, dayAsDate(day), { ...UTC, month: "long", year: "numeric" });
+}
+
+/** The time zone's offset from GMT, such as "GMT+3". */
+function zoneOffset(timeZone: string, now: Date): string {
+  const part = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "shortOffset" })
+    .formatToParts(now)
+    .find((item) => item.type === "timeZoneName");
+  return part?.value ?? timeZone;
+}
+
+// The browser has no names for a time zone's city: the family's is named here, any other shows its IANA city.
+const CITIES: Record<string, Record<Locale, string>> = {
+  "Asia/Amman": { en: "Amman", ar: "عمّان" },
+};
+
+/** "Amman, GMT+3", for "Times are in your time zone (…)". */
+export function zoneLabel(locale: Locale, timeZone: string, now: Date): string {
+  const city =
+    CITIES[timeZone]?.[locale] ?? timeZone.split("/").at(-1)?.replaceAll("_", " ") ?? timeZone;
+  return `${city}${locale === "ar" ? "، " : ", "}${zoneOffset(timeZone, now)}`;
+}
+
+/** "5:00 – 5:30 PM": the teacher's pages write a lesson's hours with spaces around the dash. */
+export function lessonHours(locale: Locale, start: string, end: string): string {
+  return formatTimeRange(locale, start, end).replace("–", " – ");
+}
+
+/** "Thursday 3 December 2026" ("الخميس 3 ديسمبر 2026"), the teacher's next session. */
+export function longDay(locale: Locale, day: CalendarDay): string {
+  const date = dayAsDate(day);
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    formatDate(locale, date, { ...UTC, ...options });
+  return `${part({ weekday: "long" })} ${part({ day: "numeric" })} ${part({ month: "long" })} ${part({ year: "numeric" })}`;
+}
+
+/** "Thursday, 3 December" ("الخميس 3 ديسمبر"), the teacher dashboard's day. */
+export function dayAndMonth(locale: Locale, day: CalendarDay): string {
+  const date = dayAsDate(day);
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    formatDate(locale, date, { ...UTC, ...options });
+  const weekday = part({ weekday: "long" });
+  return `${weekday}${locale === "ar" ? "" : ","} ${part({ day: "numeric" })} ${part({ month: "long" })}`;
+}
+
+/** "Amman (GMT+3)", as the teacher's pages write a time zone: `template` places the two parts. */
+export function zoneName(locale: Locale, template: string, timeZone: string, now: Date): string {
+  const city =
+    CITIES[timeZone]?.[locale] ?? timeZone.split("/").at(-1)?.replaceAll("_", " ") ?? timeZone;
+  // Isolated: a Latin name such as "UTC (GMT+0)" must not move its brackets in an Arabic line.
+  return isolate(fill(template, { city, offset: zoneOffset(timeZone, now) }));
+}
+
+/** When something happened: whether it was today, the day and the time. */
+export function happenedAt(
+  locale: Locale,
+  iso: string,
+  timeZone: string,
+  now: Date,
+): { today: boolean; day: string; time: string } {
+  const at = zonedNow(new Date(iso), timeZone);
+  return {
+    today: sameDay(at.today, zonedNow(now, timeZone).today),
+    day: shortDay(locale, at.today),
+    time: formatTime(locale, at.minute),
+  };
+}

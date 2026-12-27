@@ -96,8 +96,7 @@ def test_a_muaalem_memorization_finding_is_only_logged(monkeypatch, caplog):
 
 
 def test_a_sure_muaalem_pronunciation_error_sends_the_ayah_to_the_teacher(monkeypatch):
-    """whisper-quran accepts, muaalem is sure of a pronunciation error at intermediate: accepted, the
-    finding marked for the teacher (policy v2)."""
+    """An accepted ayah with a sure pronunciation finding: still accepted, marked for the teacher (v2)."""
     use_models(monkeypatch, fake_model("quran-muaalem", [make_finding(2, "ERR_PRON_LETTER_SUB", 0.99, 0, 0)]))
 
     result = pipeline.analyze_recording(b"audio", 1, 1, "intermediate", ATTEMPT, TIMINGS)

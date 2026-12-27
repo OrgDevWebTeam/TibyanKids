@@ -1,8 +1,8 @@
-import { type Page } from "@playwright/test";
+import { type Page } from "./test";
 
 /**
  * Opens `path` already signed in as `role`, as a returning person is: the session is kept on the
- * device before the page loads (`src/lib/session/session-store.ts`). It saves the sign-in page and
+ * device before the page loads (`src/shared/session/session-store.ts`). It saves the sign-in page and
  * the home page on every test; the sign-in itself is covered by other tests. Each account
  * is kept once for the tab, so a test that ends the session stays signed out.
  */

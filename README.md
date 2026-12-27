@@ -11,10 +11,12 @@ The web app and the shared packages are TypeScript; the API is JavaScript.
 | `apps/api`           | Express API (JavaScript, mongoose)                       |
 | `apps/worker`        | Background jobs (placeholder, nothing runs yet)          |
 | `services/ai`        | Python AI service that checks Quran recitation           |
+| `services/voice`     | Python service for the pet's voice                       |
+| `services/translate` | Python service that translates what content admins write |
 | `packages/contracts` | Shared types and schemas (locales, AI result, telemetry) |
 | `packages/ui`        | Bilingual/RTL UI primitives and design tokens            |
 | `packages/config`    | Shared TypeScript presets                                |
-| `infra`              | Infrastructure as code                                   |
+| `infra`              | The staging server's files and the backups               |
 | `docs`               | ADRs, environments, AI and data specs                    |
 
 ## Prerequisites

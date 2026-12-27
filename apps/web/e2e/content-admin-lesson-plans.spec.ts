@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The Quran plan of each level, opened from Planets Content (no design from Ola;
 // docs/contracts/quran-lessons.md). Synthetic data only: the API answers are mocked, and calls the

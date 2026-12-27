@@ -3,7 +3,7 @@
 - Owners: Mousa (the API), Osama (the screens), Ola (the design).
 - Status: proposed on 2026-12-13, waiting for Qussai. v1.1 (2026-12-19) follows Ola's Content editor
   frame (119-4329): the challenge in Arabic too, with no kind, and the bin on the video.
-- Code: `apps/api/src/Models/Content.js`, `apps/api/src/validations/contentValidation.js`.
+- Code: `apps/api/src/features/content/models/Content.js`, `apps/api/src/features/content/validation/contentValidation.js`.
 
 The extra fields of the content editor. `POST /api/v1/content` and `PATCH /api/v1/content/:id` accept
 them, and the content routes return them.

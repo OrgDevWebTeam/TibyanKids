@@ -1,7 +1,7 @@
 # Family data: export and deletion (BE-13, SEC-015)
 
 A parent can download all their family's data, delete one child, or delete their whole account.
-All three use one list of where a child's data lives: `src/privacy/childData.js` (`CHILD_DATA`).
+All three use one list of where a child's data lives: `src/features/accounts/services/childData.js` (`CHILD_DATA`).
 
 ## Routes
 
@@ -38,7 +38,7 @@ After a family is deleted, the old token gets `401`, because `authenticate` no l
 
 ## Rule for new models
 
-A new model with a `childId` must be added to `CHILD_DATA`. `tests/api/family-data.test.js` fails
+A new model with a `childId` must be added to `CHILD_DATA`. `tests/features/accounts/family-data.test.js` fails
 otherwise.
 
 ## Open for the PM

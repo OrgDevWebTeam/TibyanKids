@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./test";
 
 const roles = ["child", "parent", "teacher", "content_admin", "reviewer", "platform_admin"];
 const activeUsers = (counts: number[]) => ({

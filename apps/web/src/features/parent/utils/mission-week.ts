@@ -1,0 +1,69 @@
+import { type Locale } from "@/shared/i18n/config";
+import { formatDate, formatNumber } from "@/shared/i18n/format";
+import { weekNumber } from "@/shared/i18n/weeks";
+import { type FamilyMission } from "@/shared/api/missions-api";
+
+// Family Tasks' week switcher and its "This week" card, on the device's calendar like the rest of the page.
+
+/** The first day of a family's week. It must match the API's WEEK_STARTS_ON: change both. */
+export const WEEK_STARTS_ON = 1;
+
+/** Midnight of the day `days` after `date`, on the device's calendar. */
+function addDays(date: Date, days: number): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+}
+
+/** The day as YYYY-MM-DD on the device's calendar: the API's `week` value. */
+export function dayKey(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** The first day of the week `offset` weeks from the one holding `now` (0: this week, -1: last). */
+export function weekStart(now: Date, offset = 0): Date {
+  const back = (now.getDay() - WEEK_STARTS_ON + 7) % 7;
+  return addDays(now, offset * 7 - back);
+}
+
+/** The week's seven days, from its first. */
+export function weekDays(start: Date): Date[] {
+  return Array.from({ length: 7 }, (_, index) => addDays(start, index));
+}
+
+/** The week's number and its days. */
+export function weekLabel(locale: Locale, template: string, start: Date): string {
+  const end = addDays(start, 6);
+  const day = (date: Date) => formatDate(locale, date, { day: "numeric" });
+  const month = (date: Date) => formatDate(locale, date, { month: "short" });
+  const range =
+    start.getMonth() === end.getMonth()
+      ? `${day(start)}–${day(end)} ${month(end)}`
+      : `${day(start)} ${month(start)} – ${day(end)} ${month(end)}`;
+  return template
+    .replace("{week}", formatNumber(locale, weekNumber(dayKey(start))))
+    .replace("{range}", range);
+}
+
+/** A day on the "This week" card: today, all answered (a check), some answered, or no missions (a dash). */
+export type WeekDay = {
+  date: Date;
+  state: "today" | "done" | "partial" | "none";
+  done: number;
+  total: number;
+};
+
+/** Each day of the week from `start`, by the day its missions were given. */
+export function weekProgress(missions: FamilyMission[], start: Date, now: Date): WeekDay[] {
+  const today = dayKey(now);
+  return weekDays(start).map((date) => {
+    const key = dayKey(date);
+    const given = missions.filter((mission) => dayKey(new Date(mission.assignedAt)) === key);
+    const done = given.filter((mission) => mission.status === "completed").length;
+    const total = given.length;
+    let state: WeekDay["state"] = "none";
+    if (key === today) state = "today";
+    else if (total > 0 && done === total) state = "done";
+    else if (total > 0) state = "partial";
+    return { date, state, done, total };
+  });
+}

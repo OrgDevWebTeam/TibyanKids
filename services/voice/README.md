@@ -17,14 +17,14 @@ So it is installed with `--no-deps`, and `requirements-gpu.txt` lists what it ne
 `POST /v1/welcome` (form: `name`, `language` = `ar` or `en`) answers with a WAV clip.
 
 1. The line is built from `WELCOME` in `app/welcome.py`. It is the same text as `welcome-name` in
-   `apps/web/src/features/quran/pet-lines.json`, and a test checks that.
+   `apps/web/src/features/child/utils/pet-lines.json`, and a test checks that.
 2. In Arabic, ichkil adds the vowel marks to the whole line. Without them the voice misreads names
    and often babbles.
 3. Chatterbox says it with its built-in voice (no copied voice). A take that runs much longer than
    the line needs is a repeat or babble, so up to 3 takes are made and the first that is not too
    long is kept (otherwise the shortest).
 
-The API (`apps/api/src/utils/childNameClips.js`) decides when to ask: when a parent adds or renames
+The API (`apps/api/src/shared/storage/childNameClips.js`) decides when to ask: when a parent adds or renames
 a child, and when the Quran planet asks for a clip that is missing. It asks only in the letters of
 the name (an Arabic name gets no English clip), and keeps the clip encrypted in the photo store.
 

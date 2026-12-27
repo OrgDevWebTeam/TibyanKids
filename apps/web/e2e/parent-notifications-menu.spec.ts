@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The bell's dropdown on the parent dashboard (tibyan v2 "10 · Notifications"), with synthetic
 // data: the API answers are mocked and the clock is fixed on 13 Dec 2026, 09:30 in Amman, so the

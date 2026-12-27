@@ -9,7 +9,7 @@ const config = {
   trailingComma: "all",
   printWidth: 100,
   plugins: [tailwind],
-  tailwindStylesheet: "./src/styles.css",
+  tailwindStylesheet: "./src/app/styles.css",
 };
 
 export default config;

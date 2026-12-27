@@ -4,7 +4,7 @@ A parent can give each of their children one profile picture, see it and delete 
 
 A child's photo is sensitive personal data, so it follows the same family and consent rules as the rest of the child's data.
 
-A teacher's picture is prepared and stored in the same way, in the same place (`src/utils/profilePhotos.js`). Its routes are in `docs/contracts/teacher-profile.md`.
+A teacher's picture is prepared and stored in the same way, in the same place (`src/shared/storage/profilePhotos.js`). Its routes are in `docs/contracts/teacher-profile.md`.
 
 ## Routes
 
@@ -46,7 +46,7 @@ All routes need a signed-in parent. The child must belong to the parent's family
 - The database stores only the file name. The field is `select: false`, so it is not part of the API's answers, and clients cannot set it.
 - The folder is listed in `apps/api/.gitignore` and `.dockerignore`. A different `UPLOAD_DIR` inside the repository must be added to both. **Photos must never be committed: the repository is public.**
 - The folder must never be served directly (for example with `express.static`).
-- Only `src/utils/photoStorage.js` touches the files, and it accepts only names it made itself.
+- Only `src/shared/storage/photoStorage.js` touches the files, and it accepts only names it made itself.
 
 ## When a picture is deleted
 
@@ -80,4 +80,4 @@ If deleting fails after a withdrawal or an archive, the action still succeeds an
 
 ## Tests
 
-`tests/api/child-photo.test.js`, `tests/middlewares/photoUpload.test.js`, `tests/utils/processPhoto.test.js`, `tests/utils/photoStorage.test.js`.
+`tests/features/children/child-photo.test.js`, `tests/shared/photoUpload.test.js`, `tests/shared/processPhoto.test.js`, `tests/shared/photoStorage.test.js`.

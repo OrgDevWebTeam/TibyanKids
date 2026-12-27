@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 import { mockTranslator } from "./translator";
 
 // The content admin's Content editor (tibyan v2, "content admin", 119-4329), drawn for a story, with

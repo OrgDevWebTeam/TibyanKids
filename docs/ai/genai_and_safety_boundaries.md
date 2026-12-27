@@ -57,7 +57,7 @@
 
 - **Name:** Adeeb in English, أديب in Arabic. It means a well-mannered, cultured person, which fits
   the values the Family Loop teaches (_adab_). The spelling is fixed: not "Adib" or "Addib".
-- **One source for the name:** the web dictionaries (`agent.name` in `apps/web/src/i18n/dictionaries/`).
+- **One source for the name:** the web dictionaries (`agent.name` in `apps/web/src/shared/i18n/dictionaries/`).
   Screens read it from there, never as text written into a component.
 - **Adeeb is a helper, never a teacher.** Never "Sheikh Adeeb", "Ustadh Adeeb" or "Teacher Adeeb", and
   no line says Adeeb checks or corrects like a teacher does. The licence of the recitation model

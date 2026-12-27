@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The notice of a booked lesson about to start (Figma "Parent Dashboard", 14 · Sessions, "Session
 // link notification (pop-up)"): the bell opens by itself with Join, which opens the teacher's

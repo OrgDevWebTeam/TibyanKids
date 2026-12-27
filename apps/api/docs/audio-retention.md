@@ -72,14 +72,14 @@ The file is deleted before its record, so a failure never leaves a file that not
 
 ## BE-15 close-out (2026-12-07)
 
-| Done when                                 | Proof                                                                                                                                |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Stored encrypted                          | `audioCipher.js` (AES-256-GCM); `tests/utils/audioCipher.test.js`, `tests/utils/audioStorage.test.js`                                |
-| Removed when they expire                  | The hourly cleanup, started in `server.js`; `tests/quran/recording-removal.test.js`                                                  |
-| Deleted on withdrawal                     | `consentController`; `tests/quran/recording-removal.test.js`                                                                         |
-| Deleted with the child or the family      | BE-13; `tests/api/family-data.test.js`                                                                                               |
-| No public storage (gate 13, code side)    | Random names, a private git-ignored folder, nothing served statically, 5-minute signed links; `tests/api/recordings.test.js`         |
-| Recordings can be checked after a restore | `scripts/check-recordings.js`: counts only, changes nothing, nothing unlocks with another key; `tests/data/check-recordings.test.js` |
+| Done when                                 | Proof                                                                                                                                          |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stored encrypted                          | `audioCipher.js` (AES-256-GCM); `tests/shared/audioCipher.test.js`, `tests/shared/audioStorage.test.js`                                        |
+| Removed when they expire                  | The hourly cleanup, started in `server.js`; `tests/features/quran/recording-removal.test.js`                                                   |
+| Deleted on withdrawal                     | `consentController`; `tests/features/quran/recording-removal.test.js`                                                                          |
+| Deleted with the child or the family      | BE-13; `tests/features/accounts/family-data.test.js`                                                                                           |
+| No public storage (gate 13, code side)    | Random names, a private git-ignored folder, nothing served statically, 5-minute signed links; `tests/features/quran/recordings.test.js`        |
+| Recordings can be checked after a restore | `scripts/check-recordings.js`: counts only, changes nothing, nothing unlocks with another key; `tests/features/quran/check-recordings.test.js` |
 
 Test run on 2026-12-07 (the six files above): 58 tests, 58 passed, 0 failed.
 

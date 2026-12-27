@@ -1,0 +1,106 @@
+// Keeps files in an S3 bucket, with the local store's four actions. Recordings and pictures need one each.
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
+
+/** Keeps files in S3; the SDK reads the access keys from the environment itself. */
+export function createS3ObjectStore({ bucket, region, endpoint, client }) {
+  const s3 =
+    client ??
+    new S3Client({
+      region,
+      endpoint,
+      // A provider other than AWS, or a server on this computer, has no address per bucket
+      forcePathStyle: Boolean(endpoint),
+      // R2 does not accept the checksums that newer versions of the SDK add by default
+      requestChecksumCalculation: "WHEN_REQUIRED",
+      responseChecksumValidation: "WHEN_REQUIRED",
+    });
+
+  return {
+    async put(key, data) {
+      await s3.send(
+        new PutObjectCommand({
+          Bucket: bucket,
+          Key: key,
+          Body: data,
+          ContentType: "application/octet-stream",
+        }),
+      );
+    },
+
+    // The file, or null when it is not there
+    async get(key) {
+      try {
+        const answer = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+        return Buffer.from(await answer.Body.transformToByteArray());
+      } catch (error) {
+        if (error.name === "NoSuchKey") return null;
+        throw error;
+      }
+    },
+
+    // A big file (a planet video) is streamed from disk, never read into memory
+    async putFile(key, filePath) {
+      const { size } = await stat(filePath);
+      await s3.send(
+        new PutObjectCommand({
+          Bucket: bucket,
+          Key: key,
+          Body: createReadStream(filePath),
+          ContentLength: size,
+          ContentType: "application/octet-stream",
+        }),
+      );
+    },
+
+    // Its size and a stream of its bytes, or null. range: { start, end } (both included) or { suffix }.
+    async open(key, range) {
+      let size;
+      try {
+        ({ ContentLength: size } = await s3.send(
+          new HeadObjectCommand({ Bucket: bucket, Key: key }),
+        ));
+      } catch (error) {
+        if (error.name === "NotFound" || error.name === "NoSuchKey") return null;
+        throw error;
+      }
+      // "The last N bytes", or from start to end
+      const start =
+        range?.suffix === undefined ? (range?.start ?? 0) : Math.max(0, size - range.suffix);
+      const end = Math.min(range?.end ?? size - 1, size - 1);
+      // A range past the end has no bytes to send
+      if (start > end) return { size, start, end, stream: null };
+      const answer = await s3.send(
+        new GetObjectCommand({ Bucket: bucket, Key: key, Range: `bytes=${start}-${end}` }),
+      );
+      return { size, start, end, stream: answer.Body };
+    },
+
+    // Deleting a file that is already gone is not an error in S3
+    async remove(key) {
+      await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+    },
+
+    // The name of every file and when it was saved. S3 answers in pages of up to 1000 files.
+    async list() {
+      const files = [];
+      let ContinuationToken;
+      do {
+        const page = await s3.send(new ListObjectsV2Command({ Bucket: bucket, ContinuationToken }));
+        for (const { Key, LastModified } of page.Contents ?? []) {
+          files.push({ key: Key, savedAt: LastModified });
+        }
+        ContinuationToken = page.NextContinuationToken;
+      } while (ContinuationToken);
+      return files;
+    },
+  };
+}

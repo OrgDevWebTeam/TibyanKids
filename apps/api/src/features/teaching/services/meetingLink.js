@@ -1,0 +1,28 @@
+// The Google Meet link of a lesson. The teacher makes the meeting; the API never talks to Google.
+import Booking from "../models/Booking.js";
+import GroupSession from "../models/GroupSession.js";
+
+/** Whether another lesson has this link; sharing one would let families meet by accident. */
+export async function linkIsTaken(url, { exceptId }) {
+  const other = { meetingUrl: { $eq: String(url) }, status: "active", _id: { $ne: exceptId } };
+  const [booking, session] = await Promise.all([
+    Booking.exists(other),
+    GroupSession.exists({ ...other, endsAt: { $gt: new Date() } }),
+  ]);
+  return Boolean(booking || session);
+}
+
+// Compare and update atomically so concurrent edits cannot silently replace another URL.
+export function saveMeetingUrl(Model, mine, before, meetingUrl) {
+  const previous = before.meetingUrl ?? null;
+  return Model.findOneAndUpdate(
+    { ...mine, meetingUrl: previous },
+    {
+      $set: { meetingUrl },
+      ...(previous !== meetingUrl
+        ? { $push: { meetingHistory: { until: new Date(), url: previous } } }
+        : {}),
+    },
+    { returnDocument: "after", runValidators: true },
+  );
+}

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 import { mockTranslator } from "./translator";
 
 // The content admin's Planets Content page (tibyan v2, "content admin" · Planets Content,

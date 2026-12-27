@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 import { fitsPhones } from "./phone-fit";
 
 // The Quran planet with synthetic data: the API answers are mocked, and the reference recitation is

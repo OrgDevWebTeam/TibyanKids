@@ -1,0 +1,106 @@
+import { type PlanetName } from "@/features/child/components/placement/planet-art";
+import { type PlanRow } from "./plan-rows";
+
+// The Space home's planets, rocket and pet: pure parts, and the little the home keeps on this device.
+
+/** A planet of the journey map: the Story planet took the Future skills planet's place. */
+export type HomePlanet = Exclude<PlanetName, "future"> | "story";
+
+/** The planets in the map's order, from its start: Arabic (the default home planet) to Story. */
+export const HOME_PLANETS: readonly HomePlanet[] = ["arabic", "quran", "manners", "faith", "story"];
+
+/** Each planet's colour: its glow, its dot, and its ring and tag when the rocket is there. */
+export const PLANET_COLOR: Record<PlanetName | "story", string> = {
+  arabic: "#ffc53d",
+  manners: "#ff7a59",
+  faith: "#ff8ad8",
+  quran: "#7c5cff",
+  future: "#71e3ab",
+  story: "#71e3ab",
+};
+
+/** The planet of a growth domain, as the API names them. */
+const DOMAIN_PLANET: Record<string, PlanetName> = {
+  faith: "faith",
+  quran: "quran",
+  arabic: "arabic",
+  character: "manners",
+  future_skills: "future",
+};
+
+/** The planet a mission belongs to. */
+export function missionPlanet(row: PlanRow): PlanetName | undefined {
+  if (row.kind === "ayah") return "quran";
+  if (row.kind === "arabic") return "arabic";
+  // A story is the Story planet's, whatever its domain (the API counts a Character story there).
+  if (row.type === "story") return "future";
+  return domainPlanet(row.domain);
+}
+
+/** The planet of a growth domain; none without one. */
+export function domainPlanet(domain: string | undefined): PlanetName | undefined {
+  return domain ? DOMAIN_PLANET[domain] : undefined;
+}
+
+/** Today's missions of one planet. */
+export function planetMissions(rows: readonly PlanRow[], planet: HomePlanet): PlanRow[] {
+  // The Story planet stands for the Future skills domain
+  const name = planet === "story" ? "future" : planet;
+  return rows.filter((row) => missionPlanet(row) === name);
+}
+
+/** Where the home keeps the rocket's planet (child id to planet) and who was greeted. */
+export const HOME_STORAGE_KEY = "tibyan.home.v1";
+
+type HomeState = { planet?: Record<string, unknown>; greeted?: Record<string, unknown> };
+
+/** The kept state of the home, or its start. */
+function readState(): HomeState {
+  try {
+    const value = JSON.parse(localStorage.getItem(HOME_STORAGE_KEY) ?? "{}") as unknown;
+    return typeof value === "object" && value !== null && !Array.isArray(value)
+      ? (value as HomeState)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Keeps where the rocket is. */
+function writeState(state: HomeState): void {
+  try {
+    localStorage.setItem(HOME_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Not kept: the home starts from its defaults next time.
+  }
+}
+
+/** Whether it is one of the planets. */
+function isPlanet(value: unknown): value is HomePlanet {
+  return typeof value === "string" && (HOME_PLANETS as readonly string[]).includes(value);
+}
+
+/** The last planet the child travelled to, if any (and if the map still has it). */
+export function lastPlanet(childId: string): HomePlanet | undefined {
+  const planet = readState().planet?.[childId];
+  return isPlanet(planet) ? planet : undefined;
+}
+
+/** The planet the rocket is parked by: the last one, at first Arabic. */
+export function homePlanet(childId: string): HomePlanet {
+  return lastPlanet(childId) ?? "arabic";
+}
+
+/** Parks the rocket by a planet, for the next visit. */
+export function setHomePlanet(childId: string, planet: HomePlanet): void {
+  const state = readState();
+  writeState({ ...state, planet: { ...state.planet, [childId]: planet } });
+}
+
+/** Whether this is the child's first visit on this device, and keeps that it was. */
+export function takeFirstVisit(childId: string): boolean {
+  const state = readState();
+  if (state.greeted?.[childId] === true) return false;
+  writeState({ ...state, greeted: { ...state.greeted, [childId]: true } });
+  return true;
+}

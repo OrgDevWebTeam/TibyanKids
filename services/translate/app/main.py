@@ -1,5 +1,4 @@
-# The translation service's HTTP endpoints (internal only): what a content admin wrote for children, in the
-# other language. A Review admin reads and corrects it before any child sees it.
+# The translation service's endpoints (internal only): a content admin's text in the other language.
 import os
 import threading
 from contextlib import asynccontextmanager
@@ -13,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from app import translator
 from app.sentences import translate_all
 
-# The API's limits (apps/api/src/validations/contentValidation.js)
+# The API's limits (apps/api/src/features/content/validation/contentValidation.js)
 MAX_TEXTS = 200
 MAX_TEXT_LENGTH = 500
 

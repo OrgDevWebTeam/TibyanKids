@@ -1,8 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import { openSignedIn } from "./admin-session";
 
 // The platform's revenue with a mocked API. The numbers themselves are tested in
-// apps/api/tests/api/admin-revenue.test.js.
+// apps/api/tests/features/admin/admin-revenue.test.js.
 const day = (n: number) => `2026-12-0${n}`;
 const values = { revenue: 730050, newUsers: 187, subscribedUsers: 83, payments: 594 };
 const week = {
@@ -168,7 +168,10 @@ test("refunds a part of a payment, after the password", async ({ page }) => {
     paid.refund.waiting = 750;
     return r.fulfill({ status: 502, json: { error: "refund_unclear" } });
   });
+  // The month's own list: a dialog opened from the list before it would close with that list
+  const month = page.waitForResponse(/\/revenue\/payments\?from=(?!2026-02-01)/);
   await page.getByRole("button", { name: "This month" }).click();
+  await month;
   await page.getByRole("button", { name: "Refund TK-2026-000012" }).click();
   const dialog = page.getByRole("dialog");
   const amount = dialog.getByLabel("Amount to refund (USD)");

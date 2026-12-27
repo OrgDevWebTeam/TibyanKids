@@ -1,8 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import { openSignedIn } from "./admin-session";
 
 // The platform's settings with a mocked API. The rules themselves are tested in
-// apps/api/tests/api/admin-settings.test.js.
+// apps/api/tests/features/admin/admin-settings.test.js.
 type Value = string | number | boolean | null;
 const setting = (value: Value, more: object = {}) => ({
   value,

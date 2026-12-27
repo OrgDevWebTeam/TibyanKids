@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The task after a planet's lesson (Figma "Child World · 6–8", section "17· Mission after a
 // planet"), at the end of a Faith lesson of one question. Synthetic data: the API is mocked.
@@ -168,15 +168,15 @@ for (const [size, viewport] of Object.entries({
 }
 
 test("opens the celebration by itself after a minute", async ({ page }) => {
+  await page.clock.install();
   await mockFamily(page, "en");
   await finishLesson(page, "en");
   await expect(heading(page, TITLE.en)).toBeVisible({ timeout: 15000 });
-  const opened = Date.now();
-  test.setTimeout(120_000);
-  await page.waitForTimeout(50_000);
+  await page.clock.fastForward(50_000);
   await expect(heading(page, TITLE.en)).toBeVisible();
-  await expect(page.locator(".mp-celebration.is-faith")).toBeVisible({ timeout: 15_000 });
-  expect(Date.now() - opened).toBeGreaterThan(55_000);
+  await expect(page.locator(".mp-celebration.is-faith")).toHaveCount(0);
+  await page.clock.fastForward(10_000);
+  await expect(page.locator(".mp-celebration.is-faith")).toBeVisible();
 });
 
 test("goes straight to the celebration with no task, and when the API fails", async ({ page }) => {

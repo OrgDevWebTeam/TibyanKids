@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 import { fitsPhones } from "./phone-fit";
 
 // The placement test comes first, before the pet and the planets, and only the first time. The API leads

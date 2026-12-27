@@ -2,7 +2,7 @@
 
 - Owners: Mousa (the API), Osama (the screens), Ola (the design: "Platform admin", sections 3, 4 and 8).
 - Status: proposed on 2026-12-15, for Qussai to agree. v1.1 adds new accounts and roles, v1.2 deactivating and exporting.
-- Code: `apps/api/src/controllers/adminUserController.js`, `apps/api/src/middlewares/adminConfirmation.js`.
+- Code: `apps/api/src/features/admin/controllers/adminUserController.js`, `apps/api/src/shared/middleware/adminConfirmation.js`.
 
 Platform admins only. All routes are under `/api/v1`.
 
@@ -37,7 +37,7 @@ The account also keeps the countries and time zones it was used from in the last
 
 `lastActiveAt` is when the person last used the account while signed in, to 5 minutes. It is `null`
 for an account not used since this was first kept (December 2026). A child's own login does not
-count as the parent's. Only the latest time is kept (`apps/api/src/utils/lastActive.js`), and it is in
+count as the parent's. Only the latest time is kept (`apps/api/src/shared/security/lastActive.js`), and it is in
 the parent's own data export.
 
 ## Customers tab
@@ -141,7 +141,7 @@ It cannot be undone. To block a person or keep the data, deactivate the account 
 
 - `email` is the account's own email, typed again. Another one is 409 `email_mismatch`.
 - **A parent** goes with the family, every child and all their data, exactly as when the parent does it
-  (`apps/api/src/privacy/deleteAccount.js`). The plan ends and PayPal forgets the saved accounts first. If a payment is still on its
+  (`apps/api/src/features/accounts/services/deleteAccount.js`). The plan ends and PayPal forgets the saved accounts first. If a payment is still on its
   way or PayPal cannot be reached: 503 `payments_open`. If a recording cannot be removed: 503 `files_left`. The account
   stays in both cases and can be tried again. No refund is made.
 - **A teacher** with children, lessons or coming group sessions is refused (409), as for a role change.

@@ -1,8 +1,8 @@
 # Child level contract (v2.0)
 
 - Owners: Osama (the API and the screens). Decisions: Osama, 17/12.
-- Code: `apps/api/src/learner/childLevel.js`, `apps/api/src/content/contentLevels.js`,
-  `apps/api/src/planets/planetCatalog.js`.
+- Code: `apps/api/src/features/progress/services/childLevel.js`, `apps/api/src/features/content/services/contentLevels.js`,
+  `apps/api/src/features/content/services/planetCatalog.js`.
 - CRS: FR-ONB-001 (starting levels), FR-CMS-003 (content has a level), FR-GRW-003, FR-GAM-001.
 
 A child has **one level on every planet**, for every age band. The levels are Qusai's checker levels,
@@ -22,7 +22,7 @@ by name: `beginner`, `intermediate`, `advanced`. The content's `level` uses the 
      letters, intermediate words, advanced sentences. The Arabic planet and the day's Arabic task use
      this stage (Mohammad, 2026-12-21), also when the Arabic test alone gave a higher level: a
      beginner starts with the letters. Once every item of the level is finished, a child
-     whose `arabicLevel` is higher goes on to the next stage (`src/learner/arabicStage.js`).
+     whose `arabicLevel` is higher goes on to the next stage (`src/features/progress/services/arabicStage.js`).
    - Faith and Character: the lessons published at the level, for the child's age band.
    - Stories (Future Skills videos): those published at the level, for the child's age band.
      A track (Quran or Arabic) not tested yet is left out, when the plan has the test.

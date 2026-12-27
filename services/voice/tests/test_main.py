@@ -11,7 +11,7 @@ from app.main import MAX_NAME_LENGTH, MAX_SEED, MAX_TEXT_LENGTH, app
 from app.welcome import WELCOME
 
 client = TestClient(app)
-PET_LINES = Path(__file__).resolve().parents[3] / "apps/web/src/features/quran/pet-lines.json"
+PET_LINES = Path(__file__).resolve().parents[3] / "apps/web/src/features/child/utils/pet-lines.json"
 
 
 def welcome(name, language):

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The child's space buddy (Figma "Child World · 6–8", section 4 · Pet), kept by the API
 // (PUT /children/:id/pet). Synthetic data: the API answers are mocked.

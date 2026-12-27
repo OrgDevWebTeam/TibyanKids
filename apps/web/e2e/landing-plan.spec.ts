@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./test";
 
 // A plan chosen on the landing page (G01) goes along through sign-up or log in, and its checkout
 // opens. Synthetic data: the API answers are mocked, and unanswered calls get a 404.

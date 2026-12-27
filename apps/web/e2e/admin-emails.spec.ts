@@ -1,8 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import { openSignedIn } from "./admin-session";
 
 // The Emails page and the link that stops product news, with a mocked API. The rules are tested in
-// apps/api/tests/api/admin-emails.test.js.
+// apps/api/tests/features/admin/admin-emails.test.js.
 const EMAILS = {
   real: true,
   publicLinks: true,

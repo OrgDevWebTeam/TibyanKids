@@ -13,11 +13,14 @@ permissions:
   contents: read
 
 jobs:
-  e2e:
-    name: E2E tests
+  browser-tests:
+    name: Browser tests (${{ matrix.part }} of 4)
     runs-on: ubuntu-latest
-    # The tests alone take about 19 minutes, with one worker; install, build and browser come first
-    timeout-minutes: 40
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     env:
       NODE_ENV: development
       PORT: 5000
@@ -47,13 +50,23 @@ jobs:
       - run: pnpm --filter @tibyan/web exec playwright install --with-deps chromium
       - name: Start MongoDB (single-node replica set)
         run: pnpm --filter @tibyan/api db:up
-      - run: pnpm --filter @tibyan/web test:e2e
+      - run: pnpm --filter @tibyan/web test:e2e --shard=${{ matrix.part }}/4
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}
           path: apps/web/playwright-report
           retention-days: 7
       - name: Stop MongoDB
         if: always()
         run: pnpm --filter @tibyan/api db:down
+
+  # One result for all the parts: it passes only when every part has passed
+  e2e:
+    name: E2E tests
+    needs: browser-tests
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.browser-tests.result }}" = "success"

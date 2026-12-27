@@ -3,8 +3,8 @@
 - Owners: Mousa (the API and the screen).
 - Status: proposed, for Qussai to agree. It replaces the Arabic plan (Mohammad, 2026-12-25): the days are
   not planned any more.
-- Code: `apps/api/src/arabic/arabicOrder.js`, `apps/api/src/controllers/arabicOrderController.js`,
-  `apps/api/src/Models/ArabicPlan.js`.
+- Code: `apps/api/src/features/arabic/services/arabicOrder.js`, `apps/api/src/features/arabic/controllers/arabicOrderController.js`,
+  `apps/api/src/features/arabic/models/ArabicPlan.js`.
 
 Each level of the Arabic planet has a stage: beginner letters, intermediate words, advanced sentences. A
 level teaches **every** item of its stage that is ready, the app's and the content admin's

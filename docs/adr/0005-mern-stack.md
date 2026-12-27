@@ -14,7 +14,7 @@
   - **Express is unopinionated**, so structure is enforced by convention (see ADR-0002) and by tests,
     notably the family-isolation rule.
   - **Web shell libraries:** react-router (locale routing). Translations and the service worker
-    are written in the app itself (`apps/web/src/i18n`, `apps/web/public/sw.js`).
+    are written in the app itself (`apps/web/src/shared/i18n`, `apps/web/public/sw.js`).
   - **Decorator-free code**, so tests run directly (Vitest for TypeScript, `node --test` for the API).
   - **Architecture document amendments needed:** stack section, ADRs naming NestJS/Next.js,
     deployment diagram (web becomes static hosting), and the PWA/i18n implementation notes.

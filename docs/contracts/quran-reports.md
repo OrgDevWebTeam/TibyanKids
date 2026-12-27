@@ -2,7 +2,7 @@
 
 - Owners: Mousa (the API and the teacher screen), Ola (the design).
 - Status: proposed on 2026-12-17, for Qussai to agree.
-- Code: `apps/api/src/controllers/quranReportController.js`, `apps/api/src/Models/QuranReport.js`.
+- Code: `apps/api/src/features/quran/controllers/quranReportController.js`, `apps/api/src/features/quran/models/QuranReport.js`.
 - Design: Figma "Teacher dashboard", 11 · Recitation review (Flag content dialog, Report sent).
 
 A teacher says the Quran content of an ayah is wrong: its text or tashkeel, its reference audio, or

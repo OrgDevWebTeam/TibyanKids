@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // Group sessions for parents (Figma "Parent Dashboard", 14 · Sessions: Overview, Choosing children,
 // Seat booked; docs/contracts/lessons.md). Synthetic data: the API answers are mocked, Google Meet

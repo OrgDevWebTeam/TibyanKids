@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The teacher's notifications (Figma "Teacher dashboard", 9 · Notifications): the inbox under
 // Today and Earlier, "Mark all as read", and the empty page. Synthetic data: the API answers are

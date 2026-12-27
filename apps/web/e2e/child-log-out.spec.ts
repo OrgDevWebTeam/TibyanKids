@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The child's way out (Figma "Child World · 6–8", section 9c) with synthetic data: the API answers
 // are mocked, so the Space home can be shown without a real child. Calls the test does not answer

@@ -41,7 +41,7 @@ The ticket's false-positive/negative analysis is reported here as false accepts 
 to avoid ambiguity (in error-detection terms a false positive is a false reject).
 
 **What teacher notes can and cannot measure (BE-10).** The API makes a note only for an `uncertain`
-ayah and for a sample of `accepted` ones (`apps/api/src/notes/noteRules.js`, `notesFor`), never for
+ayah and for a sample of `accepted` ones (`apps/api/src/features/teaching/services/noteRules.js`, `notesFor`), never for
 an `error`. So:
 
 - **False rejects cannot be measured from notes.** They come only from the week 4 evaluation set.
@@ -205,7 +205,7 @@ And the API does not call the word endpoint yet (W5 §7).
 The export of teachers' decisions on notes is on `main` (merged in #140):
 
 - `apps/api/scripts/export-teacher-labels.js` reads the closed notes and their attempts and writes
-  one row per decided attempt with the fields of `LABEL_FIELDS` (`apps/api/src/notes/teacherLabels.js`):
+  one row per decided attempt with the fields of `LABEL_FIELDS` (`apps/api/src/features/teaching/services/teacherLabels.js`):
   `attemptId, surah, ayah, level, source, aiDecision, model, modelVersion, decision, errors,
 audioUsable, errorCodes, categories`. `errors` holds the teacher's `{ wordIndex, code }` pairs (only
   for `needs_practice`, once each, sorted by word). No family, child or teacher id.

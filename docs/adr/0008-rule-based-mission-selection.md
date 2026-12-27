@@ -55,7 +55,7 @@ If none fits, the answer is `RULE_NO_MISSION`.
 
 ### 2.1 The size of the day (week 6)
 
-The daily planner (BE-04, `apps/api/src/planner/planDay.js`) also follows the age band: a younger
+The daily planner (BE-04, `apps/api/src/features/tasks/services/planDay.js`) also follows the age band: a younger
 child gets a shorter day. The planner's rules run in their usual order (resume a lesson, review
 mistakes, the next ayah, the Arabic day), and the day keeps only the first items. Planner
 rules version 2. 🔶 Values proposed, to confirm with Mohammad and Ola.
@@ -72,7 +72,7 @@ A plan already made for today keeps its version; the next day's plan uses the ne
 
 Planner rules version 4: the fourth rule, `arabic_day`, gives today's portion of the Arabic planet
 at the child's level from the placement test (0–1 letters, 2–3 words, 4–5 sentences): three new
-letters, five words or five sentences (`apps/api/src/arabic/arabicDay.js`). It replaces
+letters, five words or five sentences (`apps/api/src/features/arabic/services/arabicDay.js`). It replaces
 `next_arabic`, the next Arabic lesson of the content editor, which only older plans still hold. The
 mission is done once each of today's items is finished: a letter traced, a word or a sentence read
 right or read three times. A child without an Arabic level gets no Arabic mission.

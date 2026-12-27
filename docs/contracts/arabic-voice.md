@@ -2,7 +2,7 @@
 
 - Owners: Mousa (the API and the screen), Qussai (the voice service).
 - Status: proposed, for Qussai to agree.
-- Code: `apps/api/src/controllers/arabicVoiceController.js`, `services/voice/app/main.py`
+- Code: `apps/api/src/features/arabic/controllers/arabicVoiceController.js`, `services/voice/app/main.py`
   (`POST /v1/take`).
 
 The pet says each word and sentence the content admin writes ([arabic-items.md](arabic-items.md)),

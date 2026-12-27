@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The parent's dashboard home and Child Profile with synthetic data: the week's insight (BE-12),
 // the child's photo or ready-made avatar (#168) and deleting a child (BE-13). The API answers are

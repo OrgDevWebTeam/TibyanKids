@@ -1,8 +1,8 @@
 # Platform Admin plans and prices
 
-- Code: `apps/api/src/billing/plans.js` (the plans, and the values they start with),
-  `apps/api/src/billing/planSettings.js`, `apps/api/src/controllers/adminPlansController.js`,
-  `apps/web/src/pages/admin/plans-page.tsx`.
+- Code: `apps/api/src/features/billing/services/plans.js` (the plans, and the values they start with),
+  `apps/api/src/features/billing/services/planSettings.js`, `apps/api/src/features/admin/controllers/adminPlansController.js`,
+  `apps/web/src/features/admin/pages/plans-page.tsx`.
 
 What each plan is called, costs and includes. An admin can rename a plan, change its price, rename, add and
 delete the lines of what it includes, and add and delete whole plans. The custom plan, which parents
@@ -85,7 +85,7 @@ closed. A custom plan bought before this keeps its price and what it had, until 
 ## Limits
 
 What a plan allows is in its `limits`, and the app keeps it for every family that has the plan, from the moment it
-is saved (`apps/api/src/billing/planLimits.js`). null is no limit.
+is saved (`apps/api/src/features/billing/services/planLimits.js`). null is no limit.
 
 | Limit           | What it does                                                                                   |
 | --------------- | ---------------------------------------------------------------------------------------------- |
@@ -103,7 +103,7 @@ is saved (`apps/api/src/billing/planLimits.js`). null is no limit.
 - **The placement test** (since 2026-12-26) is in every paid plan and the custom plan, and not in the free one,
   until an admin says something else; so also for plans saved before it was a limit. Without it `POST /placement`
   and its answers are 409 `plan_limit`, and a child with no tested level reads as a beginner, with nothing
-  saved (`apps/api/src/learner/tracks.js`). Once the plan has it, a child without a tested level takes the test first.
+  saved (`apps/api/src/features/progress/services/tracks.js`). Once the plan has it, a child without a tested level takes the test first.
 - **Seats are kept.** A family over the limit keeps the group seats it has, and cannot add more: 409 `plan_limit`.
 - **Children beyond the plan are locked.** A family with more children than its plan has places for keeps them all
   and nothing is deleted, but only the ones added first are open; it cannot add more (409 `plan_limit`). For a
@@ -112,7 +112,7 @@ is saved (`apps/api/src/billing/planLimits.js`). null is no limit.
   parent can still get the photo, archive or delete the child, and end the child's logins. The lock is worked out on
   every request and never saved: a bigger plan, or a child taken away, opens the next one at once.
 - **Weekly lessons.** A booking is a lesson every week, so the first ones of a month take place and the rest are
-  left out (`apps/api/src/teaching/planLessons.js`). They are in the booking's `notInPlan`, not in
+  left out (`apps/api/src/features/teaching/services/planLessons.js`). They are in the booking's `notInPlan`, not in
   `cancelledDates`. A lesson that was cancelled does not count, so a later one takes its place. The plan
   the family has now decides, whenever the lesson was booked: a smaller plan or none leaves more of them out, and
   a bigger one gives them back. The weekly time stays the family's. A job works out this month and the next two every 10 minutes; a lesson within a day is not changed.

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The Manners (Character) planet (Figma "Child World · 6–8", section 13) with synthetic data: the
 // API answers are mocked, in the shape of GET /children/:id/character/lesson.

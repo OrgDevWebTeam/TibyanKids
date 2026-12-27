@@ -1,0 +1,297 @@
+// Account recovery. Each step runs in one transaction, and audit events never hold the answers or an email.
+import { randomBytes } from "node:crypto";
+import bcrypt from "bcrypt";
+import { settings } from "../../../shared/settings/platformSettings.js";
+import RecoveryCase from "../models/RecoveryCase.js";
+import SupportFlag from "../../children/models/SupportFlag.js";
+import User from "../../accounts/models/User.js";
+import { invalidInput } from "../../../shared/middleware/validate.js";
+import { dayOf } from "../../../shared/days.js";
+import { recordAudit } from "../../../shared/security/audit.js";
+import { mailer } from "../../../shared/email/mailer.js";
+import { recoveryQuery } from "../validation/recoveryValidation.js";
+import { asActiveAdmin } from "../services/adminUsers.js";
+import { sendResetCode } from "../../accounts/controllers/passwordResetController.js";
+import { applyFlagChange } from "../../children/controllers/supportFlagController.js";
+import {
+  eligible,
+  refuse,
+  stampOf,
+  statusOf,
+  close,
+  audited,
+  recordsOf,
+  identityOf,
+  show,
+  caseId,
+  latestCase,
+  save,
+  run,
+  answer,
+  needIdentity,
+} from "../services/recoveryCases.js";
+
+const MINUTE = 60 * 1000;
+
+const CASE_MINUTES = 60;
+
+/** GET /admin/recovery?userId= : whether recovery can start, and the latest case. */
+export async function recoveryStatus(req, res) {
+  const query = recoveryQuery.safeParse(req.query);
+  if (!query.success) return invalidInput(res, query.error.issues);
+  const userId = String(query.data.userId);
+  const user = await User.findOne({ _id: userId, role: "parent" })
+    .select("name email status emailVerifiedAt")
+    .lean();
+  if (!user) throw refuse("not_eligible", "No parent account to recover", 404);
+  const latest = await latestCase(userId);
+  res.json({
+    status: "success",
+    account: { id: user._id, name: user.name ?? null, email: user.email },
+    eligible: user.status === "active" && !!user.emailVerifiedAt,
+    case: latest && (await show(latest)),
+  });
+}
+
+/** POST /admin/recovery */
+export async function openRecovery(req, res) {
+  const { userId, flagId, source, reason } = req.body;
+  const taken = () => refuse("recovery_active", "A recovery is already open for this account");
+  const reference = await RecoveryCase.nextReference();
+  let made;
+  try {
+    made = await asActiveAdmin(req, async (session) => {
+      const user = await User.findOne({ ...eligible, _id: { $eq: String(userId) } }).session(
+        session,
+      );
+      if (!user) throw refuse("not_eligible", "This account cannot be recovered here");
+      if (flagId) {
+        const flag = await SupportFlag.findOne({
+          _id: { $eq: String(flagId) },
+          targetType: "User",
+          targetId: { $eq: String(userId) },
+          status: { $ne: "resolved" },
+        }).session(session);
+        if (!flag) throw refuse("flag_unavailable", "This flag is not open for the account");
+        if (!flag.owner?.equals(req.user._id))
+          throw refuse("not_owner", "Only the assigned admin can handle this flag", 403);
+      }
+
+      const before = await latestCase(userId).select("+accountStamp").session(session);
+      if (before?.status === "active") {
+        if (statusOf(before) === "active") throw taken();
+        close(before, "expired");
+        await save(before, session);
+      }
+      const found = new RecoveryCase({
+        reference,
+        userId,
+        flagId,
+        source,
+        reason,
+        openedBy: req.user._id,
+        expiresAt: new Date(Date.now() + CASE_MINUTES * MINUTE),
+        accountStamp: stampOf(user),
+      });
+      await audited(req, found, "started", session);
+      await found.save({ session });
+      return found;
+    });
+  } catch (error) {
+    if (error.code === 11000) throw taken();
+    throw error;
+  }
+  res.status(201).json({ status: "success", case: await show(made) });
+}
+
+/** The whole name, without its case, accents, Arabic vowel marks or extra spaces. */
+const plainName = (text) =>
+  text.normalize("NFKD").replace(/\p{M}/gu, "").trim().toLowerCase().replace(/\s+/g, " ");
+
+/** The day of a payment, as a receipt or the app can show it. */
+const daysOf = (at, timeZone) =>
+  [timeZone, settings.timeZone, "UTC"].map((zone) => dayOf(at, zone));
+
+/** Whether the parent's answer to an identity question fits the account. */
+function answerMatches(body, user, { children, receipts, cards, timeZone }) {
+  const missing = () => refuse("check_unavailable", "There is no record to compare with");
+  if (body.check === "name") {
+    if (!user.name) throw missing();
+    return body.matched;
+  }
+  if (body.check === "email") return body.email === user.email;
+  if (body.check === "payment") {
+    if (body.cardDigits) {
+      if (!cards.length) throw missing();
+      return cards.includes(body.cardDigits);
+    }
+    if (!receipts.length) throw missing();
+    return receipts.some(
+      ({ receiptNumber, paidAt }) =>
+        receiptNumber === body.receiptNumber && daysOf(paidAt, timeZone).includes(body.paidOn),
+    );
+  }
+  if (!children.length) throw missing();
+  if (body.check === "children") return children.length === body.count;
+  // The first child is the oldest one, or one of twins
+  const first = Math.min(...children.map((child) => child.dateOfBirth.getTime()));
+  return children.some(
+    (child) =>
+      child.dateOfBirth.getTime() === first &&
+      plainName(child.name) === plainName(body.childName) &&
+      child.dateOfBirth.toISOString().slice(0, 10) === body.dateOfBirth,
+  );
+}
+
+/** POST /admin/recovery/:id/identity */
+export async function checkIdentity(req, res) {
+  const done = await run(req, async ({ found, user, session }) => {
+    const { check } = req.body;
+    const records = await recordsOf(user._id, session);
+    const matched = answerMatches(req.body, user, records);
+    const before = identityOf(found, user, records).complete;
+    found.matched = [...found.matched.filter((key) => key !== check), ...(matched ? [check] : [])];
+    if (!before && identityOf(found, user, records).complete)
+      await audited(req, found, "identity_checked", session);
+    return { matched };
+  });
+  await answer(res, done);
+}
+
+/** Sets the email the parent will sign in with; the admin has confirmed it with the caller. */
+export async function setEmail(req, res) {
+  const email = String(req.body.email);
+  const done = await run(req, async (context) => {
+    const { found, user, session } = context;
+    await needIdentity(context);
+    if (email === user.email) throw refuse("same_email", "This is already the email", 400);
+    if (await User.exists({ email: { $eq: email } }).session(session))
+      throw refuse("email_in_use", "This email is used by another account");
+    found.newEmail = email;
+    // Never the address: it is personal data
+    await recordAudit({
+      actor: req.user,
+      action: "recovery.email_proposed",
+      target: { type: "User", id: found.userId },
+      session,
+    });
+  });
+  await answer(res, done);
+}
+
+/** POST /admin/recovery/:id/stop : before anything changed. */
+export async function stopRecovery(req, res) {
+  const id = caseId(req);
+  const found = await asActiveAdmin(req, async (session) => {
+    const open = await RecoveryCase.findById(id).select("+accountStamp").session(session);
+    if (!open) throw refuse("not_found", "Case not found", 404);
+    if (open.status !== "active") throw refuse("recovery_closed", "This recovery has ended");
+    if (open.version !== req.body.version) throw refuse("stale", "Refresh this recovery");
+    close(open, "stopped");
+    await audited(req, open, "stopped", session);
+    await save(open, session);
+    return open;
+  });
+  await answer(res, { found });
+}
+
+/** Sets the new email and password, and ends everything that still opens the account the old way. */
+function giveAccountBack(userId, { email, passwordHash }, session) {
+  const oldWays = [
+    "googleId",
+    "verificationCodeHash",
+    "verificationCodeExpiresAt",
+    "verificationAttempts",
+    "passwordResetHash",
+    "passwordResetExpiresAt",
+    "passwordResetAttempts",
+    "passwordResetSentAt",
+    "emailChangeTo",
+    "emailChangeHash",
+    "emailChangeExpiresAt",
+    "emailChangeAttempts",
+  ];
+  const changes = {
+    // Verified at once: emailVerifiedAt stays the day the parent first joined
+    $set: { email, passwordHash },
+    // Signs out every device, and the children's logins that hang on this account
+    $inc: { tokenVersion: 1 },
+    $unset: Object.fromEntries(oldWays.map((field) => [field, ""])),
+  };
+  return User.updateOne({ _id: userId }, changes, { session, runValidators: true });
+}
+
+/** Emails both addresses; gives back "sent" or "failed" for the code. A failed email undoes nothing. */
+async function mailAfterRecovery(email, oldEmail) {
+  let reset = "failed";
+  try {
+    if (await sendResetCode(email, { recovered: true })) reset = "sent";
+  } catch (error) {
+    console.error("Failed to send a password reset code:", error.message);
+  }
+  // So the owner of the old address finds out when it was not them
+  try {
+    await mailer.sendEmailChangedNotice({ to: oldEmail });
+  } catch (error) {
+    console.error("Failed to send the email change notice:", error.message);
+  }
+  return reset;
+}
+
+/** Gives the account back, after the admin's password; everything is checked again here. */
+export async function confirmRecovery(req, res) {
+  const { userId, email, note } = req.body;
+  // Nobody knows this password: the parent sets their own
+  const passwordHash = await bcrypt.hash(randomBytes(32).toString("base64url"), 10);
+  let found;
+  let oldEmail;
+  try {
+    ({ found } = await run(req, async (context) => {
+      const { found: open, user, session } = context;
+      oldEmail = user.email;
+      await needIdentity(context);
+      if (String(user._id) !== userId || open.newEmail !== email)
+        throw refuse("stale", "Refresh this recovery");
+      const flag =
+        open.flagId &&
+        (await SupportFlag.findOne({ _id: open.flagId, status: { $ne: "resolved" } })
+          .select("version")
+          .session(session)
+          .lean());
+      if (flag && !note) throw refuse("note_required", "Add a resolution note", 400);
+
+      await giveAccountBack(user._id, { email, passwordHash }, session);
+      if (flag)
+        await applyFlagChange(
+          req,
+          open.flagId,
+          "resolved",
+          { version: flag.version, outcome: "account_recovered", note },
+          session,
+        );
+      const event = await audited(req, open, "completed", session);
+      close(open, "completed");
+      open.result = {
+        by: req.user._id,
+        at: event.createdAt,
+        auditId: event._id,
+        reset: "pending",
+        flagResolved: !!flag,
+      };
+    }));
+  } catch (error) {
+    if (error.code === 11000) throw refuse("email_in_use", "This email is used by another account");
+    throw error;
+  }
+
+  const reset = await mailAfterRecovery(email, oldEmail);
+  await RecoveryCase.updateOne({ _id: found._id }, { $set: { "result.reset": reset } });
+  found.result.reset = reset;
+  res.json({
+    status: "success",
+    auditId: found.result.auditId,
+    auditedAt: found.result.at,
+    sessionsRevoked: true,
+    case: await show(found),
+  });
+}

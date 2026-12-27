@@ -1,11 +1,11 @@
 # Platform Admin emails
 
-- Code: `apps/api/src/controllers/adminEmailsController.js`, `apps/api/src/news/`,
-  `apps/api/src/mail/accountEmails.js`, `apps/api/src/mail/newsEmails.js`,
-  `apps/web/src/pages/admin/emails-page.tsx`, `apps/web/src/pages/stop-news-page.tsx`.
+- Code: `apps/api/src/features/admin/controllers/adminEmailsController.js`, `apps/api/src/features/admin/services/`,
+  `apps/api/src/shared/email/accountEmails.js`, `apps/api/src/shared/email/newsEmails.js`,
+  `apps/web/src/features/admin/pages/emails-page.tsx`, `apps/web/src/app/pages/stop-news-page.tsx`.
 
 All of them are sent as every other email of the platform: with Resend, from `MAIL_FROM`, in English only
-(`MAIL_LANGUAGES` in `apps/api/src/mail/layout.js`).
+(`MAIL_LANGUAGES` in `apps/api/src/shared/email/layout.js`).
 
 Every automatic email opens with a greeting and closes with the team's name. The footer has the platform's
 support email, when the settings have one, and a link to the terms. An email with a code has no link to the terms.

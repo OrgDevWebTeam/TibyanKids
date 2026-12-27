@@ -1,12 +1,12 @@
 // One-off database migration for the readable codes (tibyan v2, "content admin": CW-0124): content
 // created before codes gets one, oldest first, and every version of a piece of content gets the
-// same one (src/content/contentCode.js). Back up the database, then run from apps/api:
+// same one (src/features/content/services/contentCode.js). Back up the database, then run from apps/api:
 //   node --env-file=.env scripts/backfill-content-codes.js
 // It is safe to run again: content that has a code keeps it.
 import { pathToFileURL } from "node:url";
 import dns from "node:dns";
 import mongoose from "mongoose";
-import { codeFor } from "../src/content/contentCode.js";
+import { codeFor } from "../src/features/content/services/contentCode.js";
 
 export async function backfillContentCodes(db) {
   const contents = db.collection("contents");
@@ -43,7 +43,7 @@ export async function backfillContentCodes(db) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { default: config } = await import("../src/config/env.js");
+  const { default: config } = await import("../src/shared/settings/env.js");
   dns.setServers(["8.8.8.8", "1.1.1.1"]);
   await mongoose.connect(config.databaseUrl, { autoIndex: false, autoCreate: false });
   try {

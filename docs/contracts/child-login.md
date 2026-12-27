@@ -2,7 +2,7 @@
 
 - Owners: Mousa (the API), Osama (the screens, FE-08), Ola (the design).
 - Status: proposed on 2026-12-12, for Qussai to agree.
-- Code: `apps/api/src/controllers/childLoginController.js`, `apps/api/src/utils/childAccess.js`.
+- Code: `apps/api/src/features/children/controllers/childLoginController.js`, `apps/api/src/shared/security/childAccess.js`.
 
 A parent shows a QR, the child scans it with their own device, and the child is signed in there.
 

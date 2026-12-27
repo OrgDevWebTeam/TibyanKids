@@ -14,7 +14,7 @@ RUN pnpm --filter @tibyan/contracts build
 RUN pnpm --filter @tibyan/api deploy --prod /out
 
 FROM node:22-slim AS runtime
-# ffmpeg turns AVI and MKV planet videos into MP4 (src/utils/videoConverter.js)
+# ffmpeg turns AVI and MKV planet videos into MP4 (src/shared/storage/videoConverter.js)
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ffmpeg \
   && rm -rf /var/lib/apt/lists/*

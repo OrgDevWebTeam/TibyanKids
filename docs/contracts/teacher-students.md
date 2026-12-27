@@ -2,8 +2,8 @@
 
 - Owners: Mousa (the API), Osama (the screens, FE-08), Ola (the design).
 - Status: proposed on 2026-12-15, for Qussai to agree. The last three fields are new.
-- Code: `listMyChildren` in `apps/api/src/controllers/teacherController.js`, and
-  `apps/api/src/teaching/studentSummaries.js`.
+- Code: `listMyChildren` in `apps/api/src/features/teaching/controllers/teacherController.js`, and
+  `apps/api/src/features/teaching/services/studentSummaries.js`.
 
 `GET /api/v1/teacher/children`, for a signed-in teacher: the children assigned to them now.
 

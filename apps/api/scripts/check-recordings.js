@@ -6,11 +6,11 @@
 import { pathToFileURL } from "node:url";
 import dns from "node:dns";
 import mongoose from "mongoose";
-import AudioRecording from "../src/Models/AudioRecording.js";
-import TeacherMessage from "../src/Models/TeacherMessage.js";
-import TeacherNote from "../src/Models/TeacherNote.js";
+import AudioRecording from "../src/features/quran/models/AudioRecording.js";
+import TeacherMessage from "../src/features/teaching/models/TeacherMessage.js";
+import TeacherNote from "../src/features/teaching/models/TeacherNote.js";
 
-// `storage` is the app's audio storage (src/utils/childRecordings.js). Tests pass their own.
+// `storage` is the app's audio storage (src/shared/storage/childRecordings.js). Tests pass their own.
 export async function checkRecordings(storage, now = new Date()) {
   const counts = {
     records: 0,
@@ -54,8 +54,9 @@ export async function checkRecordings(storage, now = new Date()) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { default: config } = await import("../src/config/env.js");
-  const { audioStorage, keepsRecordings } = await import("../src/utils/childRecordings.js");
+  const { default: config } = await import("../src/shared/settings/env.js");
+  const { audioStorage, keepsRecordings } =
+    await import("../src/shared/storage/childRecordings.js");
   if (!keepsRecordings) {
     console.error("Set AUDIO_RETENTION_DAYS and AUDIO_ENCRYPTION_KEY: they are needed to unlock.");
     process.exit(1);

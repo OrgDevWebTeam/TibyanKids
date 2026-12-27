@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The teacher's past sessions and cancelling a lesson (FE-08, Figma "tibyan v2": 3 · Reserved
 // sessions · Past; 2 · Availability · Booked hour warning; 2b · the booked session sheet), on

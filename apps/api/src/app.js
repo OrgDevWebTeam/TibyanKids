@@ -1,46 +1,44 @@
-import { settings, withSettings } from "./config/platformSettings.js";
-import { getPublicSettings } from "./controllers/platformSettingsController.js";
-import { apiLimiter } from "./middlewares/rateLimiter.js";
+import { settings, withSettings } from "./shared/settings/platformSettings.js";
+import { getPublicSettings } from "./features/admin/controllers/platformSettingsController.js";
+import { apiLimiter } from "./shared/middleware/rateLimiter.js";
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
-import config from "./config/env.js";
-import authRoutes from "./routes/authRoutes.js";
-import childrenRoutes from "./routes/childrenRoutes.js";
-import taskRoutes from "./routes/taskRoutes.js";
-import AppError from "./utils/AppError.js";
-import consentRoutes from "./routes/consentRoutes.js";
-import curriculumRoutes from "./routes/curriculumRoutes.js";
-import reportRoutes from "./routes/reportRoutes.js";
-import contentRoutes from "./routes/contentRoutes.js";
-import adminRoutes from "./routes/adminRoutes.js";
-import storyRoutes from "./routes/storyRoutes.js";
-import recordingRoutes from "./routes/recordingRoutes.js";
-import sessionVideoRoutes from "./routes/sessionVideoRoutes.js";
-import quranRoutes from "./routes/quranRoutes.js";
-import arabicRoutes from "./routes/arabicRoutes.js";
-import notificationRoutes from "./routes/notificationRoutes.js";
-import teacherRoutes from "./routes/teacherRoutes.js";
-import familyRoutes from "./routes/familyRoutes.js";
-import contentAdminRoutes from "./routes/contentAdminRoutes.js";
-import reviewerRoutes from "./routes/reviewerRoutes.js";
-import productNewsRoutes from "./routes/productNewsRoutes.js";
-import placementItemRoutes from "./routes/placementItemRoutes.js";
-import paypalWebhookRoutes from "./routes/paypalWebhookRoutes.js";
-import { FROM_SERVER, usePayments } from "./billing/paymentAccount.js";
-import { withPlans } from "./billing/planSettings.js";
-import { getPublicPlans } from "./controllers/subscriptionController.js";
-import { createAiClient } from "./ai/aiClient.js";
-import { createVoiceClient } from "./voice/voiceClient.js";
-import { createTranslateClient } from "./translate/translateClient.js";
-import { createGoogleVerifier, GoogleOffError } from "./utils/googleToken.js";
-import noStore from "./middlewares/noStore.js";
+import config from "./shared/settings/env.js";
+import authRoutes from "./features/accounts/routes/authRoutes.js";
+import childrenRoutes from "./features/children/routes/childrenRoutes.js";
+import taskRoutes from "./features/tasks/routes/taskRoutes.js";
+import AppError from "./shared/AppError.js";
+import consentRoutes from "./features/accounts/routes/consentRoutes.js";
+import curriculumRoutes from "./features/progress/routes/curriculumRoutes.js";
+import reportRoutes from "./features/content/routes/reportRoutes.js";
+import contentRoutes from "./features/content/routes/contentRoutes.js";
+import adminRoutes from "./features/admin/routes/adminRoutes.js";
+import storyRoutes from "./features/tasks/routes/storyRoutes.js";
+import recordingRoutes from "./features/quran/routes/recordingRoutes.js";
+import sessionVideoRoutes from "./features/teaching/routes/sessionVideoRoutes.js";
+import quranRoutes from "./features/quran/routes/quranRoutes.js";
+import arabicRoutes from "./features/arabic/routes/arabicRoutes.js";
+import notificationRoutes from "./features/accounts/routes/notificationRoutes.js";
+import teacherRoutes from "./features/teaching/routes/teacherRoutes.js";
+import familyRoutes from "./features/accounts/routes/familyRoutes.js";
+import contentAdminRoutes from "./features/content/routes/contentAdminRoutes.js";
+import reviewerRoutes from "./features/content/routes/reviewerRoutes.js";
+import productNewsRoutes from "./features/admin/routes/productNewsRoutes.js";
+import placementItemRoutes from "./features/placement/routes/placementItemRoutes.js";
+import paypalWebhookRoutes from "./features/billing/routes/paypalWebhookRoutes.js";
+import { FROM_SERVER, usePayments } from "./features/billing/services/paymentAccount.js";
+import { withPlans } from "./features/billing/services/planSettings.js";
+import { getPublicPlans } from "./features/billing/controllers/subscriptionController.js";
+import { createAiClient } from "./shared/clients/aiClient.js";
+import { createVoiceClient } from "./shared/clients/voiceClient.js";
+import { createTranslateClient } from "./shared/clients/translateClient.js";
+import { createGoogleVerifier, GoogleOffError } from "./shared/security/googleToken.js";
+import noStore from "./shared/middleware/noStore.js";
 
 const app = express();
 
-// How many proxies are in front of the API (TRUST_PROXY, 0 = none). It decides which address
-// the rate limits see: with a load balancer in front and this left at 0, every client would
-// share the balancer's address.
+// How many proxies are in front of the API. Left at 0 behind one, every client would share its rate limit.
 app.set("trust proxy", config.trustProxy);
 
 // The internal AI service. Tests replace it with a fake (app.locals.aiClient = ...)
@@ -48,21 +46,18 @@ app.locals.aiClient = createAiClient({
   baseUrl: config.aiServiceUrl,
   timeoutMs: config.aiTimeoutMs,
 });
-// The internal voice service, for the children's name clips. Off without its address, and without
-// the photo key, because the clips are kept only encrypted. Tests replace it with a fake.
+// The voice service, for the name clips. Off without its address or the photo key, as clips are kept encrypted.
 app.locals.voiceClient =
   config.voiceServiceUrl && config.photoEncryptionKey
     ? createVoiceClient({ baseUrl: config.voiceServiceUrl, timeoutMs: config.voiceTimeoutMs })
     : null;
 
-// The same service, for the takes of the content admin's Arabic words and sentences: these need no
-// encryption, so only its address. Tests replace it with a fake.
+// The voice service, for the content admin's Arabic takes: these need no encryption, so only its address.
 app.locals.takeClient = config.voiceServiceUrl
   ? createVoiceClient({ baseUrl: config.voiceServiceUrl, timeoutMs: config.voiceTimeoutMs })
   : null;
 
-// The internal translation service, for what the content admins write. Off without its address: the
-// form then asks for both languages. Tests replace it with a fake.
+// The translation service, for what the content admins write. Off without its address.
 app.locals.translateClient = config.translateServiceUrl
   ? createTranslateClient({
       baseUrl: config.translateServiceUrl,
@@ -96,8 +91,7 @@ app.use(
 app.use("/api", noStore);
 // PayPal's own messages, read as they arrive: their signature covers the exact text
 app.use("/api/v1/webhooks/paypal", paypalWebhookRoutes);
-// The teacher's whole profile can pass 10 KB in Arabic (2 bytes a letter: about 31 KB when
-// every field is full, more with emoji); only this route gets more
+// The teacher's whole profile can pass 10 KB in Arabic, so only this route gets more
 app.use("/api/v1/teacher/profile", express.json({ limit: "48kb" }));
 // Every plan with all its lines in both languages, product news, and the confirmation of both
 app.use(
@@ -177,8 +171,7 @@ app.use((err, req, res, next) => {
     return res.status(409).json({ status: "fail", message: `${field} already exists` });
   }
 
-  // Only the stack (name, message, code locations): the whole error object can carry values from
-  // the request or the database, such as a child's data (SEC-003, gate 11)
+  // Only the stack: the whole error can carry a child's data from the request or the database (SEC-003, gate 11)
   console.error("Unhandled error:", err?.stack ?? String(err));
   res.status(500).json({ status: "error", message: "Server error" });
 });

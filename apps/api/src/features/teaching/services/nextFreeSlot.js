@@ -1,0 +1,59 @@
+// The weekly slots a child could book with a teacher (FE-08), by the same rules as createBooking.
+import { addDays, dayOf, instantAt } from "../../../shared/days.js";
+import { weekdayOf } from "../../tasks/services/planDay.js";
+import { DAY_MINUTES, fitsIn, toClock, weeklyClash } from "./weeklyTime.js";
+
+const MINUTE_MS = 60 * 1000;
+
+/** Every slot of the teacher's next seven days, soonest first, and whether it is free. */
+function weekSlots({ windows, timeZone, taken, blocked = [], minutes, now = new Date() }) {
+  const seen = new Set();
+  const today = dayOf(now, timeZone);
+  const slots = [];
+
+  // Today and the next 7 days: today's slots come again next week when they have already started
+  for (let offset = 0; offset <= 7; offset += 1) {
+    const date = addDays(today, offset);
+    const weekday = weekdayOf(date);
+
+    for (let start = 0; start + minutes <= DAY_MINUTES; start += minutes) {
+      const key = `${weekday}:${start}`;
+      if (seen.has(key)) continue;
+      if (!fitsIn(windows, { weekday, start, minutes })) continue;
+      const startsAt = instantAt(date, start, timeZone);
+      if (startsAt <= now) continue;
+      seen.add(key);
+      const endsAt = startsAt.getTime() + minutes * MINUTE_MS;
+      const clash = blocked.some(
+        (busy) => new Date(busy.startsAt).getTime() < endsAt && new Date(busy.endsAt) > startsAt,
+      );
+      slots.push({
+        weekday,
+        start: toClock(start),
+        date,
+        startsAt,
+        // A lesson asked for at any time (Pick another time) takes the whole hour from its start
+        free: !taken.some((lesson) => weeklyClash(lesson, { weekday, start }, minutes)) && !clash,
+      });
+    }
+  }
+  return slots;
+}
+
+/** Only what the app needs of a slot. */
+const strip = ({ weekday, start, date, startsAt }) => ({ weekday, start, date, startsAt });
+
+/** The free slots of the coming week, soonest first. */
+export const freeSlots = (options) =>
+  weekSlots(options)
+    .filter((slot) => slot.free)
+    .map(strip);
+
+/** The slots inside the teacher's hours that are taken, so the parent sees them as busy. */
+export const busySlots = (options) =>
+  weekSlots(options)
+    .filter((slot) => !slot.free)
+    .map(strip);
+
+/** The soonest free slot, or null when nothing is free. */
+export const nextFreeSlot = (options) => freeSlots(options)[0] ?? null;

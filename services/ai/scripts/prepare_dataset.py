@@ -217,7 +217,7 @@ def speaker_info(out):
 
 
 def band_counts(sizes, count):
-    """{band: speakers to take}: the same share of every band, the largest remainders (youngest on ties) +1."""
+    """{band: speakers to take}: the same share of every band; the largest remainders get one more."""
     total = sum(sizes.values())
     if count == 0:
         return {band: 0 for band in sizes}

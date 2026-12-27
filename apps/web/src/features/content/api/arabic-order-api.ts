@@ -1,0 +1,33 @@
+import { type ApiResult, apiRequest } from "@/shared/api/client";
+
+// The Arabic planet's levels (docs/contracts/arabic-order.md): each teaches its stage's items in this order.
+
+/** A letter, word or sentence, and its name, meaning or English. */
+type ArabicTaught = {
+  code: string;
+  text: string;
+  meaning: { ar: string | null; en: string };
+};
+
+export type ArabicLevel = {
+  level: "beginner" | "intermediate" | "advanced";
+  stage: "letters" | "words" | "sentences";
+  /** In the order children learn them. */
+  items: ArabicTaught[];
+};
+
+const LEVELS = "/api/v1/content/arabic-levels";
+
+/** Reads the order of the Arabic lessons. */
+export function listArabicLevels(token: string): Promise<ApiResult<{ levels: ArabicLevel[] }>> {
+  return apiRequest(LEVELS, { token });
+}
+
+/** Every item of the level, in its new order. */
+export function saveArabicOrder(
+  token: string,
+  level: ArabicLevel["level"],
+  items: string[],
+): Promise<ApiResult<{ level: ArabicLevel }>> {
+  return apiRequest(`${LEVELS}/${level}/order`, { method: "PUT", token, body: { items } });
+}

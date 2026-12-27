@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 import { freeSlotsIn } from "./free-slots";
 
 // The filter of Book a one-to-one session (Figma "Parent Dashboard", 14 · Sessions: Filter open,

@@ -2,9 +2,9 @@
 
 - Owners: Mousa (the API and the screens), Ola (the design).
 - Status: proposed, waiting for Qussai.
-- Code: `apps/api/src/controllers/sentController.js`, `apps/api/src/models/Content.js`
-  (`submittedAt`), `apps/api/src/controllers/contentController.js` (`submitForReview`),
-  `apps/api/src/validations/contentValidation.js` (`sentContentQuery`).
+- Code: `apps/api/src/features/content/controllers/sentController.js`, `apps/api/src/features/content/models/Content.js`
+  (`submittedAt`), `apps/api/src/features/content/controllers/contentController.js` (`submitForReview`),
+  `apps/api/src/features/content/validation/contentValidation.js` (`sentContentQuery`).
 
 The content admin's In review page (tibyan v2, "content admin" · In review, 434-166809) shows
 "Everything you sent to the Review admin · they approve or reject each item", in four tabs with

@@ -1,0 +1,194 @@
+// The child's level: one for every planet. It moves up when its tasks are done and a teacher moved both tracks.
+import { limitsOfFamily } from "../../billing/services/planLimits.js";
+import Child from "../../children/models/Child.js";
+import FaithAttempt from "../../content/models/FaithAttempt.js";
+import QuranPlan from "../../quran/models/QuranPlan.js";
+import { stageCodes } from "../../arabic/services/arabicOrder.js";
+import { finishedItems } from "../../arabic/services/arabicLevelUp.js";
+import { LEVELS, levelIndex } from "../../content/services/contentLevels.js";
+import { PLANETS, catalog, codeFor, mine, root } from "../../content/services/planetCatalog.js";
+import { finishedAyat } from "../../quran/services/levelUp.js";
+import { planOf } from "../../quran/services/childPlan.js";
+import { planAyat } from "../../quran/services/quranPlan.js";
+import { REWARD_RULES } from "./rewardRules.js";
+import { ARABIC_STAGE, assignedLevel, levelOf, startingLevel, trackLevel } from "./levelName.js";
+import { tracksOf } from "./tracks.js";
+
+export { assignedLevel, levelOf, startingLevel };
+
+/** The domains whose lessons go by the child's level; stories do too, whatever their domain. */
+export const LEVEL_DOMAINS = Object.freeze(["faith", "character", "future_skills"]);
+
+/** The XP a lesson or story gives, and what the child earned of it. */
+export function itemPoints(planet, item, { finished, rightCodes }) {
+  const { POINTS } = REWARD_RULES;
+  if (planet === "story" || !item.material) {
+    return { xp: finished ? POINTS.activity : 0, xpNeeded: POINTS.activity };
+  }
+  const each = POINTS[PLANETS[planet].reward];
+  const { questions } = item.material;
+  const right = questions.filter((q) => rightCodes.has(codeFor(item, q))).length;
+  return { xp: each * (finished ? questions.length : right), xpNeeded: each * questions.length };
+}
+
+/** A track's part of the level; one already past the level has all of it done. */
+export function trackPart(name, track, { required, points, finished }) {
+  const done =
+    track === null || levelIndex(track) < levelIndex(name)
+      ? 0
+      : levelIndex(track) > levelIndex(name)
+        ? required
+        : Math.min(finished, required);
+  return { xp: done * points, xpNeeded: required * points, finished: done === required };
+}
+
+/** The level's progress from its parts; a level with nothing to do is never complete. */
+export function levelView(name, parts, { passed = true } = {}) {
+  const completed = parts.filter((part) => part.finished).length;
+  const xpNeeded = parts.reduce((sum, part) => sum + part.xpNeeded, 0);
+  const complete = xpNeeded > 0 && completed === parts.length;
+  const last = levelIndex(name) === LEVELS.length - 1;
+  return {
+    name,
+    xp: parts.reduce((sum, part) => sum + part.xp, 0),
+    xpNeeded,
+    complete,
+    // The bar is full, and the move now waits for the teacher's level-up
+    waitingForTeacher: complete && !last && !passed,
+    last,
+  };
+}
+
+/** The Quran and Arabic parts of a level, read from the database. */
+async function trackParts(child, name) {
+  const { POINTS } = REWARD_RULES;
+  const parts = [];
+  const { quranLevel, arabicLevel } = await tracksOf(child);
+  const quran = trackLevel(quranLevel);
+  if (quran) {
+    const ayat = planAyat(await QuranPlan.findOne({ level: name }).lean());
+    parts.push(
+      trackPart(name, quran, {
+        required: ayat.length,
+        points: POINTS.quran_ayah,
+        finished: quran === name ? await finishedAyat(child, ayat) : 0,
+      }),
+    );
+  }
+  // The Arabic planet follows the child's level, so its items count even when the Arabic test gave a higher one
+  if (trackLevel(arabicLevel)) {
+    const stage = ARABIC_STAGE[name];
+    parts.push(
+      trackPart(name, name, {
+        required: (await stageCodes(stage)).length,
+        points: POINTS.arabic_item,
+        finished: await finishedItems(child, stage),
+      }),
+    );
+  }
+  return parts;
+}
+
+/** The lessons and stories of a level, one part each, read from the database. */
+async function lessonParts(child, name) {
+  const { planets, finished } = await catalog(child, { level: name });
+  const lessons = [...planets.faith.values(), ...planets.character.values()];
+  const rightCodes = new Set(
+    lessons.length
+      ? await FaithAttempt.distinct("code", {
+          ...mine(child),
+          contentId: { $in: lessons.map((lesson) => lesson._id) },
+          correct: true,
+        })
+      : [],
+  );
+  return Object.entries(planets).flatMap(([planet, found]) =>
+    [...found.values()].map((item) => {
+      const done = finished.has(root(item));
+      return { ...itemPoints(planet, item, { finished: done, rightCodes }), finished: done };
+    }),
+  );
+}
+
+/** Whether the teacher moved every placed track past the level; only a teacher moves a child up. */
+const tracksPast = async (child, name) => {
+  const placed = Object.values(await tracksOf(child))
+    .map(trackLevel)
+    .filter((track) => track !== null);
+  return placed.length > 0 && placed.every((track) => levelIndex(track) > levelIndex(name));
+};
+
+/** How much of the Quran and Arabic planets the child finished, for the planets' rings. */
+export async function trackCounts(child, name) {
+  const ayat = planAyat(await planOf(child));
+  const stage = ARABIC_STAGE[name];
+  const [quran, arabic, codes] = await Promise.all([
+    finishedAyat(child, ayat),
+    finishedItems(child, stage),
+    stageCodes(stage),
+  ]);
+  return {
+    quran: { completed: quran, total: ayat.length },
+    arabic: { completed: arabic, total: codes.length },
+  };
+}
+
+/** How far the child is in this level. */
+async function readLevel(child, name) {
+  const [tracks, lessons, passed] = await Promise.all([
+    trackParts(child, name),
+    lessonParts(child, name),
+    tracksPast(child, name),
+  ]);
+  return levelView(name, [...tracks, ...lessons], { passed });
+}
+
+/** The child's level with its XP bar; a finished level is left here, and saved. */
+export async function childLevel(child) {
+  // `from` is the level before, when the child moved up during this call
+  const before = levelOf(child);
+  // The level from the tests is saved once, so a teacher's later level-up never moves it without its tasks
+  let stored = assignedLevel(child);
+  if (!child.level && stored) {
+    await Child.updateOne(
+      { _id: child._id, familyId: child.familyId, level: null },
+      { $set: { level: before } },
+    );
+  }
+  let name = before;
+  let view = await readLevel(child, name);
+  // At most one move for each level: a failed save reads the level again
+  const mayMove = () => view.complete && !view.last && !view.waitingForTeacher;
+  // A plan can keep the child on the level: the lessons are played again
+  const { levelUp } = mayMove() ? await limitsOfFamily(child.familyId) : {};
+  for (let moves = 0; levelUp && mayMove(); moves += 1) {
+    if (moves >= LEVELS.length) break;
+    const next = LEVELS[levelIndex(name) + 1];
+    const saved = await Child.findOneAndUpdate(
+      { _id: child._id, familyId: child.familyId, level: stored },
+      { $set: { level: next, levelReachedAt: new Date() } },
+      { returnDocument: "after" },
+    )
+      .select("level")
+      .lean();
+    const now =
+      saved ??
+      (await Child.findOne({ _id: child._id, familyId: child.familyId }).select("level").lean());
+    if (!now?.level) break;
+    stored = now.level;
+    name = now.level;
+    view = await readLevel(child, name);
+  }
+  child.level = stored;
+  return { ...view, ...(name !== before ? { from: before } : {}) };
+}
+
+/** Sets the first level after a placement test, unless the child already moved up. */
+export async function setStartingLevel(childId) {
+  const child = await Child.findById(childId)
+    .select("quranLevel arabicLevel levelReachedAt")
+    .lean();
+  const level = child && startingLevel(child);
+  if (!level || child.levelReachedAt) return;
+  await Child.updateOne({ _id: childId, levelReachedAt: null }, { $set: { level } });
+}

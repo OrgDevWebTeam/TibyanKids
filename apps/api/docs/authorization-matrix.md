@@ -64,7 +64,7 @@ Rows marked (derived) are not in the CRS CRUD matrix. They are inferred from the
 5. Suspended or deactivated users, and their families, have no access.
 6. Every denied action must be written to the audit log with result `denied` (FR-AUTH-003).
 7. Responses must never include `passwordHash` or fields outside the allowed view for that role.
-8. A child whose status is not `active` cannot log in or use any child feature. A child's own login (by QR) reaches only that child and only the routes in `src/utils/childAccess.js`; every other route refuses it.
+8. A child whose status is not `active` cannot log in or use any child feature. A child's own login (by QR) reaches only that child and only the routes in `src/shared/security/childAccess.js`; every other route refuses it.
 9. A creator cannot approve content they created, even if they have the reviewer or platform admin role.
 10. Consent changes and the child's status change happen in one operation, and every change is written to the audit log.
 11. A parent whose email is not verified cannot create a child or give consent (FR-AUTH-001). The refusal is written to the audit log as `access.denied`. Reading data and signing in are not blocked.

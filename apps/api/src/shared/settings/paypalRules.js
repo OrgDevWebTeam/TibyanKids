@@ -1,0 +1,35 @@
+// The problems of the PayPal settings, empty when fine. A message never repeats a value: it is a secret.
+const PAYPAL_SETTINGS = ["PAYPAL_CLIENT_ID", "PAYPAL_CLIENT_SECRET", "PAYPAL_WEBHOOK_ID"];
+
+/** The kinds of money a server may use: no pretend money outside development, no real one in it. */
+export const modesFor = (nodeEnv) =>
+  ({ production: ["off", "live"], staging: ["off", "sandbox", "live"] })[nodeEnv] ?? [
+    "off",
+    "mock",
+    "sandbox",
+  ];
+
+/** What is missing or wrong in the server's PayPal settings. */
+export function paypalSettingProblems(env) {
+  const problems = [];
+  const mode = env.PAYPAL_MODE;
+
+  if (mode === "mock" && env.NODE_ENV !== "development") {
+    problems.push({ setting: "PAYPAL_MODE", message: "must not be mock outside development" });
+  }
+  if (mode === "live" && env.NODE_ENV === "development") {
+    problems.push({ setting: "PAYPAL_MODE", message: "must not be live in development" });
+  }
+  if (mode === "sandbox" && env.NODE_ENV === "production") {
+    problems.push({ setting: "PAYPAL_MODE", message: "must not be sandbox in production" });
+  }
+  if (mode === "sandbox" || mode === "live") {
+    for (const setting of PAYPAL_SETTINGS) {
+      // PayPal cannot send its messages to a laptop, so they are optional there
+      if (setting === "PAYPAL_WEBHOOK_ID" && env.NODE_ENV === "development") continue;
+      if (!env[setting])
+        problems.push({ setting, message: `is required when PAYPAL_MODE is ${mode}` });
+    }
+  }
+  return problems;
+}

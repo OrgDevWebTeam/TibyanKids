@@ -1,7 +1,7 @@
 # Platform settings
 
-- Code: `apps/api/src/config/platformSettings.js` (what each setting is, and its value now),
-  `apps/api/src/controllers/platformSettingsController.js`, `apps/web/src/pages/admin/settings-page.tsx`.
+- Code: `apps/api/src/shared/settings/platformSettings.js` (what each setting is, and its value now),
+  `apps/api/src/features/admin/controllers/platformSettingsController.js`, `apps/web/src/features/admin/pages/settings-page.tsx`.
 
 Only Platform Admins read or change them. Other staff who open the page are told so with their own
 role, and the page asks the API for nothing.

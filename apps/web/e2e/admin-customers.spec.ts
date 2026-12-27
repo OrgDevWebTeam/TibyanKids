@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./test";
 import { openSignedIn } from "./admin-session";
 
 const users = ["parent", "teacher", "reviewer", "platform_admin"].map((role, i) => ({

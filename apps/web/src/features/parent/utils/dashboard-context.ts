@@ -1,0 +1,49 @@
+import { useOutletContext } from "react-router";
+import { type ChildDetails } from "@/shared/api/children-api";
+import { type ChildPhotos } from "@/shared/utils/child-photos";
+import { type useFamilyConsent } from "@/features/parent/hooks/use-family-consent";
+import { type PlanetPage } from "@/shared/components/dashboard-planets";
+import { type FamilyPlan } from "@/shared/utils/family-plan";
+import { type LiveLesson } from "./live-lesson";
+
+/** What the dashboard frame gives its pages: the children, the chosen one, the consent and the photos. */
+export type DashboardContext = {
+  kids: ChildDetails[];
+  /** All the family's children, also the ones locked because the plan has no place for them. */
+  allKids: ChildDetails[];
+  child?: ChildDetails;
+  consent: ReturnType<typeof useFamilyConsent>;
+  photos: ChildPhotos;
+  /** What the family's plan allows now; undefined while it is not known. */
+  plan: FamilyPlan | undefined;
+  openChildren: () => void;
+  /** The lessons about to start or under way, by their notice's id, at the time `now`. */
+  lessonNotices: {
+    lessons: ReadonlyMap<string, LiveLesson>;
+    now: Date;
+    /** What the last look at the inbox counted; undefined before the first one. */
+    inbox?: { unread: number } | undefined;
+  };
+  menuId: string;
+  /** A state of the page with its own planets in the design (undefined: the page's own). */
+  setPlanets: (page: PlanetPage | undefined) => void;
+};
+
+/** What the frame shares with the parent's pages. */
+export function useDashboard(): DashboardContext {
+  return useOutletContext<DashboardContext>();
+}
+
+/** The chosen child's name where it must be clear whose task it is: with several children. */
+export function useNameAmongSeveral(): string | undefined {
+  const { kids, child } = useDashboard();
+  return kids.length > 1 ? child?.name : undefined;
+}
+
+/** The child chosen in the menu. */
+export function useSelectedChild(): ChildDetails {
+  // These pages always have one: without children the empty dashboard shows
+  const { child } = useDashboard();
+  if (!child) throw new Error("A child page opened without a child");
+  return child;
+}

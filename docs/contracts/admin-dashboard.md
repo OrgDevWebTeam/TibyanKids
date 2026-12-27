@@ -2,7 +2,7 @@
 
 - Owners: Mousa (the API), Osama (the screen), Ola (the design: "Platform admin", section 2).
 - Status: proposed on 2026-12-15, for Qussai to agree.
-- Code: `apps/api/src/controllers/adminDashboardController.js`.
+- Code: `apps/api/src/features/admin/controllers/adminDashboardController.js`.
 
 ### Platform navigation
 

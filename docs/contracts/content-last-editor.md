@@ -2,7 +2,7 @@
 
 - Owners: Mousa (the API), Osama (the screens), Ola (the design).
 - Status: agreed with Qussai on 2026-12-13.
-- Code: `apps/api/src/controllers/contentController.js`, `apps/api/src/Models/Content.js`.
+- Code: `apps/api/src/features/content/controllers/contentController.js`, `apps/api/src/features/content/models/Content.js`.
 
 The content editor shows who saved the content last, such as "saved 2 min ago by Huda K.".
 

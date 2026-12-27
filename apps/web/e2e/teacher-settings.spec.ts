@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The teacher's settings (FE-08, Figma "tibyan v2", 10 · Settings: Default and Log out confirm),
 // on Mousa's teacher-settings contract. Synthetic data: the API answers are mocked, and calls the
@@ -106,7 +106,7 @@ test.describe("Teacher's settings", () => {
     await mockTeacher(page, 500);
     await openSettings(page);
 
-    await page.getByRole("radio", { name: "العربية" }).check();
+    await page.getByRole("radio", { name: "العربية" }).click();
     await expect(page.getByText("We couldn’t change the language.")).toBeVisible();
     await expect(page).toHaveURL(/\/en\/teacher\/settings$/);
     await expect(page.getByRole("radio", { name: "English" })).toBeChecked();

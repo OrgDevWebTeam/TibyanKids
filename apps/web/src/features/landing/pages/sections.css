@@ -1,0 +1,1249 @@
+/* The landing page's sections under the opening. landing.css has the page's frame, colours and shared parts. */
+
+/* ---------- Shared ---------- */
+
+/* A night panel with a few stars: the planets' cards by night, and the pets' card in both modes. */
+.lp-space-panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid var(--tibyan-border);
+  border-radius: 28px;
+  background: radial-gradient(
+    120% 90% at 50% 0%,
+    var(--tibyan-raised) 0%,
+    var(--tibyan-background) 62%
+  );
+  color: var(--tibyan-ink);
+}
+
+.lp-space-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    radial-gradient(1.2px 1.2px at 12% 18%, #fff, transparent),
+    radial-gradient(1px 1px at 72% 12%, var(--lp-violet-200), transparent),
+    radial-gradient(1.4px 1.4px at 88% 64%, #fff, transparent),
+    radial-gradient(1px 1px at 30% 78%, #fff, transparent),
+    radial-gradient(1px 1px at 52% 40%, var(--lp-violet-200), transparent),
+    radial-gradient(1.2px 1.2px at 6% 60%, #fff, transparent);
+  opacity: 0.55;
+}
+
+.lp-space-panel p {
+  color: var(--tibyan-ink-muted);
+}
+
+.lp-ticks li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding-block: 4px;
+  font-weight: 600;
+}
+
+.lp-ticks .lp-icon {
+  width: 20px;
+  height: 20px;
+  margin-top: 0.2em;
+  color: var(--tibyan-success);
+}
+
+/* A card with a mark over its title: a step's number, or a promise's icon. */
+.lp-card {
+  padding: 24px;
+  border: 1px solid var(--tibyan-border);
+  border-radius: 28px;
+  background: var(--tibyan-surface);
+}
+
+.lp-card-mark {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 14px;
+  border-radius: 16px;
+}
+
+.landing .lp-card h3 {
+  margin-bottom: 6px;
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+:lang(ar) .landing .lp-card h3 {
+  line-height: 1.6;
+}
+
+.landing .lp-card p {
+  margin: 0;
+  color: var(--tibyan-ink-muted);
+}
+
+/* The note under a picture of the app: its names and numbers are examples. */
+.lp-example {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+  color: var(--tibyan-ink-muted);
+  font-size: 14px;
+  line-height: 1.43;
+}
+
+:lang(ar) .lp-example {
+  line-height: 1.7;
+}
+
+.lp-pill {
+  padding: 3px 10px;
+  border: 1px solid var(--tibyan-border);
+  border-radius: 999px;
+  background: var(--tibyan-surface);
+  color: var(--tibyan-ink);
+  font-weight: 800;
+}
+
+/* The dashboard's note is one line of text, with its badge in it. */
+.lp-parents-grid .lp-example {
+  display: block;
+  margin-top: 10px;
+}
+
+.lp-example-badge {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--lp-yellow-500);
+  color: var(--lp-ink-900);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+/* A row of tabs in one box. */
+.lp-tabs {
+  display: flex;
+  gap: 4px;
+  max-width: 720px;
+  margin: 0 auto 24px;
+  padding: 6px;
+  border-radius: 22px;
+  background: var(--lp-sunken);
+  box-shadow: inset 0 0 0 1px var(--tibyan-border);
+}
+
+.lp-tab {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 56px;
+  padding: 6px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--tibyan-ink-muted);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background-color 0.25s,
+    color 0.25s;
+}
+
+.lp-tab b {
+  font-size: 16px;
+  line-height: 1.25;
+}
+
+.lp-tab small {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  opacity: 0.9;
+}
+
+.lp-tab:hover {
+  background: var(--tibyan-surface);
+  color: var(--tibyan-ink);
+}
+
+.lp-tab[aria-selected="true"] {
+  background: var(--tibyan-primary);
+  box-shadow: 0 4px 0 var(--tibyan-primary-edge);
+  color: var(--tibyan-on-primary);
+}
+
+/* ---------- Everything your child learns: the planets' cards ---------- */
+
+.lp-worlds {
+  overflow: clip;
+}
+
+.lp-slider {
+  container-type: inline-size;
+  position: relative;
+  max-width: calc(var(--lp-maxw) + 2 * var(--lp-gutter));
+  margin-inline: auto;
+  padding-inline: var(--lp-gutter);
+}
+
+/* The row also cuts what is above and below it, so its bottom padding holds the cards' shadow. */
+.lp-track {
+  --slide-w: min(100cqi, 760px);
+
+  display: grid;
+  grid-auto-columns: var(--slide-w);
+  grid-auto-flow: column;
+  gap: clamp(12px, 2vw, 24px);
+  overflow-x: auto;
+  padding-block: 22px 48px;
+  padding-inline: calc((100% - var(--slide-w)) / 2);
+  border-radius: 28px;
+  cursor: grab;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.lp-track::-webkit-scrollbar {
+  display: none;
+}
+
+.lp-track[data-dragging],
+.lp-track[data-auto] {
+  scroll-behavior: auto;
+  scroll-snap-type: none;
+}
+
+.lp-track[data-dragging] {
+  cursor: grabbing;
+}
+
+.lp-track[data-dragging] * {
+  pointer-events: none;
+}
+
+.lp-slide {
+  opacity: 0.6;
+  scroll-snap-align: center;
+  transform: scale(0.94);
+  transition:
+    opacity 0.45s var(--lp-ease),
+    transform 0.45s var(--lp-ease);
+  user-select: none;
+}
+
+.lp-slide[data-active] {
+  opacity: 1;
+  transform: none;
+}
+
+.lp-slide:not([data-active]) {
+  cursor: pointer;
+}
+
+/* By night the card is a space panel, by day a white one. Its bottom edge has the planet's colour. */
+.lp-w-card {
+  display: grid;
+  gap: 16px;
+  align-items: center;
+  height: 100%;
+  padding: clamp(20px, 3vw, 36px);
+  box-shadow: 0 6px 0 color-mix(in srgb, var(--c) 75%, transparent);
+  animation: lp-card-float 7s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * -1.4s);
+}
+
+.landing:not([data-theme]) .lp-w-card {
+  border: 0;
+  background: var(--tibyan-surface);
+  box-shadow:
+    0 6px 0 color-mix(in srgb, var(--c) 45%, transparent),
+    0 24px 48px -24px rgb(5 3 19 / 60%);
+}
+
+.landing:not([data-theme]) .lp-w-card::before {
+  background-image:
+    radial-gradient(1.6px 1.6px at 8% 14%, var(--lp-violet-300), transparent),
+    radial-gradient(1.2px 1.2px at 34% 86%, var(--lp-violet-200), transparent),
+    radial-gradient(2px 2px at 62% 10%, var(--lp-violet-200), transparent),
+    radial-gradient(1.4px 1.4px at 90% 30%, var(--lp-violet-300), transparent),
+    radial-gradient(1.2px 1.2px at 78% 80%, var(--lp-coral-400), transparent),
+    radial-gradient(1.6px 1.6px at 18% 52%, var(--lp-violet-200), transparent),
+    radial-gradient(1.2px 1.2px at 50% 60%, var(--lp-violet-300), transparent),
+    radial-gradient(
+      120% 80% at 0% 0%,
+      color-mix(in srgb, var(--c) 12%, transparent),
+      transparent 60%
+    );
+  opacity: 1;
+  animation: lp-card-twinkle 4s ease-in-out infinite alternate;
+}
+
+@keyframes lp-card-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes lp-card-twinkle {
+  from {
+    opacity: 0.55;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.lp-w-planet {
+  display: grid;
+  place-items: center;
+}
+
+.lp-w-planet img {
+  width: min(70%, 220px);
+  height: auto;
+  filter: drop-shadow(0 18px 24px color-mix(in srgb, var(--c) 35%, transparent));
+}
+
+@media (min-width: 600px) {
+  .lp-track {
+    padding-bottom: 54px;
+  }
+
+  .lp-w-card {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    gap: clamp(20px, 3vw, 40px);
+  }
+
+  .lp-w-planet img {
+    width: min(100%, 280px);
+  }
+}
+
+.lp-w-kicker {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--tibyan-raised);
+  color: var(--lp-violet-200);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.43;
+}
+
+:lang(ar) :is(.lp-w-kicker, .lp-band-age) {
+  line-height: 1.7;
+}
+
+.landing:not([data-theme]) .lp-w-kicker {
+  background: color-mix(in srgb, var(--c) 18%, white);
+  color: #3b3361;
+}
+
+.lp-w-kicker::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.landing .lp-w-card h3 {
+  margin-bottom: 8px;
+  font-size: clamp(26px, 1.4vw + 20px, 34px);
+  line-height: 1.2;
+}
+
+:lang(ar) .landing .lp-w-card h3 {
+  line-height: 1.45;
+}
+
+.landing .lp-w-card p {
+  margin: 0 0 14px;
+}
+
+/* The story's four steps in one row, with an arrow between them. */
+.lp-w-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 6px !important;
+}
+
+.lp-w-steps li {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.lp-w-steps span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--lp-mint-500);
+  box-shadow: 0 3px 0 var(--lp-mint-700);
+  color: var(--lp-ink-900);
+  font-weight: 800;
+}
+
+.lp-w-steps b {
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.lp-w-steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 11px;
+  inset-inline-end: -6px;
+  width: 8px;
+  height: 8px;
+  border: solid #9c97b8;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+
+[dir="rtl"] .lp-w-steps li:not(:last-child)::after {
+  border-width: 2px 0 0 2px;
+  transform: rotate(-45deg);
+}
+
+.lp-slider-ctrl {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.lp-dots {
+  display: flex;
+  gap: 2px;
+}
+
+.lp-dot {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  cursor: pointer;
+}
+
+.lp-dot::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: #6c639c;
+  transition:
+    width 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 0.25s;
+}
+
+.lp-dot[aria-current="true"]::before {
+  width: 30px;
+  background: var(--c);
+}
+
+@media (max-width: 359px) {
+  .lp-slider-ctrl {
+    gap: 8px;
+  }
+
+  .lp-dot {
+    width: 32px;
+  }
+}
+
+.landing .lp-slider-count {
+  margin: 12px 0 0;
+  color: var(--tibyan-ink-muted);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* ---------- A home space for each age ---------- */
+
+.lp-age-tabs {
+  margin-bottom: clamp(20px, 3vw, 32px);
+}
+
+.lp-age-tabs .lp-tab {
+  min-height: 64px;
+  padding: 8px 6px;
+}
+
+@media (max-width: 479px) {
+  .lp-age-tabs .lp-tab b {
+    font-size: 15px;
+  }
+}
+
+.lp-age-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+@media (min-width: 1024px) {
+  .lp-age-view {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 32px;
+    align-items: center;
+  }
+}
+
+/* All the ages in one place; only the chosen one shows. */
+.lp-stack {
+  display: grid;
+  min-width: 0;
+}
+
+.lp-stack > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+  transition: opacity 0.3s var(--lp-ease);
+}
+
+.lp-stack > [inert] {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.lp-device {
+  padding: clamp(5px, 0.8vw, 10px);
+  border-radius: clamp(14px, 2.2vw, 28px);
+  background: #0b0720;
+  box-shadow:
+    0 0 0 2px #3a2d78,
+    0 40px 80px -30px rgb(0 0 0 / 60%);
+}
+
+/* The pictures have their own direction in them: nothing here turns around with the language. */
+.lp-home {
+  position: relative;
+  overflow: hidden;
+  border-radius: clamp(10px, 1.6vw, 20px);
+  background: #120c2b;
+  direction: ltr;
+}
+
+.lp-home[data-view="desk"] {
+  aspect-ratio: 1440 / 1024;
+}
+
+.lp-home[data-view="ph"] {
+  display: none;
+  aspect-ratio: 844 / 390;
+}
+
+@media (max-width: 767px) {
+  .lp-home[data-view="desk"] {
+    display: none;
+  }
+
+  .lp-home[data-view="ph"] {
+    display: block;
+  }
+}
+
+.lp-home > img:not(.lp-path-layer) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 6 to 8: the path moves sideways under the bars and the satellite, which stay. */
+.lp-path {
+  position: absolute;
+  inset: 0;
+  overflow: auto hidden;
+  border-radius: inherit;
+  cursor: grab;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.lp-path::-webkit-scrollbar {
+  display: none;
+}
+
+.lp-path:active {
+  cursor: grabbing;
+}
+
+.lp-path img {
+  width: auto;
+  max-width: none;
+  height: 100%;
+  user-select: none;
+}
+
+.lp-path-layer {
+  position: absolute;
+  max-width: none;
+  height: auto;
+  pointer-events: none;
+}
+
+.lp-path-nav {
+  top: 3.125%;
+  left: 4.4444%;
+  width: 91.1111%;
+}
+
+.lp-path-bottom {
+  bottom: 2.0439%;
+  left: 4.4444%;
+  width: 91.1111%;
+}
+
+.lp-path-satellite {
+  top: 69.68%;
+  width: 4.44%;
+  opacity: 0.9;
+}
+
+.lp-path-satellite.lp-en {
+  right: 2.15%;
+}
+
+.lp-path-satellite.lp-ar {
+  left: 2.15%;
+}
+
+.lp-home[data-view="ph"] .lp-path-nav {
+  top: 3.0769%;
+  left: 5.6872%;
+  width: 88.6256%;
+}
+
+.lp-home[data-view="ph"] .lp-path-bottom {
+  bottom: 1.9077%;
+  left: 5.6872%;
+  width: 88.6256%;
+}
+
+.lp-home[data-view="ph"] .lp-path-satellite {
+  top: 69.47%;
+  width: 4.74%;
+}
+
+.lp-band {
+  padding: clamp(20px, 3vw, 32px);
+  border: 1px solid var(--tibyan-border);
+  border-radius: 28px;
+  background: var(--tibyan-surface);
+}
+
+.lp-band-age {
+  display: inline-block;
+  margin-bottom: 10px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--lp-mint-500);
+  color: var(--lp-ink-900);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.43;
+}
+
+.landing .lp-band h3 {
+  margin-bottom: 4px;
+}
+
+.landing .lp-band p {
+  margin-bottom: 14px;
+  color: var(--tibyan-ink-muted);
+}
+
+/* ---------- What parents see ---------- */
+
+.lp-parents-grid {
+  display: grid;
+  gap: 24px;
+}
+
+.lp-parents-grid > * {
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .lp-parents-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    gap: 36px;
+    align-items: start;
+  }
+}
+
+.lp-points {
+  display: grid;
+  gap: 12px;
+}
+
+.lp-point {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 16px;
+  border: 1px solid var(--tibyan-border);
+  border-radius: 16px;
+  background: var(--tibyan-surface);
+}
+
+.lp-point-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--tibyan-secondary);
+  color: var(--tibyan-link);
+}
+
+.lp-point b {
+  display: block;
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+.lp-point div span {
+  color: var(--tibyan-ink-muted);
+}
+
+.lp-dash-tabs {
+  max-width: none;
+  margin-bottom: 14px;
+}
+
+.lp-frame {
+  overflow: hidden;
+  border-radius: 16px;
+  background: #120c2b;
+  box-shadow: 0 0 0 1px #3c3568;
+}
+
+.lp-frame img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1440 / 900;
+}
+
+/* ---------- Getting started, and the pets ---------- */
+
+.lp-steps {
+  display: grid;
+  gap: 20px;
+}
+
+@media (min-width: 768px) {
+  .lp-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .lp-steps {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 36px;
+  }
+}
+
+.lp-step-num {
+  background: var(--tibyan-secondary);
+  box-shadow: 0 4px 0 var(--tibyan-secondary-edge);
+  color: var(--tibyan-link);
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.lp-pets {
+  display: grid;
+  gap: 24px;
+  margin-top: 72px;
+  padding: clamp(20px, 3.5vw, 40px);
+}
+
+@media (min-width: 1024px) {
+  .lp-pets {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    gap: 40px;
+    align-items: center;
+  }
+}
+
+.landing .lp-pets h2 {
+  margin-bottom: 8px;
+  font-size: clamp(28px, 1.6vw + 21px, 40px);
+  line-height: 1.2;
+}
+
+:lang(ar) .landing .lp-pets h2 {
+  line-height: 1.45;
+}
+
+.landing .lp-pets p {
+  margin-bottom: 18px;
+  font-size: 18px;
+  line-height: 1.556;
+}
+
+:lang(ar) .landing .lp-pets p {
+  line-height: 1.75;
+}
+
+/* "Pets Meals 2 / 3", the pill of the 6 to 8 home space. */
+.lp-meals {
+  display: inline-grid;
+  gap: 6px;
+  padding: 10.8px 16.2px;
+  border: 1.35px solid rgb(255 255 255 / 16%);
+  border-radius: 21.6px;
+  background: rgb(255 255 255 / 3%);
+}
+
+.lp-meals-label {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  font-size: 18.9px;
+  font-weight: 700;
+  line-height: 27px;
+}
+
+.lp-meals-label bdi {
+  color: var(--tibyan-ink-muted);
+}
+
+.lp-meals-bars {
+  display: flex;
+  gap: 6.75px;
+}
+
+.lp-meals-bars i {
+  width: 40.5px;
+  height: 10.8px;
+  border-radius: 5.4px;
+  background: rgb(255 255 255 / 16%);
+}
+
+.lp-meals-bars i[data-on] {
+  background: var(--lp-mint-500);
+}
+
+.lp-pet-pick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (min-width: 600px) {
+  .lp-pet-pick {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.lp-pet {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  border-radius: 20px;
+  font-weight: 800;
+  line-height: 28px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.lp-pet:has(:focus-visible),
+.lp-bill:has(:focus-visible) {
+  outline: 3px solid var(--tibyan-focus);
+  outline-offset: 2px;
+}
+
+.lp-pet-tile {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.lp-pet-tile img {
+  position: absolute;
+  inset: 8px 6px 4px;
+  width: calc(100% - 12px);
+  height: calc(100% - 12px);
+  object-fit: contain;
+  object-position: 50% 100%;
+}
+
+.lp-pet:hover .lp-pet-tile {
+  transform: translateY(-3px);
+}
+
+.lp-pet:has(:checked) .lp-pet-tile {
+  transform: translateY(-4px) scale(1.04);
+}
+
+/* ---------- Safe for children, clear for parents ---------- */
+
+.lp-safe-grid {
+  display: grid;
+  gap: 16px;
+}
+
+@media (min-width: 768px) {
+  .lp-safe-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .lp-safe-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px;
+  }
+}
+
+.lp-safe-icon {
+  background: color-mix(in srgb, var(--lp-mint-500) 18%, var(--tibyan-surface));
+  color: var(--tibyan-success);
+}
+
+/* ---------- Plans ---------- */
+
+.lp-billing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+}
+
+.landing .lp-billing {
+  margin-bottom: 28px;
+}
+
+.lp-bill {
+  position: relative;
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 56px;
+  padding: 0 22px;
+  border: 1px solid var(--tibyan-border);
+  border-radius: 999px;
+  background: var(--tibyan-surface);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.landing[data-theme="dark"] .lp-bill {
+  border-color: var(--tibyan-control);
+}
+
+.landing .lp-bill:has(:checked) {
+  padding: 0 21px;
+  border: 2px solid var(--tibyan-primary);
+  background: var(--tibyan-secondary);
+}
+
+.lp-save,
+.lp-plan-head span {
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.lp-save {
+  background: color-mix(in srgb, var(--lp-mint-500) 20%, var(--tibyan-surface));
+  color: var(--tibyan-success);
+}
+
+.landing[data-theme="dark"] .lp-save {
+  background: #283c58;
+}
+
+.lp-plans {
+  display: grid;
+  gap: 24px;
+}
+
+@media (min-width: 768px) {
+  .lp-plans {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .lp-plans {
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  }
+}
+
+/* The parts of a card share their rows with the cards beside it, so they line up. */
+.lp-plan {
+  display: grid;
+  grid-row: span 5;
+  grid-template-rows: subgrid;
+  gap: 16px;
+  padding: 24px;
+  border: 1px solid var(--tibyan-border);
+  border-radius: 28px;
+  background: var(--tibyan-surface);
+}
+
+.landing[data-theme="dark"] .lp-plan {
+  border-color: var(--tibyan-line);
+}
+
+.landing .lp-plan[data-recommended] {
+  padding: 23px;
+  border: 2px solid var(--tibyan-primary);
+}
+
+.lp-plan-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+}
+
+.landing .lp-plan-head h3 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 28px;
+  overflow-wrap: anywhere;
+}
+
+.lp-plan-head span {
+  background: var(--tibyan-secondary);
+  color: var(--tibyan-link);
+}
+
+.landing .lp-price {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: baseline;
+  /* Beside a plan with a discount, the prices still line up */
+  align-content: end;
+  margin: 0;
+}
+
+.lp-price-was {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  color: var(--tibyan-ink-muted);
+  font-weight: 700;
+}
+
+.lp-price-amount {
+  display: inline-flex;
+  gap: 2px;
+  align-items: baseline;
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 48px;
+  white-space: nowrap;
+  unicode-bidi: isolate;
+}
+
+.lp-price-amount span {
+  font-size: 24px;
+}
+
+.lp-price-per,
+.lp-billed {
+  color: var(--tibyan-ink-muted);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 22px;
+}
+
+.landing .lp-billed {
+  min-height: 44px;
+  margin: -8px 0 0;
+}
+
+/* The yearly line keeps its place by the month too, so a change of billing does not move the page. */
+.lp-billed span {
+  display: block;
+}
+
+.lp-billed span[aria-hidden] {
+  visibility: hidden;
+}
+
+.lp-features {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.lp-features li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 22px;
+}
+
+.lp-features .lp-icon {
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  color: var(--lp-mint-500);
+}
+
+.lp-features span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lp-plan .lp-btn {
+  align-self: end;
+  width: 100%;
+  padding-inline: 12px;
+  white-space: normal;
+}
+
+.landing .lp-plans-note {
+  max-width: 60ch;
+  margin: 20px auto 0;
+  color: var(--tibyan-ink-muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.lp-plans-loading,
+.lp-plans-failed {
+  min-height: 240px;
+  color: var(--tibyan-ink-muted);
+  text-align: center;
+}
+
+/* ---------- Questions parents ask ---------- */
+
+.lp-faq-wrap {
+  display: grid;
+  gap: 24px;
+}
+
+@media (min-width: 1024px) {
+  .lp-faq-wrap {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    gap: 56px;
+    align-items: start;
+  }
+
+  .lp-faq-intro {
+    position: sticky;
+    top: calc(var(--lp-header-h) + 24px);
+  }
+}
+
+.landing .lp-faq-intro h2 {
+  margin-bottom: 10px;
+}
+
+.landing .lp-faq-intro p {
+  max-width: 40ch;
+  margin-bottom: 20px;
+  color: var(--tibyan-ink-muted);
+  font-size: 18px;
+  line-height: 1.556;
+}
+
+:lang(ar) .landing .lp-faq-intro p {
+  line-height: 1.75;
+}
+
+.lp-faq {
+  display: grid;
+  gap: 8px;
+}
+
+.lp-faq details {
+  border: 1px solid var(--tibyan-border);
+  border-radius: 16px;
+  background: var(--tibyan-surface);
+  transition: border-color 0.2s;
+}
+
+.lp-faq details[open] {
+  border-color: var(--tibyan-primary);
+}
+
+.lp-faq summary {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  list-style: none;
+}
+
+.lp-faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.lp-faq summary .lp-icon {
+  width: 20px;
+  height: 20px;
+  transition: transform 0.25s var(--lp-ease);
+}
+
+.lp-faq details[open] summary .lp-icon {
+  transform: rotate(45deg);
+}
+
+.landing .lp-faq details p {
+  margin: 0;
+  padding: 0 16px 14px;
+  color: var(--tibyan-ink-muted);
+}

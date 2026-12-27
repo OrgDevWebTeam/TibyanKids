@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import bcrypt from "bcrypt";
-import config from "../src/config/env.js";
-import User from "../src/Models/User.js";
+import config from "../src/shared/settings/env.js";
+import User from "../src/features/accounts/models/User.js";
 
 // ADMIN_ROLE is optional: a platform admin without it
 const NAMES = { platform_admin: "Local Platform Admin", content_admin: "Local Content Admin" };

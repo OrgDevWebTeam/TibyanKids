@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // Past sessions (Figma "Parent Dashboard", section 14 · Sessions · Past sessions): what every child
 // of the family had in the last 4 weeks, newest first. Synthetic data: the API answers are mocked.

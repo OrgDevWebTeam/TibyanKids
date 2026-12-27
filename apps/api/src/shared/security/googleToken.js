@@ -1,0 +1,85 @@
+// Checks the ID token of Google's button: the signature, audience, issuer and expiry, before trusting it.
+import { createPublicKey } from "node:crypto";
+import jwt from "jsonwebtoken";
+
+const KEYS_URL = "https://www.googleapis.com/oauth2/v3/certs";
+const ISSUERS = ["https://accounts.google.com", "accounts.google.com"];
+const TIMEOUT_MS = 5000;
+const DEFAULT_KEYS_MS = 60 * 60 * 1000;
+// A token can name any key, so an unknown one must not make the API call Google every time
+const MIN_REFRESH_MS = 60 * 1000;
+
+/** Google's keys could not be read: nothing is wrong with the token, and it can be tried again. */
+export class GoogleUnavailableError extends Error {}
+
+/** There is no client id, so Google sign-in is off. */
+export class GoogleOffError extends Error {}
+
+/** Google's public keys, and how long they may be kept. */
+async function fetchGoogleKeys() {
+  const res = await fetch(KEYS_URL, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+  if (!res.ok) throw new Error(`status ${res.status}`);
+  const maxAge = /max-age=(\d+)/.exec(res.headers.get("cache-control") ?? "")?.[1];
+  const { keys } = await res.json();
+  return { keys, maxAgeMs: maxAge ? Number(maxAge) * 1000 : DEFAULT_KEYS_MS };
+}
+
+/** Makes the check that gives a token's Google account, or null. */
+export function createGoogleVerifier({ clientId, fetchKeys = fetchGoogleKeys }) {
+  let keys = new Map();
+  let fetchedAt = -Infinity;
+  let expiresAt = -Infinity;
+
+  async function keyFor(kid) {
+    const now = Date.now();
+    const known = keys.get(kid);
+    if (known && now < expiresAt) return known;
+    if (now >= expiresAt || now - fetchedAt >= MIN_REFRESH_MS) {
+      try {
+        const fresh = await fetchKeys();
+        keys = new Map(fresh.keys.map((key) => [key.kid, createPublicKey({ key, format: "jwk" })]));
+        fetchedAt = now;
+        expiresAt = now + fresh.maxAgeMs;
+      } catch (error) {
+        throw new GoogleUnavailableError(`Google's keys could not be read: ${error.message}`);
+      }
+    }
+    return keys.get(kid);
+  }
+
+  return async function verifyGoogleToken(token) {
+    const kid = jwt.decode(token, { complete: true })?.header?.kid;
+    const key = typeof kid === "string" ? await keyFor(kid) : undefined;
+    if (!key) return null;
+
+    let claims;
+    try {
+      claims = jwt.verify(token, key, {
+        algorithms: ["RS256"],
+        audience: clientId,
+        issuer: ISSUERS,
+        clockTolerance: 30,
+      });
+    } catch {
+      return null;
+    }
+    if (
+      !claims.sub ||
+      !claims.exp ||
+      !claims.iat ||
+      !claims.email ||
+      claims.email_verified !== true
+    )
+      return null;
+
+    const email = String(claims.email).trim().toLowerCase();
+    return {
+      googleId: String(claims.sub),
+      email,
+      issuedAt: new Date(claims.iat * 1000),
+      name: typeof claims.name === "string" ? claims.name.trim() : "",
+      // Google runs this mailbox now. Any other address was checked only once, and may belong to someone else today.
+      ownsEmail: email.endsWith("@gmail.com") || Boolean(claims.hd),
+    };
+  };
+}

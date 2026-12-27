@@ -35,7 +35,7 @@ clocks of the two time zones show another time.
 - At most one in 30 days for an account, and none while the last one is unresolved.
 - It is a sign and not a proof: travel, a family in two places or a VPN look the same. Nothing happens
   to the account by itself.
-- The country comes from a file inside the app (`apps/api/src/utils/ipCountry.js`, public domain).
+- The country comes from a file inside the app (`apps/api/src/shared/security/ipCountry.js`, public domain).
   The address is never saved, logged or sent anywhere. The account keeps only the countries and time
   zones of the last day of use, and the parent's data export has them. Deleting the account removes them,
   also from its flags.

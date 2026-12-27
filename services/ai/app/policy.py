@@ -25,29 +25,23 @@ CATEGORY_ORDER = ["memorization", "pronunciation", "tajweed", "technical"]
 ALWAYS_UNCERTAIN = {"ERR_TAJ_UNMAPPED", "ERR_TECH_MODELS_DISAGREE"}
 NOT_YET_APPROVED = {"ERR_MEM_INSERTION", "ERR_PRON_MADD_ASLI_SHORT"}
 
-# Policy v2 (2026-12-15, measured on the dev recordings): every level stops on the words.
-# quran-muaalem's pronunciation findings were right about 1 time in 3, so they stop no level.
+# Every level stops on the words only: pronunciation findings were right about 1 time in 3 (policy v2).
 STOPS = {
     "beginner": {"memorization"},
     "intermediate": {"memorization"},
     "advanced": {"memorization"},
 }
-# The advanced level also stops on these quran-muaalem codes: a sure missing qalqala agreed with the
-# teacher 94% of the time.
+# The advanced level also stops on a sure missing qalqala: it agreed with the teacher 94% of the time.
 ADVANCED_STOPS = {"ERR_TAJ_QALQALA_OMIT"}
-# A missing ghunna stops the advanced level from this confidence (the product owner's choice,
-# 2026-12-20): on the dev recordings it agreed with the teacher on 12 of 17 words, caught 12 of her
-# 21, and flagged 2 of the 74 correct readings.
+# A missing ghunna stops the advanced level from this confidence (the product owner, 2026-12-20).
 GHUNNA = "ERR_TAJ_GHONNA_OMIT"
 GHUNNA_STOP = 0.7
-# A sure short madd is only a hint on an accepted ayah at the advanced level, never a stop (the
-# product owner's choice, 2026-12-20): the teacher agreed with none of its 12 dev flags.
+# A sure short madd is a hint, never a stop: the teacher agreed with none of its 12 flags (2026-12-20).
 MADD = "ERR_TAJ_MADD_SHORT"
 # At these levels a sure quran-muaalem pronunciation finding sends an accepted ayah to the teacher
 TEACHER_CHECK_LEVELS = {"intermediate", "advanced"}
 TEACHER_CHECK = "FEEDBACK_TEACHER_REVIEW"
-# Policy v4 (2026-12-17): a haraka finding this sure is a mistake at every level, beginner included,
-# and is shown on its word also when the try is unsure or wrong for its words.
+# A haraka finding this sure is a mistake at every level, and is always shown (policy v4, 2026-12-17).
 HARAKA_STOP = 0.98
 
 
@@ -96,14 +90,7 @@ def decide(findings, level, targeted_tajweed_codes=(), threshold=None):
 
 
 def check_muaalem(decision, findings, muaalem_findings, level, threshold=None):
-    """(decision, findings) once quran-muaalem's sure findings are added.
-
-    A haraka at HARAKA_STOP or more, at every level, is shown on its word: it makes an accepted ayah
-    an error, and is added to an unsure or wrong one. On an accepted ayah a sure missing qalqala, or
-    a missing ghunna at GHUNNA_STOP or more, stops the advanced level too. Otherwise the ayah stays
-    accepted, with any other sure pronunciation finding at intermediate or advanced marked for the
-    teacher (FEEDBACK_TEACHER_REVIEW), and at advanced a sure short madd as a hint for the child.
-    """
+    """(decision, findings) once quran-muaalem's sure findings are added as stops, teacher checks or hints."""
     if threshold is None:
         threshold = confidence_threshold()
     harakat = [f for f in muaalem_findings if f.code == "ERR_PRON_HARAKA" and f.confidence >= HARAKA_STOP]
@@ -119,6 +106,7 @@ def check_muaalem(decision, findings, muaalem_findings, level, threshold=None):
     if stopping:
         return "error", sorted(findings + stopping, key=attrgetter("wordIndex"))
 
+    # The ayah stays accepted: the rest goes to the teacher, and a short madd is a hint for the child
     others = []
     if level in TEACHER_CHECK_LEVELS:
         others = [f for f in sure if f.category == "pronunciation" and f.code != "ERR_PRON_HARAKA"]

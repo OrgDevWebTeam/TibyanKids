@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // Report (Figma "Parent Dashboard", section 9) with synthetic data: the API answers are mocked.
 // Unanswered calls get a 404.

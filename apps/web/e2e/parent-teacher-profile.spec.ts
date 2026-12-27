@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 import { freeSlotsIn } from "./free-slots";
 
 // The teacher's profile as a parent reads it before booking (FE-08, Figma "Parent Dashboard"

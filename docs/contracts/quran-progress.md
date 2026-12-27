@@ -3,8 +3,8 @@
 - Owners: Mousa (the API), Osama (the parent's Quran progress tab, SCR-P05), Ola (the design).
 - Status: proposed on 2026-12-13, for Qussai to agree. v1.1 (2026-12-14) adds `waiting`, the
   teacher's name and their comment. Nothing from v1.0 was removed or renamed.
-- Code: `quranProgressController.js` in `apps/api/src/controllers`, the rules in
-  `apps/api/src/quran/quranProgress.js`.
+- Code: `quranProgressController.js` in `apps/api/src/features/*/controllers`, the rules in
+  `apps/api/src/features/quran/services/quranProgress.js`.
 
 ## v1.3 additions (2026-12-25)
 

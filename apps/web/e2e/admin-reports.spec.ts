@@ -1,8 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import { openSignedIn } from "./admin-session";
 
 // The Platform Admin's Reports page with a mocked API. The rules are tested in
-// apps/api/tests/api/admin-reports.test.js.
+// apps/api/tests/features/admin/admin-reports.test.js.
 const id = "a".repeat(24);
 const sami = { id: "b".repeat(24), name: "Sami T." };
 const row = {

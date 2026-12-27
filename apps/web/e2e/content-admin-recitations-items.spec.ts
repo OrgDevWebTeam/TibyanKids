@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Route } from "@playwright/test";
+import { test, expect, type Page, type Route } from "./test";
 
 // The reciter's recitation under the Quran plans (docs/contracts/reference-recitations.md) and the
 // content admin's own Arabic items (docs/contracts/arabic-items.md,

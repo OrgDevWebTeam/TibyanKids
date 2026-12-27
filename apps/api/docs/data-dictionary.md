@@ -2,7 +2,7 @@
 
 Date: 2026-11-17
 
-This file maps every entity of the CRS data dictionary to what exists in `apps/api/src/Models`, and says what is not built. The entities that are not built belong to later requirements, not to the first two weeks.
+This file maps every entity of the CRS data dictionary to what exists in `apps/api/src/features/*/models`, and says what is not built. The entities that are not built belong to later requirements, not to the first two weeks.
 
 | CRS entity           | Status                                | In the code                                                                                                                                                                                                                                          |
 | -------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

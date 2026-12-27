@@ -18,11 +18,9 @@ ITEM_FIELDS = {"words": ("word", "word"), "sentences": ("sentence", "sentence")}
 
 
 def read_lines(only):
-    """The spoken lines of pet-lines.json, or only those whose key starts with `only`.
-
-    Lines with {name} are left out: the voice service says them for each child.
-    """
+    """The spoken lines of pet-lines.json, or only those whose key starts with `only`."""
     lines = json.loads(LINES_FILE.read_text(encoding="utf-8"))["lines"]
+    # Not the lines with {name}: the voice service says them for each child
     spoken = [line for line in lines if line.get("spoken", True) and "{name}" not in line["en"]]
     return [line for line in spoken if line["key"].startswith(only)]
 

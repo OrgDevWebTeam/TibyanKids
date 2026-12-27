@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./test";
 
 // The public landing page (G01), with the plans from a mocked GET /api/v1/plans.
 

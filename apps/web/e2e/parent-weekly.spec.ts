@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Route } from "@playwright/test";
+import { test, expect, type Page, type Route } from "./test";
 
 // The weekly report (FE-12, BE-12) with synthetic data: the API answers are mocked, so a full
 // report, a week with limited evidence, a week without a report and the errors can all be shown

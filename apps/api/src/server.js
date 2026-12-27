@@ -1,26 +1,26 @@
 import mongoose from "mongoose";
 import dns from "node:dns";
 import app from "./app.js";
-import config from "./config/env.js";
-import { startSettings } from "./config/platformSettings.js";
-import { startRecordingCleanup } from "./utils/recordingRemoval.js";
-import { startDailySummaries } from "./summaries/dailySummaries.js";
-import { startWeeklyInsights } from "./summaries/weeklyInsights.js";
-import { startDailyPlans } from "./planner/dailyPlans.js";
-import { startSessionTimer } from "./quran/quranSessions.js";
-import { startSessionNotes } from "./notes/sessionNotes.js";
-import { startLessonReminders } from "./teaching/lessonReminders.js";
-import { startAssigningStudents } from "./teaching/assignAtStart.js";
-import { startRecordingExpiry } from "./controllers/sessionRecordingController.js";
-import { startProductNews } from "./news/productNews.js";
-import { startPlanLessons } from "./teaching/planLessons.js";
-import { startTaskReminders } from "./tasks/taskReminders.js";
-import { startBilling } from "./billing/billingJob.js";
-import { startTomorrowNotices } from "./teaching/teacherNotices.js";
-import { failUnfinishedVideos } from "./controllers/planetVideoController.js";
-import { startReferenceUploads } from "./quran/referenceUploads.js";
-import { startArabicContent } from "./arabic/arabicContent.js";
-import { seedPlacementBank } from "./placement/placementBank.js";
+import config from "./shared/settings/env.js";
+import { startSettings } from "./shared/settings/platformSettings.js";
+import { startRecordingCleanup } from "./shared/storage/recordingRemoval.js";
+import { startDailySummaries } from "./features/progress/services/dailySummaries.js";
+import { startWeeklyInsights } from "./features/progress/services/weeklyInsights.js";
+import { startDailyPlans } from "./features/tasks/services/dailyPlans.js";
+import { startSessionTimer } from "./features/quran/services/quranSessions.js";
+import { startSessionNotes } from "./features/teaching/services/sessionNotes.js";
+import { startLessonReminders } from "./features/teaching/services/lessonReminders.js";
+import { startAssigningStudents } from "./features/teaching/services/assignAtStart.js";
+import { startRecordingExpiry } from "./features/teaching/services/recordingExpiry.js";
+import { startProductNews } from "./features/admin/services/productNews.js";
+import { startPlanLessons } from "./features/teaching/services/planLessons.js";
+import { startTaskReminders } from "./features/tasks/services/taskReminders.js";
+import { startBilling } from "./features/billing/services/billingJob.js";
+import { startTomorrowNotices } from "./features/teaching/services/tomorrowNotices.js";
+import { failUnfinishedVideos } from "./features/content/controllers/planetVideoController.js";
+import { startReferenceUploads } from "./features/quran/services/referenceUploads.js";
+import { startArabicContent } from "./features/arabic/services/arabicContent.js";
+import { seedPlacementBank } from "./features/placement/services/placementBank.js";
 
 process.on("uncaughtException", (err) => {
   if (err) {
@@ -54,8 +54,7 @@ mongoose.connect(config.databaseUrl).then(async () => {
   startBilling(app.locals);
   startPlanLessons();
   startProductNews();
-  // The placement test's bank: placement_items.json becomes release 1, once (placementBank.js). A
-  // failure here is not fatal: the first placement started tries again.
+  // The placement bank's first release, made once. Not fatal: the first placement started tries again.
   seedPlacementBank().catch((error) => console.error("Placement bank seed:", error.message));
   // A video being made ready when the server stopped never finishes: mark it failed
   failUnfinishedVideos().catch((error) => console.error("Unfinished videos:", error.message));

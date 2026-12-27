@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The content admin's workspace frame (tibyan v2, "content admin": the sidebar and top bar of every
 // frame, "Notifications dropdown" and "Navigation drawer open"), with synthetic data: the API
@@ -61,7 +61,7 @@ test("opens the content workspace with its 8 pages after sign-in", async ({ page
     "Drafts",
     "Approvals",
     "Notifications",
-    "Admin profile",
+    "Settings",
   ]) {
     await expect(nav.getByText(name, { exact: true })).toBeVisible();
   }
@@ -102,5 +102,5 @@ test("opens the pages in a drawer on phones", async ({ page }) => {
   const drawer = page.getByRole("dialog", { name: "Content menu" });
   await expect(drawer).toBeVisible();
   await expect(drawer.getByText("Content workspace")).toBeVisible();
-  await expect(drawer.getByText("Admin profile")).toBeVisible();
+  await expect(drawer.getByText("Settings")).toBeVisible();
 });

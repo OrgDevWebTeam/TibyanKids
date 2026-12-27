@@ -5,9 +5,9 @@
   v1.2 (2026-12-14) adds the picture and the details of the teacher's card. v1.3 (2026-12-19,
   Mohammad) adds `honorific`, `city`, `country`, `background`, `ageBands` and `teaches`, and
   takes `subjects` out of a qualification: the profile's own `subjects` say what the teacher teaches.
-- Code: `apps/api/src/Models/TeacherProfile.js` (fields and limits, `PROFILE_LIMITS`),
-  `teacherProfileSchema` in `apps/api/src/validations/teacherValidation.js`, and
-  `apps/api/src/teaching/nextFreeSlot.js`.
+- Code: `apps/api/src/features/teaching/models/TeacherProfile.js` (fields and limits, `PROFILE_LIMITS`),
+  `teacherProfileSchema` in `apps/api/src/features/teaching/validation/teacherValidation.js`, and
+  `apps/api/src/features/teaching/services/nextFreeSlot.js`.
 
 A teacher fills in a profile that a parent reads before booking a weekly lesson. The parent also
 sees the soonest time their child could book with that teacher.

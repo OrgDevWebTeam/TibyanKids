@@ -1,8 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import { openSignedIn } from "./admin-session";
 
 // Changing a parent's plan, and what the plans cost, with a mocked API. The rules are tested in
-// apps/api/tests/api/admin-change-plan.test.js.
+// apps/api/tests/features/admin/admin-change-plan.test.js.
 const ID = "b".repeat(24);
 const both = (en: string) => ({ en, ar: en + " ع" });
 const PLANETS = {

@@ -2,7 +2,7 @@
 
 - Owners: Mousa (the API), Osama (the screens, FE-08), Ola (the design).
 - Status: proposed on 2026-12-12, for Qussai to agree.
-- Code: `apps/api/src/controllers/passwordResetController.js`, `apps/api/src/utils/resetCode.js`.
+- Code: `apps/api/src/features/accounts/controllers/passwordResetController.js`, `apps/api/src/shared/security/resetCode.js`.
 
 ## Routes
 

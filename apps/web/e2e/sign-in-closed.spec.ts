@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./test";
 
 // An admin suspended or deactivated the account (docs/contracts/login.md): the right password is
 // answered with what happened, in both languages. The API answers are mocked.

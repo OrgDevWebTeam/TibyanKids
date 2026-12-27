@@ -1,6 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 
-// An admin's sign-in in two steps, with a mocked API (apps/api/tests/api/admin-two-step.test.js)
+// An admin's sign-in in two steps, with a mocked API (apps/api/tests/features/admin/admin-two-step.test.js)
 const challenge = "a".repeat(64);
 const user = { id: "admin", name: "Mona", email: "mona@tibyan.io", role: "platform_admin" };
 

@@ -1,0 +1,99 @@
+// A parent's own family data (BE-13, SEC-015). The family comes from loadFamily, never from the request.
+import bcrypt from "bcrypt";
+import Child from "../../children/models/Child.js";
+import Notification from "../models/Notification.js";
+import User from "../models/User.js";
+import ContentReport from "../../content/models/ContentReport.js";
+import { CHILD_DATA } from "../services/childData.js";
+import BillingAccount from "../../billing/models/BillingAccount.js";
+import Payment from "../../billing/models/Payment.js";
+import { mailAccountStatus } from "../../../shared/email/accountMails.js";
+import { recordAudit } from "../../../shared/security/audit.js";
+import { inTransaction } from "../../../shared/database/inTransaction.js";
+import { closeFamily, deleteFamilyRecords, deleteUserRecords } from "../services/deleteAccount.js";
+
+// Raised when the shape of the file changes, so an old file can be told apart from a new one
+const EXPORT_VERSION = 1;
+
+/** Everything the app holds about the family, as one JSON file without any secret. */
+export async function exportFamilyData(req, res) {
+  // tokenVersion is how the app ends old logins, not data about the parent
+  const account = await User.findById(req.user._id)
+    .select("+lastActiveAt +recentPlaces -tokenVersion")
+    .lean();
+  // Archived children too: their data still exists, so it belongs in the file
+  const children = await Child.find({ familyId: req.family._id })
+    .select("+faithLessonId +characterLessonId")
+    .lean();
+  const childIds = children.map((child) => child._id);
+
+  // Every collection of child data, from the one list. The ids come from the database.
+  const data = {};
+  for (const { Model, hide } of CHILD_DATA) {
+    data[Model.modelName] = await Model.find({ childId: { $in: childIds } })
+      .select(hide.map((field) => `-${field}`).join(" "))
+      .lean();
+  }
+
+  // The parent's own notifications, about no child: the loop above only finds those of a child
+  const notifications = await Notification.find({ userId: req.user._id, childId: null }).lean();
+
+  // Include the parent's general reports as well as reports about specific content.
+  const contentReports = await ContentReport.find({
+    $or: [{ reporterId: req.user._id }, { familyId: req.family._id }],
+  })
+    .select("contentId reason details reference type subject description problem status createdAt")
+    .lean();
+
+  // PayPal's own keys are select: false: they are how we charge, not data about the parent
+  const billing = await BillingAccount.findOne({ familyId: req.family._id }).lean();
+  const payments = await Payment.find({ familyId: req.family._id }).lean();
+
+  // Before sending: if this fails, nothing leaves without being written down (SEC-007)
+  await recordAudit({
+    actor: req.user,
+    action: "family.data_exported",
+    target: { type: "Family", id: req.family._id },
+  });
+
+  res.set("Content-Disposition", 'attachment; filename="tibyan-family-data.json"');
+  res.json({
+    exportVersion: EXPORT_VERSION,
+    exportedAt: new Date().toISOString(),
+    account,
+    family: req.family.toObject(),
+    children,
+    data,
+    notifications,
+    contentReports,
+    billing,
+    payments,
+  });
+}
+
+/** Deletes the parent's account, the family, every child and all their data, for good. */
+export async function deleteFamily(req, res) {
+  // The files go first: they cannot be part of the transaction. The audit log and consents stay.
+  const user = await User.findById(req.user._id).select("+passwordHash");
+  // 403 and not 401: the web app treats a 401 as "signed out"
+  if (!req.confirmedWithGoogle && !(await bcrypt.compare(req.body.password, user.passwordHash))) {
+    return res.status(403).json({ status: "fail", message: "The password is incorrect" });
+  }
+
+  const familyId = req.family._id;
+  const childIds = await closeFamily(req.app.locals.paypalClient, familyId);
+  await inTransaction(async (session) => {
+    await deleteFamilyRecords({ familyId, childIds }, session);
+    await deleteUserRecords(user._id, session);
+    await recordAudit({
+      actor: req.user,
+      action: "family.deleted",
+      target: { type: "Family", id: familyId },
+      session,
+    });
+  });
+
+  res.status(200).json({ status: "success", message: "Account deleted" });
+  // The address is only in memory now, and is forgotten after this
+  await mailAccountStatus(user, { kind: "deleted", key: String(user._id) });
+}

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The content admin's Settings, the same page as the reviewer's (Mousa, 2026-12-27): the details,
 // the email, the password, the language and the theme, with no notification switches. Synthetic
@@ -58,7 +58,7 @@ async function openSettings(page: Page) {
   const nav = page.getByRole("navigation", { name: "Content pages" }).first();
   await expect(nav.getByRole("link", { name: "Admin profile" })).toHaveCount(0);
   await nav.getByRole("link", { name: "Settings" }).click();
-  await expect(page).toHaveURL(/\/en\/admin\/settings$/);
+  await expect(page).toHaveURL(/\/en\/admin\/profile$/);
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
 }
 
@@ -77,10 +77,10 @@ test("shows the details, the password, the language, the theme and log out, with
   await expect(page.getByText("Your drafts stay saved.")).toBeVisible();
 });
 
-test("opens Settings from the old Admin profile address", async ({ page }) => {
+test("opens Settings at its own address, apart from the platform admin's", async ({ page }) => {
   await signIn(page);
   await page.goto("/en/admin/profile");
-  await expect(page).toHaveURL(/\/en\/admin\/settings$/);
+  await expect(page).toHaveURL(/\/en\/admin\/profile$/);
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
 });
 
@@ -104,7 +104,7 @@ test("saves a new name, and asks for the password before a new email", async ({ 
 
 test("shows the page in Arabic", async ({ page }) => {
   await signIn(page);
-  await page.goto("/ar/admin/settings");
+  await page.goto("/ar/admin/profile");
   await expect(page.getByRole("heading", { name: "الإعدادات", exact: true })).toBeVisible();
   await expect(page.getByText("بياناتك وكلمة المرور واللغة والمظهر.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "الأمان" })).toBeVisible();

@@ -1,8 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test";
 import { openSignedIn } from "./admin-session";
 
 // Coupons on their own page, with a mocked API. The rules are tested in
-// apps/api/tests/api/admin-change-plan.test.js.
+// apps/api/tests/features/admin/admin-change-plan.test.js.
 const id = (n: number) => String(n).repeat(24);
 const coupon = (n: number, code: string, state: string, more = {}) => ({
   id: id(n),

@@ -1,0 +1,309 @@
+import { PlanLimit, isPlanLimit } from "@/shared/components/plan-limit";
+import { AlertBanner, Button, CloseIcon, SelectField } from "@tibyan/ui";
+import { type ReactNode, useId, useState } from "react";
+import { useI18n } from "@/shared/i18n/locale-data";
+import type { ApiResult } from "@/shared/api/client";
+import type { Subject } from "@/shared/api/teacher-profile";
+import { type FamilyTeacher, forChild } from "@/shared/utils/family-sessions";
+import { SessionDialog } from "@/shared/components/session-dialog";
+import { fill, formatTime, isolate, shortDay, zoneLabel } from "@/shared/utils/session-format";
+import type { Booking, NewBooking } from "@/shared/api/sessions-api";
+import {
+  BOOK_AHEAD_DAYS,
+  type CalendarDay,
+  daysBetween,
+  firstOfMonth,
+  type FreeTime,
+  freeTimesOn,
+  hoursOn,
+  isoDay,
+  soonestFree,
+  zonedNow,
+} from "@/shared/utils/weekly-time";
+import { type T, Calendar } from "./booking-calendar";
+import {
+  ChildChoice,
+  HourChoice,
+  SubjectChoice,
+  NoteField,
+  type BookableChild,
+} from "./pick-time-fields";
+
+type BookFn = (childId: string, slot: NewBooking) => Promise<ApiResult<Booking>>;
+
+/** What a failed booking tells the parent: a taken time (409) or anything else. */
+function bookingError(t: T, result: ApiResult<Booking>): ReactNode {
+  if (result.ok) return undefined;
+  if (isPlanLimit(result.error)) return <PlanLimit of="oneToOne" />;
+  return result.error.kind === "conflict" ? t.confirm.taken : t.confirm.failed;
+}
+
+/** The chosen time as a booking. */
+const slotFor = (
+  teacher: FamilyTeacher,
+  { slot, at }: FreeTime,
+  subject: Subject | null,
+  parentNote: string,
+): NewBooking => ({
+  teacherId: teacher.id,
+  weekday: slot.weekday,
+  start: slot.start,
+  timeZone: teacher.timeZone,
+  // The date picked: the weekly lessons start then, in the teacher's time zone as the API counts
+  startsOn: isoDay(zonedNow(new Date(at), teacher.timeZone).today),
+  subject,
+  // The teacher sets the title when accepting
+  topic: null,
+  parentNote,
+});
+
+/** A row of the booking summary: a 96px Body Small label, then the value in Label Small. */
+export function SummaryRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex gap-3">
+      <dt className="w-18 shrink-0 text-sm leading-[22px] font-medium text-ink-muted sm:w-24">
+        {label}
+      </dt>
+      <dd className="min-w-0 flex-1 py-px text-sm leading-5 font-bold text-ink">{children}</dd>
+    </div>
+  );
+}
+
+type PickProps = {
+  teacher?: FamilyTeacher;
+  /** "free" (Book): only the teacher's free times. "any" (Pick another time): any hour of any day. */
+  mode: "free" | "any";
+  /** The time chosen first (Book: the soonest, or the filter's); else the teacher's soonest. */
+  initial?: FreeTime;
+  kids: BookableChild[];
+  /** The child chosen first: the one chosen in the sidebar, when the teacher teaches them. */
+  firstChildId?: string;
+  /** The subject chosen first: the filter's. With a teacher of both, the parent has to choose. */
+  subject: Subject | null;
+  minutes: number;
+  onBook: BookFn;
+  onClose: (booked: boolean) => void;
+};
+
+/** The dialog where a session is booked. */
+export function PickTimeDialog(props: PickProps) {
+  const titleId = useId();
+  const { teacher } = props;
+  return (
+    <SessionDialog
+      open={Boolean(teacher)}
+      onClose={() => props.onClose(false)}
+      labelledBy={titleId}
+      width="lg:w-[760px] sm:w-[560px]"
+    >
+      {teacher && <PickTime key={teacher.id} {...props} teacher={teacher} titleId={titleId} />}
+    </SessionDialog>
+  );
+}
+
+/** Chooses the day, the hour and the subject of a session. */
+function PickTime({
+  teacher: anyChild,
+  mode,
+  initial,
+  kids,
+  firstChildId,
+  subject,
+  minutes,
+  onBook,
+  onClose,
+  titleId,
+}: PickProps & { teacher: FamilyTeacher; titleId: string }) {
+  const { dict, locale } = useI18n();
+  const t = dict.sessions;
+  const tp = t.pick;
+  const radioName = useId();
+  const [childId, setChildId] = useState(
+    kids.find((kid) => kid.id === firstChildId)?.id ?? kids[0]?.id,
+  );
+  // The free times are the chosen child's: another child's lessons may take some of them.
+  const teacher = forChild(anyChild, childId);
+  const [now] = useState(() => new Date());
+  const { today } = zonedNow(now, teacher.familyTimeZone);
+  const [soonest] = useState(() => initial ?? soonestFree(teacher, now));
+  const [day, setDay] = useState<CalendarDay>(soonest?.day ?? today);
+  const [month, setMonth] = useState<CalendarDay>(firstOfMonth(soonest?.day ?? today));
+  const [start, setStart] = useState<number | undefined>(soonest?.start);
+  const [chosenSubject, setChosenSubject] = useState(subject);
+  const [subjectMissing, setSubjectMissing] = useState(false);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ReactNode>();
+  const givesBoth = anyChild.subjects.length > 1;
+
+  // The teacher's free times that day, and the ones already taken (a lesson or a group session)
+  const times = freeTimesOn(teacher, day, now);
+  const busyTimes = freeTimesOn({ ...teacher, freeSlots: teacher.busySlots }, day, now);
+  const dayTimes = [
+    ...times.map((time) => ({ time, busy: false })),
+    ...busyTimes.map((time) => ({ time, busy: true })),
+  ].sort((a, b) => a.time.at - b.time.at);
+
+  // Pick another time: every hour still to come in which the teacher is not busy
+  const hours = mode === "any" ? hoursOn(teacher, busyTimes, day, now) : [];
+
+  const chosen = (mode === "free" ? times : hours).find((time) => time.start === start);
+  const inHours = chosen && times.some((time) => time.at === chosen.at);
+  const child = kids.find((kid) => kid.id === childId);
+  const teacherName = teacher.name ?? t.teacherFallback;
+
+  function chooseDay(next: CalendarDay) {
+    setDay(next);
+    // Pick another time keeps the hour from day to day
+    if (mode === "free") setStart(freeTimesOn(teacher, next, now)[0]?.start);
+    setError(undefined);
+  }
+
+  // Book: a day with a free time. Pick another time: any day still to come, up to 90 days ahead.
+  const canPick = (cell: CalendarDay) =>
+    mode === "free"
+      ? freeTimesOn(teacher, cell, now).length > 0
+      : daysBetween(today, cell) >= 0 && daysBetween(today, cell) <= BOOK_AHEAD_DAYS;
+
+  async function book() {
+    if (!chosen || !child) return;
+    if (givesBoth && !chosenSubject) {
+      setSubjectMissing(true);
+      return;
+    }
+    setBusy(true);
+    setError(undefined);
+    const result = await onBook(child.id, slotFor(teacher, chosen, chosenSubject, note));
+    setBusy(false);
+    if (result.ok) onClose(true);
+    else setError(bookingError(t, result));
+  }
+
+  return (
+    <div className="flex flex-col gap-6 p-6">
+      <div className="flex items-start gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h2 id={titleId} className="text-lg leading-6 font-bold text-ink">
+            {tp.title}
+          </h2>
+          <p className="text-sm leading-[22px] font-medium text-ink-muted">
+            {fill(tp.subtitle, { teacher: isolate(teacherName), minutes: String(minutes) })}
+          </p>
+        </div>
+        <button
+          type="button"
+          aria-label={tp.close}
+          onClick={() => onClose(false)}
+          className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-muted text-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          <CloseIcon className="size-5" />
+        </button>
+      </div>
+
+      <div className="flex flex-col gap-6 lg:flex-row">
+        <Calendar
+          t={t}
+          locale={locale}
+          today={today}
+          month={month}
+          day={day}
+          start={chosen?.start}
+          minutes={minutes}
+          canPick={canPick}
+          onMonth={setMonth}
+          onDay={chooseDay}
+        />
+
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          {mode === "free" ? (
+            <ChildChoice
+              day={day}
+              dayTimes={dayTimes}
+              radioName={radioName}
+              chosen={chosen}
+              setStart={setStart}
+              times={times}
+            />
+          ) : (
+            <div className="flex flex-col gap-2">
+              {hours.length > 0 ? (
+                <SelectField
+                  id={`${radioName}-hour`}
+                  label={fill(tp.timeLabel, { day: shortDay(locale, day) })}
+                  hint={fill(tp.timeHint, { teacher: isolate(teacherName) })}
+                  value={chosen?.start ?? ""}
+                  options={[
+                    ...(chosen ? [] : [{ value: "", label: tp.chooseHour }]),
+                    ...hours.map((hour) => ({
+                      value: String(hour.start),
+                      label: formatTime(locale, hour.start),
+                    })),
+                  ]}
+                  onChange={(event) => {
+                    setStart(event.target.value ? Number(event.target.value) : undefined);
+                    setError(undefined);
+                  }}
+                />
+              ) : (
+                <p className="text-sm leading-[22px] font-medium text-ink-muted">{tp.noHours}</p>
+              )}
+              {times.length > 0 && (
+                <p className="text-sm leading-[22px] font-medium text-ink-muted">
+                  {fill(tp.usualHours, {
+                    teacher: isolate(teacherName),
+                    times: times.map((time) => formatTime(locale, time.start)).join(", "),
+                  })}
+                </p>
+              )}
+              {busyTimes.length > 0 && (
+                <p className="text-sm leading-[22px] font-medium text-ink-muted">
+                  {fill(tp.busyHours, {
+                    teacher: isolate(teacherName),
+                    times: busyTimes.map((time) => formatTime(locale, time.start)).join(", "),
+                  })}
+                </p>
+              )}
+              {chosen && !inHours && (
+                <AlertBanner tone="info">
+                  {fill(tp.outsideHours, { teacher: isolate(teacherName) })}
+                </AlertBanner>
+              )}
+            </div>
+          )}
+          <p className="text-sm leading-[22px] font-medium text-ink-muted">
+            {fill(tp.timeZone, { zone: zoneLabel(locale, teacher.familyTimeZone, now) })}
+          </p>
+          <HourChoice kids={kids} radioName={radioName} childId={childId} setChildId={setChildId} />
+          {givesBoth && (
+            <SubjectChoice
+              subjectMissing={subjectMissing}
+              radioName={radioName}
+              anyChild={anyChild}
+              chosenSubject={chosenSubject}
+              setChosenSubject={setChosenSubject}
+              setSubjectMissing={setSubjectMissing}
+            />
+          )}
+          <NoteField
+            radioName={radioName}
+            busy={busy}
+            note={note}
+            setNote={setNote}
+            teacherName={teacherName}
+          />
+        </div>
+      </div>
+
+      {error && <AlertBanner tone="danger">{error}</AlertBanner>}
+      {/* Cancel, then Book at the end; on phones Book on top, both the full width. */}
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <Button variant="ghost" onClick={() => onClose(false)} disabled={busy}>
+          {tp.cancel}
+        </Button>
+        <Button loading={busy} disabled={!chosen || !child} onClick={() => void book()}>
+          {busy ? t.confirm.booking : t.confirm.book}
+        </Button>
+      </div>
+    </div>
+  );
+}

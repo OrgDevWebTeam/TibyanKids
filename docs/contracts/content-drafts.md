@@ -2,8 +2,8 @@
 
 - Owners: Mousa (the API and the screens), Ola (the design).
 - Status: proposed, waiting for Qussai.
-- Code: `apps/api/src/controllers/draftController.js`, `apps/api/src/controllers/contentController.js`
-  (`listContent`), `apps/api/src/validations/contentValidation.js`.
+- Code: `apps/api/src/features/content/controllers/draftController.js`, `apps/api/src/features/content/controllers/contentController.js`
+  (`listContent`), `apps/api/src/features/content/validation/contentValidation.js`.
 
 The content admin's Drafts page (tibyan v2, "content admin" · 13 · Drafts, 434-165385) lists
 "Everything you saved and haven't sent to review yet", and its "Delete this draft?" dialog says the

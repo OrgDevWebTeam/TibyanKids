@@ -1,0 +1,13 @@
+// A week's number in the year, shared by Child growth's chart and Family Tasks' week switcher.
+
+/** The week's number in the year. */
+export function weekNumber(from: string): number {
+  // Of its middle day, as a family's week may not start on Monday
+  const day = new Date(`${from}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + 3);
+  // The ISO week is the one of its Thursday.
+  const thursday = new Date(day);
+  thursday.setUTCDate(day.getUTCDate() + 3 - ((day.getUTCDay() + 6) % 7));
+  const yearStart = Date.UTC(thursday.getUTCFullYear(), 0, 1);
+  return Math.floor((thursday.getTime() - yearStart) / 86_400_000 / 7) + 1;
+}

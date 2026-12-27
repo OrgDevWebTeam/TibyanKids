@@ -258,12 +258,12 @@ lines).
 
 ### 5.1 What exists today
 
-- The child profile has **no gender field yet.** `apps/api/src/Models/Child.js` stores name, date of
+- The child profile has **no gender field yet.** `apps/api/src/features/children/models/Child.js` stores name, date of
   birth, family, country, home language, interests, learning goals, Arabic and Quran levels,
-  schedule and status. Nothing in `apps/api/src/validations/`, `apps/web/src/` or
+  schedule and status. Nothing in `apps/api/src/features/*/validation/`, `apps/web/src/` or
   `packages/contracts/src/` holds a gender either.
-- Teachers have no gender field either (`apps/api/src/Models/User.js`,
-  `apps/api/src/Models/TeacherAssignment.js`). The teacher-review message does not need one: it is
+- Teachers have no gender field either (`apps/api/src/features/accounts/models/User.js`,
+  `apps/api/src/features/teaching/models/TeacherAssignment.js`). The teacher-review message does not need one: it is
   the same for every child (§3.3).
 
 ### 5.2 The decision ✅
@@ -284,7 +284,7 @@ lines).
 - **In the app, never in the AI.** The AI service returns a `messageKey` only. The app picks the
   text and the voice clip from the key, the child's gender and the interface language. The AI
   service never receives the child's gender, and the AI client sends no child data at all
-  (`apps/api/src/ai/aiClient.js`, top comment). This keeps the rule that model text is never shown
+  (`apps/api/src/shared/clients/aiClient.js`, top comment). This keeps the rule that model text is never shown
   to a child (`docs/contracts/ai-result.md`, "Rules").
 - The same holds for the variations of §4: the app chooses, the key does not change.
 

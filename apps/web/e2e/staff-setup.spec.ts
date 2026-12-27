@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // A new staff member's first password, from the link in the invitation email, with a mocked API.
 

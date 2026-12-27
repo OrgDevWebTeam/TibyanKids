@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Route } from "@playwright/test";
+import { test, expect, type Page, type Route } from "./test";
 
 // The content admin's Placement test pages (docs/contracts/placement-items.md): the list with the
 // bank's health, a new Quran question, and a publish the bank would not allow. The API

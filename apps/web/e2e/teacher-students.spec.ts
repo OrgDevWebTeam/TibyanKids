@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./test";
 
 // The teacher's My students (Figma "Teacher dashboard", 12 · My students): the children assigned
 // to the teacher, one child's learning context, and the page shown for a child who is not theirs.

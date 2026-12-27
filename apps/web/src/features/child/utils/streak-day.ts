@@ -1,0 +1,69 @@
+// When the streak celebration shows, and its "This week" days. A missed day is never pointed at (rewards.md).
+
+/** The parts of the API's rewards used here; its week is the last 7 days, the last one today. */
+type StreakDay = { date: string; active: boolean };
+export type Streak = { streak: number; activeToday: boolean; week: readonly StreakDay[] };
+
+/** Every seventh day of a streak has the gold flame: 7, 14, 21... */
+export function isMilestone(streak: number): boolean {
+  return streak > 0 && streak % 7 === 0;
+}
+
+/** A day of the card: a flame, the dotted ring of the day to come next, or an empty dot. */
+export type WeekDay = { date: string; state: "done" | "next" | "empty" };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The instant of a calendar day ("2026-12-16"), at midnight UTC. */
+export function dayDate(day: string): Date {
+  return new Date(`${day}T00:00:00Z`);
+}
+
+/** Monday to Sunday of this week, with the days done. */
+export function weekOf(days: readonly StreakDay[]): WeekDay[] {
+  const today = days.at(-1);
+  if (!today) return [];
+  const done = new Set(days.filter((day) => day.active).map((day) => day.date));
+  const at = dayDate(today.date);
+  const sinceMonday = (at.getUTCDay() + 6) % 7;
+  const next = sinceMonday + (today.active ? 1 : 0);
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(at.getTime() + (index - sinceMonday) * DAY_MS).toISOString().slice(0, 10);
+    if (done.has(date)) return { date, state: "done" };
+    return { date, state: index === next ? "next" : "empty" };
+  });
+}
+
+/** Where the last celebrated day is kept: child id to day. */
+export const STREAK_STORAGE_KEY = "tibyan.streak.v1";
+
+// Storage can be missing or full (private windows, blocked site data): every access is guarded.
+function readDays(): Record<string, unknown> {
+  const value = JSON.parse(localStorage.getItem(STREAK_STORAGE_KEY) ?? "{}") as unknown;
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+/** Whether to celebrate today's tasks now. */
+export function shouldCelebrate(childId: string, rewards: Streak | undefined): boolean {
+  // Without storage never: it would stand before the home every time
+  const today = rewards?.week.at(-1);
+  if (!rewards || !today || !rewards.activeToday || rewards.streak < 1) return false;
+  try {
+    const days = readDays();
+    localStorage.setItem(STREAK_STORAGE_KEY, JSON.stringify(days));
+    return days[childId] !== today.date;
+  } catch {
+    return false;
+  }
+}
+
+/** Keeps the day as celebrated, so the home opens as usual until the next one. */
+export function keepCelebrated(childId: string, day: string): void {
+  try {
+    localStorage.setItem(STREAK_STORAGE_KEY, JSON.stringify({ ...readDays(), [childId]: day }));
+  } catch {
+    // Not kept: shouldCelebrate says no without storage.
+  }
+}
