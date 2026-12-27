@@ -5,9 +5,7 @@ import config from "../settings/env.js";
 export const CODE_LIFETIME_MINUTES = 10;
 export const MAX_CODE_ATTEMPTS = 5;
 
-// A 4-digit code has only 10,000 values, so a plain hash could be reversed by trying them all.
-// The hash needs a secret key instead. The key is made from JWT_SECRET with a label of its own,
-// so it never equals a key used for anything else and no new setting is needed.
+// 4 digits are only 10,000 values, so the hash needs a secret key, made from JWT_SECRET with its own label.
 const key = createHmac("sha256", config.jwtSecret).update("email-verification-code").digest();
 
 /** The keyed hash of a code. The user id is part of it, so two users never share a hash. */

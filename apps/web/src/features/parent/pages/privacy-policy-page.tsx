@@ -10,9 +10,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 import { ConsentStatus, type ConsentView } from "@/features/parent/components/consent-parts";
 import { useDashboard } from "@/features/parent/utils/dashboard-context";
 
-// The terms and the privacy policy in the dashboard (Figma "Parent Dashboard", section 15, "Privacy
-// Policy" frames): a reading page without the sidebar, and the family's consent in a bar fixed at
-// the bottom. The same text is public at /terms.
+// The terms and the privacy policy in the dashboard, with the consent in a bar at the bottom.
 
 // The header's Back (Ghost button) keeps to one line; on phones the title beside it truncates.
 const BACK = `inline-flex min-h-11 shrink-0 items-center gap-2 rounded-control px-3 leading-button font-bold whitespace-nowrap text-on-secondary hover:bg-background ${FOCUS_RING}`;
@@ -25,8 +23,7 @@ export function Component() {
   return (
     <>
       <PageTitle title={t.title} />
-      {/* Reading header: under the top bar, the surface, 8px by 24px, a subtle border below,
-          Back at the start and the title at the end. */}
+      {/* The reading page's header: Back at the start and the title at the end. */}
       <div className="sticky top-16 z-20 flex min-h-14 items-center gap-2 border-b border-line bg-surface px-4 py-2 lg:top-18 lg:px-6">
         <Link to={`/${locale}/dashboard/parent-profile`} className={BACK}>
           <ArrowBackIcon />

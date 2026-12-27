@@ -25,12 +25,7 @@ import { NotStarted, STEPS, OverallCard } from "@/features/parent/components/qur
 import { WaitingRow, PracticeRow } from "@/features/parent/components/quran/quran-rows";
 import { TeacherReviews } from "@/features/parent/components/quran/teacher-reviews";
 
-// Quran progress (SCR-P05): Figma "Parent Dashboard", section 5 "Quran Progress", with its "No
-// memorized surahs yet" and "Not started" frames. From GET /children/:id/quran-progress (#173, #184):
-// how much of all the surahs is memorized and where the child is now, how practice works, the
-// recordings waiting for the teacher, which the parent can play, the surahs the child knows by heart,
-// and what the teacher said about each recording: text, a voice or both, only what was sent. The
-// reviews card shows even before any review, so the parent knows what it is for (Osama, 15/12).
+// Quran progress (SCR-P05): where the child is, the recordings waiting, and what the teacher said.
 
 /** The Quran progress of the chosen child. */
 export function Component() {
@@ -161,8 +156,7 @@ function Progress({ progress }: { progress: QuranProgress }) {
         </div>
       </Card>
 
-      {/* Desktop: what waits and the surahs in the first column, the reviews in the second.
-          Phones: one after the other, in that order. */}
+      {/* Desktop: what waits and the surahs first, the reviews beside them. Phones: one after the other. */}
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="flex flex-col gap-6">
           {(!noReview || progress.waiting.length + practice.length > 0) && (

@@ -162,10 +162,7 @@ export type Report = {
   authorNote?: string | null;
 };
 
-/**
- * What the reviewer can do with an open report (Mohammad, 2026-12-26): resolve it, dismiss it, or
- * send a note to the content's author; and unpublish the content. A note keeps it open.
- */
+/** What the reviewer can do with an open report. A note to the author keeps it open. */
 export type Action = "unpublish" | "resolve" | "note" | "dismiss";
 
 /** What the reviewer can do with a report now. */

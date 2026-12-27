@@ -22,10 +22,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 import { Celebration } from "./manners-planet";
 
-// The minutes a day the family's plan gives on a planet. While the planet is on the screen the API
-// is told every BEAT_MS and adds the time up, also without a limit: Child growth shows it. When it
-// is used up the child finishes the step they are on; then the planet says "come back tomorrow".
-// Each answer has the plan's minutes now, so an admin's change is there with the next one.
+// The minutes a day of the family's plan on a planet. When used up, the child finishes the step they are on.
 
 const BEAT_MS = 20_000;
 /** A longer silence was not on the planet, as in the API (LONGEST_GAP_MS). */
@@ -125,8 +122,7 @@ export function PlanetTime({
     const whenVisible = () => {
       if (document.visibilityState === "visible") void beat();
     };
-    // The time stands still while the child is away: what is not said yet is said on leaving, and
-    // coming back starts from there
+    // The time stands still while the child is away: what is not said yet is said on leaving
     const comeOrGo = () => void beat(document.visibilityState === "visible");
     if (document.visibilityState === "visible") void beat(true);
     const timer = window.setInterval(whenVisible, BEAT_MS);

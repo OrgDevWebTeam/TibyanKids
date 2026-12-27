@@ -1,7 +1,4 @@
-// Group sessions (FE-08): a teacher plans one, and parents give their child a seat. A parent
-// sees the sessions of every active teacher, also before they have a child. The seat they take lets
-// that teacher see the child for the session, and nothing more (security gate 2). A family sees how
-// many seats are left, never who has the others.
+// Group sessions (FE-08). A seat opens the child to that teacher for the session only (security gate 2).
 import mongoose from "mongoose";
 import AppError from "../../../shared/AppError.js";
 import User from "../../accounts/models/User.js";

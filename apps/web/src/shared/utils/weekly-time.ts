@@ -1,8 +1,6 @@
 import { type FreeSlot, type Weekday, type WeeklySlot } from "@/shared/api/sessions-api";
 
-// Weekly lessons in days and hours (FE-09). The API keeps a lesson as a weekday and a start time in
-// the teacher's time zone, the same every week; a family reads it in its own (docs/contracts/lessons.md,
-// Times and time zones). Every calculation here names its time zone, never the browser's own.
+// Weekly lessons in days and hours (FE-09). Every calculation names its time zone, never the browser's own.
 
 /** A calendar day in a time zone. `month` is 1 to 12. */
 export type CalendarDay = { year: number; month: number; day: number };

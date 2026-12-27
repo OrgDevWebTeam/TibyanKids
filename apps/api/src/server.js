@@ -54,8 +54,7 @@ mongoose.connect(config.databaseUrl).then(async () => {
   startBilling(app.locals);
   startPlanLessons();
   startProductNews();
-  // The placement test's bank: placement_items.json becomes release 1, once (placementBank.js). A
-  // failure here is not fatal: the first placement started tries again.
+  // The placement bank's first release, made once. Not fatal: the first placement started tries again.
   seedPlacementBank().catch((error) => console.error("Placement bank seed:", error.message));
   // A video being made ready when the server stopped never finishes: mark it failed
   failUnfinishedVideos().catch((error) => console.error("Unfinished videos:", error.message));

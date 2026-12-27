@@ -1,8 +1,4 @@
-// Who is on which plan, for the platform's own pages (docs/contracts/admin-subscriptions.md).
-// Subscriptions uses it and Revenue will, so the two can never count differently.
-//
-// An account is one parent. A plan belongs to the family, and a family has one parent, so nobody is
-// counted twice. Children are not accounts here: nothing about them is read.
+// Who is on which plan. Subscriptions and Revenue both use it, so the two can never count differently.
 import mongoose from "mongoose";
 import BillingAccount from "../models/BillingAccount.js";
 import Family from "../../accounts/models/Family.js";

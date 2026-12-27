@@ -5,9 +5,7 @@ import { FOCUS_RING } from "@/shared/components/frame-look";
 import { formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 
-// One planet's content on Planets Content, in the order children get it. An item is dragged to its
-// new place; its ⋯ menu does the same for a keyboard or a phone, and moves it to another
-// level or planet.
+// One planet's content, in order. Dragged to its place, or moved with its ⋯ menu by keyboard or phone.
 
 /** What is being dragged, and from which list. */
 export type Dragged = { list: string; id: string; stays?: boolean };

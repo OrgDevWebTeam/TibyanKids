@@ -1,10 +1,6 @@
 import { type ApiResult, apiRequest } from "@/shared/api/client";
 
-// The family's consent (FE-03, FR-PRIV): Figma "tibyan v2", section 15 "Privacy and consent". The
-// design asks once, for the whole family; the API records it child by child (#136). A child stays
-// `pending_consent`, and the child's day, placement test and Quran sessions answer 403, until it
-// is granted. Withdrawing sends the child back to `pending_consent` and deletes the child's photo
-// and recordings for good. The API needs a verified email for either (403 otherwise).
+// The family's consent (FE-03, FR-PRIV): asked once, recorded child by child. Withdrawing deletes for good.
 
 /** The policy the parent agrees to, as the API records it (Musa, 02/12). */
 export const POLICY_VERSION = "v1";
@@ -65,12 +61,7 @@ export type FamilyAnswer = {
   signUpConsentAt?: string;
 };
 
-/**
- * The family's one choice (Read me, section 15): "unanswered" for an account from before the sign-up
- * form asked, until the parent accepts; "accepted" (since the date of the first child's consent, or
- * of the sign-up); or "not-accepted" (withdrawn). `waiting` lists the children the accepted choice
- * has not reached yet, such as a child just added: their consent is recorded at once.
- */
+/** The family's one choice. `waiting` lists the children it has not reached yet, such as one just added. */
 export type FamilyChoice =
   | { state: "unanswered" }
   | { state: "accepted"; since?: string; waiting: string[] }

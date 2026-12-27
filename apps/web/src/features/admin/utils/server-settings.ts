@@ -1,7 +1,6 @@
 import { type ApiError, apiRequest } from "@/shared/api/client";
 
-// The parts of Settings with routes of their own (docs/contracts/admin-settings.md): the account that sends
-// the emails, the proof that sign-in codes arrive, and what a real site still needs.
+// The parts of Settings with routes of their own: the email account, the sign-in codes and the launch list.
 
 export type MailSettings = {
   /** The address emails are sent from. */

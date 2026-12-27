@@ -17,7 +17,6 @@ export const LINK = `min-h-11 rounded-sm px-1 leading-6 font-bold text-link unde
 /** The design's checkbox: 24px, border/strong, the brand fill and a white check when ticked. */
 export const CHECKBOX = `peer size-6 cursor-pointer appearance-none rounded-lg border-2 border-control bg-surface checked:border-primary checked:bg-primary hover:border-control-hover aria-disabled:cursor-wait ${FOCUS_RING}`;
 
-// Inputs/Text field: 64px with border/input at rest. The hover, editing, error and disabled looks
-// stay the shared field's.
+// Inputs/Text field: 64px with border/input at rest.
 export const FIELD =
   "h-16 [&:not(:hover,:focus,:disabled,[aria-invalid=true])]:border-[#9c8eff] in-data-[theme=dark]:[&:not(:hover,:focus,:disabled,[aria-invalid=true])]:border-[#7c5cff]";

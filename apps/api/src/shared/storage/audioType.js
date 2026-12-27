@@ -1,5 +1,4 @@
-// The kind of a sound file, read from its first bytes and not from what the sender says it is. Only
-// what browsers and phones record. null for anything else, such as a page or a picture.
+// The kind of a sound file, read from its first bytes and not from what the sender says. null: anything else.
 export function audioTypeOf(buffer) {
   const text = (from, to) => buffer.toString("latin1", from, to);
   if (buffer.length < 12) return null;

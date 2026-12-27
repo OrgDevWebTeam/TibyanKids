@@ -3,8 +3,7 @@ import { aboutAction } from "./audit-catalog";
 import { fill } from "@/shared/utils/session-format";
 import type { Dictionary } from "@/shared/i18n/locale-data";
 
-// The API writes plans and coupons into the log as short codes: "family, monthly, active, +2 months".
-// Here they are said in the admin's language. A part this version does not know stays as it is.
+// The log's short codes for plans and coupons, said in the admin's language. An unknown part stays as it is.
 
 /** A plan's change in words. */
 export function planWords(text: string, dict: Dictionary) {

@@ -3,12 +3,7 @@ import pinkUrl from "@/assets/landing/planet-faith.webp";
 import greenUrl from "@/assets/landing/planet-future.webp";
 import yellowUrl from "@/assets/landing/planet-quran.webp";
 
-// The planets of the teacher's setup (Teacher dashboard, 6 · Onboarding): the landing page's ringed
-// planets (640 × 400), at 35%, placed as on step 1. The frames give each step its own; one set for
-// all four (Mousa, 2026-12-17) keeps the background still while the steps change. Three on desktop,
-// two half past the near edge and one past the far edge; two at the bottom corners on phones.
-// Mirrored in Arabic, as the Arabic frames are. Decorative only, and still with reduced motion.
-// Placed from the top of the page, as in the 1440 × 1024 frames.
+// The planets of the teacher's setup: one set for all four steps, so the background stays still.
 
 type Planet = { src: string; className: string };
 

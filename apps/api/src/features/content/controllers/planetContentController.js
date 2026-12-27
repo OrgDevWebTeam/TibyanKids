@@ -1,5 +1,4 @@
-// The content admin's Planets Content: what each planet has, in the order children get it, and
-// changing that order. The Arabic planet's is in arabicOrderController.js.
+// Planets Content: what each planet has in order, and changing that order (Arabic is in arabicOrderController.js).
 import AppError from "../../../shared/AppError.js";
 import Content from "../models/Content.js";
 import PlanetOrder, { ORDERED_PLANETS, TASKS } from "../models/PlanetOrder.js";

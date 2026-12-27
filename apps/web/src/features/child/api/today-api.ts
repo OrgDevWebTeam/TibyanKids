@@ -1,13 +1,8 @@
 import { type ApiResult, apiRequest } from "@/shared/api/client";
 
-// The child's day (BE-04, FE-02): GET /api/v1/children/:id/today. Each item says which fixed rule
-// chose it (`reasonRule`), so a parent can always see why it is in the day. 403 until the parent's
-// consent is recorded. Only the fields the screens use.
+// The child's day (BE-04, FE-02). Each item says which rule chose it. 403 until the parent's consent.
 
-/**
- * The planner's rules (apps/api/src/features/tasks/services/planDay.js), in the order it applies them.
- * "next_arabic" is in plans made before rules version 4 only.
- */
+/** The planner's rules (apps/api/src/features/tasks/services/planDay.js), in the order it applies them. */
 export type PlanRule =
   "resume_lesson" | "review_errors" | "continue_quran" | "arabic_day" | "next_arabic";
 

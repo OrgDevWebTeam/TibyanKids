@@ -78,13 +78,7 @@ import { ViewFrame } from "@/features/sign-in/components/view-frame";
 import { AuthHeader } from "@/features/sign-in/components/auth-header";
 import { WelcomeText, OtherWay } from "@/features/sign-in/components/auth-welcome";
 
-// G06 and G03: log in and sign up for parents (FR-AUTH-001), from the designer's file. One page
-// for both, so switching slides the two halves of the card instead of loading a new page. Sign up
-// has two steps and then the four-digit code emailed to the parent (G04, Figma "tibyan v2"). The
-// forgotten password (/forgot-password) follows the design's screens with the API's six-digit
-// code in place of its link (docs/contracts/forgot-password.md). A new staff member's first password
-// (/set-password, from the invitation email) has the same screens with its own words, and so does a
-// parent whose account an admin recovered (/recover-account).
+// G06 and G03: log in, sign up, the emailed code and the forgotten password, on one page (FR-AUTH-001).
 
 /** The email in the link of an invitation or a recovery, "#email=...". The part after "#" never reaches a server. */
 const invitedEmail = (hash: string) =>
@@ -115,12 +109,10 @@ export function Component() {
     [dict.auth, isSetup],
   );
   const navigate = useNavigate();
-  // The plan chosen on the landing page. It stays in the address, whichever way the parent gets in
-  // (sign up, log in, Google or a new password), and its checkout opens then.
+  // The plan chosen on the landing page. It stays in the address, and its checkout opens after signing in.
   const plan = planFromSearch(new URLSearchParams(search));
   const planSearch = plan ? `?${planToSearch(plan)}` : "";
-  // Where the logo goes: the landing page, or once signed in (the welcome screen) the account's own
-  // home, as in the site header and the not-found page.
+  // Where the logo goes: the landing page, or once signed in the account's own home.
   const home = homePage(useSession());
   const group: Group = pathname.endsWith("/sign-up")
     ? "signup"
@@ -135,8 +127,7 @@ export function Component() {
   const [view, setView] = useState<View>(() =>
     startView(group, savedAccounts().length > 0, invited),
   );
-  // The forgotten password: the email the code went to, the code typed, and whether the API
-  // refused it. The email typed at log in comes along ("Forgot password?").
+  // The forgotten password: the email, the code typed, and whether the API refused it.
   const typedEmail = invited || (routeState as { email?: unknown } | null)?.email;
   const [resetEmail, setResetEmail] = useState(typeof typedEmail === "string" ? typedEmail : "");
   const [resetDigits, setResetDigits] = useState<string[]>(() =>
@@ -148,8 +139,7 @@ export function Component() {
   const [resetNew, setResetNew] = useState<ResetDraft>(EMPTY_RESET);
   // Sign up, step 2, while the account is being created: its back arrow fades.
   const [signupBusy, setSignupBusy] = useState(false);
-  // As in the design, a new screen comes in from the reading side going forward and from the other
-  // side going back (to the saved accounts, or from sign up to log in).
+  // A new screen comes in from the reading side going forward, and from the other side going back.
   const [shown, setShown] = useState({ view, way: 1 });
   if (shown.view !== view) {
     const forward = VIEW_ORDER.indexOf(view) >= VIEW_ORDER.indexOf(shown.view);
@@ -188,9 +178,7 @@ export function Component() {
     setAnnouncement(t.langChanged);
   }, [locale, t.langChanged]);
 
-  // A language switch turns the card at once, as in the design: without this, sign-up's halves
-  // (moved across by a transform that follows the direction) slid over the whole card. Runs before
-  // the page takes the new direction, and lets the slide back in two frames later.
+  // A language switch turns the card at once: without this, sign-up's halves slid over the whole card.
   const cardRef = useRef<HTMLElement>(null);
   const cardLocale = useRef(locale);
   useLayoutEffect(() => {
@@ -242,8 +230,7 @@ export function Component() {
     // Once, on arrival.
   }, []);
 
-  // Switching between log in, sign up and the forgotten password: the card's halves slide, and she
-  // does a little hop.
+  // Switching between log in, sign up and the forgotten password slides the halves, and she does a little hop.
   useEffect(() => {
     if (previousGroup.current === group) return;
     previousGroup.current = group;
@@ -277,8 +264,7 @@ export function Component() {
 
   // A new screen: move the keyboard to it and tell screen readers, except on arrival.
   useLayoutEffect(() => {
-    // A form sent with Enter from a password field leaves before the field loses focus, so she
-    // stops covering her eyes here too.
+    // Enter in a password field sends the form before it loses focus, so she stops covering her eyes here too.
     setPose((current) => (current === "covering" ? "standing" : current));
     if (firstView.current) {
       firstView.current = false;
@@ -346,10 +332,7 @@ export function Component() {
     return name;
   }
 
-  /**
-   * Stars from the button, her wave and greeting, then the welcome screen. The account opens by itself
-   * as soon as the greeting ends (Osama, 23/12).
-   */
+  /** Stars, her wave and greeting, then the account opens as soon as the greeting ends (Osama, 23/12). */
   function celebrate(kind: GreetingKind, name: string, button: HTMLElement | null) {
     burstAround(fxRef.current, button, 12);
     window.clearTimeout(lineTimer.current);
@@ -463,9 +446,7 @@ export function Component() {
   }
 
   function openAccount() {
-    // As in the design: the parent dashboard (P01), which opens "Add a child" when the family has
-    // none. The profile picker (G08) stays the way into child mode. A teacher opens their pages.
-    // With a plan chosen on the landing page, a parent goes on to its checkout.
+    // The account's own pages, or the checkout of a plan chosen on the landing page.
     const page = homeOf(getSession());
     const checkout = page === "dashboard" && planSearch ? `/subscription/review${planSearch}` : "";
     void navigate(`/${locale}/${page}${checkout}`);
@@ -606,8 +587,7 @@ export function Component() {
     panel = (
       <ViewFrame
         title={fill(success.kind === "login" ? t.successLogin : t.successSignup, {
-          // Isolated, so an Arabic name in an English sentence (or the reverse) keeps the
-          // punctuation around it in place.
+          // Isolated, so a name in the other language keeps the punctuation around it in place.
           name: `\u2068${success.name}\u2069`,
         })}
         sub={t.successBody}

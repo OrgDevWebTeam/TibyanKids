@@ -1,12 +1,7 @@
 import { homeOf } from "./area-access";
 import { type Session, getSession, isReturningDevice } from "./session-store";
 
-// Where the site opens when someone comes to it (the address typed, a bookmark, a reload of the
-// landing page): with a session kept on this device, its home (the parent's dashboard, the
-// teacher's or admin's pages, a child's day); on a device someone has signed in on before, the
-// sign-in page; otherwise the landing page (Osama, 13/12). A link inside the site (the sign-in
-// page's logo) still opens the landing page, until the visitor is signed in: then it opens their
-// home (Osama, 14/12).
+// Where the site opens: the kept session's home, sign-in on a known device, or the landing page (Osama, 13/12).
 
 let firstPage = true;
 

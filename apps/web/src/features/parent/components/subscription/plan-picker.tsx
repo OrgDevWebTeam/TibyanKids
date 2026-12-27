@@ -29,11 +29,7 @@ import { ChangeDialog } from "./change-dialog";
 import { Card, CustomCard, FREE_ICON, PLAN_ICONS, columnsFor } from "./plan-card";
 import { useBilling, useSubscriptionHome } from "./parts";
 
-// Free and the plans that are sold as cards, monthly or yearly, and the way to a custom one under
-// them. A family with a plan sees what changes in a pop-up (Figma "Parent Dashboard", section 12A,
-// "Change your plan"). One without a plan, or whose plan has to be paid first, goes from a plan's
-// button straight to the checkout (Mohammad, 19/12). Without a plan this is the Subscription page
-// itself, as Mohammad asked (19/12), with one plan recommended.
+// Free and the sold plans as cards. A family with a plan sees what changes; others go to the checkout.
 
 type Offer = Catalog["plans"][number];
 

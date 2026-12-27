@@ -30,10 +30,7 @@ import { ageText } from "@/shared/components/notification-row";
 import { useContentFrame } from "./content-layout";
 import { NoticeTabs, type TABS } from "@/features/content/components/notice-tabs";
 
-// The content admin's Notifications (tibyan v2, "content admin" · Notifications, 217-166464, its
-// tablet 264-138102, phone 574-221006 and loading 438-197867): updates on their content, its
-// reviews and reports about it, newest first, under All and Unread with their counts. Opening a
-// notice marks it read and takes them to it; "Mark all as read" marks what is on the screen.
+// The content admin's Notifications: updates on their content, newest first. Opening one marks it read.
 
 type Tab = (typeof TABS)[number];
 

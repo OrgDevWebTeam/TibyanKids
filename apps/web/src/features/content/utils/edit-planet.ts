@@ -12,10 +12,7 @@ import {
 } from "./add-planet";
 import { AGE_BANDS, LEVELS } from "./content-list";
 
-// Edit planet content (tibyan v2, "content admin", 450-189859): a published Faith or Manners lesson
-// in the New planet content form. Published content is never changed: Send to review makes a new
-// draft version of it (POST /content/:id/new-version), saves the changes there and sends it, so
-// children keep the published version until a Review admin approves the new one.
+// Edit planet content: published content is never changed, so Send to review makes a new draft version of it.
 
 type Both = { en?: string | null; ar?: string | null } | null | undefined;
 

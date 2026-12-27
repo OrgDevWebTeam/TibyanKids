@@ -8,8 +8,7 @@ import { NEW_CARD, NEW_PAYPAL } from "@/features/parent/utils/new-methods";
 import { MethodName, useBilling } from "./parts";
 import { PayPalMark } from "./paypal-mark";
 
-// The ways to pay, one under the other: the saved ones, a card, and PayPal. The chosen one opens
-// under its own row. Shared by the checkout and by Payment methods.
+// The ways to pay: the saved ones, a card, and PayPal. The chosen one opens under its own row.
 
 type Props = {
   labelledBy: string;

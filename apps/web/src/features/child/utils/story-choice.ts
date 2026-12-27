@@ -1,6 +1,4 @@
-// The story the child opened. Like the chosen child on the dashboard, it stays in memory, so the
-// address carries the language only (no ids in URLs). The way in (the Space home's planets,
-// Figma "Child World · 6–8" sections 3 and 4) calls `openStory` before going to the lesson.
+// The story the child opened. It stays in memory, so no id is in the address.
 let chosen: string | undefined;
 
 /** Remembers the story the child chose. */

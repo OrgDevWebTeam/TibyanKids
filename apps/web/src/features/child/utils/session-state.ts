@@ -170,8 +170,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         ayahXp: action.ayahXp ?? 0,
         endedAs:
           screen === "moved-on" && action.decision !== "accepted" ? action.decision : undefined,
-        // "incorrect" marks the words to practise, "read-again" the words the checker suspects,
-        // "correct" a madd held too short (a hint).
+        // "incorrect" marks the words to practise, "read-again" the suspected ones, "correct" a madd held too short.
         findings:
           screen === "incorrect"
             ? action.findings
@@ -194,10 +193,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
   }
 }
 
-/**
- * How sure the checker must be of a word on an unsure try to name it (the user's choice,
- * 2026-12-17). Under the decision bar (0.95), so the try stays a read-again, never "wrong".
- */
+/** How sure the checker must be to name a word on an unsure try. Under the decision bar, so never "wrong". */
 export const UNSURE_WORD = 0.8;
 
 /** How many ayat were read right, of those recited; none without any. */
@@ -208,10 +204,7 @@ export function sessionScore(session: QuranSession): { right: number; total: num
   return { right: right.size, total: recited.size };
 }
 
-/**
- * A madd held too short: on an accepted ayah at the advanced level, a hint and never a stop (the
- * AI's policy, 2026-12-20). Its word is coloured on "correct" and the pet says to stretch it.
- */
+/** A madd held too short, at the advanced level: a hint and never a stop (the AI's policy, 2026-12-20). */
 export const MADD = "ERR_TAJ_MADD_SHORT";
 
 /** A haraka finding: the AI sends one only when it is sure (policy v4, HARAKA_STOP). */
@@ -268,8 +261,7 @@ export function clock(seconds: number): string {
   return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, "0")}`;
 }
 
-// The AI notice is shown once per child on this device, before their first recording; it can
-// be opened again from the session's top bar (SECURITY-GATES, manual check C).
+// The AI notice is shown once per child on this device, before the first recording (SECURITY-GATES, check C).
 const NOTICE_KEY = "tibyan.quran.noticeSeen";
 
 /** Whether the child saw the notice on this device. */

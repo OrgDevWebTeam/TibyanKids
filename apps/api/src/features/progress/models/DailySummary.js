@@ -1,8 +1,6 @@
 import mongoose from "mongoose";
 
-// What one child did on one day, for the parent (BE-11, FR-PAR-004). Facts only: counts of what
-// happened, and the same counts as 3 short lines. No analysis, no judgement of the child
-// (docs/ai/genai_and_safety_boundaries.md, 2.5).
+// What one child did on one day, for the parent (BE-11, FR-PAR-004). Facts only, no judgement.
 const factsSchema = new mongoose.Schema(
   {
     ayatRecited: { type: Number, min: 0, required: true },

@@ -17,12 +17,7 @@ import {
   useStoryBuilder,
 } from "@/features/content/components/story-builder";
 
-// Building a Story (tibyan v2, "content admin" · 4 · Building a Story, 233-243391,
-// /admin/building-a-story): a story in Ola's five steps, the same as Add content · Story without
-// the type to choose. "Save draft" keeps it; "Send to review" sends it from a complete Preview, and
-// the head then shows it In review (436-167157).
-// Drafts' Continue editing opens a saved story here, its id in the link's state, with Ola's
-// skeleton (233-247282) while it loads.
+// Building a Story: a story in Ola's five steps. A draft's id comes in the link's state.
 
 /** The breadcrumb sign: it turns round by itself in Arabic. */
 const CRUMB_SIGN = "›";

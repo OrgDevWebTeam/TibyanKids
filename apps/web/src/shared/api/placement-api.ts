@@ -1,9 +1,6 @@
 import { type ApiResult, apiRequest } from "./client";
 
-// The placement test (BE-05, FE-05, docs/contracts/child-dashboard.md): an Arabic part, then a Quran
-// part. The API leads it: it gives one item at a time, and each answer or reading returns the next
-// one. The browser never sees a right answer, a rule or a level before the end. The level is only a
-// starting point, never mastery. 403 until the parent's consent is recorded.
+// The placement test (BE-05, FE-05). The API leads it: no right answer, rule or level comes before the end.
 
 export type PlacementTrack = "arabic" | "quran";
 
@@ -32,10 +29,7 @@ export type PlacementQuestion = ItemBase & {
   choices: (Words & { id: string })[];
 };
 
-/**
- * Why the last recording was not a reading (docs/contracts/child-dashboard.md). It was not counted,
- * and the same item is open again. no_microphone only ever closes an item.
- */
+/** Why the last recording was not a reading. It was not counted, and the same item is open again. */
 export type UnclearReason =
   | "silent"
   | "too_short"

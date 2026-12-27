@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { MAX_PLAN_DAYS } from "../services/quranPlan.js";
 
-// PUT /content/quran-plans/:level: the plan's days, in order, each a range of ayat of one surah.
-// That the ayat exist, fit in a day and come once is checked by planProblem (src/features/quran/services/quranPlan.js).
+// The plan's days, in order. planProblem checks that the ayat exist, fit in a day and come once.
 const planDay = z
   .object({
     surah: z.number().int().min(1).max(114),

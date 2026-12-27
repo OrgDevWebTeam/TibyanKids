@@ -1,6 +1,4 @@
-// The platform's revenue, from the payments themselves (docs/contracts/admin-revenue.md). It only
-// reads. Amounts are whole numbers of the currency's smallest unit, and different currencies are
-// never added together.
+// The platform's revenue. Whole numbers of the smallest unit; currencies are never added together.
 import { nameOf } from "./plans.js";
 import { paymentMode } from "./paymentAccount.js";
 import { refundableCents } from "./refunds.js";
@@ -30,8 +28,7 @@ const instants = ({ from, to }, timeZone) => ({
   $lt: startOfDay(addDays(to, 1), timeZone),
 });
 
-// Every refund as { amountCents, at }. One from before refunds had a date counts when the payment
-// was last changed, which is the latest day it can have been
+// Every refund. One from before refunds had a date counts when the payment was last changed
 const REFUNDS = {
   $let: {
     vars: {

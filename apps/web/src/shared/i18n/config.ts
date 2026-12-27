@@ -1,7 +1,6 @@
 import { LOCALES, textDirection, type Locale } from "@tibyan/contracts/locale";
 
-// Locales, the default and text direction are shared with the API (FR-I18N-001). This entry point
-// keeps the browser bundle free of the API's schema library.
+// Locales, the default and text direction. Here the browser bundle stays free of the API's schema library.
 export { DEFAULT_LOCALE, LOCALES, textDirection, type Locale } from "@tibyan/contracts/locale";
 
 /** Remembers the language the user picked last (X01). */

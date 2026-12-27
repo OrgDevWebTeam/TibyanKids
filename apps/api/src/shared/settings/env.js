@@ -35,13 +35,11 @@ const schema = z
     AI_SERVICE_URL: z.string().url().default("http://127.0.0.1:8000"),
     // After this the ayah is marked uncertain and the session goes on (NFR-PERF: 20 s at most)
     AI_TIMEOUT_MS: z.coerce.number().int().positive().max(20000).default(20000),
-    // The internal voice service (services/voice) that says each child's welcome with their name.
-    // Unset: no name clips, and the pet welcomes the child without the name.
+    // The internal voice service. Unset: no name clips, and the pet welcomes the child without the name.
     VOICE_SERVICE_URL: z.string().url().optional(),
     // A clip is made in the background, so it may take long (a busy GPU, a model still loading)
     VOICE_TIMEOUT_MS: z.coerce.number().int().positive().max(600000).default(120000),
-    // The internal translation service (services/translate): it writes the other language of what a
-    // content admin writes. Unset: the form asks for both languages.
+    // The internal translation service. Unset: the form asks for both languages.
     TRANSLATE_SERVICE_URL: z.string().url().optional(),
     TRANSLATE_TIMEOUT_MS: z.coerce.number().int().positive().max(300000).default(90000),
     // All other requests per IP per 15 minutes (SEC-008)
@@ -70,8 +68,7 @@ const schema = z
       .string()
       .regex(/^[0-9a-f]{64}$/i, "must be 64 hex characters")
       .optional(),
-    // How many days a recording is kept (SEC-006). 0 = recordings are not stored at all. Unset: 14
-    // with AUDIO_ENCRYPTION_KEY, 0 without it (withAudioDecision).
+    // How many days a recording is kept (SEC-006). 0 = never. Unset: 14 with AUDIO_ENCRYPTION_KEY, else 0.
     AUDIO_RETENTION_DAYS: z.coerce.number().int().min(0).max(365).optional(),
     // The folder for encrypted recordings. Never serve it directly.
     AUDIO_DIR: z.string().min(1).default("private-audio"),
@@ -91,8 +88,7 @@ const schema = z
     AUDIO_S3_REGION: z.string().min(1).optional(),
     // Only for a provider other than AWS, or an S3 server on this computer
     AUDIO_S3_ENDPOINT: z.string().url().optional(),
-    // Session recordings: the video a teacher uploads after a one-to-one session, which only the
-    // child's parent can watch. 32 bytes written as 64 hex characters; unset, nothing is uploaded.
+    // The key of the session videos: 64 hex characters. Unset, nothing is uploaded.
     SESSION_VIDEO_ENCRYPTION_KEY: z
       .string()
       .regex(/^[0-9a-f]{64}$/i, "must be 64 hex characters")
@@ -105,51 +101,39 @@ const schema = z
     SESSION_VIDEO_LINK_SECONDS: z.coerce.number().int().min(60).max(86400).default(10800),
     // How many days a video is kept before it is deleted
     SESSION_VIDEO_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(14),
-    // The folder with the reference recitation of the 25 ayat (001001.mp3 ...), the registered files
-    // of docs/ai/model-register.md §4. Without it the API serves the text and the word timings,
-    // and no audio.
+    // The folder with the reference recitation (model-register.md §4). Without it the API serves no audio.
     REFERENCE_AUDIO_DIR: z.string().min(1).optional(),
-    // The folder with Ismail's letter recordings (asmaa_al_huruf/ and aswat_al_huruf/, kept out of
-    // git). Without it the Arabic planet's letters have no sound.
+    // The folder with Ismail's letter recordings, kept out of git. Without it the letters have no sound.
     LETTER_AUDIO_DIR: z.string().min(1).optional(),
-    // The folder for the pet's voice of the content admin's Arabic words and sentences: the takes
-    // and the approved clips (W-….wav). Without it no voice can be made, and those items wait.
+    // The folder for the voice of the content admin's Arabic items. Without it no voice can be made.
     ARABIC_VOICE_DIR: z.string().min(1).optional(),
-    // "Today" for families: the day of the daily summary (BE-11) and of the daily plan (BE-04)
-    // is a day in this time zone, for example Asia/Amman
+    // "Today" for families is a day in this time zone, for example Asia/Amman (BE-04, BE-11)
     FAMILY_TIME_ZONE: z
       .string()
       .default("UTC")
       .refine(isTimeZone, "must be a time zone name such as Asia/Amman"),
     // The first day of the week, 0 = Sunday, 1 = Monday ... 6 = Saturday. The planner reviews mistakes on it.
     WEEK_STARTS_ON: z.coerce.number().int().min(0).max(6).default(1),
-    // The slot a weekly lesson takes in the teacher's week, in minutes (BE-08). Lessons start on a
-    // multiple of it, so two lessons of one teacher can never overlap, and the teacher is busy for
-    // all of it.
+    // The slot a weekly lesson takes, in minutes (BE-08). Lessons start on a multiple of it, so none overlap.
     BOOKING_MINUTES: z.coerce.number().int().min(15).max(120).multipleOf(15).default(60),
     // How long the live lesson itself lasts, inside its slot. This is what parents are shown.
     LESSON_MINUTES: z.coerce.number().int().min(15).max(120).default(45),
-    // Whether the teacher who reviews a child may listen to a recording to decide a note
-    // (FR-QUR-006). Unset: on when recordings are kept (withAudioDecision).
+    // Whether the reviewing teacher may listen to a recording (FR-QUR-006). Unset: on when they are kept.
     TEACHER_RECORDING_ACCESS: z.enum(["off", "on"]).optional(),
     // The share of accepted ayat a teacher checks too, in percent (BE-10 review sample)
     REVIEW_SAMPLE_PERCENT: z.coerce.number().int().min(0).max(100).default(10),
-    // Payments with PayPal. off: no plan can be bought. mock: development only, nothing leaves the
-    // server. The keys come from developer.paypal.com and are secrets.
+    // Payments with PayPal. off: no plan can be bought. mock: development only. The keys are secrets.
     PAYPAL_MODE: z.enum(["off", "mock", "sandbox", "live"]).default("off"),
     PAYPAL_CLIENT_ID: z.string().min(1).optional(),
     PAYPAL_CLIENT_SECRET: z.string().min(1).optional(),
     PAYPAL_WEBHOOK_ID: z.string().min(1).optional(),
-    // Cards too, in PayPal's own fields on our page. PayPal must approve the business account for them
-    // first (Advanced Credit and Debit Card Payments). The mock always has them.
+    // Cards too, in PayPal's own fields. PayPal must approve the account first; the mock always has them.
     PAYPAL_CARDS: z.enum(["off", "on"]).default("off"),
     // Free days before a family's first payment, once per family. 0: no trial
     BILLING_TRIAL_DAYS: z.coerce.number().int().min(0).max(90).default(0),
-    // "off" lets the admins in with only their password, whatever Settings says. For when the emailed
-    // codes stop arriving and nobody could open Settings (docs/contracts/admin-two-step.md).
+    // "off" lets the admins in with only their password, for when the emailed codes stop arriving.
     ADMIN_TWO_STEP: z.enum(["off"]).optional(),
-    // How many proxies sit in front of the API (0 = none). Needed behind a load balancer, so that
-    // each client has its own rate limit instead of all sharing the proxy's address.
+    // How many proxies sit in front of the API (0 = none), so each client has its own rate limit.
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
   })
   .transform(withAudioDecision)

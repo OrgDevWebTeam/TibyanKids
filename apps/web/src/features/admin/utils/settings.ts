@@ -1,5 +1,4 @@
-// What the Settings page knows about a change before it is sent: what differs from the saved values,
-// what is wrong, and what needs the admin's password. The API decides all of it again.
+// What the Settings page knows about a change before it is sent. The API decides all of it again.
 
 export type SettingKey =
   | "timeZone"

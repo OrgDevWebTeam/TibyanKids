@@ -1,6 +1,4 @@
-// The daily planner (BE-04): what a child does today, from fixed rules that a parent can read.
-// A pure function: the same inputs always give the same plan, and each item says which rule
-// chose it (reasonRule), so "why is this in my child's day?" always has an answer.
+// The daily planner (BE-04): the same inputs always give the same plan, and each item says its rule.
 import { AYAT } from "../../quran/services/referenceAyat.js";
 
 // Raised whenever a rule changes, so an old plan can be told apart from a new one
@@ -15,8 +13,7 @@ export const RULES = Object.freeze({
   NEXT_ARABIC: "next_arabic",
 });
 
-// The most items in one day, by age band (ADR-0008 §2): a younger child gets a shorter day. The
-// items keep their order, so the first rules win. Values proposed, to confirm with Mohammad and Ola.
+// The most items in a day, by age band (ADR-0008 §2). Proposed values, to confirm with Mohammad and Ola.
 export const MAX_ITEMS_BY_AGE_BAND = Object.freeze({ "6-8": 2, "9-11": 3, "12-14": 4 });
 
 /** The day of the week of a YYYY-MM-DD day: 0 = Sunday ... 6 = Saturday. */

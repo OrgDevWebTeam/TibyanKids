@@ -1,8 +1,4 @@
-/*
- * The task after a planet's lesson (Figma "Child World · 6–8", section 17). Phone landscape first
- * (844×390), then the tablet (1024×768) and the desktop (1440×1024). --pt-k is the bubble's size
- * next to the desktop's.
- */
+/* The task after a planet's lesson (Figma "Child World · 6–8", section 17). */
 .pt-screen {
   --pt-k: 0.437;
   --pt-pet: 150px;

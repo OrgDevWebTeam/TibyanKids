@@ -1,9 +1,4 @@
-// Security gate 2 (SEC-002, VAL-007): a teacher reaches a child only through an active assignment,
-// or, for the sessions of one booking or for one group session, through that booking or the child's
-// seat, and only while the child (consent) and the child's family are active. A child is assigned to a teacher when their first
-// session together starts (assignAtStart.js); until then the booking is the only way in.
-// Every teacher request about a child goes through findAssignedChild or findBookedChild, never
-// through Child directly.
+// Security gate 2 (SEC-002, VAL-007): every teacher request about a child goes through here, never Child.
 import mongoose from "mongoose";
 import Child from "../../children/models/Child.js";
 import Family from "../../accounts/models/Family.js";
@@ -68,8 +63,7 @@ export async function bookedChildFor(teacherId, booking) {
     childId: booking.childId,
     status: "active",
   }).lean();
-  // Once the child was assigned for this booking, the booking alone no longer opens the child:
-  // when the teacher no longer has them, neither does the booking
+  // Once assigned for this booking, the booking alone no longer opens the child after the assignment ends
   if (booking.assignmentId && !assignment) return null;
   return { child, assignment };
 }

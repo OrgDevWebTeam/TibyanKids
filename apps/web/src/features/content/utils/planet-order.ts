@@ -1,9 +1,7 @@
 import { type ApiResult, apiRequest } from "@/shared/api/client";
 import { type AgeBand, LEVELS, type Level, levelsOf } from "./content-list";
 
-// Planets Content: each planet's content in the order children get it (GET /content/planets), and
-// changing that order (PUT /content/planets/:planet/order; docs/contracts/planet-order.md). The
-// Arabic planet's items and order are apart (arabic-order-api.ts).
+// Planets Content: each planet's content in the order children get it, and changing that order.
 
 /** The planets as the API names them; "character" is the Manners planet. */
 export type OrderedPlanet = "quran" | "faith" | "character" | "story";

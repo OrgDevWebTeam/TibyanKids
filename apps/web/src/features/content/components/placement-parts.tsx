@@ -15,9 +15,7 @@ import { type Words, fill } from "./placement-look";
 import { PlacementPreview } from "./placement-preview";
 import { PlacementHistory, PlacementVersions } from "./placement-history";
 
-// The parts of the placement test's screens (docs/contracts/placement-items.md) that the content
-// team's pages and the reviewers' share: the status, the approval, the bank's health, and an item's
-// preview, history and versions.
+// What the content team's and the reviewers' placement pages share: status, bank health, preview, history.
 
 /** Each problem in the team's words. */
 export function ProblemList({ problems }: { problems: readonly BankProblem[] }) {

@@ -8,9 +8,7 @@ import { type ApiMission, missionFormOf } from "./edit-mission";
 import { type ApiPlanet, planetFormOf } from "./edit-planet";
 import { loadStory } from "./story-editor";
 
-// Drafts' "Continue editing" (tibyan v2, "content admin" · 13 · Drafts): a saved draft back in the
-// form it was made in. A mission, Faith or Manners lesson opens in Add content; a story, with its
-// missions, in Building a Story. In review's "Edit and resend" opens rejected content the same way.
+// Opens a saved draft in the form it was made in, for "Continue editing" and "Edit and resend".
 
 /** What waits for the reviewer: it is taken back once a change is saved, not when it is opened. */
 const WAITING: readonly string[] = ["in_review", "approved"];

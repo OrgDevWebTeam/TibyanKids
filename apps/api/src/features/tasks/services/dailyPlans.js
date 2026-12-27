@@ -1,5 +1,4 @@
-// Making and keeping the daily plans (BE-04). The rules themselves are in planDay.js; this file
-// only reads what they need from the database and saves the result.
+// Making and keeping the daily plans (BE-04). The rules are in planDay.js.
 import config from "../../../shared/settings/env.js";
 import { settings } from "../../../shared/settings/platformSettings.js";
 import Child from "../../children/models/Child.js";

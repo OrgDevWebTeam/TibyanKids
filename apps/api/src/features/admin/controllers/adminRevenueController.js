@@ -1,5 +1,4 @@
-// The Platform Admin's Revenue page (docs/contracts/admin-revenue.md): the totals, and the payments
-// behind them. The only thing it changes is a refund, after the password.
+// The Platform Admin's Revenue page. The only thing it changes is a refund, after the password.
 import { z } from "zod";
 import Payment from "../../billing/models/Payment.js";
 import { atOneMoment } from "../../billing/services/accountTypes.js";

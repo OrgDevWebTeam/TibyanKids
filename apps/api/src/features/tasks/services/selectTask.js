@@ -1,9 +1,4 @@
-// Rule-based Family Loop task selection (KAN-34). Rules: docs/adr/0008-rule-based-mission-selection.md
-//
-// A pure function: no database, no model, no randomness, no clock. The same inputs always give the
-// same task, and every answer says which rule chose it (reasonRule), so a parent or teacher can
-// see why. It reads only an age band, levels, competency codes and statuses, and content ids: never
-// a name, a date of birth or free text.
+// Rule-based task selection (ADR-0008): the same inputs always give the same task, and it says its rule.
 
 import { levelIndex, levelName } from "../../content/services/contentLevels.js";
 import { recitationLevelFor } from "../../quran/services/quranPlan.js";

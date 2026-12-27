@@ -1,6 +1,4 @@
-// Rules for linking a story to a family task (FR-STORY-001, FR-FAM-001, API-006).
-// Pure functions with no database: easy to read and to test. Every number is in LINK_RULES.
-// The CRS gives no numbers, so these are the project's chosen starting rules.
+// Rules for linking a story to a family task (FR-STORY-001). The numbers are the project's (LINK_RULES).
 
 export const LINK_RULES = Object.freeze({
   // A package needs at least this many learning outcomes (FR-STORY-001 inputs)

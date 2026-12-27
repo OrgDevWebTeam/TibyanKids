@@ -39,18 +39,7 @@ import {
 import { Break } from "@/features/child/components/placement/quest-break";
 import { QuestHeader, GLASS } from "@/features/child/components/placement/quest-header";
 
-// C-area placement test (FE-05, BE-05): Figma "Child World · 6–8", section 3 "assessment":
-// "Placement · Question (Learning Quiz layout)" for Arabic (letter tiles), "Placement · Quran"
-// (word choices) and "Level reveal · Animated" (`LevelReveal`), each in Phone landscape, Tablet
-// and Desktop. An Arabic part, then a Quran part, before the child chooses a pet and sees the planets
-// (`placement-needed`). Before the child's first one, the "2.Welcome" screen (`PlacementWelcome`),
-// whose Start opens it; between the two, a break (`Break`).
-// The API leads the test (docs/ai/placement-test-design.md): it gives one item, and each answer or
-// reading returns the next one, so a child who left goes on from the open item. It never says
-// whether an answer was right, and gives the level, by name, only at the end. An item is a question
-// with choices (with a letter's recording to listen to, a word, or an ayah above them), or a word or
-// an ayah to read aloud. The design has no frame for reading aloud: it takes the question's panel,
-// with the Quran planet's recorder. The AI notice comes before the child's first recited ayah.
+// The placement test (FE-05, BE-05): Arabic, then Quran. The API leads it, and gives the level only at the end.
 
 type PlacementData = {
   childId: string;
@@ -70,8 +59,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<PlacementD
   if (!tracks.ok) return { childId: child.id, placement: tracks };
   for (const track of tracksToPlace(child.id, tracks.data)) {
     const placement = await startPlacement(session.token, child.id, track);
-    // 409: no test any more (the teacher confirmed the Quran level, or it was placed on another
-    // device). 404: no test for this age yet. On to the next one, rather than an error.
+    // 409 (no test any more) and 404 (none for this age): on to the next one, rather than an error.
     if (!placement.ok && (placement.error.status === 409 || placement.error.status === 404)) {
       skipPlacement(child.id, track);
       continue;
@@ -121,8 +109,7 @@ export function Component() {
 const questKey = (state: PlacementState) =>
   state.status === "in_progress" ? `${state.id}/${state.item.code}` : state.id;
 
-// The answer's width beside the question on a phone held sideways (Answer, Fixed), and the
-// Quran answer's tighter gap there.
+// The answer's width beside the question on a phone held sideways, and the Quran answer's tighter gap.
 const ANSWER_SIDEWAYS: Record<PlacementTrack, string> = {
   arabic: "phone-landscape:w-[408px]",
   quran: "phone-landscape:w-[362px] phone-landscape:gap-3",
@@ -246,9 +233,7 @@ function Quest({ childId, first }: { childId: string; first: PlacementState }) {
       {/* Quest header: Close (X) and Quest progress, in glass, then the subject's planet. */}
       <QuestHeader exit={exit} step={step} steps={steps} track={track} progress={progress} />
 
-      {/* Quiz body: the assessment panel (glass, no guide character), centred in the space under
-          the header, at most the frames' 872×568 (tablet) and 1182×768 (desktop). On a phone held
-          sideways the question sits beside the answer. */}
+      {/* The question's panel, centred under the header. On a phone held sideways the answer sits beside it. */}
       <main
         className={`m-auto flex w-full flex-1 flex-col items-center justify-center gap-5 rounded-[28px] px-5 py-4 phone-landscape:flex-row tablet:max-h-[568px] tablet:max-w-[872px] tablet:gap-6 tablet:rounded-[32px] tablet:px-10 tablet:py-7 desktop:max-h-[768px] desktop:max-w-[1182px] desktop:gap-7 desktop:rounded-[40px] desktop:px-14 desktop:py-9 ${GLASS}`}
       >

@@ -62,8 +62,7 @@ type ChoicesProps = {
 export function LetterTiles({ question, choice, onSelect }: ChoicesProps) {
   // Laid out left to right in both languages: the badge stays on the right
   const { locale } = useI18n();
-  // Four choices keep to one row, down to a tablet held upright (768px): the tiles follow its width.
-  // Whole words are smaller than letters, and follow it too.
+  // Four choices keep to one row, down to 768px, so the tiles and the words follow the width.
   const size = question.choices.some((option) => option[locale].length > 2)
     ? "min-w-[80px] text-[28px] tablet:min-w-[min(15vw,160px)] tablet:text-[min(5.8vw,60px)] desktop:min-w-[192px] desktop:text-[72px]"
     : "min-w-[93px] text-[41px] tablet:min-w-[min(18vw,179px)] tablet:text-[78px] desktop:min-w-[192px] desktop:text-[84px]";

@@ -1,7 +1,4 @@
-// What happened in one week, for the parent's Weekly reports page: the XP on each planet, the active
-// days, the family tasks done and not done, and what the teachers said. Worked out when the page is
-// opened, so it has the week that is not over yet too. The saved report (weeklyInsights.js) comes on
-// top of it once the week is finished.
+// What happened in one week, worked out when the page is opened, so also for the week that is not over.
 import { settings } from "../../../shared/settings/platformSettings.js";
 import SessionNote from "../../teaching/models/SessionNote.js";
 import TeacherNote from "../../teaching/models/TeacherNote.js";

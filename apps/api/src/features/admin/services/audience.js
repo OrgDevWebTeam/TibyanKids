@@ -1,8 +1,4 @@
-// Who gets an email a platform admin writes (docs/contracts/admin-emails.md).
-// - "news" goes only to people who turned product news on, whoever the admin chose.
-// - "offer" is a coupon. It goes to every parent the admin chose, also with product news off, but never
-//   to one who pressed the link that stops offers.
-// - "message" is about someone's account: anyone chosen by name, and never with a coupon.
+// Who gets an admin's email: "news" and "offer" follow each person's choice, a "message" is about an account.
 import BillingAccount from "../../billing/models/BillingAccount.js";
 import Coupon, { CouponUse } from "../../billing/models/Coupon.js";
 import Family from "../../accounts/models/Family.js";

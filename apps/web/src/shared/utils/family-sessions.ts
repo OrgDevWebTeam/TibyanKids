@@ -15,9 +15,7 @@ import {
   zonedNow,
 } from "./weekly-time";
 
-// The Sessions pages are the family's, not one child's (Figma "Parent Dashboard", section 14):
-// they list every child's weekly lessons, and every teacher any child has. The API answers per
-// child, so the answers are put together here.
+// The family's lessons and teachers, put together here because the API answers per child.
 
 /** A teacher and the children of the family they teach. `freeSlots` are one child's (`forChild`). */
 export type FamilyTeacher = Teacher & {
@@ -117,10 +115,7 @@ export const withoutChildren = (all: ChildTeachers): FamilySessions => ({
   ...(all.familyTimeZone ? { familyTimeZone: all.familyTimeZone } : {}),
 });
 
-/**
- * A lesson with the next day it falls on and its hours ("HH:MM"), as the family reads them, and the
- * minutes until then.
- */
+/** A lesson with its next day and hours, as the family reads them, and the minutes until then. */
 export type UpcomingLesson = {
   booking: Booking;
   day: CalendarDay;
@@ -129,20 +124,14 @@ export type UpcomingLesson = {
   until: number;
 };
 
-/**
- * The parent and the teacher may cancel a session anytime until 15 minutes before it starts (the
- * API's `CANCEL_CLOSES_MINUTES`); then Cancel is disabled.
- */
+/** A session can be cancelled until 15 minutes before it starts (the API's `CANCEL_CLOSES_MINUTES`). */
 export const CANCEL_CLOSES_MINUTES = 15;
 
 /** Whether the lesson can still be cancelled. */
 export const canCancel = (lesson: Pick<UpcomingLesson, "until">) =>
   lesson.until >= CANCEL_CLOSES_MINUTES;
 
-/**
- * Join opens the lesson's Google Meet link from 15 minutes before it starts (Figma "Parent
- * Dashboard", 14 · Sessions, How joining works; the API's `OPENS_EARLY_MINUTES`).
- */
+/** Join opens 15 minutes before the lesson starts (the API's `OPENS_EARLY_MINUTES`). */
 export const JOIN_OPENS_MINUTES = 15;
 
 /** Whether Join can open the lesson now: it has a link and starts in 15 minutes. */

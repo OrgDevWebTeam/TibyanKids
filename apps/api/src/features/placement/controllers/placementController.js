@@ -1,16 +1,4 @@
-// The placement test (BE-05, docs/ai/placement-test-design.md): an Arabic part, then a Quran part,
-// each one baseline Assessment. The API leads it: it draws the items, gives the child one at a time,
-// and says the next one after each answer or reading. The browser never gets an answer, a rule, or a
-// level before the end. The rules are in features/placement/services/placementFlow.js; this file saves what they say.
-//
-// Something read aloud goes to the AI service with an id made of the assessment and the item. Only
-// the decision and the counts are saved: never the audio, nor what was said.
-//
-// The items come from a release of the bank (features/placement/services/placementBank.js). A test is pinned to the
-// release it started with, so the content team's changes never reach a test already open.
-//
-// The test is part of the plans whose `placementTest` is on (every paid one at first). On the others
-// the child starts as a beginner (features/progress/services/tracks.js), and the test comes once the plan has it.
+// The placement test (BE-05). The browser never gets an answer, a rule, or a level before the end.
 import config from "../../../shared/settings/env.js";
 import Assessment from "../models/Assessment.js";
 import AppError from "../../../shared/AppError.js";
@@ -102,8 +90,7 @@ export async function startPlacement(req, res) {
   if (open) await Assessment.updateOne({ _id: open._id }, { $set: { status: "abandoned" } });
 
   const firstAyahOnly = track === "quran" && recitationLevelFor(child.arabicLevel) === "beginner";
-  // A new test is pinned to the latest release. A track with no questions for this age band has no
-  // test, whatever its passages.
+  // A new test is pinned to the latest release.
   const bank = await currentBank();
   const { items } = bankFor(bank, track, child.ageBand, {
     canListen: Boolean(config.letterAudioDir),
@@ -183,8 +170,7 @@ export async function readPlacement(req, res) {
     if (!file.mimetype.startsWith("audio/")) {
       return invalidInput(res, [{ path: ["audio"], message: "An audio file is required" }]);
     }
-    // Made of the assessment, the item and its counts: a new id for every recording sent, and no
-    // child or family id
+    // Made of the assessment, the item and its counts: new for every recording, with no child or family id
     const attemptId = [
       assessment._id,
       item.code,

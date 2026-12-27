@@ -1,6 +1,4 @@
-// One piece of evidence that supports a growth inference (CRS section 8, FR-GRW-001, FR-GRW-002).
-// Sensitive child learning data. An evidence event is a fact: it is never edited. It can only be
-// removed by the deletion workflow (SEC-015, VAL-008).
+// One piece of growth evidence. A fact: never edited, and only the deletion workflow removes it (SEC-015).
 import mongoose from "mongoose";
 import { assertChildInFamily } from "../../../shared/security/assertChildInFamily.js";
 import { applyCompetency } from "../services/applyCompetency.js";

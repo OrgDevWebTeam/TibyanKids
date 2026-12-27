@@ -3,10 +3,7 @@ import { type Locale } from "@/shared/i18n/config";
 /** Which greeting the character says: after logging in, or after signing up. */
 export type GreetingKind = "login" | "signup";
 
-// The designer's recordings ("As-salamu alaykum, welcome..."), one per language and moment, named
-// greeting-<locale>-<kind>.mp3. They are not in the repository (the public repo keeps no audio), so
-// each one is used only if it is in the folder: without it the speech bubble alone greets, and the
-// build still works. The mute button stays, ready for when the voice is published.
+// The greeting recordings. They are not in the repository, so without one the speech bubble alone greets.
 const RECORDINGS = import.meta.glob<string>("../../../assets/auth/greeting-*.mp3", {
   eager: true,
   query: "?url",

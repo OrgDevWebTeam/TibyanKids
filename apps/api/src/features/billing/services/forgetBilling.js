@@ -1,5 +1,4 @@
-// Before a family is deleted: its plan ends and PayPal forgets its saved accounts, so nothing can be
-// charged afterwards. Returns false when that could not be done, and then nothing is deleted.
+// Before a family is deleted: ends its plan at PayPal. false: that failed, and then nothing is deleted.
 import BillingAccount from "../models/BillingAccount.js";
 import { withAccount } from "./billingLock.js";
 import { findPending } from "./payments.js";

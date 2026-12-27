@@ -8,11 +8,7 @@ import { DashboardDialog, DialogClose } from "@/shared/components/dashboard-dial
 import { QrImage } from "./qr-image";
 import { useChildLoginCode } from "@/features/parent/hooks/use-child-login-code";
 
-// "QR code pop-up" ("tibyan v2", Child menu → QR code): the child scans it with their own device
-// and is signed in there (docs/contracts/child-login.md). The header (the child's avatar, "Sign-in
-// QR code" and the child's age line, ✕), the QR on a white card in both themes, and the info panel
-// ("New code in 01:00:00", and when it changes). A code works once, for an hour: when it was used or
-// the clock reaches zero a new one takes its place. Closing the pop-up does not end the code.
+// "QR code pop-up": a code works once, for an hour, then a new one takes its place.
 
 /** The child's QR code in a dialog. */
 export function ChildQrDialog({

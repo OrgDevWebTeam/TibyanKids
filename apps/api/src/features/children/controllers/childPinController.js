@@ -1,5 +1,4 @@
-// The child's PIN (FR-AUTH-002). Only the child's own parent can set, read, remove or check it.
-// The error codes and the 423 status are the ones the web app reads (apps/web children-api.ts).
+// The child's PIN (FR-AUTH-002), for the child's own parent only. The web app reads these codes and the 423.
 import Child from "../models/Child.js";
 import AppError from "../../../shared/AppError.js";
 import { recordAudit } from "../../../shared/security/audit.js";

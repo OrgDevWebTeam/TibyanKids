@@ -1,11 +1,6 @@
 import { type ApiResult, apiRequest } from "@/shared/api/client";
 
-// The Arabic track (BE-07): letters, words, their meanings and sentences. The content comes from
-// the API, never from this app. The right answer stays in the API, which marks each answer. The
-// Arabic planet's day (GET .../arabic/today) gives the child's level and today's items: letters,
-// each with its question ("Which letter do you hear?") and Ismail's recordings of its name and sound
-// once the API has them (LETTER_AUDIO_DIR); words, spelled by their letters; or sentences, each
-// with a gap to fill. A letter can also have questions the content team wrote; it has none yet.
+// The Arabic track (BE-07). The content comes from the API, and the right answer stays there.
 
 /** A text in both interface languages. */
 export type Words = { ar: string; en: string };
@@ -65,10 +60,7 @@ export type GapQuestion = { code: string; prompt: Words; choices: ArabicChoice[]
 /** A sentence once its gap is filled: what the child reads aloud, and what it means. */
 export type FilledSentence = { sentence: string; en: string };
 
-/**
- * A sentence of the day: its words with the gap's word left out (null), its gap question, then the
- * child reads it whole. The whole sentence comes with a right answer, or once it was read.
- */
+/** A sentence of the day: its words with the gap's word left out (null), and its question. Whole once answered. */
 export type ArabicSentence = {
   code: string;
   words: (string | null)[];
@@ -96,10 +88,7 @@ export type ArabicDay = {
 type StageProgress = { items: number; done: number; tries: number };
 export type ArabicProgress = Record<"letters" | "words" | "meanings" | "sentences", StageProgress>;
 
-/**
- * A saved step: whether it was right, and the XP it just gave (0 for nothing new). A right answer to
- * a gap question also gives the whole sentence.
- */
+/** A saved step: whether it was right, the XP it just gave (0: nothing new), and a gap question's whole sentence. */
 export type StepResult = { correct: boolean; xp: number; filled?: FilledSentence };
 
 /** The address of the child's Arabic lessons. */
@@ -198,17 +187,11 @@ export const answerArabic = (
     choice,
   });
 
-/**
- * A word or a sentence read aloud: "checked" (accepted, or not recognised: "uncertain", read
- * again), or "unclear" when the recording could not be heard (not a try in the API).
- */
+/** A word or sentence read aloud: "checked", or "unclear" when the recording could not be heard. */
 /** What was not heard as written, counted from 0: a sentence's words, or a word's letters. */
 export type ReadingMarks = { words: number[]; letters: number[] };
 
-/**
- * A reading's answer: checked by the AI; unclear (a try, with the tries so far); or "finished",
- * when the API refuses it because the item was already read right or read three times.
- */
+/** A reading's answer: checked, unclear (with the tries so far), or finished, when the API refuses a done item. */
 export type WordCheck =
   | { kind: "checked"; accepted: boolean; tries: number; xp: number; marks?: ReadingMarks }
   | { kind: "unclear"; tries?: number }

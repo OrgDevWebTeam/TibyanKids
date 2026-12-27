@@ -4,8 +4,7 @@ import { indexVoices, voiceSchema } from "../../../shared/models/voiceSchema.js"
 
 export const MESSAGE_MAX_LENGTH = 1000;
 
-// A message between a teacher and the parent of a child assigned to them, about that child (FE-08).
-// It is never changed, and deleted only with the child. The child's own login cannot read it.
+// A message between a teacher and a parent. Never changed, and the child's own login cannot read it.
 const teacherMessageSchema = new mongoose.Schema(
   {
     familyId: {

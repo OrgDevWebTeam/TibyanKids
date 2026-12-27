@@ -56,8 +56,7 @@ const faithQuestion = z
       .max(6)
       .refine(distinctCodes),
     answer: code,
-    // The second of the lesson's video where it stops for this question. Without it, or without a
-    // video, the question comes after the video.
+    // The second of the video where it stops for this question. Without it, the question comes after the video.
     at: z.number().min(0).max(86400).optional(),
   })
   .refine((q) => q.choices.some((c) => c.code === q.answer));

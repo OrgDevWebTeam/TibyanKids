@@ -15,8 +15,7 @@ import { SUBMITTED } from "../services/sessionDrafts.js";
 import { myActiveChild } from "../services/bookableTeachers.js";
 import { sessionVideos, notFound, lessonOf } from "./sessionRecordingController.js";
 
-// The links are signed with a key of their own, made from the login secret, and say what they are
-// for, so no other token can be used as one
+// Signed with a key of their own, so no other token can be used as a link
 const LINK_SECRET = createHmac("sha256", config.jwtSecret).update("session-video-links").digest();
 
 const AUDIENCE = "session-video";

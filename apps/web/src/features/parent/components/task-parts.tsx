@@ -92,9 +92,7 @@ export function Choice({
         onChange={() => onChange?.(value)}
         className="peer sr-only"
       />
-      {/* Option: 44px, 1px border/default; on hover ghostHover and border/strong; pressed, a 2px
-          selected border on secondaryPressed; chosen, the selected border (no check in the Family
-          Tasks frames). Full width on phones. */}
+      {/* An answer to "How did it go?": the selected border when pressed or chosen, full width on phones. */}
       <span
         className={[
           "inline-flex min-h-11 items-center gap-2 rounded-full border px-4 leading-6 font-bold max-sm:w-full",

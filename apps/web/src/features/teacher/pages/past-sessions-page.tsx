@@ -34,12 +34,7 @@ import {
 } from "@/features/teacher/components/group-sessions";
 import { SessionsHeader, SessionsLoadFailed } from "@/features/teacher/components/sessions-states";
 
-// Reserved sessions · Past (Figma "tibyan v2", Teacher section 3): the lessons the teacher already
-// had in the last four weeks (GET /teacher/lessons/past), newest first, grouped by day. Each row
-// is the child, the day and the hours, and where the note to the parent stands (New reply, Note
-// sent, No note yet); it opens the session. On desktop the After-session follow-up panel counts
-// them. Upcoming keeps its count in the tab. Group sessions are listed with the lessons, and say
-// whether their recording is uploaded.
+// Reserved sessions · Past: the last four weeks, newest first, and where each note to the parent stands.
 
 type Data = {
   past: ApiResult<PastLesson[]>;

@@ -2,8 +2,7 @@ import mongoose from "mongoose";
 
 export const PAYMENT_SETTINGS_ID = "payments";
 
-// One document: the PayPal business account that gets the parents' money, once a platform admin has
-// entered it (docs/contracts/admin-payments.md). Until then the PAYPAL_ variables of the server count.
+// The PayPal account a platform admin entered. Until then the PAYPAL_ variables of the server count.
 export default mongoose.model(
   "PaymentSettings",
   new mongoose.Schema(
@@ -30,8 +29,7 @@ export default mongoose.model(
         ),
         default: null,
       },
-      // An admin said that the company's bank account is in PayPal. Its number is never kept here:
-      // PayPal pays out only to the account it has itself
+      // An admin said that the bank account is in PayPal. Its number is never kept here
       bankAdded: { type: Boolean, default: false },
     },
     { timestamps: true },

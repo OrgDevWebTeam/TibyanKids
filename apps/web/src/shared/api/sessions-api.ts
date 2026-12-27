@@ -1,10 +1,7 @@
 import { type ApiResult, apiRequest } from "./client";
 import type { AgeBand, Honorific, Subject } from "./teacher-profile";
 
-// Weekly lessons with a teacher (BE-08, FE-09): a parent books a lesson for their child with one of
-// the child's teachers, on the same weekday and time every week, until it is cancelled. Times are
-// "HH:MM" in the teacher's time zone (`timeZone`); a family is shown the instants instead, in its own
-// (docs/contracts/lessons.md). Only the fields the screens use.
+// Weekly lessons (BE-08, FE-09). Times are in the teacher's time zone; a family is shown the instants.
 
 /** 0 = Sunday ... 6 = Saturday, as the API counts. */
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -15,10 +12,7 @@ export type WeeklySlot = { weekday: Weekday; start: string };
 /** When a teacher teaches each week: from `start` to `end` ("24:00" is the end of the day). */
 export type TeachingWindow = { weekday: Weekday; start: string; end: string };
 
-/**
- * A weekly time the child can still book, in the teacher's time zone, with the next date it falls on
- * and that start as an instant.
- */
+/** A weekly time the child can still book, in the teacher's time zone, and its next start as an instant. */
 export type FreeSlot = WeeklySlot & { date: string; startsAt: string };
 
 /** One of the child's teachers, with the times this child can still book. */
@@ -69,25 +63,15 @@ export type Booking = {
   timeZone: string;
   /** Missing when the teacher's account has no name. The family's lessons only. */
   teacherName?: string;
-  /**
-   * Whether the teacher has saved the lesson's Google Meet link; the link itself comes from
-   * `openRoom`. The family's lessons always say; the teacher's pages do not use it.
-   */
+  /** Whether the teacher has saved the lesson's link; the link itself comes from `openRoom`. */
   hasMeetingLink?: boolean;
   /** What the parent asked for when booking; null leaves it to the teacher. The family's only. */
   topic?: string | null;
   /** What the lesson teaches; null when the teacher has both and none was chosen. The family's. */
   subject?: Subject | null;
-  /**
-   * The next lesson that will happen (docs/contracts/lessons.md): its date in the teacher's time
-   * zone, as the cancel route takes it, its start and end, and its topic (the teacher's for that
-   * date, else the parent's, else null). Null once the weekly lesson has ended. The family's only.
-   */
+  /** The next lesson that will happen, in the teacher's time zone. Null once the weekly lesson has ended. */
   nextLesson?: NextLesson | null;
-  /**
-   * "pending": the parent asked for it and the teacher has not accepted it yet. It holds the time,
-   * but has no lessons (no Join) until then. Missing on older answers: accepted.
-   */
+  /** "pending": not accepted yet. It holds the time, but has no Join. Missing on older answers: accepted. */
   approval?: "pending" | "accepted";
   /** The title the teacher gave the session when accepting it, or null. */
   title?: string | null;
@@ -201,10 +185,7 @@ async function readTeachers(token: string, path: string): Promise<ApiResult<Chil
     : result;
 }
 
-/**
- * For each subject: the child's own teachers of it, first one first, and which of them reviews the
- * recitations or the Arabic reading.
- */
+/** For each subject: the child's own teachers of it, first one first, and which of them reviews. */
 export type ReviewTeachers = Record<
   Subject,
   {
@@ -248,10 +229,7 @@ export async function listBookings(token: string, childId: string): Promise<ApiR
   return result.ok ? { ok: true, data: result.data.bookings.map(toBooking) } : result;
 }
 
-/**
- * What a parent books: the teacher, the weekly time, and the subject and the topic (null: the
- * teacher decides).
- */
+/** What a parent books. A null subject or topic: the teacher decides. */
 export type NewBooking = WeeklySlot & {
   teacherId: string;
   /** The teacher's zone the time was read in: the API refuses it when they have moved since. */

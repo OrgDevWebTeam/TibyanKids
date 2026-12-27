@@ -1,8 +1,4 @@
-// The current growth state of one child for one competency (CRS section 8, FR-GRW-001, FR-GRW-003).
-// Derived from evidence by the system, never edited by a user. Sensitive child learning data.
-//
-// "Not assessed" and "assessed with a low level" are different states and must stay different
-// (FR-GRW-001 acceptance criteria): a competency with no evidence has no level at all.
+// The growth state of one competency. "Not assessed" must stay different from a low level (FR-GRW-001).
 import mongoose from "mongoose";
 import Competency from "./Competency.js";
 import { assertChildInFamily } from "../../../shared/security/assertChildInFamily.js";

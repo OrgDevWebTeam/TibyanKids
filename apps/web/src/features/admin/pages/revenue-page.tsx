@@ -33,8 +33,7 @@ import { RevenueChart } from "@/features/admin/components/revenue-chart";
 import { RevenuePayments } from "@/features/admin/components/revenue-payments";
 import { PeriodChoice, link, useText } from "@/features/admin/components/revenue-period";
 
-// What the platform received (docs/contracts/admin-revenue.md). The period is in the
-// address. All the numbers of a page come from one answer, for the period it names.
+// What the platform received (docs/contracts/admin-revenue.md). The period is in the address.
 
 const dash = "—",
   dot = " · ";

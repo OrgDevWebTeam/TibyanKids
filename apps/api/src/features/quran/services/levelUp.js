@@ -1,12 +1,4 @@
-// When a child may move up a level (BE-16). The placement test sets the first level; then the
-// child must finish the level's plan, and a teacher confirms the move: the AI never promotes.
-//
-// Quran: the plan is the content admin's plan of the child's checker level (src/features/quran/services/quranPlan.js;
-// without one, the prototype's 25 ayat), each ayah accepted at the child's checker level (the
-// teacher's decision overrides the AI's) or passed to the teacher after its tries (unless the
-// teacher then marked it wrong or unclear), since the last confirmed level-up. The move is to
-// the next checker level: beginner (0-1) to intermediate (2), intermediate (2-3) to advanced (4);
-// there is none after advanced.
+// When a child may move up a Quran level (BE-16): the plan is finished, and a teacher confirms, never the AI.
 import QuranSession from "../models/QuranSession.js";
 import QuranAttempt from "../models/QuranAttempt.js";
 import { tracksOf } from "../../progress/services/tracks.js";

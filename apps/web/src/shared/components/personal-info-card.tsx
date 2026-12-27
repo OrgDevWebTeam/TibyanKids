@@ -194,8 +194,7 @@ function AccountForm({
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const countries = useMemo(() => countryOptions(locale), [locale]);
-  // The page's language first, as in both language frames. The order stays when another is chosen, so
-  // the cards do not swap under the pointer.
+  // The page's language first. The order stays when another is chosen, so the cards do not swap.
   const [languages] = useState<Locale[]>(locale === "ar" ? ["ar", "en"] : ["en", "ar"]);
 
   useEffect(() => setChosen(undefined), [locale]);

@@ -91,8 +91,7 @@ export function when(locale: "ar" | "en", at: string) {
   const minutes = -date.getTimezoneOffset();
   const hours = `${Math.trunc(Math.abs(minutes) / 60)}${minutes % 60 ? `:${String(Math.abs(minutes) % 60).padStart(2, "0")}` : ""}`;
   return {
-    // The design writes the day first in English too (British order), and without a leading
-    // zero in Arabic.
+    // The design writes the day first in English too (British order), and without a leading zero in Arabic.
     day:
       locale === "en"
         ? new Intl.DateTimeFormat("en-GB", {

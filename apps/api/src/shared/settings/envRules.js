@@ -1,6 +1,4 @@
-// SEC-003: sensitive data is encrypted in transit. Outside development, the database connection
-// must use TLS and must not point to a local database. Returns a message, or null when it is fine.
-// Kept free of imports so it can be tested without the app settings.
+// SEC-003: outside development the database must use TLS and not be local. A message, or null when fine.
 
 const LOCAL_HOST = /(?:@|\/\/)(?:localhost|127\.0\.0\.1|\[::1\])(?=[:/?]|$)/i;
 

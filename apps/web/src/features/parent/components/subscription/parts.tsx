@@ -17,8 +17,7 @@ import { type Dictionary, useI18n } from "@/shared/i18n/locale-data";
 import { type ChildDetails } from "@/shared/api/children-api";
 import { CARD, RAISED } from "@/shared/components/settings-look";
 
-// What the Subscription pages share (Figma "Parent Dashboard", sections 12, 12A and 12B): the heading
-// with its way back, the white cards, and the lilac box of label and value rows.
+// What the Subscription pages share: the heading, the white cards and the lilac box of rows.
 
 export type BillingContext = {
   billing: Billing;

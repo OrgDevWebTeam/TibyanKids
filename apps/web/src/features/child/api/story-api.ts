@@ -1,8 +1,6 @@
 import { type ApiResult, apiRequest } from "@/shared/api/client";
 
-// A story's mission package (FR-STORY-001 and FR-STORY-002, API-006). A parent's session asks for
-// it for one child, and only gets it when the story suits the child's age. Only the fields the
-// journey uses.
+// A story's mission package (FR-STORY-001, FR-STORY-002). The API gives it only when it suits the child's age.
 
 /** The growth domain of a story or mission, as the API names it. */
 export type StoryDomain = "faith" | "quran" | "arabic" | "character" | "future_skills";

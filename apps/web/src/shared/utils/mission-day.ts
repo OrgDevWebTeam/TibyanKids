@@ -1,8 +1,6 @@
 import { type FamilyMission } from "@/shared/api/missions-api";
 
-// Which missions belong to today, as the dashboard and Family Tasks show them (Figma "Parent
-// Dashboard": Today's tasks and Pending observations). The API says which are today's, by the
-// family's time zone; without that, the device's clock does.
+// Which missions are today's: the API says so by the family's time zone, else the device's clock does.
 
 /** Whether it was today, on this device's clock. */
 function sameDay(iso: string, now: Date): boolean {

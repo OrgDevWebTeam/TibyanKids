@@ -1,6 +1,4 @@
-// Times in a week, for teacher availability and bookings (BE-08). A time is kept as minutes after
-// midnight (0 to 1440) and shown as "HH:MM". All times are in the
-// teacher's time zone (teacherZone.js). A family gets instants to convert (src/shared/familyZone.js).
+// Times in a week (BE-08): minutes after midnight, in the teacher's time zone, shown as "HH:MM".
 
 export const DAY_MINUTES = 24 * 60;
 

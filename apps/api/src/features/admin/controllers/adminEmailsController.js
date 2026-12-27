@@ -1,5 +1,4 @@
-// The Platform Admin's Emails page (docs/contracts/admin-emails.md): news and offers to
-// the people who have product news on, messages to chosen people, and the email about a suspended or deactivated account once more.
+// The Platform Admin's Emails page (docs/contracts/admin-emails.md): news, offers and messages.
 import mongoose from "mongoose";
 import AuditEvent from "../../../shared/models/AuditEvent.js";
 import ProductNews, { NEWS_LIMITS } from "../models/ProductNews.js";

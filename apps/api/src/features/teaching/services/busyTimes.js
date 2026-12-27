@@ -1,5 +1,4 @@
-// Whether a teacher or a child already has a lesson at some time: a weekly booking or a group
-// session. Used when a group session is planned or joined.
+// Whether a teacher or a child already has a lesson at some time: a weekly booking or a group session.
 import Booking from "../models/Booking.js";
 import GroupEnrollment from "../models/GroupEnrollment.js";
 import GroupSession from "../models/GroupSession.js";

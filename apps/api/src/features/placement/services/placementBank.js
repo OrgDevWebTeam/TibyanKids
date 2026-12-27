@@ -1,7 +1,4 @@
-// The placement bank children are given, from the database (docs/contracts/placement-items.md). A
-// release is the list of published versions at one moment; a new test is pinned to the latest one,
-// and keeps it to the end. Releases are cached: each one never changes, and "the latest" is read
-// again after a short time (CACHE_TTL_SECONDS) or at once after a publish or an archive here.
+// The placement bank children are given. "The latest" is read again after CACHE_TTL_SECONDS or a publish here.
 import PlacementBank from "../models/PlacementBank.js";
 import PlacementItem from "../models/PlacementItem.js";
 import { inTransaction } from "../../../shared/database/inTransaction.js";

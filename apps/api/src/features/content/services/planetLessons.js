@@ -1,6 +1,4 @@
-// Planet content (tibyan v2, "content admin" · Add content · Faith and Manners): a lesson for the
-// Faith or the Manners planet, written in English and Arabic, with an optional video and optional
-// questions. It is told apart from older lessons by its `faith` or `manners` part.
+// A lesson for the Faith or Manners planet. Its `faith` or `manners` part tells it apart from older lessons.
 
 /** Where a Faith lesson comes from. Ola's design shows Hadith; a Review admin checks the source. */
 export const FAITH_SOURCES = ["quran", "hadith"];
@@ -32,11 +30,7 @@ export const storyVideoMissing = (content) =>
   content.material?.format !== "video" &&
   content.video?.status !== "ready";
 
-/**
- * What a planet lesson still needs before it goes to review: [code, field, message, missing].
- * The video and the questions are optional (Ola: "You can send the content to review without a
- * video"), but a video still being converted must finish first.
- */
+/** What a planet lesson still needs: [code, field, message, missing]. A video being converted must finish first. */
 export const PLANET_RULES = [
   ["arabic_title_missing", "arabic.title", "Add the Arabic title", (c) => !c.arabic?.title],
   ["faith_source_missing", "faith.source", "Choose the source", (c) => c.faith && !c.faith.source],

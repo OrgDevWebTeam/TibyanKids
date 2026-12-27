@@ -4,10 +4,7 @@ import { type Reading, afterReading } from "@/features/child/utils/read-word";
 import { useRecorder } from "@/shared/hooks/use-recorder";
 import { getSession } from "@/shared/session/session-store";
 
-/**
- * Where a reading is: the pet is still speaking ("listening"), the child's turn, recording, the
- * AI is checking it, or it is done (read right, or read three times).
- */
+/** Where a reading is: the pet speaks ("listening"), the child's turn, recording, being checked, or done. */
 export type ReadPhase = "listening" | "turn" | "recording" | "checking" | "done";
 
 type ReadAloudOptions = {

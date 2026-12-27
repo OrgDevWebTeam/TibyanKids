@@ -6,8 +6,7 @@ import { formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { ChartTable } from "./revenue-chart-parts";
 
-// Revenue over time: one line. In Arabic time runs from right to left, as on the Growth page. The
-// picture is one control that the arrow keys move through, and a table has the same numbers.
+// Revenue over time: one line. In Arabic time runs from right to left, as on the Growth page.
 
 const WIDE = 12,
   NARROW = 6;

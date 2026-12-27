@@ -1,6 +1,4 @@
-// The child's Quran lesson now (rules in src/features/quran/services/quranLessons.js): the open one, or the
-// plan's next day. Teachers could once ask for a lesson again ("waiting"): one asked for
-// before that ended still opens.
+// The child's Quran lesson now: the open one, a "waiting" one from before, or the plan's next day.
 import config from "../../../shared/settings/env.js";
 import QuranLesson from "../models/QuranLesson.js";
 import { dayOf } from "../../../shared/days.js";

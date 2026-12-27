@@ -1,5 +1,4 @@
-// One payment from start to end: saved first, then asked from PayPal, then applied to the plan. Each
-// step can be done again safely, because the server or the network can stop between any two of them.
+// One payment: saved, asked from PayPal, then applied. Each step is safe to repeat, as any can stop between.
 import Payment, { nextReceiptNumber } from "../models/Payment.js";
 import { paymentMode, sellerNow } from "./paymentAccount.js";
 import AppError from "../../../shared/AppError.js";
@@ -13,9 +12,7 @@ import Family from "../../accounts/models/Family.js";
 import { plainName } from "./plans.js";
 import { CURRENCY } from "./planLines.js";
 
-// PayPal remembers a request's id for some hours. After this, asking again could take the money
-// twice, so a payment with no answer is closed instead. If PayPal later says it was paid after all,
-// its message settles it (onPayPalEvent.js).
+// PayPal forgets a request's id after some hours, and asking again could charge twice, so it is closed instead.
 const REPLAY_MS = 3 * 60 * 60 * 1000;
 
 const HIDDEN = "+orderId +captureId";

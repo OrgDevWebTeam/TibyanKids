@@ -2,8 +2,7 @@ import { z } from "zod";
 import { OUTCOME_COMPETENCIES, STORY_TASK_LIMITS as LIMITS } from "../models/StoryTask.js";
 import { objectId, text } from "../../../shared/validationHelpers.js";
 
-// A Content Admin builds a story task package (FR-STORY-001). Only these fields are accepted: the
-// story comes from the URL, and a client can never set the status, the author or the dates.
+// A Content Admin builds a story package. A client can never set the status, the author or the dates.
 
 const outcome = text("Outcome")
   .trim()
@@ -42,8 +41,7 @@ const challengeOption = z
   })
   .strict();
 
-// A decision challenge: a question with two to four choices, in English and Arabic, and which
-// choice is correct (Ola's step 2). The Arabic side and the answer may wait while it is a draft.
+// A challenge in both languages. The Arabic side and the answer may wait while it is a draft.
 const challenge = z
   .object({
     prompt: text("Prompt")
@@ -78,9 +76,7 @@ const outcomeCompetency = z
   })
   .transform((value) => [...new Set([value ?? []].flat())]);
 
-// Creates the package as a draft, or replaces the content of the existing draft.
-// Anything left out is emptied: the body is the whole package. Whether it may be published is
-// decided later, when the admin publishes it (features/tasks/services/contentLinking.js).
+// Creates the draft or replaces all of it: anything left out is emptied. Publishing checks it later.
 export const savePackageSchema = z
   .object({
     // null for a story with no task. It must be sent: saving replaces the draft.
@@ -114,10 +110,8 @@ export const savePackageSchema = z
     path: ["outcomeCompetencies"],
   });
 
-// GET /stories/:id/task. A parent says which child the task is for (the child decides the
-// age band). Staff do not need it. The controller asks for it when the caller is a parent.
+// GET /stories/:id/task. A parent must say which child it is for (its age band); staff need not.
 export const storyTaskQuery = z.object({ childId: objectId("childId").optional() }).strict();
 
-// Completing a story takes no body. A client cannot send a score, a status or a date: anything in
-// the body is refused. (No body at all is fine.)
+// Completing a story takes no body, so a client cannot send a score, a status or a date.
 export const completeStorySchema = z.object({}).strict().optional();

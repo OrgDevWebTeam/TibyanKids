@@ -1,6 +1,4 @@
-// The days of the streak (Osama, 23/12): a day is done once every task given on it is done, on time or
-// later. A day with no tasks neither lights the streak nor breaks it. Tasks are given when the family
-// opens the app, so a day it was not opened is missed when the content admin had planned a task on it.
+// The streak's days (Osama, 23/12): done once every task of the day is. A day with no tasks changes nothing.
 import Content from "../../content/models/Content.js";
 import { addDays, dayOf } from "../../../shared/days.js";
 import { forAge } from "./contentLinking.js";

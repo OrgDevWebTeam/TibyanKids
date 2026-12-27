@@ -15,12 +15,7 @@ import "@/shared/styles/child-world.css";
 import "@/shared/styles/child-pin.css";
 import { PinWelcome, PinPad, type Status } from "./child-pin-parts";
 
-// The child's PIN (FR-AUTH-002, FE-06): Figma "Child World · 6–8", section 1. The child types
-// the four digits; the API checks them and the browser never keeps them. Enter PIN, Typing,
-// Error ("Oops! Try again", red dots) and Success ("Welcome back", green dots, then the child's
-// world). The logo leads back to the parent's dashboard, and asks for the parent's password first
-// (Osama, 15/12): the child's Log Out opens this page. Not in the design: the messages for a locked profile, a profile with no PIN and a check that failed, which use the error pill. The
-// picture is the child's photo, else the chosen avatar, else the initial, as on the dashboard.
+// The child's PIN (FR-AUTH-002, FE-06). The API checks the digits, and the browser never keeps them.
 
 /** Success shows for one whole lap of the rocket (cw-pin-orbit, 3.6s), then the child's world opens. */
 const SUCCESS_MS = 3600;
@@ -152,9 +147,7 @@ export function ChildPinScreen({ child, onAccepted }: ChildPinScreenProps) {
         />
       )}
 
-      {/* The frame's Content starts 112px down on tablets and desktops, and 88px under the phone's
-          status bar (135 in the frame, with the 47px status bar), in the middle of what is left.
-          Relative, so it stays over the planets. */}
+      {/* The frame's Content starts 112px down (88px on phones). Relative, so it stays over the planets. */}
       <main
         className={`relative flex min-h-full flex-col items-center justify-center gap-4 px-4 tablet:gap-6 ${
           success ? "py-22" : "pt-22 pb-10 tablet:pt-28"
@@ -168,8 +161,7 @@ export function ChildPinScreen({ child, onAccepted }: ChildPinScreenProps) {
             </span>
           </div>
         )}
-        {/* One column on phones and desktops; "Two columns" on tablets: the greeting and the dots,
-            then the pad. */}
+        {/* One column on phones and desktops; "Two columns" on tablets: the greeting and the dots, then the pad. */}
         <div className="flex flex-col items-center gap-4 tablet:flex-row tablet:gap-24 desktop:flex-col desktop:gap-6">
           <div className="flex flex-col items-center gap-4 tablet:gap-6">
             <PinWelcome

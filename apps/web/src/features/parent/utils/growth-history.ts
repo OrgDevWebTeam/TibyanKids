@@ -1,8 +1,6 @@
 import { type GrowthDomainName, type GrowthWeek } from "@/features/parent/api/growth-api";
 
-// The "Growth history" chart and each card's bars (FE-10, Figma "Parent Dashboard", section 3): the
-// minutes a day the child was on each planet, from the day they were added to today, oldest first.
-// Pure, so it is easy to test.
+// The "Growth history" chart and the cards' bars: the minutes a day on each planet, oldest first.
 
 /** One domain's minutes a day in each point, oldest first. */
 export function minutesOf(history: GrowthWeek[], domain: GrowthDomainName): number[] {

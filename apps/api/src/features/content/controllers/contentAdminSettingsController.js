@@ -1,6 +1,4 @@
-// The content admin's own Admin profile (tibyan v2, "content admin" 434-168251;
-// docs/contracts/content-admin-profile.md). The account always comes from the login, never from the
-// request.
+// The content admin's own Admin profile. The account always comes from the login, never from the request.
 import User from "../../accounts/models/User.js";
 
 const SWITCHES = ["reviewDecisions", "contentReports", "productNews"];
@@ -47,8 +45,7 @@ export async function saveMyNotifications(req, res) {
     if (req.body[name] !== undefined) changes[`${at}.${name}`] = req.body[name];
   }
 
-  // Product news needs a proof of consent, as the parent's: turning it on keeps the date only when
-  // it was off. Nothing is emailed for it yet (only codes, sessions and payments are).
+  // Turning product news on keeps the date only when it was off: it is the proof of consent.
   if (req.body.productNews === true) {
     await User.updateOne(
       { _id: req.user._id, [`${at}.productNews`]: { $ne: true } },

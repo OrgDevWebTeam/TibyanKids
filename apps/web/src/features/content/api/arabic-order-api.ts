@@ -1,9 +1,6 @@
 import { type ApiResult, apiRequest } from "@/shared/api/client";
 
-// The Arabic planet's levels (docs/contracts/arabic-order.md): GET /api/v1/content/arabic-levels and
-// PUT .../:level/order. Content admins and platform admins only. A level teaches every item of its
-// stage (beginner letters, intermediate words, advanced sentences) in this order, 3 letters or 5 words
-// or sentences a day.
+// The Arabic planet's levels (docs/contracts/arabic-order.md): each teaches its stage's items in this order.
 
 /** A letter, word or sentence, and its name, meaning or English. */
 export type ArabicTaught = {

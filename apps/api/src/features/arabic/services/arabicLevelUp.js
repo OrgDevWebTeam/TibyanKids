@@ -1,7 +1,4 @@
-// When a child may move up an Arabic level (the Quran planet's rule, src/features/quran/services/levelUp.js): the
-// placement test sets the first level, the child finishes every item of the level's plan (each
-// letter traced; each word or sentence read right or read three times), and a teacher confirms the
-// move to the next stage: letters (0-1) to words (2), words (2-3) to sentences (4).
+// When a child may move up an Arabic level: every item of the plan finished, and a teacher confirms.
 import ArabicAttempt from "../models/ArabicAttempt.js";
 import { ARABIC_STAGE, levelOf } from "../../progress/services/levelName.js";
 import { tracksOf } from "../../progress/services/tracks.js";
@@ -46,8 +43,7 @@ export async function finishedItems(child, stage, dbSession = null, before = nul
 export async function getArabicLevelUpEligibility(child, dbSession = null) {
   const { arabicLevel: currentLevel } = await tracksOf(child);
   const own = arabicLevelFor(currentLevel);
-  // A teacher can set the child's level above their Arabic one: the child then learns, and
-  // finishes, the stage of that level
+  // A teacher can set the child's level above their Arabic one: the child then learns that level's stage
   const at = (stage) => ARABIC_STAGES_IN_ORDER.indexOf(stage);
   const level = ARABIC_STAGE[levelOf(child)];
   const stage = own && at(level) > at(own) ? level : own;

@@ -12,8 +12,7 @@ import { CircleCheckIcon } from "@/shared/components/dashboard-icons";
 import { plural } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 
-// 2-step verification can be turned on only once a code reached this admin. Otherwise a wrong address or
-// email setting could lock everybody out.
+// 2-step verification turns on only once a code reached this admin, so a wrong setting cannot lock everybody out.
 
 /** Asks for the emailed code before the change. */
 export function TwoStep({

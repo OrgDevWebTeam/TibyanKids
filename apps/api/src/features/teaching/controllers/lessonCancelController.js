@@ -1,7 +1,4 @@
-// Cancelling lessons (FE-08, docs/contracts/lessons.md): one lesson on one date, or the weekly lesson
-// for good. The parent and the teacher can both cancel until 15 minutes before it starts.
-// Both sides are told in the app, whoever cancels, together with the cancel or not at all, and then by
-// email (lessonMails.js).
+// Cancelling one lesson, or the weekly one for good. Both sides are told with the cancel, or not at all.
 import mongoose from "mongoose";
 import AppError from "../../../shared/AppError.js";
 import Booking from "../models/Booking.js";
@@ -21,8 +18,7 @@ import { syncPlanLessonsSafely } from "../services/planLessons.js";
 import { teacherZone } from "../services/teacherZone.js";
 import { showBooking, showToTeacher } from "../services/showBooking.js";
 
-// A lesson can be cancelled, by the parent or the teacher, until this long before it starts
-// (Mohammad, 2026-12-25)
+// A lesson can be cancelled until this long before it starts (Mohammad, 2026-12-25)
 export const CANCEL_CLOSES_MINUTES = 15;
 
 /** The booking's id from the address, or 404. */
@@ -168,8 +164,7 @@ export async function cancelBooking(req, res) {
   const found = await Booking.findOne(mine).lean();
   if (!found) throw new AppError(404, "Booking not found");
 
-  // The next lesson decides. One that was already cancelled on its own does not count. A request
-  // the teacher has not accepted has no lessons yet, so it can always be withdrawn.
+  // The next lesson that is not cancelled decides. A request has no lessons yet, so it can always be withdrawn.
   if (weeklyTooLate(res, found)) return;
 
   const booking = await endWeekly(mine, "parent", async (ended, session) => {

@@ -6,14 +6,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 import { CalendarIcon } from "@/shared/components/dashboard-icons";
 import { MonthHeader, MonthGrid, toDate, addDays, DAY_MS, toDay } from "./range-calendar";
 
-// The design's "PD/Date range picker" (Figma "Parent Dashboard", "Weekly Reports · Picking dates"
-// and "Child Growth · Picking dates", 383:36590): the month with its arrows, Start and End, the
-// month's days from Sunday with the chosen days in violet circles, the period spelled out under
-// them, then Cancel and Apply. In the page under the date fields on phones; from 640px up, a
-// 336px pop-up under the field it opened from.
-// Ola's note: "Pick start, then end; the selected period is spelled out under the grid before
-// Apply. RTL mirrors weekday and arrows." With `weekOf` (the weekly report), a day stands for its
-// whole week, since the API makes reports by week.
+// The date range picker: start, then end, then Apply. With `weekOf` a day stands for its whole week.
 
 export type DayRange = { from: string; to: string };
 

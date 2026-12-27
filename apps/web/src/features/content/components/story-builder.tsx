@@ -35,12 +35,7 @@ import {
 import { useVideo } from "@/features/content/hooks/use-video";
 import { VideoCard } from "./video-card";
 
-// The story's five steps, shared by Add content · Story (576-235676) and Building a Story
-// (233-243391): the step bar, the open step, and Back and Next under it. The author moves between the
-// steps freely, with nothing filled in, and every step change keeps the story as a draft once it has a
-// title (Ola's "autosaved"); the page shows when and the Save draft button.
-// Once the Preview finds nothing missing, "Send to review" sends the story with its missions
-// (233-244079), and the page shows it sent (436-167157).
+// The story's five steps. The author moves between them freely, and each move keeps the story as a draft.
 
 export type StoryBuilder = ReturnType<typeof useStoryBuilder>;
 
@@ -73,8 +68,7 @@ export function useStoryBuilder(
   // What waits for the reviewer is taken back with the first change that is saved
   const [waiting, setWaiting] = useState(start?.waiting ?? false);
 
-  // Moving never waits for a save, so saves can overlap: they run one after the other, each with what
-  // the one before it left
+  // Moving never waits for a save, so saves run one after the other, each with what the one before it left
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const latest = useRef({ ids, waiting });
   /** The form as it was last kept whole: with no change since, there is nothing to save. */
@@ -161,10 +155,7 @@ export function useStoryBuilder(
     top.current?.scrollIntoView({ block: "start" });
   }
 
-  /**
-   * Opens another step. Nothing has to be filled in: what is written is kept on the way when it can
-   * be, which takes a title, and the Preview lists what is missing.
-   */
+  /** Opens another step. Nothing has to be filled in: the Preview lists what is missing. */
   function go(next: StoryStep) {
     if (next === step) return;
     setShown([]);

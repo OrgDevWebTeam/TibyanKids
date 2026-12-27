@@ -1,8 +1,7 @@
 import { type Locale } from "./config";
 import { type AgeBand, type Experience, type Honorific } from "@/shared/api/teacher-profile";
 
-// How the teacher profile reads (FE-08): a country code as its name in the interface language
-// (the browser's own names, no list of our own), and an experience's months.
+// How the teacher profile reads (FE-08): a country code as its name, and an experience's months.
 
 /** "JO" → "Jordan" / "الأردن". */
 export function countryName(locale: Locale, code: string): string {

@@ -10,10 +10,7 @@ import girl38 from "@/assets/avatars/girl-38.webp";
 import girl40 from "@/assets/avatars/girl-40.webp";
 import { AVATAR_IDS, type AvatarId, type Gender } from "@/shared/api/children-api";
 
-// The ready-made avatars (Figma "Parent Dashboard", "Photo upload": Brand assets, Avatars), drawn
-// at twice the 64px option so they stay sharp. The component's rule: Add Child, where the gender is
-// not known yet, shows them all, girls then boys; editing a child whose gender is set shows only
-// the ones that match it.
+// The ready-made avatars. Add Child shows them all; once the gender is set, only the ones that match it.
 
 const IMAGES: Record<AvatarId, string> = {
   "girl-34": girl34,

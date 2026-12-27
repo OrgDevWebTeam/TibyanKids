@@ -1,8 +1,6 @@
-// The audit trail of one piece of content, for the content team. It comes from the audit log, so it
-// can never be changed.
+// The audit trail of one piece of content, from the audit log, so it can never be changed.
 
-// What the team did. "content.reported" is left out on purpose: its actor is a parent or a teacher,
-// and the team never sees who reported (docs/contracts/content-reports.md).
+// What the team did. Not "content.reported": the team never sees which parent or teacher reported.
 export const CONTENT_HISTORY_ACTIONS = Object.freeze([
   "content.created",
   "content.updated",

@@ -12,12 +12,7 @@ import {
 } from "@/shared/api/notifications-api";
 import { NotificationRow } from "./notification-row";
 
-// The bell's dropdown in the top bar (parent and teacher): the newest notices, opened in place.
-// tibyan v2 "10 · Notifications" (content admin, "Notifications dropdown" 215:164058): 420px,
-// 20px radius, border/subtle, Elevation/3, 16/8/12/8 padding; the head (H4 and "Mark all as
-// read"), the rows 8px apart with their age ("10 min ago"), and "See more" to the Notifications
-// page (the history). It sits right under the top bar (the 48px bell, 12px, the bar's 1px border)
-// and reaches 16px past the bell. Opening a notice marks it read.
+// The bell's dropdown: the newest notices and "See more". Opening a notice marks it read.
 
 const FOCUS_RING =
   "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
@@ -166,8 +161,7 @@ export function NotificationsMenu({
   }
 
   const items = state.status === "ready" ? state.items : [];
-  // The design shows the newest four and "See more"; an area without the history page (the
-  // teacher's, not built yet) keeps them all, scrolling.
+  // The newest four and "See more"; an area without the history page keeps them all, scrolling.
   const special = new Map(
     items.flatMap((item) => {
       const row = specialRow?.(item, () => showRead(item));

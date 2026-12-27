@@ -1,5 +1,4 @@
-// A platform admin confirms a high-risk change (docs/contracts/admin-reauthentication.md): the password
-// and a one-time confirmation that fits only this change. A parent uses confirmPassword.js.
+// An admin confirms a high-risk change: the password and a one-time confirmation for only this change.
 import bcrypt from "bcrypt";
 import { createHash, randomBytes } from "node:crypto";
 import User from "../../features/accounts/models/User.js";

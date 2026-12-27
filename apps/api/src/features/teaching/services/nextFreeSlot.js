@@ -1,6 +1,4 @@
-// The weekly slots a child could book with a teacher (FE-08), by the same rules as createBooking: a
-// start on a multiple of the lesson length (Book; Pick another time takes any time), inside the teacher's hours, not taken by the teacher or
-// the child, not during one of the teacher's group sessions, and not started yet.
+// The weekly slots a child could book with a teacher (FE-08), by the same rules as createBooking.
 import { addDays, dayOf, instantAt } from "../../../shared/days.js";
 import { weekdayOf } from "../../tasks/services/planDay.js";
 import { DAY_MINUTES, fitsIn, toClock, weeklyClash } from "./weeklyTime.js";
@@ -13,8 +11,7 @@ function weekSlots({ windows, timeZone, taken, blocked = [], minutes, now = new 
   const today = dayOf(now, timeZone);
   const slots = [];
 
-  // Today and the next 7 days: every weekday comes once, and today's slots come again next week
-  // when they have already started today
+  // Today and the next 7 days: today's slots come again next week when they have already started
   for (let offset = 0; offset <= 7; offset += 1) {
     const date = addDays(today, offset);
     const weekday = weekdayOf(date);

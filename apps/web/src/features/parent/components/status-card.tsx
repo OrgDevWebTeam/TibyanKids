@@ -8,12 +8,7 @@ import { getSession } from "@/shared/session/session-store";
 import { CHIP, DomainBars } from "./domain-bars";
 import { HOME_CARD } from "./home-card";
 
-// Status at a glance on the dashboard home (Figma "Parent Dashboard", section 1, and "States ·
-// Dashboard · Not on track"), from GET /children/:id/status (#176): the chip, one dot per day of
-// the last 7 with the active ones filled, and a bar per planet, Quran too (25/12), for the XP earned
-// there, with its change from the 7 days before. The API's "sufficient" evidence is the design's "On track this week", "limited" is
-// "Not on track this week". The design's sentence about the child ("Layla is growing steadily…")
-// is the API's `summary`.
+// Status at a glance (#176): the chip, a dot per day of the last 7, and a bar per planet for its XP.
 
 type State = { status: "loading" } | { status: "failed" } | { status: "ready"; data: ChildStatus };
 

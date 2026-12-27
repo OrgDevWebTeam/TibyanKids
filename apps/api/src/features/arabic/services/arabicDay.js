@@ -1,12 +1,4 @@
-// The Arabic planet's day: the child's level, and what they learn today. Pure rules, so they are
-// easy to test; arabicController.js reads the attempts they need.
-//
-// The stage comes from the child's one level (src/features/progress/services/arabicStage.js): beginner letters,
-// intermediate words, advanced sentences. The planet brings the next few items in
-// the content admin's order (arabicOrder.js), in small sets. There is no daily limit: once a set is
-// finished the next one opens, up to the level's last item (Mohammad, 2026-12-26). The day's task
-// (the planner) is one set: the first with items not finished before today. A letter is finished once it is traced; a word once it is read right or read three times (then the child moves on, and a
-// teacher checks the last reading while recordings are kept: arabicReviews.js).
+// The Arabic planet's day: the level's next few items. No daily limit: a finished set opens the next.
 
 /** The stages, from the first. */
 export const ARABIC_STAGES_IN_ORDER = Object.freeze(["letters", "words", "sentences"]);

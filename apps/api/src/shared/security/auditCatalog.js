@@ -76,8 +76,7 @@ export const AUDIT_CATALOG = Object.freeze({
       "child.pin_changed",
       "child.pin_removed",
       "child.pin_locked",
-      // The child's own login by QR. The child has no account: its events carry the parent's id and
-      // the role "child".
+      // The child's own login by QR. Its events carry the parent's id and the role "child".
       "child.login_created",
       "child.level_assigned",
       "child.quran_level_confirmed",

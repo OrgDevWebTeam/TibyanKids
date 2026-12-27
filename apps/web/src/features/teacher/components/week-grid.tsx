@@ -27,8 +27,7 @@ import { lessonState } from "@/features/teacher/components/session-parts";
 // The arrows go as far as a group session can be planned
 const LAST_WEEK = Math.ceil(GROUP_LIMITS.daysAhead / 7);
 
-// Availability grid cell: 44px, radius/md. Off: surface with a 1px border/default. Available:
-// action/secondary with a 2px border/selected and a check. Booked: bg/sunken with a lock.
+// A cell of the week: off, available (a check) or booked (a lock).
 const CELL = `flex h-11 w-full items-center justify-center gap-1.5 rounded-control px-2 text-sm leading-[22px] select-none ${FOCUS_RING}`;
 
 // The days stay in view over the 24 rows, under the top bar (72px)

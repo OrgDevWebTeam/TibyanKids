@@ -1,10 +1,7 @@
 import type { AgeBand, Level } from "./content-list";
 import type { Competency } from "./add-content";
 
-// A story with a mission after it, built in five steps: Add content · Story (tibyan v2, "content
-// admin", 576-235676 and 576-235879) and Building a Story (233-243391): Story, Challenge, Mission,
-// Outcomes and Preview, then "Send to review" (docs/contracts/content-add.md, "Stories", and
-// docs/contracts/story-package.md).
+// A story built in five steps: Story, Challenge, Mission, Outcomes and Preview (docs/contracts/content-add.md).
 
 /** The five steps, in the design's order. */
 export const STORY_STEPS = ["story", "challenge", "mission", "outcomes", "preview"] as const;
@@ -50,11 +47,7 @@ export type StoryChallenge = {
   answer: number | null;
 };
 
-/**
- * Step 4 · Outcomes: what the parents should know about the story, one sentence each, and what it
- * counts toward, one competency or several. They read it under the story's task, so a story with no
- * task has none.
- */
+/** Step 4 · Outcomes: one sentence each for the parents, and the competencies it counts toward. */
 export type StoryOutcome = { text: string; arabicText: string; competencies: Competency[] };
 
 /** Ola's "Up to 3 choices", and the 10 outcomes the API allows. */
@@ -111,10 +104,7 @@ export const EMPTY_STORY: StoryForm = {
   vocabulary: [],
 };
 
-/**
- * What a draft cannot be kept with: no title, no age band or no level, and a challenge or a task that
- * was begun without what the API needs of it. It never stops the author from moving between the steps.
- */
+/** What a draft cannot be kept with. It never stops the author from moving between the steps. */
 export const STORY_MISSING = [
   "title",
   "ages",

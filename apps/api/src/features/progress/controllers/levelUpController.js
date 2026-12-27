@@ -1,6 +1,4 @@
-// A child's level-up (BE-16): the assigned teacher reads whether the child finished the level's
-// plan, and confirms the move. The rules: src/features/quran/services/levelUp.js (Quran) and
-// src/features/arabic/services/arabicLevelUp.js (Arabic). Without `track`, the Quran planet's.
+// A child's level-up (BE-16): the teacher reads whether the plan is finished, and confirms the move.
 import { limitsOfFamily, overLimit } from "../../billing/services/planLimits.js";
 import { LEVELS, levelIndex } from "../../content/services/contentLevels.js";
 import Child from "../../children/models/Child.js";

@@ -1,6 +1,4 @@
-// One reward of a child (CRS section 8, FR-GAM-001): the points for one finished activity. The
-// level and the streak are worked out from these (src/features/progress/services/rewardRules.js), never stored.
-// A fact: it is never edited. Only the deletion of the child removes it (SEC-015).
+// One reward of a child (FR-GAM-001). Never edited; the level and the streak are worked out from these.
 import mongoose from "mongoose";
 import { assertChildInFamily } from "../../../shared/security/assertChildInFamily.js";
 import { REWARD_SOURCES } from "../services/rewardRules.js";

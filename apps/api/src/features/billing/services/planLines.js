@@ -55,11 +55,7 @@ export const PLAN_LIMITS = Object.freeze({
 export const onEachPlanet = (minutes) =>
   Object.freeze(Object.fromEntries(PLANETS.map((planet) => [planet, minutes])));
 
-/**
- * What a plan allows, for each child: the one-to-one and group sessions a month, the minutes a day
- * on each planet by its name, whether the child moves up a level, whether a teacher reviews their
- * readings, and whether they take the placement test (without it they start as a beginner). `children` is the family's. null: no limit.
- */
+/** What a plan allows, for each child (`children` is the family's). null: no limit. */
 export const NO_LIMITS = Object.freeze({
   children: null,
   oneToOne: null,
@@ -84,10 +80,7 @@ const FREE_LIMITS = Object.freeze({
 /** The limits a line of a plan can take its number from. */
 export const LINE_RULES = Object.freeze(["children", "oneToOne", "groupSessions"]);
 
-/**
- * The lines the app has its own words for, such as "Up to 5 children". A line is one of these while
- * its label is exactly this in both languages. Any other line is shown as it was written.
- */
+/** The lines the app has its own words for. A line changed in either language is shown as it was written. */
 export const KINDS = Object.freeze({
   children: { en: "Children", ar: "الأطفال" },
   sessions: { en: "Live sessions a month", ar: "الجلسات المباشرة شهريًا" },
@@ -139,13 +132,7 @@ export function kindOf({ label, count }) {
 /** A plan's line, with its number if it has one. */
 export const line = (kind, count = null) => ({ label: KINDS[kind], count });
 
-/**
- * What an admin can change. Money is in cents, never fractions of a dollar. `discounts` are a
- * percentage of the monthly price for paying longer. A plan's own `discount` is off its price for as
- * long as the admin keeps it. A hidden plan is not sold; families that have it keep it. The custom
- * plan has a price for each thing a family can pick in it, always for one child and one month.
- * `deleted` has the names of the plans that were deleted, for the families that still have one.
- */
+/** What an admin can change. Money is in cents. A hidden plan is not sold; families that have it keep it. */
 export const DEFAULT_PLAN_VALUES = Object.freeze({
   free: {
     name: { en: "Free", ar: "المجانية" },

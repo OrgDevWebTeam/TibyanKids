@@ -29,10 +29,7 @@ import {
 import { ViewProfile } from "@/features/teacher/components/profile/view-profile";
 import { EditProfile } from "@/features/teacher/components/profile/edit-profile";
 
-// The teacher's own profile (FE-08, Figma "tibyan v2", 1 · Profile: View, Edit, Add experience,
-// Edit qualification, Empty sections, Saved). View shows what parents read before booking; Edit
-// changes the details and the two lists in place, and Save changes sends the whole profile
-// (PUT /teacher/profile, Mousa's contract v1.2).
+// The teacher's own profile (FE-08). Save changes sends the whole profile (PUT /teacher/profile).
 
 type Data = { profile: ApiResult<TeacherProfile> };
 

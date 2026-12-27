@@ -1,9 +1,4 @@
-// Tasks the content admin plans (Add content · Task): on the days they picked, or once for a child who
-// just joined (a starter task). They are given when the family opens the child's tasks, by the day in
-// the family's own time zone, and each one once for each day.
-//
-// A task can be linked to content. Then nobody marks it: it is done once the child finishes that
-// content. Every other task is confirmed by the parent (observeTask in taskService.js).
+// Tasks planned by the content admin, given once a day. A linked one is done with its content.
 import { playable } from "../../content/services/planetCatalog.js";
 import ArabicAttempt from "../../arabic/models/ArabicAttempt.js";
 import Content from "../../content/models/Content.js";

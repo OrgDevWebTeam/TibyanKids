@@ -33,9 +33,7 @@ import { TitleDetail, type TitleSource } from "@/features/teacher/components/ses
 import { RecordingCard } from "@/features/teacher/components/session-recording-card";
 import { SubmitCard } from "@/features/teacher/components/submit-card";
 
-// Session details (Figma "tibyan v2", Teacher section 3): an upcoming session (Upcoming, Teacher
-// sets title, Title set by you, Live now) or a past one: the note, and the video of the session, which
-// only the child's parent can watch. Both are drafts until the teacher submits them together.
+// Session details. The note and the video are drafts until the teacher submits them together.
 
 type Data = { bookings: ApiResult<TeacherBooking[]>; past: ApiResult<PastLesson[]> };
 

@@ -1,5 +1,4 @@
-// The emails about a lesson, to the parent and to the teacher. In MAIL_LANGUAGES, like the codes.
-// The child's name is left out: the provider does not need it, and the parent knows who it is for.
+// The emails about a lesson. The child's name is left out: the provider does not need it.
 import {
   badge,
   button,

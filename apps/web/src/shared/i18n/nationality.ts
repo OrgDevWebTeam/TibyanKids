@@ -2,9 +2,7 @@ import { type Locale } from "./config";
 import { type Honorific } from "@/shared/api/teacher-profile";
 import { countryName } from "./profile-format";
 
-// A nationality as the Sessions design writes it ("Jordanian", "أردني/ة"). The browser names
-// countries, not nationalities, so the usual ones are here; any other shows the country's name.
-// The Arabic has both forms, as the design's list does, until the teacher says how they are called.
+// A nationality as the design writes it. The browser names only countries, so the usual ones are here.
 
 const NATIONALITIES: Record<string, Record<Locale, string>> = {
   AE: { en: "Emirati", ar: "إماراتي/ة" },

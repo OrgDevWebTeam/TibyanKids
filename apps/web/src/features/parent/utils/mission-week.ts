@@ -3,14 +3,9 @@ import { formatDate, formatNumber } from "@/shared/i18n/format";
 import { weekNumber } from "@/shared/i18n/weeks";
 import { type FamilyMission } from "@/shared/api/missions-api";
 
-// Family Tasks' week switcher and its "This week" card (Figma "Parent Dashboard", section 2), on
-// the device's calendar like the rest of the page (mission-day.ts). Pure, so it is easy to test.
+// Family Tasks' week switcher and its "This week" card, on the device's calendar like the rest of the page.
 
-/**
- * The first day of a family's week. The API counts its weeks (`?week=`, #167) from the day its
- * WEEK_STARTS_ON names, Monday by default as in the design, so the page does too: the week the
- * parent picks holds exactly the missions the API sends. Change this with WEEK_STARTS_ON.
- */
+/** The first day of a family's week. It must match the API's WEEK_STARTS_ON: change both. */
 export const WEEK_STARTS_ON = 1;
 
 /** Midnight of the day `days` after `date`, on the device's calendar. */
@@ -49,11 +44,7 @@ export function weekLabel(locale: Locale, template: string, start: Date): string
     .replace("{range}", range);
 }
 
-/**
- * A day on the "This week" card: today (ringed, with how many of its missions are answered), a
- * day whose missions are all answered (a check), another day with missions (how many are
- * answered), or a day without missions, such as one still to come (a dash).
- */
+/** A day on the "This week" card: today, all answered (a check), some answered, or no missions (a dash). */
 export type WeekDay = {
   date: Date;
   state: "today" | "done" | "partial" | "none";

@@ -1,9 +1,6 @@
 import type { Locale } from "./config";
 
-/**
- * Digits shown in the Arabic UI: Latin (0-9) for now. Use "arab" for Arabic-Indic digits (٠-٩).
- * Open decision for the design team; changing this one value changes every number and date.
- */
+/** Digits in the Arabic UI: Latin for now. "arab" would change every number and date to Arabic-Indic. */
 export const ARABIC_NUMBERING: "latn" | "arab" = "latn";
 
 /** The language for numbers and dates. */

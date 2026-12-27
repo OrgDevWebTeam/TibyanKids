@@ -28,10 +28,7 @@ import { useTheme } from "@/shared/utils/theme";
 import { OnboardingPlanets } from "@/features/teacher/components/onboarding-planets";
 import { AboutStep, TeachingStep, ZoneStep } from "@/features/teacher/components/onboarding-steps";
 
-// The teacher's first setup (Figma "Teacher dashboard", 6 · Onboarding): four steps on their own
-// page, with no sidebar: the logo and the language at the top, the steps, then one card. Desktop
-// centres them on the page; phones start them under the top bar, with the buttons stacked.
-// The time zone is the device's, saved before this page opens, and read only, as in Settings.
+// The teacher's first setup: four steps on their own page, with no sidebar.
 
 type Data = { profile: ApiResult<TeacherProfile>; settings: ApiResult<TeacherSettings> };
 

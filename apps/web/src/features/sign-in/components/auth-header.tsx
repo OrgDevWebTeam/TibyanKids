@@ -32,8 +32,7 @@ export function AuthHeader({
   const { locale, dict } = useI18n();
   return (
     <header className="auth-top">
-      {/* The logo goes home: the landing page (Osama, 13/12), or the account's own pages once the
-            visitor is signed in (Osama, 14/12). */}
+      {/* The logo goes home: the landing page, or the account's own pages once the visitor is signed in. */}
       <Link to={home ? `/${locale}/${home}` : `/${locale}`} className="auth-logo-link">
         <img
           className="auth-logo"

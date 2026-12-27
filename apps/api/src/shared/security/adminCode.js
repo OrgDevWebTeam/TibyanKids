@@ -107,8 +107,7 @@ export async function useAdminCode({ challenge, purpose, userId }, code, now = n
   const expected = Buffer.from(hashCode(tried._id, code), "hex");
   const stored = Buffer.from(tried.codeHash, "hex");
   const right = stored.length === expected.length && timingSafeEqual(stored, expected);
-  // Used once: of two right answers at the same moment, only one finds it. It stays, without a way
-  // to use it, so the limit on codes still counts
+  // Used once: of two right answers at once, only one finds it. It stays, so the limit on codes still counts
   const { modifiedCount } = right
     ? await AdminCode.updateOne(
         { _id: tried._id, codeHash: tried.codeHash, codeUntil: { $gt: now } },

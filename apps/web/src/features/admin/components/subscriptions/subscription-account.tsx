@@ -24,8 +24,7 @@ export function Account({
   // A plan an admin gave has no payments either
   const granted = row.state === "granted";
   const free = row.type === "free" || granted;
-  // Each fact is said once: when the receipt is of the payment that activated the plan, its day and its
-  // coupon are already beside it, and a next payment of the usual price needs only its day
+  // Each fact is said once: the receipt's day and coupon may already be beside it, so only what is new is added
   const activated =
     row.activated ?? (row.paymentStartedAt ? { at: row.paymentStartedAt, coupon: null } : null);
   const sameReceipt = !free && !!activated && activated.at === row.receipt?.paidAt;

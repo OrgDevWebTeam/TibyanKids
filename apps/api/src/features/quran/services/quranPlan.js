@@ -1,6 +1,4 @@
-// The content admin's Quran plan for each checker level: a list of days, each a range of ayat of one
-// surah, that the child learns a day at a time. Pure rules here; features/quran/models/QuranPlan.js stores the
-// plans. Without a plan, a level practises every ayah of the prototype (AYAT), as before plans existed.
+// The Quran plan of each level: days of ayat. Without one, a level practises every ayah of the prototype.
 import { AYAT } from "./referenceAyat.js";
 import { MAX_AYAT_PER_LESSON } from "./quranLessons.js";
 import { ayatInSurah } from "./sessionRules.js";

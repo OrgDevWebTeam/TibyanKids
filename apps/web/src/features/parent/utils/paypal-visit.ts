@@ -1,5 +1,4 @@
-// The visit to PayPal's own page, where the parent approves an account. They leave the app and come
-// back on /dashboard/subscription/paypal, which needs to know where they were.
+// The visit to PayPal's own page. The parent leaves the app, so where they were is kept for the way back.
 
 const RETURN_KEY = "tibyan.paypal.return.v1";
 

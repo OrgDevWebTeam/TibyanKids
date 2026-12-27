@@ -1,6 +1,4 @@
-// The two languages of content: the author writes one and our own translation service
-// (services/translate) writes the other, then the reviewer corrects either before approving.
-// docs/contracts/content-translation.md
+// The content's two languages: the translator writes the second, and the reviewer corrects either.
 import Content from "../models/Content.js";
 import StoryTask from "../../tasks/models/StoryTask.js";
 import { textsOf, writeTexts } from "../services/contentTexts.js";

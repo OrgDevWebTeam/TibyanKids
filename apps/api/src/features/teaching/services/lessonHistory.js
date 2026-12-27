@@ -1,5 +1,4 @@
-// What the teacher's and the parent's lists of past lessons share (FE-08): the range of days asked
-// for, and who joined each weekly lesson.
+// What the teacher's and the parent's lists of past lessons share (FE-08).
 import AppError from "../../../shared/AppError.js";
 import AuditEvent from "../../../shared/models/AuditEvent.js";
 import { addDays, dayOf } from "../../../shared/days.js";

@@ -5,16 +5,7 @@ import greenUrl from "@/assets/landing/planet-future.webp";
 import roseUrl from "@/assets/landing/planet-faith.webp";
 import yellowUrl from "@/assets/landing/planet-quran.webp";
 
-// The planets behind the teacher's pages: the decor/planet layers of Figma "tibyan v2", Teacher
-// dashboard. Every one of its frames uses only five pictures, all flat and ringed, at 35%: the
-// layers are named PIC1 to PIC5, and the names here follow them, so a page cannot take a picture
-// the design does not have there. (The painted Saturn, moon and craters belong to the parent's
-// pages: dashboard-planets.tsx.)
-//
-// Each page has a set for desktop (1440 frames, from xl), tablet (1024, lg) and phones (390), read
-// layer by layer on the Light · EN frames; the Arabic frames mirror them. They turn slowly in place
-// and stand still with reduced motion. Decorative only, behind the cards: what the design hides
-// behind a card shows only where the page has a gap there.
+// The planets behind the teacher's pages: five pictures, a set for each page and size. Decorative only.
 
 /** The five pictures, by their layer's name. */
 const ART = {

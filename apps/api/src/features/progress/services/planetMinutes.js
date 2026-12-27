@@ -1,7 +1,4 @@
-// How long a child was on each planet, a day at a time, for the "Growth history" chart and the bars
-// of Child growth. The app counts it while a planet is open (PlanetTime). A day from before it was
-// counted for every family has no such record: its time is worked out from what the child did, as in
-// the weekly report (features/progress/services/learningTimeRules.js), so it is an estimate.
+// How long a child was on each planet, by day. Days from before it was counted are an estimate.
 import ArabicAttempt from "../../arabic/models/ArabicAttempt.js";
 import Content from "../../content/models/Content.js";
 import FaithAttempt from "../../content/models/FaithAttempt.js";

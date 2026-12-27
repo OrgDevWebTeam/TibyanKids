@@ -219,8 +219,7 @@ export function LogOutDialog({
   );
 }
 
-// Glass/Child: world/glass/fill (white at 3%) with a 1px world/glass/border (16%), the same in
-// every flow's nav bar.
+// Glass/Child: world/glass/fill with a 1px world/glass/border, the same in every flow's nav bar.
 export const GLASS =
   "border border-[rgb(255_255_255/0.16)] bg-[rgb(255_255_255/0.03)] text-[#f3f0ff]";
 

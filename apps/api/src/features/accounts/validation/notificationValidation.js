@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { text } from "../../../shared/validationHelpers.js";
 
-// "Mark all as read": the newest notification on the screen. It and the older ones are marked, so
-// one that arrives at the same moment stays unread.
+// "Mark all as read": the newest one on the screen, so one that arrives at the same moment stays unread.
 export const readAllSchema = z
   .object({
     lastNotificationId: text("Notification id").regex(

@@ -119,8 +119,7 @@ function LockedChild({ child }: { child: SidebarChild }) {
 export function ParentSidebar({ kids, selectedId, onSelect, onShowQr, subscribe }: SidebarProps) {
   const { dict, locale } = useI18n();
   const t = dict.dashboard;
-  // The chosen child's menu: open on arrival (the design's Child menu open); then only the arrow
-  // opens and folds it (Osama, 14/12). Choosing a child by their name leaves it folded.
+  // The chosen child's menu: open on arrival, then only the arrow opens and folds it (Osama, 14/12).
   const [menuOpen, setMenuOpen] = useState(true);
 
   function press(childId: string) {
@@ -189,9 +188,7 @@ export function ParentSidebar({ kids, selectedId, onSelect, onShowQr, subscribe 
                 </div>
                 {selected && menuOpen && (
                   <ul className="flex flex-col gap-1 rounded-2xl border border-line bg-background p-1">
-                    {/* QR code ("tibyan v2", Child menu) opens the child's sign-in QR
-                        (docs/contracts/child-login.md). Enter child interface opens the child's
-                        PIN screen (FE-06) on the profile picker. */}
+                    {/* The child's menu: the sign-in QR, and the PIN screen (FE-06). */}
                     <li>
                       <button
                         type="button"
@@ -210,8 +207,7 @@ export function ParentSidebar({ kids, selectedId, onSelect, onShowQr, subscribe 
                           [
                             "relative",
                             CHILD_MENU_ITEM,
-                            // Active: the violet tint, a 3px primary bar at its start, and the
-                            // label and icon in brand.
+                            // Active: the violet tint, a 3px primary bar at its start, and the label and icon in brand.
                             isActive
                               ? "bg-secondary text-link before:absolute before:start-0 before:h-5 before:w-[3px] before:rounded-[2px] before:bg-primary"
                               : `text-ink ${ROW_STATES}`,
@@ -304,8 +300,7 @@ export function SidebarDrawer({
       {/* 16px around and between the rows. */}
       <div className="flex h-full flex-col gap-4 overflow-y-auto p-4">
         <div className="flex items-center gap-2">
-          {/* Home, as in the top bar; already there, it only closes the menu. The product name is
-              the logo's text for screen readers. */}
+          {/* Home, as in the top bar; already there, it only closes the menu. */}
           <Link
             to={`/${locale}/${homePath}`}
             onClick={onClose}

@@ -1,5 +1,4 @@
-// A parent's own family data (BE-13, SEC-015). The family always comes from loadFamily, never from
-// the request, so no parameter can point at another family.
+// A parent's own family data (BE-13, SEC-015). The family comes from loadFamily, never from the request.
 import bcrypt from "bcrypt";
 import Child from "../../children/models/Child.js";
 import Notification from "../models/Notification.js";

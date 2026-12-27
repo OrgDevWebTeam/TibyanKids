@@ -2,10 +2,7 @@ import { changeText, type StatusBar } from "@/features/parent/utils/child-status
 import { DOMAIN, domainColours } from "@/features/parent/utils/growth-cards";
 import { useI18n } from "@/shared/i18n/locale-data";
 
-// The domain bars of "Status at a glance" (dashboard) and of the weekly report's Progress card
-// (Figma "Parent Dashboard", sections 1 and 4): per domain its name, its change from the week
-// before ("+8%", "−8%" or "Steady") and a bar in the domain's colour. A domain without evidence has
-// an empty bar and no chip.
+// The domain bars: a name, its change from the week before and a bar. Without evidence, no change shows.
 
 /** Tag text: Badge, 14/14 ExtraBold. */
 export const CHIP =

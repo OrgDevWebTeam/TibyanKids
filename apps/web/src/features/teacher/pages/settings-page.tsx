@@ -19,11 +19,7 @@ import { type ApiResult } from "@/shared/api/client";
 import { getSession, signOut, useSession } from "@/shared/session/session-store";
 import { type Theme, useTheme } from "@/shared/utils/theme";
 
-// The teacher's settings (FE-08, Figma "tibyan v2", 10 · Settings: Default and Log out confirm).
-// Each choice applies at once, with no Save. The language is saved on the account (PATCH
-// /teacher/settings) and opens the same page in it; the theme stays in the browser, as the API
-// refuses it. The time zone is read only in the API for now, so its menu shows the platform's
-// zone and cannot be changed.
+// The teacher's settings (FE-08). Each choice applies at once, with no Save.
 
 type Data = { settings: ApiResult<TeacherSettings> };
 

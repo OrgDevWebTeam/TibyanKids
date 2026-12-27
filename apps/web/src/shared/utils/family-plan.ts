@@ -4,9 +4,7 @@ import { type ApiResult, apiRequest } from "@/shared/api/client";
 import { getSession } from "@/shared/session/session-store";
 import { type PlanText } from "@/shared/api/subscription-api";
 
-// What the family's plan allows now (GET /api/v1/families/me/plan, docs/contracts/admin-plans.md).
-// The pages offer the plans where there is nothing left. The API keeps every limit itself, so a page
-// without an answer shows its usual buttons.
+// What the family's plan allows now. The API keeps every limit, so without an answer the usual buttons show.
 
 export type FamilyPlan = {
   plan: { key: string; name: PlanText };

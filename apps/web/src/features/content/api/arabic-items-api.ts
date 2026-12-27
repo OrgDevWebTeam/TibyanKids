@@ -1,9 +1,6 @@
 import { type ApiResult, apiDownload, apiRequest } from "@/shared/api/client";
 
-// The content admin's own Arabic items (docs/contracts/arabic-items.md) and their voice
-// (docs/contracts/arabic-voice.md): /api/v1/content/arabic-items. The app's own items are listed to
-// read and choose from, and cannot change. A word or sentence reaches children once its voice is
-// approved, a letter once its name and its sound are recorded, a letter question with its letter.
+// The content admin's own Arabic items and their voice. The app's own items are listed and cannot change.
 
 export type ArabicItemKind = "letter" | "word" | "sentence" | "letterQuestion";
 export type Text = { ar: string; en: string };

@@ -61,9 +61,7 @@ const childSchema = new mongoose.Schema(
 
     learningGoals: [{ type: String, trim: true }],
 
-    // The child's level on every planet: beginner, intermediate or advanced. The placement tests
-    // set the first one; it moves up once the level's tasks are done and a teacher has confirmed
-    // the Quran and Arabic level-ups (src/features/progress/services/childLevel.js). Null: worked out from the tests.
+    // The child's level on every planet. null: worked out from the placement tests (childLevel.js).
     level: { type: String, enum: [...LEVELS, null], default: null },
     // When the child last moved up a level; null while still at the first one.
     levelReachedAt: { type: Date, default: null },
@@ -87,8 +85,7 @@ const childSchema = new mongoose.Schema(
       default: null,
     },
 
-    // The teacher the parent chose to review the child's recitations, and their Arabic reading. null,
-    // or no longer the child's teacher: the first one they had (src/features/teaching/services/reviewTeacher.js)
+    // The reviewers the parent chose. null, or no longer the child's teacher: the first one they had
     reviewTeachers: {
       quran: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
       arabic: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
@@ -106,12 +103,10 @@ const childSchema = new mongoose.Schema(
 
     preferredSchedule: { type: String, trim: true },
 
-    // The file name of the profile picture in the photo store, not the picture itself.
-    // select: false leaves it out of queries unless they ask for it.
+    // The picture's file name in the photo store. select: false leaves it out unless asked for.
     photoKey: { type: String, trim: true, maxlength: 100, select: false },
 
-    // The pet's welcome with the child's name ("Welcome, Layla!"), one clip per language, made by
-    // the voice service (src/shared/storage/childNameClips.js). key: the encrypted file in the photo store.
+    // The pet's welcome with the child's name, one clip per language. key: the encrypted file in the photo store.
     nameClips: {
       type: [
         {
@@ -124,12 +119,10 @@ const childSchema = new mongoose.Schema(
       select: false,
     },
 
-    // The child's PIN for opening their profile on a shared device (FR-AUTH-002). A bcrypt
-    // hash checks it, and it never leaves the API. pinSetAt is not secret: it gives hasPin.
+    // The PIN's bcrypt hash (FR-AUTH-002), which never leaves the API. pinSetAt is not secret: it gives hasPin.
     pinHash: { type: String, select: false },
 
-    // The same PIN encrypted, so the family's parent can read it (GET /children/:id/pin). None for a
-    // PIN from before 2026-12-26 until it is typed or changed.
+    // The same PIN encrypted, so the parent can read it. None for a PIN from before 2026-12-26.
     pinSealed: { type: String, select: false },
 
     pinSetAt: { type: Date, default: null },
@@ -139,8 +132,7 @@ const childSchema = new mongoose.Schema(
 
     pinLockedUntil: { type: Date, select: false },
 
-    // The QR that signs the child in on their own device (src/shared/security/childLogin.js): the hash of its
-    // code, and until when it works
+    // The QR that signs the child in: the hash of its code, and until when it works
     loginCodeHash: { type: String, select: false },
     // The code encrypted, so the parent's screens show the same QR until it is used or its hour ends
     loginCodeSealed: { type: String, select: false },

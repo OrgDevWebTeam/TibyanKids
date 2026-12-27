@@ -41,8 +41,7 @@ export function ResetPasswordForm({
   code: string;
   onChanged: (button: HTMLElement | null) => void;
   onRefused: () => void;
-  /** The new password, kept by the page: a refused code goes back to the boxes, and the
-   *  password typed here is still in place after the code is fixed. */
+  /** Kept by the page, so the password is still in place after a refused code is fixed. */
   draft: ResetDraft;
   onDraft: (change: Partial<ResetDraft>) => void;
 }) {

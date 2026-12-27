@@ -28,10 +28,7 @@ export const loginLimiter = rateLimit({
   message: { status: "fail", message: "Too many failed logins, please try again later" },
 });
 
-// Recitation uploads (SEC-008). Each one is up to 5 MB held in memory and starts an AI analysis of
-// up to 20 seconds, so it gets a limit of its own on top of the general one. It is counted per
-// signed-in account and not per IP: a family on a shared network does not slow another family
-// down, and one account cannot spread its uploads over many addresses. Use it after authenticate.
+// Recitation uploads (SEC-008): heavy, so a limit of their own, per account. Use it after authenticate.
 export const uploadLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: () => settings.uploadRateLimit,
@@ -55,8 +52,7 @@ export const translateLimiter = rateLimit({
   message: { status: "fail", message: "Too many translations, please try again later" },
 });
 
-// Changing the email, before or after it is verified. Each change sends an email, so one account cannot use
-// it to send codes to many addresses. Counted per account, so use it after authenticate.
+// Changing the email. Per account, so one cannot send codes to many addresses. After authenticate.
 export const emailChangeLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: 5,
@@ -86,8 +82,7 @@ export const billingLimiter = rateLimit({
   message: { status: "fail", message: "Too many requests, please try again later" },
 });
 
-// Messages between a parent and a teacher: per account, so nobody can flood the other side. A voice
-// is up to 5 MB, like a recitation.
+// Messages between a parent and a teacher: per account, so nobody can flood the other side.
 export const messageLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 30,

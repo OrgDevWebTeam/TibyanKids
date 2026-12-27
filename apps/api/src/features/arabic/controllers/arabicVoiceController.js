@@ -1,8 +1,4 @@
-// The pet's voice of the content admin's Arabic words and sentences (docs/contracts/arabic-voice.md).
-// The voice service makes TAKES takes of the text, each with its own seed, and new seeds when asked
-// again; the AI's reading check (the one for children) marks the takes it hears the text in; the
-// content admin listens and approves one. The approved
-// clip is what children hear, and the item reaches them (src/features/arabic/services/arabicContent.js).
+// The voice of the content admin's Arabic items: takes are made, the AI marks them, and one is approved.
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import mongoose from "mongoose";

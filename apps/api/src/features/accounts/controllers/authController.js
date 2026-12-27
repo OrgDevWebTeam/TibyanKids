@@ -104,9 +104,7 @@ export async function login(req, res) {
     token: signToken(user),
     user: { id: user._id, name: user.name, email: user.email, role: user.role },
   };
-  // Only after the right password, so this never tells a stranger who has an account. Until the
-  // email is verified the token opens nothing but the verification routes (authenticate.js): a
-  // parent who closed the page before typing the code can still ask for a new one.
+  // Only after the right password, so a stranger never learns who has an account. The token only opens verification.
   if (!user.emailVerifiedAt) {
     return res.status(403).json({
       status: "fail",
@@ -143,8 +141,7 @@ export async function changePassword(req, res) {
 
   const passwordHash = await bcrypt.hash(newPassword, 10);
   const updated = await inTransaction(async (session) => {
-    // Only while the password is still the one just checked: of two changes sent at the same
-    // moment, the second finds nothing
+    // Only while the password is still the one just checked: of two changes at once, the second finds nothing
     const changed = await User.findOneAndUpdate(
       { _id: user._id, passwordHash: user.passwordHash },
       { $set: { passwordHash, passwordChangedAt: new Date() }, $inc: { tokenVersion: 1 } },

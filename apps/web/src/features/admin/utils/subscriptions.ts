@@ -2,8 +2,7 @@ import { type Locale } from "@/shared/i18n/config";
 import { formatNumber } from "@/shared/i18n/format";
 import { apiRequest } from "@/shared/api/client";
 
-// Parents and their plans: POST /api/v1/admin/subscriptions/search (docs/contracts/
-// admin-subscriptions.md). The search is sent in the body, never in an address.
+// Parents and their plans. The search is sent in the body, never in an address.
 
 /** "free", "custom", or the key of a plan: a platform admin can add and delete plans. */
 export type AccountType = string;

@@ -23,13 +23,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 import { useDashboard } from "@/features/parent/utils/dashboard-context";
 
-// Add Child (Figma "Parent Dashboard", section 6; O01): the profile picture, which only the parent
-// adds, a photo or one of the ready-made avatars (all of them until a gender is chosen, then only
-// the ones that match it, as when editing; an avatar of the other gender is let go); the
-// name and nickname; the date of birth and gender. Children need no email or phone number (privacy
-// rules). The details are sent first, with the avatar (POST /api/v1/children). A photo follows once
-// the family's consent is recorded for the new child (PUT /children/:id/photo): a family that did
-// not accept has only the avatars ("Consent rejected · avatars only", in the design).
+// Add Child (O01). The photo follows only once the consent is recorded: without it there are only avatars.
 
 const FOCUS_RING =
   "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
@@ -156,8 +150,7 @@ export function Component() {
             </>
           )}
 
-          {/* One field a row, as in the design; it marks no field required (no asterisk), so the
-            required ones only say so to assistive tech. */}
+          {/* One field a row. The design marks no field required, so only assistive tech is told. */}
           <div className="flex flex-col gap-4">
             <TextField
               id="child-name"

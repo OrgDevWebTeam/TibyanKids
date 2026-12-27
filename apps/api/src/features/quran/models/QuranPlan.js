@@ -1,10 +1,7 @@
 import mongoose from "mongoose";
 import { RECITATION_LEVELS } from "../services/quranPlan.js";
 
-// The Quran plan of a checker level, set by the content admin: a list of days, each a range of ayat
-// of one surah (src/features/quran/services/quranPlan.js). Every child at that level learns a day a day, and
-// finishing the last day opens the teacher's level-up (src/features/quran/services/levelUp.js). A level without a
-// plan practises every ayah of the prototype.
+// The Quran plan of a level: days of ayat. Without one, the level practises every ayah of the prototype.
 const planDaySchema = new mongoose.Schema(
   {
     surah: { type: Number, min: 1, max: 114, required: true },

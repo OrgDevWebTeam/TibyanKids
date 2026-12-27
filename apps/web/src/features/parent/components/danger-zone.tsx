@@ -4,8 +4,7 @@ import { CheckIcon, CloseIcon, TrashIcon } from "@/shared/components/dashboard-i
 import { FOCUS_RING } from "@/shared/components/frame-look";
 import { DANGER_BUTTON } from "@/shared/components/dashboard-dialog";
 
-// The design's Danger zone and its confirm pop-up (Figma "Parent Dashboard", section 7), shared by
-// Remove child on Child Profile and Delete account on Parent Profile (Osama, 15/12).
+// The Danger zone and its confirm pop-up, shared by Remove child and Delete account (Osama, 15/12).
 
 type DangerZoneProps = {
   id: string;

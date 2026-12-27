@@ -1,14 +1,7 @@
 import { useEffect, useId, useRef } from "react";
 import { useI18n } from "@/shared/i18n/locale-data";
 
-// The rotate prompt of the Child World (Figma "Child World · 6–8", section "2.Welcome": "Rotate
-// prompt visible on first frame (portrait phones only · hides on rotate)"). The child's screens
-// are drawn for a phone held sideways, so a phone held upright gets this Feedback/Modal when the
-// screen opens: the scrim (#050313 at 80%), a dialog with the smartphone-rotate badge, "Turn your
-// phone!" and a line under it, all centred. No enter animation; it dissolves out in 200ms
-// (ease-out), as the prototype's scrim does. Ola (09/12): no ✕, and it goes by itself after 10
-// seconds. It also closes when the phone turns sideways, on a tap on the scrim and on Escape, and
-// does not come back on that screen. Never on tablets and computers.
+// "Turn your phone!", for a phone held upright. It goes when turned, on a tap, on Escape or after 10 seconds.
 
 const UPRIGHT_PHONE = "(orientation: portrait) and (max-width: 767px)";
 const SHOWN_FOR_MS = 10_000;

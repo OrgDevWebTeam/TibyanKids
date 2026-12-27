@@ -1,11 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { useI18n } from "@/shared/i18n/locale-data";
 
-// The terms and the privacy policy as one reading column (Figma "Parent Dashboard", section 15,
-// "Privacy Policy" frames: 720px). The public page and the dashboard's page both show it. The
-// design's notes for the lawyer (the draft banner, the date and every "[… · LEGAL REVIEW]") stay in
-// Figma, and no blank to fill in is shown (Osama, 27/12). The 14 days are the team's decision
-// (apps/api/docs/audio-retention.md): change both.
+// The terms and the privacy policy. The 14 days are the team's (apps/api/docs/audio-retention.md): change both.
 
 type Section = {
   heading: string;

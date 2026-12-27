@@ -1,5 +1,4 @@
-// A small in-memory cache for data that is read often and changes rarely. Each API instance has
-// its own copy. Never put child or family data in it.
+// A small in-memory cache, a copy in each API instance. Never put child or family data in it.
 export function createCache({ ttlMs, maxEntries, now = Date.now }) {
   const entries = new Map();
   // Goes up on every clear(), so a read that started before a change is not saved after it

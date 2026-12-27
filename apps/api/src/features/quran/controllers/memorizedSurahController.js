@@ -1,6 +1,4 @@
-// The surahs a child knows by heart (docs/contracts/teacher-students.md): only a teacher of the Quran
-// who has the child as a student says so, on the child's page in My students. The parent reads them
-// in Quran progress.
+// The surahs a child knows by heart: only the child's own Quran teacher says so.
 import Child from "../../children/models/Child.js";
 import QuranAttempt from "../models/QuranAttempt.js";
 import AppError from "../../../shared/AppError.js";

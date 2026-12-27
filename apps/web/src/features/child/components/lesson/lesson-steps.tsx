@@ -7,10 +7,7 @@ import {
 import { PlanetComplete } from "./planet";
 import { CheckGlyph, HouseGlyph, UsersGlyph } from "./story-icons";
 
-// The screens of Figma "Child World · 6–8", section 5 "Lesson journey". Each screen's heading
-// takes the focus when the screen opens (`headingRef`), so a screen reader hears the new step.
-// The story's own text (the question, the options, the mission) comes in the story's language,
-// whatever the page's language, so it takes its direction from itself (`dir="auto"`).
+// The lesson journey's screens. Each heading takes the focus, and the story's text its own direction (`dir="auto"`).
 
 const GLASS = "border border-[var(--cw-glass-border)] bg-[var(--cw-glass-fill)]";
 
@@ -119,7 +116,6 @@ export function MissionCard({ mission, labels, headingRef }: MissionProps) {
 }
 
 // Rewards/Celebration burst around the planet: confetti in color/celebrate/a–d and reward glints.
-// Purely decorative; the heading says the lesson is complete.
 const BURST = [
   { at: "start-[8%] top-[12%]", piece: "size-[22px] rounded-full bg-[var(--cw-celebrate-b)]" },
   { at: "end-[6%] top-[20%]", piece: "h-4 w-8 rotate-12 rounded bg-[var(--cw-celebrate-a)]" },

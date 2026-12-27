@@ -1,6 +1,4 @@
-// The child chosen on the parent dashboard is in its address: `?child=<id>` on every dashboard
-// page (Osama, 14/12), so a reload, Back and a copied link open on the same child. Only the id
-// goes there, never a name or an age.
+// The chosen child is in the address (`?child=<id>`), so a reload and Back keep it. Never a name or an age.
 
 /** The address's name for the chosen child. */
 export const CHILD_PARAM = "child";

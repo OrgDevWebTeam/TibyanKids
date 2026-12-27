@@ -13,10 +13,7 @@ import { useTheme } from "@/shared/utils/theme";
 import { useBilling } from "./parts";
 import { TestCardForm } from "./test-card-form";
 
-// The card form of the design (section 12B). The fields are PayPal's own frames, so no card number is
-// ever typed into this app. With the API's pretend payments it is test-card-form.tsx instead.
-// It must not be inside a modal <dialog>: the bank's check (3-D Secure) opens over the page, and a
-// modal would cover it.
+// The card form: PayPal's own frames. Never inside a modal, which would cover the bank's check (3-D Secure).
 
 /** Saves the card. Undefined when it was not saved, and then the form says why. */
 export type CardFormHandle = { save: () => Promise<BillingAnswer | undefined> };
@@ -191,8 +188,7 @@ function PayPalCardForm({ ref, clientId }: PayPalCardFormProps) {
             <span className="leading-6 font-bold text-ink">{c.fields[field]}</span>
             <div dir="ltr" className="relative h-14">
               {status === "loading" && <Skeleton className="absolute inset-0 rounded-control" />}
-              {/* PayPal's frame keeps 6px around its field. It is a light page: in a dark one the
-                    browser would paint it white behind the field */}
+              {/* PayPal's frame is a light page: in a dark one the browser would paint it white behind the field */}
               <div
                 ref={(box) => {
                   boxes.current[field] = box;

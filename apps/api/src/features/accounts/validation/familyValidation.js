@@ -4,8 +4,7 @@ import { googleLoginSchema } from "./googleValidation.js";
 import { email } from "./authValidation.js";
 import { countryCode, oneOf, text, timeZoneName } from "../../../shared/validationHelpers.js";
 
-// Deleting the family (BE-13): the parent's password, so an open session cannot delete it.
-// Not trimmed: a password is compared exactly as typed.
+// Deleting the family (BE-13): the password, never trimmed, as it is compared exactly as typed.
 const deleteWithPassword = z
   .object({
     password: z.string({ error: "Password is required" }).min(1, "Password is required"),

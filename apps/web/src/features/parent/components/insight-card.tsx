@@ -16,10 +16,7 @@ import { getSession } from "@/shared/session/session-store";
 import { useSelectedChild } from "@/features/parent/utils/dashboard-context";
 import { HOME_CARD, HOME_LINK, HomeCardHeader } from "./home-card";
 
-// This week's insight on the dashboard home (Figma "Parent Dashboard", section 1: Weekly report
-// insight): the last finished week's report (BE-12) and the child's next goals (Growth Map). The
-// design's one sentence about the week comes with the report's summary; until then the card shows
-// the report's own lines.
+// This week's insight: the last finished week's report (BE-12) and the child's next goals.
 
 export type WeekInsight =
   | { status: "loading" }

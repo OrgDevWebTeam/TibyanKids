@@ -1,7 +1,4 @@
-// The surahs the content admin uploaded the reciter's recitation of (features/quran/models/ReferenceRecitation.js).
-// A surah joins the app's ayat (src/features/quran/services/referenceAyat.js) once every one of its ayat has a
-// checked file. The list is read when the API starts and again every minute, so every copy of the
-// API sees a surah another one finished.
+// The uploaded surahs that are complete, read again every minute, so every copy of the API sees them.
 import ReferenceRecitation from "../models/ReferenceRecitation.js";
 import { isBundled, quranSurah, setUploadedAyat, uploadedAyat } from "./referenceAyat.js";
 

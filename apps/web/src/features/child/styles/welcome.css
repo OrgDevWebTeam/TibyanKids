@@ -1,11 +1,4 @@
-/*
- * The Welcome screen's "Planet orbit" (Figma "Child World · 6–8", section "2.Welcome"): a dashed
- * ring (color/glass/border, white at 16%) and the five planets on it, each the
- * "CW/Planet group art" scaled so its planet image is 75.6px on phones, 106.4px on tablets and
- * 134.4px on desktops (of the 240px art). The box and the ring's centre are the frames' (the
- * "Orbit" frame on phones). The planets ride on the ring. The ring and the planets never mirror in
- * Arabic.
- */
+/* The Welcome screen's orbit: a dashed ring and the five planets on it. It never mirrors in Arabic. */
 .cw-orbit {
   --r: 113.85px;
   --cx: 169.3px;
@@ -51,10 +44,7 @@
   }
 }
 
-/*
- * "Small phone landscape (568×320)": the phone frame at 67.3%, so everything is drawn at that
- * size, except Start, which keeps the design system's 44px touch target at least.
- */
+/* A small phone: everything at 67.3%, except Start, which keeps a 44px touch target. */
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 799px) {
   .cw-welcome {
     zoom: 0.673;
@@ -84,10 +74,7 @@
   stroke-dasharray: var(--dash) var(--dash-gap);
 }
 
-/*
- * The planets turn clockwise, 24s a turn, and stay upright: the orbit turns, each planet turns
- * back as much. Each planet's place on the ring is 72° from the last, from the top.
- */
+/* The orbit turns clockwise in 24s, and each planet turns back as much, so it stays upright. */
 .cw-orbit-spin {
   position: absolute;
   left: var(--cx);

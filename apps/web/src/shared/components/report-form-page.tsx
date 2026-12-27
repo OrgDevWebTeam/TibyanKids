@@ -21,11 +21,7 @@ import { getSession } from "@/shared/session/session-store";
 import { CARD, RAISED } from "./settings-look";
 import { ProblemTypeField, RequiredMark } from "./problem-type-field";
 
-// The Report page of a parent (Figma "Parent Dashboard", section 9) and of a teacher, which has no
-// design of its own and differs by its problem types and words: the form with its states (required fields, sending,
-// not sent), "How reporting works" beside it, and the thanks card once it is sent. The line
-// under the title in the frames is a mistake (the designer, 15/12), so it is not here. Cancel
-// drops the report, nothing is kept, and goes to the dashboard, as Done does.
+// The Report page of a parent and of a teacher: the form, "How reporting works" and the thanks card.
 
 export type ReportWords<T extends string> = Omit<Dictionary["report"], "types"> & {
   types: Record<T, string>;
@@ -57,8 +53,7 @@ export function ReportPage<T extends string>(props: ReportPageProps<T>) {
       {sent ? (
         <SentCard t={t.sent} home={home} reference={sent.reference} />
       ) : (
-        // Wider than the frame's 560px, as Mohammad asked (19/12): the form takes the page's width,
-        // with the steps beside it, or under it on narrower screens.
+        // The form takes the page's width, with the steps beside or under it (Mohammad, 19/12).
         <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
           <ReportForm {...props} onSent={setSent} />
           <HowItWorks t={t.how} />

@@ -1,9 +1,7 @@
 import mongoose from "mongoose";
 import { RULES } from "../services/planDay.js";
 
-// One child's plan for one day (BE-04), made once by src/features/tasks/services/dailyPlans.js and then kept as it
-// was, so the day does not change under the child while they work through it. Ids and numbers
-// only: the lesson titles are read from the content when the plan is shown.
+// One child's plan for one day (BE-04), kept as it was made, so the day does not change under the child.
 const planItemSchema = new mongoose.Schema(
   {
     kind: { type: String, enum: ["ayah", "content", "arabic"], required: true },

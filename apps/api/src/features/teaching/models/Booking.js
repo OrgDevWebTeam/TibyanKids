@@ -8,10 +8,7 @@ export const TOPIC_MAX_LENGTH = 100;
 export const ACCEPT_NOTE_MAX_LENGTH = 500;
 export const PARENT_NOTE_MAX_LENGTH = 500;
 
-// A weekly lesson with a teacher (BE-08): the same weekday and time every week, until it is
-// cancelled. A parent books it for their child with one of the child's assigned teachers.
-// Times are minutes after midnight in `timeZone`, the teacher's when it was booked: the lesson stays
-// at that moment if the teacher moves (src/features/teaching/services/teacherZone.js).
+// A weekly lesson (BE-08), in the zone it was booked in, so it stays at that moment if the teacher moves.
 const bookingSchema = new mongoose.Schema(
   {
     familyId: {
@@ -35,9 +32,7 @@ const bookingSchema = new mongoose.Schema(
       immutable: true,
     },
 
-    // The child's assignment to the teacher. A child is assigned once their first session with the
-    // teacher starts (src/features/teaching/services/assignAtStart.js), so it is null until then. Ending the
-    // assignment cancels the booking.
+    // The child's assignment. Null until their first session starts. Ending it cancels the booking.
     assignmentId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "TeacherAssignment",
@@ -51,12 +46,10 @@ const bookingSchema = new mongoose.Schema(
 
     minutes: { type: Number, min: 1, required: true, immutable: true },
 
-    // The parent asked for a time outside the teacher's weekly hours (Pick another time), and the
-    // teacher accepted it. The teacher's hours may change without it (setAvailability).
+    // A time outside the teacher's hours, which they accepted: the hours may change without it.
     outsideHours: { type: Boolean, default: false, immutable: true },
 
-    // The date of the first lesson ("YYYY-MM-DD" in timeZone), the one the parent picked. No lesson
-    // before it (isSkipped in src/features/teaching/services/lessonRoom.js). Null: from the booking on.
+    // The date of the first lesson: none before it. Null: from the booking on.
     startsOn: {
       type: String,
       match: /^\d{4}-\d{2}-\d{2}$/,
@@ -95,8 +88,7 @@ const bookingSchema = new mongoose.Schema(
       immutable: true,
     },
 
-    // What the parent wrote for the teacher when booking, about the child or the lesson. Only the
-    // parent and this teacher read it: never the child, an email or a notification
+    // What the parent wrote when booking. Only this teacher reads it: never the child, an email or a notice
     parentNote: {
       type: String,
       trim: true,
@@ -118,8 +110,7 @@ const bookingSchema = new mongoose.Schema(
 
     status: { type: String, enum: ["active", "cancelled"], default: "active" },
 
-    // A parent's booking is a request until the teacher accepts it. A pending request already
-    // holds its time (status "active"), but has no lessons yet: no room, no reminders.
+    // A request until the teacher accepts it. It holds its time, but has no room and no reminders yet.
     approval: { type: String, enum: ["pending", "accepted"], default: "accepted" },
 
     // The session's title, set by the teacher when accepting. A title for one date comes first.
@@ -153,10 +144,7 @@ bookingSchema.pre("validate", async function () {
   await assertChildInFamily(this, { requireActive: true });
 });
 
-// Slots start on a multiple of their length, so two active bookings of the same teacher (or the
-// same child) at the same time always have the same start: these indexes refuse the second one,
-// even when both are booked at the same moment. The same hour in two time zones is two times, so
-// the zone is in the key; createBooking compares across zones.
+// Refuses a second booking at the same time, even at the same moment. createBooking compares across zones.
 bookingSchema.index(
   { teacherId: 1, timeZone: 1, weekday: 1, start: 1 },
   { unique: true, partialFilterExpression: { status: "active" } },

@@ -8,9 +8,7 @@ import { fill, zoneName } from "@/shared/utils/session-format";
 import { teacherZone } from "@/features/teacher/utils/teacher-zone";
 import { useI18n } from "@/shared/i18n/locale-data";
 
-// Reserved sessions' frame and its states (Figma "tibyan v2", Teacher sections 3 and 5): the
-// title, the Upcoming and Past tabs (two pages), then the list, its loading placeholder or its
-// error.
+// Reserved sessions' frame and states: the title, the tabs, then the list, its placeholder or its error.
 
 /** Which list of Reserved sessions a page shows. */
 export type SessionsTab = "upcoming" | "past";

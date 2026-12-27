@@ -37,8 +37,7 @@ export function ChildMenu({ child, summary }: { child: ActiveChild; summary: Chi
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
 
-  // Escape or a tap outside closes the menu; Escape puts focus back on the chip. The arrow keys
-  // move between the items.
+  // Escape or a tap outside closes the menu; Escape puts focus back on the chip.
   useEffect(() => {
     if (!open) return;
     function onPointer(event: PointerEvent) {
@@ -110,8 +109,7 @@ export function ChildMenu({ child, summary }: { child: ActiveChild; summary: Chi
         details={details}
       />
 
-      {/* CW/Profile menu · Parent gate: 300px with 64px items, and 262 with 52 on a phone, 8px
-          under the chip. */}
+      {/* CW/Profile menu · Parent gate: 300px with 64px items, and 262 with 52 on a phone, 8px under the chip. */}
       <MenuPanel
         menu={menu}
         menuId={menuId}

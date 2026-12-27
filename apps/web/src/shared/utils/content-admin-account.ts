@@ -3,10 +3,7 @@ import { type Locale } from "@/shared/i18n/config";
 import { type ApiResult, apiRequest } from "@/shared/api/client";
 import { getSession } from "@/shared/session/session-store";
 
-// The content admin's and the reviewer's own Settings (docs/contracts/content-admin-profile.md):
-// their details, the site language and a new email. PATCH saves only the fields sent and answers
-// with the whole account. The content admin's notification switches are no longer shown
-// (Mousa, 2026-12-27), though the API still keeps them.
+// The content admin's and the reviewer's own Settings (docs/contracts/content-admin-profile.md).
 
 export type ContentAdminAccount = {
   name: string;

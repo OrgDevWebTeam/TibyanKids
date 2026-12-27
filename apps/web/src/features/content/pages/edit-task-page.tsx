@@ -24,11 +24,7 @@ import { MISSION_WORDS, useOneLanguage } from "@/features/content/utils/one-lang
 import { LanguageNote, OneLanguage } from "@/features/content/components/form-languages";
 import { MissionCards } from "@/features/content/components/mission-form";
 
-// Edit task (tibyan v2, "content admin", 438-179819, /admin/tasks/edit, with the task's id in the
-// link's state): a published task of its own in Add content's Task form. Children keep the
-// published one: "Send to review" makes a new draft version, saves the changes there and sends
-// it. "Discard changes" goes back to its planet on Planets
-// Content. A story's tasks are edited inside the story.
+// Edit task: a new draft version goes to review, and children keep the published one.
 
 type Loaded =
   { stage: "loading" } | { stage: "failed" } | { stage: "ready"; mission: LoadedMission };

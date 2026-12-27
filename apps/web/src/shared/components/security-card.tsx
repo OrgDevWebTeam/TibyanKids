@@ -10,11 +10,7 @@ import { getSession, updateSession } from "@/shared/session/session-store";
 import { DashboardDialog } from "./dashboard-dialog";
 import { CARD, PHONE_PADDING, RAISED, TITLE, LINK } from "./settings-look";
 
-/**
- * Safety and security: when the password last changed, and Change. A parent who signed up with
- * Google has no password to type as the current one, so theirs is set with an emailed code
- * ("Forgot password"); the design has no look for that.
- */
+/** Safety and security. A parent from Google has no password to type, so theirs is set with an emailed code. */
 /** What the Security card needs of an account: the parent's or the content admin's. */
 export type PasswordAccount = Pick<
   FamilyAccount,

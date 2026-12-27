@@ -23,7 +23,6 @@ const area = (name: Area, children: RouteObject[]): RouteObject => ({
 });
 
 // Development-only pages: design review, and a test parent session until real sign-in exists.
-// Production bundles do not contain them.
 const DEV_ROUTES: RouteObject[] = import.meta.env.DEV
   ? [
       { path: "dev/ui", lazy: () => import("@/app/dev/ui-page") },
@@ -32,15 +31,13 @@ const DEV_ROUTES: RouteObject[] = import.meta.env.DEV
     ]
   : [];
 
-// `lazy` loads a screen's module when it is first opened and uses its `Component` export, so a
-// visit downloads only what it shows. Screen IDs (G01, C01...) come from the UI Screens Spec.
+// `lazy` loads a screen's code when it is first opened, so a visit downloads only what it shows.
 export const routes: RouteObject[] = [
   {
     errorElement: <GlobalErrorPage />,
     HydrateFallback: LoadingPage,
     children: [
-      // The loader always redirects (to the entry page, `entry.ts`); the router still expects a
-      // leaf route to have a component.
+      // The loader always redirects; the router still expects a leaf route to have a component.
       {
         index: true,
         loader: async () => {
@@ -58,9 +55,7 @@ export const routes: RouteObject[] = [
           {
             errorElement: <ErrorPage />,
             children: [
-              // G01: the landing page draws its own header and footer (`bare`) and writes its own
-              // title and description (`ownMeta`).
-              // Opened from outside the site, it gives way to the entry page (`entry.ts`).
+              // G01: the landing page draws its own header and footer and writes its own title and description.
               {
                 index: true,
                 loader: ({ params }) => {
@@ -79,19 +74,14 @@ export const routes: RouteObject[] = [
               { path: "maintenance", lazy: () => import("@/app/pages/maintenance-page") },
               // From a product news email: the token after `#` turns the news off, signed in or not.
               { path: "stop-news", lazy: () => import("@/app/pages/stop-news-page") },
-              // The child's side of the sign-in QR: the code after `#` signs the child in on their
-              // own device, then opens their day. Public, and bare like the Child World.
+              // The child's side of the sign-in QR: the code after `#` signs the child in on their own device.
               {
                 path: "child-login",
                 handle: { bare: true },
                 lazy: () => import("@/features/sign-in/pages/child-login-page"),
               },
 
-              // G06 and G03: log in and sign up. One page for both paths, so switching between
-              // them keeps the page and slides its card. It has its own header (`bare`). The
-              // emailed code (G04) is a step of sign up, on the same page.
-              // Opened from outside the site with a session kept on this device, they give way to
-              // its home.
+              // G06 and G03: log in and sign up are one page, so switching slides its card.
               {
                 loader: ({ params, request }) => {
                   if (!isEntering() || getSession().status !== "signed-in") return null;
@@ -111,11 +101,7 @@ export const routes: RouteObject[] = [
                 ],
               },
 
-              // The child's PIN, between the dashboard and the child's world. Private, and bare like
-              // the Child World. tibyan v2 has no profile picker: parents land on the dashboard, and
-              // the picker's old address forwards there. Adding a child (O01) is part of the
-              // dashboard too; its old address forwards there. The other onboarding steps (O02–O04)
-              // come once their APIs exist.
+              // The child's PIN, before the child's world. The old picker and add-child addresses forward.
               area("family", [
                 {
                   path: "child-pin",
@@ -134,10 +120,7 @@ export const routes: RouteObject[] = [
                 },
               ]),
 
-              // P01–P03: the parent dashboard (Figma "Parent Dashboard"). Private: its frame's
-              // loader checks the session. It draws its own top bar and sidebar (`bare`). The
-              // child chosen in the sidebar stays in memory, not in the address. The other
-              // sections come with their APIs.
+              // P01–P03: the parent dashboard. Private: its frame's loader checks the session.
               {
                 path: "dashboard",
                 handle: { bare: true },
@@ -151,16 +134,14 @@ export const routes: RouteObject[] = [
                       { path: "tasks", lazy: () => import("@/features/parent/pages/tasks-page") },
                       // FE-10: the child's Growth Map.
                       { path: "growth", lazy: () => import("@/features/parent/pages/growth-page") },
-                      // FE-12, section 4: the child's weekly report. The week shown stays in
-                      // memory, not in the address.
+                      // FE-12, section 4: the child's weekly report. The week shown stays in memory, not in the address.
                       { path: "weekly", lazy: () => import("@/features/parent/pages/weekly-page") },
                       // SCR-P05, section 5: the child's Quran progress.
                       { path: "quran", lazy: () => import("@/features/parent/pages/quran-page") },
                     ],
                   },
                   { path: "profile", lazy: () => import("@/features/parent/pages/profile-page") },
-                  // "tibyan v2", section 15: the parent profile, with the family's consent, and
-                  // the privacy policy.
+                  // "tibyan v2", section 15: the parent profile, with the family's consent, and the privacy policy.
                   {
                     path: "parent-profile",
                     lazy: () => import("@/features/parent/pages/parent-profile-page"),
@@ -175,8 +156,7 @@ export const routes: RouteObject[] = [
                     path: "add-child",
                     lazy: () => import("@/features/parent/pages/add-child-page"),
                   },
-                  // Sections 12 and 12A: the family's plan, its payments and its PayPal accounts. The
-                  // plan being looked at is in the address, so it is still there after PayPal.
+                  // Sections 12 and 12A: the family's plan, its payments and its PayPal accounts.
                   {
                     path: "subscription",
                     lazy: () => import("@/features/parent/pages/subscription-layout"),
@@ -216,7 +196,6 @@ export const routes: RouteObject[] = [
                     ],
                   },
                   // FE-09, section 14: the family's sessions, and booking a one-to-one session.
-                  // The teacher shown in About stays in the history entry, not in the address.
                   { path: "sessions", lazy: () => import("@/features/parent/pages/sessions-page") },
                   {
                     path: "sessions/past",
@@ -234,10 +213,7 @@ export const routes: RouteObject[] = [
                 ],
               },
 
-              // C01–C10: child area. Private.
-              // No third-party scripts, trackers or session replay in this area (SEC-009, SEC-011).
-              // The lesson journey (Figma "Child World · 6–8", section 5) fills the screen with its
-              // own header (`bare`). The story it shows stays in memory, not in the address.
+              // C01–C10: the child area. No third-party scripts, trackers or session replay (SEC-009, SEC-011).
               area("child", [
                 // C01: the child's day, in the Child World's dark scene (`bare`).
                 {
@@ -306,15 +282,13 @@ export const routes: RouteObject[] = [
                 },
               ]),
 
-              // The teacher's first setup (Teacher dashboard, 6 · Onboarding): its own page, with no
-              // sidebar. Private: its loader checks the session and the role.
+              // The teacher's first setup (Teacher dashboard, 6 · Onboarding): its own page, with no sidebar.
               {
                 path: "teacher/onboarding",
                 handle: { bare: true },
                 lazy: () => import("@/features/teacher/pages/onboarding-page"),
               },
-              // FE-08: the teacher's pages (Figma "Teacher Dashboard"). Private: its frame's loader
-              // checks the session and the role. It draws its own top bar and sidebar (`bare`).
+              // FE-08: the teacher's pages (Figma "Teacher Dashboard").
               {
                 path: "teacher",
                 handle: { bare: true },
@@ -351,8 +325,7 @@ export const routes: RouteObject[] = [
                     path: "sessions/past",
                     lazy: () => import("@/features/teacher/pages/past-sessions-page"),
                   },
-                  // The session and the recording shown stay in the history entry, not in the
-                  // address.
+                  // The session and the recording shown stay in the history entry, not in the address.
                   {
                     path: "sessions/details",
                     lazy: () => import("@/features/teacher/pages/session-detail-page"),
@@ -378,9 +351,7 @@ export const routes: RouteObject[] = [
                 ],
               },
 
-              // The content admin's workspace (tibyan v2, "content admin"), next to the platform
-              // admin's console under /admin. Private like the teacher's pages: its frame's loader
-              // checks the session and the role.
+              // The content admin's workspace, next to the platform admin's console under /admin.
               {
                 path: "admin",
                 handle: { bare: true },
@@ -437,8 +408,7 @@ export const routes: RouteObject[] = [
                     lazy: () => import("@/features/content/pages/add-content-page"),
                   },
                   {
-                    // The content's id travels in the link's state: the language is the only part of a URL
-                    // that changes
+                    // The content's id travels in the link's state: the language is the only part of a URL that changes
                     path: "content/edit",
                     lazy: () => import("@/features/content/pages/content-editor-page"),
                   },
@@ -477,8 +447,7 @@ export const routes: RouteObject[] = [
                   { path: "settings", lazy: () => import("@/features/review/pages/settings") },
                 ],
               },
-              // FE-14: the platform admin's console (Figma "Platform Admin"). Private like the
-              // teacher's pages: its frame's loader checks the session and the role.
+              // FE-14: the platform admin's console (Figma "Platform Admin").
               {
                 path: "admin",
                 handle: { bare: true },

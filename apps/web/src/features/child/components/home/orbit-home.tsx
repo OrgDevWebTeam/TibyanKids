@@ -27,17 +27,7 @@ import type { PlanetProgress } from "@/features/child/utils/planet-progress";
 import "./orbit-home.css";
 import { OrbitStops, type Flight } from "./orbit-stops";
 
-// The Space home of ages 9–11 (Figma "Child World · 6–8", section "5· home space 9-11"), in Phone
-// landscape (844×390), Tablet (1024×768) and Desktop (1440×1024), English and Arabic: the five
-// planets drifting on one orbit (orbit-home.css) and the rocket parked on the child's home planet.
-// The sky, the bottom bar and the missions pop-up are the map's (home-parts).
-//
-// A tap on a planet: the orbit stops, the rocket flies there if it was parked elsewhere (1.6s
-// along a dashed path, or a fade with reduced motion), the planet is chosen (ring, glow, filled
-// tag) and "Continue" opens beside it. The card says the
-// child's lesson ("Lesson 3 of 5") and names the planet's mission of today. A planet with nothing
-// today says so, and one whose mission has no screen yet says "Soon". A planet that is all done
-// keeps a solid ring (Completed).
+// The Space home of ages 9–11. A tap on a planet: the rocket flies there, then "Continue" opens beside it.
 
 /** The Continue card's gap after the chosen planet's ring (Phone landscape, Tablet, Desktop). */
 const CARD_GAP: Record<Size, number> = { phone: 8, tablet: 12, desktop: 16 };

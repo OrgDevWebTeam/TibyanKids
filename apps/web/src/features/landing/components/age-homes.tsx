@@ -9,8 +9,7 @@ import { SectionHead } from "./section-head";
 import { Tabs, tabId } from "./tabs";
 import { Ticks } from "./ticks";
 
-// The home space of each age, as pictures of the design's own screens: a computer's (1440 × 1024)
-// from 768px, a phone's (844 × 390) below it. The designer's names, dark in both modes.
+// The home space of each age, as pictures: a computer's from 768px, a phone's below it.
 const PICTURES = import.meta.glob<string>("@/assets/landing/home/*.webp", {
   eager: true,
   query: "?url",
@@ -59,8 +58,7 @@ export function AgeHomes() {
           onChange={setChosen}
           panel={PANEL}
         />
-        {/* Every age is in the same place, so the panel is as tall as the tallest one and the page
-            does not jump when the age changes. */}
+        {/* Every age is in the same place, so the panel is as tall as the tallest and the page does not jump. */}
         <div
           id={PANEL}
           className="lp-age-view lp-reveal"

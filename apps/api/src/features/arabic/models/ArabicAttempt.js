@@ -1,6 +1,4 @@
-// One step of a child in the Arabic track (BE-07): a letter seen and heard, a word read aloud, a
-// meaning chosen, or a letter picked by its sound (a question). The recording is kept apart
-// (AudioRecording), and only when a teacher reviews the reading.
+// One step of a child in the Arabic track (BE-07). The recording is kept apart (AudioRecording).
 import mongoose from "mongoose";
 import { AI_DECISIONS, AI_QUALITIES } from "@tibyan/contracts";
 import { ATTEMPT_STAGES } from "../services/arabicFile.js";
@@ -31,12 +29,10 @@ const arabicAttemptSchema = new mongoose.Schema(
     // Made by the app for each step. The same id again is the same attempt (VAL-010)
     clientAttemptId: { type: String, required: true, immutable: true, trim: true, maxlength: 64 },
 
-    // Letters: always true (seen and heard). Meanings and questions: the choice was right.
-    // Words: the AI accepted the reading.
+    // Letters: always true. Meanings and questions: the choice was right. Words: the AI accepted the reading.
     correct: { type: Boolean, required: true, immutable: true },
 
-    // Meanings and questions only: the choice made (a choice's id, or a letter's or a word's code
-    // for a question the app makes)
+    // Meanings and questions only: the choice made
     choice: { type: String, maxlength: 20, immutable: true },
 
     // Words only: the AI's result, without findings (a word check has none)
@@ -55,8 +51,7 @@ const arabicAttemptSchema = new mongoose.Schema(
       immutable: true,
     },
 
-    // Words and sentences only: the AI could not hear the reading. It has no result, and it counts
-    // as one of the item's tries, as an unclear recitation does on the Quran planet.
+    // The AI could not hear the reading. It has no result, and it counts as one of the item's tries.
     unclear: { type: Boolean, default: false, immutable: true },
 
     // Words only: set when the AI service failed and the fallback result was saved

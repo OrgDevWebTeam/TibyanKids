@@ -1,8 +1,6 @@
 import { type AssignedMission } from "@/features/child/api/story-api";
 
-// The lesson journey of Figma "Child World · 6–8", section 5: four steps shown in the journey
-// bar (CW/Journey steps), then the "Lesson complete" screen. The child moves forward only; the way
-// out is the header's close button, and coming back to the same story resumes where they left it.
+// The lesson journey: four steps, then "Lesson complete". Forward only, and it resumes where the child left.
 
 export const JOURNEY_STEPS = ["story", "decision", "activity", "mission"] as const;
 export type JourneyStep = (typeof JOURNEY_STEPS)[number];
@@ -90,8 +88,7 @@ export function stepState(step: JourneyStep, screen: JourneyScreen): "done" | "c
   return index === at ? "current" : "next";
 }
 
-// Where each child stopped in each story, so leaving and coming back resumes the journey. In
-// memory only: it goes with the tab, like the session, and nothing about the child is stored.
+// Where each child stopped in each story. In memory only: nothing about the child is stored.
 const places = new Map<string, JourneyState>();
 
 /** The name a story's place is kept under. */

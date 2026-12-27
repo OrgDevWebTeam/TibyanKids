@@ -1,5 +1,4 @@
-// Giving money back: asked by a platform admin here, or made on PayPal's site and told to us by its
-// message (onPayPalEvent.js). Both end in recordRefund, and each refund is counted once.
+// Giving money back, asked here or on PayPal's site. Both end in recordRefund, so each counts once.
 import { randomUUID } from "node:crypto";
 import Payment from "../models/Payment.js";
 import AppError from "../../../shared/AppError.js";

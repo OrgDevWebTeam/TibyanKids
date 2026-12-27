@@ -1,5 +1,4 @@
-// A week's number in the year, shared by Child growth's chart ("W48") and Family Tasks' week
-// switcher ("Week 48 · 23–29 Nov"). Pure, so it is easy to test.
+// A week's number in the year, shared by Child growth's chart and Family Tasks' week switcher.
 
 /** The week's number in the year. */
 export function weekNumber(from: string): number {

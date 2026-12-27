@@ -1,5 +1,4 @@
-// Tracing a letter: how much of its shape the finger has passed over. Works for any letter, from
-// the pixels of its glyph, so no letter needs its own drawing.
+// Tracing a letter: how much of its shape the finger has passed over.
 
 export type Point = { x: number; y: number };
 

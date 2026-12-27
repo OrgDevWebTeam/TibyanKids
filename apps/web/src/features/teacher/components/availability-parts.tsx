@@ -5,9 +5,7 @@ import type { CalendarDay } from "@/shared/utils/weekly-time";
 import type { TeacherBooking } from "@/features/teacher/api/bookings-api";
 import { useI18n } from "@/shared/i18n/locale-data";
 
-// Parts of Availability (Figma "Teacher Dashboard", sections 2 and 2b): the "Your usual hours"
-// card, the booked session sheet with its Google Meet link, the cancel question, and the phone's
-// day list that takes the grid's place under the tablet size.
+// Parts of Availability: "Your usual hours", the booked session's sheet, and the phone's day list.
 
 /** What a booked hour opens: its lesson and the day it falls on in the week shown. */
 export type OpenLesson = { booking: TeacherBooking; day: CalendarDay };

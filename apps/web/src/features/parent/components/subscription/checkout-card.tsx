@@ -2,9 +2,7 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { CircleAlertIcon, CircleCheckIcon } from "@/shared/components/dashboard-icons";
 import { CARD_CLASS, type Row } from "./parts";
 
-// The card that takes the checkout's place while it goes to PayPal or pays, and that says how it
-// ended (Figma "Parent Dashboard", section 12B): a round icon, the title, one line, the lilac box
-// with the values in their own column, and the buttons.
+// The card that takes the checkout's place while it pays, and says how it ended.
 
 const LOOKS = {
   busy: {

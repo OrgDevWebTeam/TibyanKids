@@ -71,8 +71,7 @@ export function childItem(item, saved = {}) {
     item.letterAudio && letterAudioUrl({ code: item.letterAudio.code }, item.letterAudio.kind);
   return {
     ...forChild(item, { choiceOrder: saved.choiceOrder, audioUrl }),
-    // Something read aloud: the time for it, whether this is the second reading, why the last
-    // recording was not a reading, and whether the child may go on without the microphone
+    // Something read aloud: its time, whether it is the second reading, and why the last one did not count
     ...(READ_SECONDS[item.kind] && {
       seconds: READ_SECONDS[item.kind],
       readAgain: saved.reads > 0 && saved.reads < MAX_READS,
@@ -162,8 +161,7 @@ export async function sendCurrent(res, bank, assessmentId) {
   return res.status(200).json({ status: "success", placement: openView(bank, now) });
 }
 
-// What a request saw of an item, which the save asks to be unchanged. A field the item never had is
-// matched by null, so a test from before the field still saves.
+// What a request saw of an item, which must be unchanged at the save. null also matches a missing field.
 const UNCHANGED = ["answeredAt", "reads", "unclear", "timeouts", "aiFailures"];
 
 /** The filter that the item at `index` still has these values. */

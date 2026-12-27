@@ -1,8 +1,4 @@
-/*
- * "Entry · Expired link" (Figma "Child World · 6–8", section 1c): the sleeping moon with the rocket
- * going round it. Values from the Desktop 1440×1024 and Tablet 1024×768 frames, at 72% on Mobile
- * 390×844 (--k). The picture's places are in px of the desktop frame's 220×170 illustration.
- */
+/* "Entry · Expired link": the sleeping moon with the rocket going round it, at 72% on phones (--k). */
 .cw-sleep {
   --k: 0.72;
   position: relative;
@@ -44,10 +40,7 @@
   opacity: 0.7;
 }
 
-/*
- * "Rocket orbit · 12 s linear loop": clockwise round the moon, the nose along the path. The frames
- * draw it at 120° from the top, so it starts there, and stays there with reduced motion.
- */
+/* The rocket goes clockwise round the moon in 12s, from 120°, and stays there with reduced motion. */
 .cw-sleep-orbit {
   position: absolute;
   top: calc(86px * var(--k));

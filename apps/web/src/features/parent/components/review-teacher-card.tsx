@@ -12,9 +12,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 import { SESSIONS_CARD } from "./sessions-header";
 
-// Who reviews each child's Quran recitations (not in the design): the first Quran teacher the child
-// had a one-to-one session with, until the parent chooses another of the child's teachers here. The
-// API keeps an Arabic reviewer too; the review asked to leave that choice out of the page.
+// Who reviews each child's recitations: their first Quran teacher, until the parent chooses another.
 
 type Kid = { id: string; name: string; status: string };
 

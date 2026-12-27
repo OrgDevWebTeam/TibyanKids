@@ -2,8 +2,7 @@ import { CreditCardIcon } from "@/shared/components/dashboard-icons";
 import { type PaymentMethod } from "@/shared/api/subscription-api";
 import { PayPalMark } from "./paypal-mark";
 
-// The marks of the cards, on white tiles like PayPal's. Their names are said in text
-// beside them.
+// The marks of the cards, on white tiles like PayPal's. Their names are said in text beside them.
 
 const TILE =
   "grid h-8 w-12 shrink-0 place-items-center overflow-hidden rounded-lg border border-line bg-[#fff]";

@@ -1,9 +1,6 @@
 import { type ApiResult, apiRequest } from "@/shared/api/client";
 
-// The teacher's side of the API (BE-08, BE-09, BE-10): their weekly hours, the weekly lessons
-// parents booked with them, and the Quran recitations the checker was not sure about. A teacher
-// only ever sees the children assigned to them, and only a few fields of each. Times are "HH:MM"
-// in the family time zone the API sends with them. Only the fields the screens use.
+// The teacher's side of the API (BE-08, BE-09, BE-10): only the children assigned to them, and few fields.
 
 export const BASE = "/api/v1/teacher";
 

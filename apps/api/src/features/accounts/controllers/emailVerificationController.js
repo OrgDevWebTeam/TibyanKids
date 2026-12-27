@@ -27,9 +27,7 @@ export async function verifyEmailCode(req, res) {
     return res.status(409).json({ status: "fail", message: "Email is already verified" });
   }
 
-  // The attempt is counted BEFORE the code is checked, in one atomic step that only succeeds
-  // while the code is unused, unexpired and has attempts left. Guesses sent at the same moment
-  // are each counted, so no more than 5 can ever be checked.
+  // Counted BEFORE the code is checked, in one atomic step, so guesses sent together never pass 5.
   const user = await User.findOneAndUpdate(
     {
       _id: userId,
@@ -100,8 +98,7 @@ const EMAIL_IN_USE = "This email is already used by another account";
 
 /** Changes an email that was typed wrong, before it is verified, and sends a new code to it. */
 export async function changeEmail(req, res) {
-  // The validation already makes it a string. String() and $eq make sure, here too, that it is
-  // only ever used as a value and never read as a query operator such as { "$ne": "" }.
+  // String() and $eq make sure it is only a value, never a query operator such as { "$ne": "" }.
   const email = String(req.body.email);
   const user = await User.findById(req.user._id);
 
@@ -117,8 +114,7 @@ export async function changeEmail(req, res) {
     return res.status(409).json({ status: "fail", message: EMAIL_IN_USE });
   }
 
-  // A new code replaces the old one, so the code sent to the old address stops working.
-  // The condition makes it fail if the email was verified in the meantime.
+  // A new code replaces the old one. The condition makes it fail if the email was verified in the meantime.
   const verification = createVerificationCode(user._id);
   let updated;
   try {

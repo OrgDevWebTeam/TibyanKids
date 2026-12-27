@@ -1,10 +1,6 @@
 import { type WordCheck } from "@/features/child/api/arabic-api";
 
-// Reading a word or a sentence aloud on the Arabic planet (the words and sentences levels). Each
-// reading is checked by the AI, which says "accepted" or "not recognised", never "wrong" (ADR-0010);
-// a recording it could not hear is "unclear". All three count as a try, here and in the API, as on
-// the Quran planet: after the third the child moves on. An item the API says is already finished
-// is not read again.
+// Reading a word or sentence aloud. Accepted, not recognised or unclear: each is a try, and the third moves on.
 
 /** Readings of a word or a sentence before the child moves on (the API's TRIES). */
 export const WORD_TRIES = 3;

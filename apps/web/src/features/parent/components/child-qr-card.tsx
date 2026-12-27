@@ -7,11 +7,7 @@ import { useDashboard } from "@/features/parent/utils/dashboard-context";
 import { QrImage } from "./qr-image";
 import { useChildLoginCode } from "@/features/parent/hooks/use-child-login-code";
 
-// "Sign-in QR code" on Child Profile (Figma "Parent Dashboard", section 7, `248:10582`): the code
-// the child scans with their own device, in a 200px box, and the note under it. As designed, the box
-// is white with a dark code, and on the dark theme the page's colour with a light code (the pop-up's
-// stays white). The API makes a code only for a child with the family's consent; without it the box
-// says so.
+// "Sign-in QR code": the child scans it with their own device. The API makes one only with consent.
 
 /** The QR code that signs the child in. */
 export function ChildQrCard({ child }: { child: ChildDetails }) {

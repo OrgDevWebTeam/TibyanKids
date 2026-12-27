@@ -46,16 +46,7 @@ import { PlanetLesson } from "@/features/child/components/lesson/planet-lesson";
 import { PlanetTime, TimeUp } from "@/features/child/components/lesson/planet-time";
 import "@/features/child/styles/arabic-planet.css";
 
-// FE-07: the Arabic planet (Figma "Child World · 6–8", section "7· Arabic planet"), in the cockpit of
-// the Manners planet. At the letters level (the child's Arabic level 0-1) the next three
-// letters: the pet shows each one and plays its name and sound, asks which letter a sound is, and
-// the child traces it; then "Word meaning". At the words level (2-3) the next five words: each one
-// spelled by its letters' names and said by the pet, read aloud by the child (the AI word check,
-// three tries), then its meaning. At the sentences level (4-5) the next five sentences: the child
-// taps the word that fills the gap, the pet reads the sentence, and the child reads it (the AI
-// sentence check, three tries). The pet speaks (pet-voice.ts, as on the Quran planet), and each
-// step's sound plays once it has. A lesson under way is kept on this device ("Welcome back"). There
-// is no daily limit but the plan's minutes: "Next lesson" opens the next ones, up to the level's end.
+// FE-07: the Arabic planet: letters, then words, then sentences, by the child's level (arabic-lesson.ts).
 
 type ArabicData =
   | {

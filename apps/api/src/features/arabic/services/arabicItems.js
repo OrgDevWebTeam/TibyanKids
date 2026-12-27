@@ -1,9 +1,4 @@
-// The Arabic track's content (BE-07): packages/contracts/data/arabic_items.json. Four stages:
-// letters (heard and seen, with any questions the content team adds; the AI never scores a letter,
-// D-017), words (read aloud, checked by the AI word check, FR-ARB-002), meanings (choose what a word
-// means) and sentences (fill the gap with a word, then read the whole sentence, checked by the AI
-// sentence check). This file checks the format when the API starts. The content admin's own items
-// (features/arabic/models/ArabicItem.js) are added to the file's once ready (src/features/arabic/services/arabicContent.js).
+// The Arabic track's content (BE-07): letters, words, meanings and sentences. Checked when the API starts.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";

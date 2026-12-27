@@ -9,15 +9,7 @@ import {
   type MeaningItem,
 } from "@/features/child/api/arabic-api";
 
-// One lesson of the Arabic planet (Figma "Child World · 6–8", section "7· Arabic planet"). At the
-// letters level a lesson has three letters (GET .../arabic/today gives the next ones, with no daily
-// limit): for each one the pet shows
-// it and plays its name and its sound ("meet"), asks which letter a sound is (its questions), then
-// the child traces it; a word's meaning comes last. At the words level it has five words: the
-// pet spells each one by its letters' names and says it, the child reads it (the AI word check, three
-// tries), then answers its meaning. At the sentences level it has five sentences: the child
-// fills each one's gap with a word, then reads it whole (the AI sentence check, three tries). What
-// was finished before is skipped. Pure parts, and the place this device keeps.
+// One lesson of the Arabic planet: three letters, or five words or sentences, by level. What was done is skipped.
 
 export type LessonStep =
   | { kind: "meet"; letter: ArabicLetter }
@@ -40,10 +32,7 @@ export function serverLines(steps: readonly LessonStep[]): Record<string, string
   return lines;
 }
 
-/**
- * Where a child stopped: the lesson's letters, words or sentences (their codes, joined by commas)
- * and word meaning, the step (from 0) and the XP it gave so far.
- */
+/** Where a child stopped: the lesson's items (their codes, with commas), the step (from 0) and the XP so far. */
 export type SavedLesson = { items?: string; meaning?: string; step: number; xp: number };
 
 export type ArabicLesson = {

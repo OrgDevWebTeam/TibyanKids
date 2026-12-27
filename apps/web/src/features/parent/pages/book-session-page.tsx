@@ -22,12 +22,7 @@ import { useDashboard } from "@/features/parent/utils/dashboard-context";
 import { NeedChildDialog } from "@/features/parent/components/need-child-dialog";
 import { BookHeader, FoundTeachers } from "@/features/parent/components/sessions/found-teachers";
 
-// Book a one-to-one session (Figma "Parent Dashboard", section 14, FE-09): every teacher of the
-// family's children, soonest free first, each with About (Teacher profile) and Book. Book and Pick
-// another time open the same pop-up (Figma "Sessions · Pick another time"): the calendar, the day's
-// free times and the child, with Book sending the request to the teacher. Book starts on the
-// teacher's soonest free time, or the filter's. The teacher shown in About stays in the page's
-// history entry, never in the address.
+// Book a one-to-one session (FE-09): every teacher of the family's children, soonest free first.
 
 /** Which teacher About shows, kept in the history entry (`location.state`). */
 type AboutState = { teacher?: string } | null;
@@ -43,8 +38,7 @@ export function Component() {
   const aboutId = (location.state as AboutState)?.teacher;
   const sessionsPath = `/${locale}/dashboard/sessions`;
 
-  // The teacher whose calendar is open, by id, so it shows the latest free times, and the time
-  // chosen first.
+  // The teacher whose calendar is open, by id, so it shows the latest free times.
   const [pickingId, setPickingId] = useState<string>();
   const [initial, setInitial] = useState<FreeTime>();
   const [pickMode, setPickMode] = useState<"free" | "any">("free");
@@ -85,8 +79,7 @@ export function Component() {
   const about = teachers.find((teacher) => teacher.id === aboutId);
   const picking = teachers.find((teacher) => teacher.id === pickingId);
 
-  // Book: the teacher's free times only. Pick another time: any hour of the day. With no child
-  // to book for, both ask for one first.
+  // Book: the teacher's free times only. Pick another time: any hour of the day.
   function openBook(teacher: FamilyTeacher) {
     if (teacher.childIds.length === 0) return setNeedsChild(true);
     setInitial(slotToBook(teacher, filter, new Date()));

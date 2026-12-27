@@ -1,8 +1,6 @@
 import mongoose from "mongoose";
 
-// The voice of a message, or of a teacher's review of a recording. The sound is an encrypted file in
-// the recording store, with the same delete date as a recitation (SEC-006). Once the file is gone
-// storageKey is too, and the rest stays.
+// The voice of a message or a review: an encrypted file, deleted like a recitation (SEC-006).
 export const voiceSchema = new mongoose.Schema(
   {
     storageKey: { type: String, maxlength: 100, select: false },

@@ -1,5 +1,4 @@
-// The order children get a planet's content in, as the content admin arranged it on Planets Content.
-// A planet nobody arranged keeps the order it had before.
+// The order of a planet's content. A planet nobody arranged keeps the order it had before.
 import PlanetOrder from "../models/PlanetOrder.js";
 
 /** The saved order of a planet (ids as text), or null. */

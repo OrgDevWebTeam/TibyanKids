@@ -1,6 +1,4 @@
-// Keeps files in an S3 bucket, such as Cloudflare R2. It has the same four actions as the local
-// store, so the rest of the app does not know which one it uses. Recordings and
-// profile pictures each need a bucket of their own (src/shared/settings/photoRules.js).
+// Keeps files in an S3 bucket, with the local store's four actions. Recordings and pictures need one each.
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import {
@@ -63,8 +61,7 @@ export function createS3ObjectStore({ bucket, region, endpoint, client }) {
       );
     },
 
-    // Its size and a stream of the bytes from start to end (both included), or null when it is not
-    // there. With no range, the whole file. range is { start, end } or { suffix } (the last bytes).
+    // Its size and a stream of its bytes, or null. range: { start, end } (both included) or { suffix }.
     async open(key, range) {
       let size;
       try {

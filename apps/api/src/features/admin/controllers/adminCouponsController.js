@@ -1,5 +1,4 @@
-// The Platform Admin's coupons (docs/contracts/admin-coupons.md). Each is made, turned off or on, or
-// deleted by itself, with the password and an audit event.
+// The Platform Admin's coupons (docs/contracts/admin-coupons.md), each change with the password and an audit event.
 import mongoose from "mongoose";
 import Coupon from "../../billing/models/Coupon.js";
 import { stateOf } from "../../billing/services/coupons.js";

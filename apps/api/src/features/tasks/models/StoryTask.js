@@ -1,15 +1,11 @@
-// A story turned into a learning task package (FR-STORY-001, CRS section 8: StoryTask).
-// It links one story (a Content of type "story") to one family task (a Content of type "task")
-// and holds what the package adds to them: the learning outcomes, the vocabulary and the decision
-// challenge. The rules for when a package may be published are in features/tasks/services/contentLinking.js.
+// A story's package (FR-STORY-001): its story, its task, outcomes, vocabulary and challenge.
 import mongoose from "mongoose";
 import Content from "../../content/models/Content.js";
 import { LINK_RULES } from "../services/contentLinking.js";
 
 const STORY_TASK_STATUSES = ["draft", "published", "archived"];
 
-// What each learning outcome counts toward (Ola's Building a Story, step 4 · Outcomes: Arabic, Quran,
-// Faith or Manners). These are the planets' pillar names, so "character" is Manners.
+// What each outcome counts toward: the planets' pillar names, so "character" is Manners.
 export const OUTCOME_COMPETENCIES = ["arabic", "quran", "faith", "character"];
 
 // How big each part may be. These are field sizes, not product rules.
@@ -68,23 +64,19 @@ const storyTaskSchema = new mongoose.Schema(
       immutable: true,
     },
 
-    // The task the child gets after the story, or null: a story may come without one. It can change
-    // while the package is a draft.
+    // The task the child gets after the story, or null. It can change while the package is a draft.
     taskId: { type: mongoose.Schema.Types.ObjectId, ref: "Content", default: null },
 
-    // Ola's optional "Second mission" (Add content · Story, step 3): a mission of the same story that
-    // shows on the planet and day it has, like any dated mission. It is not given out with the story.
+    // Ola's optional "Second mission": it shows on its own day, and is not given out with the story.
     secondTaskId: { type: mongoose.Schema.Types.ObjectId, ref: "Content", default: null },
 
-    // What the parents should know about the story, one short sentence each. They read it under the
-    // story's task, so a story with no task needs none.
+    // What the parents should know about the story. They read it under its task, so without one none is needed.
     outcomes: {
       type: [{ type: String, trim: true, maxlength: STORY_TASK_LIMITS.outcomeLength }],
       validate: maxItems(STORY_TASK_LIMITS.outcomes, "learning outcomes"),
     },
 
-    // The competencies of each outcome, one or several, in the same order (step 4). An empty list
-    // while none is chosen yet. Older packages have one name for each outcome, or an empty list.
+    // The competencies of each outcome, in the same order. Older packages have one name each, or an empty list.
     outcomeCompetencies: {
       type: [[{ type: String, enum: OUTCOME_COMPETENCIES }]],
       validate: maxItems(STORY_TASK_LIMITS.outcomes, "outcome competencies"),
@@ -100,8 +92,7 @@ const storyTaskSchema = new mongoose.Schema(
     challenge: {
       prompt: { type: String, trim: true, maxlength: STORY_TASK_LIMITS.promptLength },
       arabicPrompt: { type: String, trim: true, maxlength: STORY_TASK_LIMITS.promptLength },
-      // The place of the correct choice in options, the same in both languages. Only the content
-      // team sees it: a child is never sent the answer.
+      // The place of the correct choice. Only the content team sees it: a child is never sent the answer.
       answer: { type: Number, min: 0, default: null },
       options: {
         type: [optionSchema],

@@ -6,10 +6,7 @@ import { type PackageRest, type StoryIds, storyBody } from "./story-body";
 import { saveStoryMissions } from "./story-saving";
 import { type AgeBand, type Level, bandsOf, levelsOf } from "./content-list";
 
-// The Content editor (tibyan v2, "content admin", 119-4329), drawn for a story: its title, video,
-// challenge question, story mission, optional second mission and outcomes, with its age band and
-// level as Tags. The challenge and the outcomes are the story's own (docs/contracts/content-editor.md);
-// the missions are linked by the story package (docs/contracts/content-add.md, "Stories").
+// The Content editor, for a story: its texts, video, challenge, missions, outcomes and Tags.
 
 /** Only draft and rejected content can be changed: anything else opens read-only. */
 export const CHANGEABLE = ["draft", "rejected"] as const;
@@ -17,8 +14,7 @@ export const CHANGEABLE = ["draft", "rejected"] as const;
 /** At most 10 outcomes, as the API allows. */
 export const MOST_OUTCOMES = 10;
 
-// The editor keeps its outcomes as plain sentences on the story; Building a Story's step 4 gives
-// each one a competency in the package (docs/contracts/story-package.md)
+// The editor keeps outcomes as plain sentences; Building a Story also gives each one a competency
 export type EditorForm = Omit<StoryForm, "outcomes"> & {
   question: string;
   arabicQuestion: string;

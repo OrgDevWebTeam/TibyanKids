@@ -22,9 +22,7 @@ import { type ApiResult } from "@/shared/api/client";
 import { getSession } from "@/shared/session/session-store";
 import { Fact, Initial, reviewLine } from "@/features/teacher/components/students-parts";
 
-// My students (Figma "Teacher dashboard", 12 · My students, Assigned only): the children assigned
-// to the teacher now, each with what helps teach them (GET /teacher/children). "Request support
-// access" waits for its design and API, so it is left out.
+// My students: the children assigned to the teacher now, each with what helps teach them.
 
 type Data = { students: ApiResult<MyStudent[]> };
 

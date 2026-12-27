@@ -19,8 +19,7 @@ import { CancelButton } from "./cancel-button";
 import { CancelGroupDialog, GroupLinkDialog } from "./group-session-dialogs";
 import { JoinBlock, lessonState } from "./session-parts";
 
-// Reserved sessions · the teacher's group sessions (not in the design): those planned, each with
-// Join, its link and Cancel; and those that are over and still need their recording.
+// The teacher's group sessions: those planned, and those that still need their recording.
 
 /** A session's day and hours in the time zone: `start` and `end` are "HH:MM". */
 export function groupTimes(session: TeacherGroupSession, timeZone: string) {

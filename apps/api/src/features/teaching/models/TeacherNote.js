@@ -8,13 +8,7 @@ import {
 } from "../services/noteRules.js";
 import { indexVoices, voiceSchema } from "../../../shared/models/voiceSchema.js";
 
-// Something a teacher checks after a Quran session (BE-10, FR-QUR-006; the CRS "TeacherReview"):
-// an ayah the model was not sure about, a session that ran out of time, or an accepted ayah from
-// the review sample. Made by src/features/teaching/services/sessionNotes.js; a teacher decides and closes it.
-// Never the child's audio or a transcript. The teacher's comment, as text or voice, is about a child, so it
-// never goes to the audit log, a notification or the training export.
-// An Arabic word or sentence the child could not read is checked the same way: `stage` and
-// `itemCode` in place of the surah and the ayah (src/features/arabic/services/arabicReviews.js).
+// Something a teacher checks (BE-10, FR-QUR-006). Their comment is about a child, so it is never logged.
 
 /** Whether the note is about Arabic. */
 const isArabic = (note) => ARABIC_SOURCES.includes(note.source);
@@ -76,7 +70,6 @@ const teacherNoteSchema = new mongoose.Schema(
     status: { type: String, enum: ["open", "closed"], default: "open" },
 
     // A child without a teacher: who opened the note, and when. It is theirs for a while
-    // (src/features/teaching/services/reviewTeacher.js)
     claimedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     claimedAt: { type: Date, default: null },
 

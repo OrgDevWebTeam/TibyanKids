@@ -7,10 +7,7 @@ import { type PlanetForm } from "./add-planet";
 import { type StoryForm, type StoryMission } from "./add-story";
 import { type EditorForm } from "./story-editor";
 
-// The author writes in the language they use the app in; the API's translator writes the other one
-// when the form is saved, and a Review admin checks both (docs/contracts/content-translation.md).
-// A form always holds both languages. Only the one being written shows, unless the translator is
-// off or a saved draft has a text in the other language alone: then both show, as before.
+// The author writes one language and the API's translator the other. Both show only when that is not possible.
 
 /** One text of a form in both languages, and the most characters the API keeps of it. */
 export type Pair = { en: string; ar: string; max: number };

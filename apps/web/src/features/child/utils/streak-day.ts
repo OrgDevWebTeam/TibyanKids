@@ -1,6 +1,4 @@
-// When the streak celebration shows (Figma "Child World · 6–8", section "10· Streak celebration"),
-// and the days of its "This week" card. Pure parts and the little kept on this device, so they are
-// easy to test. The API counts the streak; a missed day is never pointed at (rewards.md, decision 2).
+// When the streak celebration shows, and its "This week" days. A missed day is never pointed at (rewards.md).
 
 /** The parts of the API's rewards used here; its week is the last 7 days, the last one today. */
 export type StreakDay = { date: string; active: boolean };

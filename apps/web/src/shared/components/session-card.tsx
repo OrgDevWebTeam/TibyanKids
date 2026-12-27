@@ -32,8 +32,7 @@ export function DateTile({ locale, day }: { locale: Locale; day: CalendarDay }) 
   );
 }
 
-// Avatar, Type Initials, on the secondary action colour: 28px with Caption (session card), 64px
-// with H4 (teacher card) and 96px with H2 (teacher profile).
+// The initials in a circle: 28px on a session, 64px on a teacher's card, 96px on their profile.
 const INITIALS_SIZES = {
   small: "size-7 text-caption font-medium",
   large: "size-16 text-xl leading-7 font-bold",

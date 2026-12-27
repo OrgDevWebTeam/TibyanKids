@@ -38,18 +38,7 @@ import "./planet-map-home.css";
 import "./space-home.css";
 import { MapStops } from "./map-stops";
 
-// The Space home of ages 12–14 (Figma "Child World · 6–8", section "14· Space home 12–14 · planet
-// map"), in Phone landscape (844×390), Tablet (1024×768) and Desktop (1440×1024), English and
-// Arabic: the five planets still, as a constellation, a thin line between each two neighbours, and
-// the rocket resting in the middle until its first flight. Each planet shows its
-// progress ring and percentage (planet-progress.ts). The map covers the whole screen, with larger
-// planets than the frames' (mapLayout). In Arabic it is mirrored and the rocket leans the other way. The sky, the
-// bottom bar and the missions pop-up are the map's (home-parts).
-//
-// The design has no frame for a tap on a planet: as on the 9–11 orbit, the rocket flies there (1.6s
-// along a dashed path, or a fade with reduced motion) and parks, the planet is chosen (ring, glow,
-// filled tag) and "Continue" opens beside it with its mission of today. Escape or a tap on the sky
-// lets go of it. The rocket stays by its planet for the next visit.
+// The Space home of ages 12–14: the planets still, as a constellation, each with its progress.
 
 /** How the rocket leans before its first flight. */
 const MIDDLE_LEAN = { en: 28, ar: -28 };

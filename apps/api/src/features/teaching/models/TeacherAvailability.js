@@ -1,9 +1,7 @@
 import mongoose from "mongoose";
 import { DAY_MINUTES, overlaps } from "../services/weeklyTime.js";
 
-// The weekly hours a teacher can teach (BE-08). The teacher replaces the whole list at once.
-// Times are minutes after midnight in `timeZone` (src/features/teaching/services/weeklyTime.js).
-// Every other hour of the week: the most separate windows the 24-hour grid can make
+// The weekly hours a teacher can teach (BE-08). At most every other hour of the week, as separate windows
 export const MAX_WINDOWS = 84;
 
 const windowSchema = new mongoose.Schema(

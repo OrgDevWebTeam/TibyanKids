@@ -1,6 +1,4 @@
-// When the Google Meet link of a lesson can be opened (BE-09, FE-08): for a weekly lesson from its
-// booking, for a group session from its date. The link itself is given out only inside this window
-// (src/features/teaching/controllers/lessonRoomController.js).
+// When a lesson's link can be opened (BE-09, FE-08). It is given out only inside this window.
 import { addDays, dayOf, instantAt } from "../../../shared/days.js";
 import { weekdayOf } from "../../tasks/services/planDay.js";
 
@@ -36,9 +34,7 @@ export function lessonWindow(booking, now = new Date()) {
   // Not before the first lesson the parent picked
   const nowDay = dayOf(now, booking.timeZone);
   const today = booking.startsOn && booking.startsOn > nowDay ? booking.startsOn : nowDay;
-  // A lesson ends by midnight, so today's lesson is the earliest that can still be open; tomorrow's
-  // may already be open before midnight (a lesson at 00:00). Every cancelled date can push the next
-  // lesson one week further.
+  // Tomorrow's lesson may open before midnight, and every cancelled date can push the next one a week further.
   const lastOffset = 7 * ((booking.skipped ?? []).length + 1);
   for (let offset = 0; offset <= lastOffset; offset += 1) {
     const date = addDays(today, offset);

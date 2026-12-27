@@ -1,5 +1,4 @@
-// What a person is told when their account is suspended, closed, opened again or deleted.
-// The address is the account's own and was verified; no name, child or plan is in these emails.
+// What a person is told when their account is closed, opened or deleted. No name, child or plan is in it.
 import {
   badge,
   button,

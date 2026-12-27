@@ -6,9 +6,7 @@ import {
   toLessonNote,
 } from "./past-lessons-api";
 
-// One lesson of the teacher's (Reserved sessions · Session details): its Google Meet room for Join
-// and its title (docs/contracts/lessons.md), and the note to the parent after it (SessionNote,
-// from Osama's #216).
+// One lesson of the teacher's: its Google Meet room, its title, and the note to the parent after it.
 
 const BASE = "/api/v1/teacher";
 export const MEET_LINK = /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/;

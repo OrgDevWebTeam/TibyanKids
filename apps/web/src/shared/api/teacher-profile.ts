@@ -1,9 +1,6 @@
 import { type ApiResult, apiRequest } from "./client";
 
-// The teacher profile (FE-08, Mousa's contract `docs/contracts/teacher-profile.md`, v1.2): the
-// teacher fills it in, and a parent reads it before booking, with the soonest time their child
-// could book. One PUT saves the whole profile, lists included; any other field is refused.
-// It lives here, not in a feature, because the teacher's pages and the parent's booking both use it.
+// The teacher profile (docs/contracts/teacher-profile.md v1.2). One PUT saves all of it, lists included.
 
 export type Subject = "quran" | "arabic";
 

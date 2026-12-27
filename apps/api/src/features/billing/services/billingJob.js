@@ -1,5 +1,4 @@
-// Runs every few minutes: renews the plans whose time has come, tries failed payments again, and asks
-// PayPal about payments whose answer was lost. Two servers can run it at once (billingLock.js).
+// Renews plans, tries failed payments again and asks about lost ones. Two servers can run it at once.
 import BillingAccount from "../models/BillingAccount.js";
 import Family from "../../accounts/models/Family.js";
 import Payment from "../models/Payment.js";
@@ -19,8 +18,7 @@ const BATCH = 200;
 const SETTLE_AFTER_MS = 2 * 60 * 1000;
 // Every payment is told before it is taken, also the one of a plan paid every month
 const NOTICE_DAYS = 7;
-// A higher price is told from two weeks before it is paid. In the last week it is too late, and the
-// old price stays for one more payment (quote.js).
+// A higher price is told two weeks before. In the last week it is too late, so the old price stays once more.
 const PRICE_NOTICE_FROM_DAYS = 14;
 
 /** One family's problem never stops the others. */

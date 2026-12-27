@@ -9,9 +9,7 @@ import { getSession } from "@/shared/session/session-store";
 import { ConfirmDeleteForm, DangerZone } from "./danger-zone";
 import { DashboardDialog } from "@/shared/components/dashboard-dialog";
 
-// "Remove child" on Child Profile (Figma "Parent Dashboard", section 7: Danger zone and Delete
-// confirm; BE-13). Deleting is for good, so the parent types the child's name and ticks that they
-// understand before the red button works. The API checks the name too.
+// "Remove child" (BE-13), for good: the parent types the child's name first, and the API checks it too.
 
 /** Keeps a name in its own direction inside a sentence of the other language. */
 const isolate = (text: string) => `⁨${text}⁩`;

@@ -17,8 +17,7 @@ import { groupTimes } from "./group-sessions";
 import { UPLOAD_PAGE } from "@/features/teacher/utils/recording-due";
 import { StatusChip, lessonState } from "./session-parts";
 
-// Availability · a group session's hour opens this sheet, as a booked hour opens the booked
-// session's: its Google Meet link and Cancel session until 15 minutes before, then its recording.
+// A group session's sheet: its link and Cancel until 15 minutes before, then its recording.
 
 const DOT = "·";
 

@@ -1,6 +1,4 @@
-// The platform's settings (docs/contracts/admin-settings.md): what each one is, and its value now.
-// This is the only place the rest of the code reads them from. Each request reads the saved ones
-// first (loadSettings, in authenticate), so every server uses a change at once; the jobs read them twice a minute.
+// The platform's settings and their values now. Read at each request, so every server uses a change at once.
 import mongoose from "mongoose";
 import { z } from "zod";
 import PlatformSettings, { SETTINGS_ID } from "../models/PlatformSettings.js";
@@ -39,8 +37,7 @@ const accountOn = (...sites) =>
     }, "Not a link to an account on this site")
     .nullable();
 
-// state: "active" (the code enforces it), "saved_only" (kept, and nothing uses it yet), "locked"
-// (never changes) or "unavailable" (the platform cannot do it). risk: the admin confirms it is them.
+// state: "active", "saved_only" (nothing uses it yet), "locked" or "unavailable". risk: the admin confirms.
 const defined = {
   timeZone: {
     section: "general",

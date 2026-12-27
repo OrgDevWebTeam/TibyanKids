@@ -16,16 +16,12 @@ import { homeOf } from "@/shared/session/area-access";
 import { getSession, signIn, signOut, useSession } from "@/shared/session/session-store";
 import { type ApiResult } from "@/shared/api/client";
 
-// Development only: signs in a test parent on the local API (apps/api), creating the account the
-// first time. Real sign-in (G06) comes with its task. Production bundles do not contain this page.
+// Development only: signs in a test parent on the local API (apps/api), creating the account the first time.
 
-// Local test accounts only: the test ID becomes the email, and every test account shares this
-// password, with the capital letter and symbol the API asks of new passwords. The `.test` domain is
-// reserved, so no real address can match.
+// Local test accounts only: the test ID becomes the email, on the reserved `.test` domain, with one shared password.
 const TEST_EMAIL_DOMAIN = "tibyan.test";
 const TEST_PASSWORD = "Local-test-password";
-// The API requires the accepted policy version at registration. This is the test value the API's
-// own tests use; real sign-up sends the published version.
+// The API requires the accepted policy version at registration.
 const TEST_POLICY_VERSION = "v1";
 
 // The text lives here, not in the dictionaries, so it stays out of production bundles with the page.

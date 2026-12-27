@@ -1,10 +1,7 @@
 import { type StoryDomain } from "@/features/child/api/story-api";
 import { CheckGlyph } from "./story-icons";
 
-// CW/Planet of Figma "Child World · 6–8". Each subject has its planet colour (Read me: Quran =
-// mint, Arabic = yellow, Faith = pink, Future skills = Violet 400). Arabic and Quran are the
-// collection's ring colours; Faith has no ring in the file yet, so it takes the design system's
-// pink. Character has no planet in Child World, so it keeps the brand violet.
+// CW/Planet: each subject has its planet colour. Character has no planet here, so it keeps the brand violet.
 const PLANET_COLOUR: Record<StoryDomain, string> = {
   arabic: "var(--cw-planet-arabic)",
   quran: "var(--cw-planet-quran)",
@@ -59,8 +56,7 @@ export function PlanetBadge({ domain, colour }: { domain?: StoryDomain; colour?:
   return <Globe colour={colour ?? planetColour(domain)} className="size-11 shrink-0 md:size-14" />;
 }
 
-// Planet complete (ring fills · glow): a 272px CW/Planet whose daily ring fills, with a glow and
-// the green done badge. On phones it is 70% of that.
+// Planet complete: a 272px CW/Planet whose daily ring fills, with a glow and the green done badge.
 const RING_RADIUS = 130;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 

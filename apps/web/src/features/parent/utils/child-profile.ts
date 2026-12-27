@@ -12,8 +12,7 @@ import {
   type NewChild,
 } from "@/shared/api/children-api";
 
-// Rules for a child's details on the parent dashboard (Figma "Parent Dashboard": Add Child and
-// Child Profile). Pure functions, so they are easy to test; the API checks every field again.
+// Rules for a child's details on the parent dashboard. The API checks every field again.
 
 /** The sidebar lists children youngest first (PD/Sidebar: "By age"). Same birthday: by name. */
 export function sortByAge(children: ChildDetails[]): ChildDetails[] {
@@ -39,10 +38,7 @@ export const BAND_KEYS = {
 export const GENDERS = ["female", "male"] as const;
 export type ChildGender = (typeof GENDERS)[number];
 
-/**
- * The child form (Add Child, and editing on Child Profile) as the inputs hold it. The nickname and
- * the gender are optional (the API stores them since #126 and #123).
- */
+/** The child form (Add Child, and editing on Child Profile) as the inputs hold it. */
 export type ChildFormValues = {
   name: string;
   nickname: string;
@@ -109,8 +105,7 @@ export function childChanges(child: ChildDetails, values: ChildFormValues): Chil
   const nickname = values.nickname.trim();
 
   if (name !== child.name) changes.name = name;
-  // The API cannot clear a nickname or a gender (it refuses an empty one), so only a new value is
-  // sent: emptying the field keeps the saved one.
+  // The API refuses an empty nickname or gender, so emptying the field keeps the saved one.
   if (nickname && nickname !== (child.nickname ?? "")) changes.nickname = nickname;
   if (values.dateOfBirth !== child.dateOfBirth) changes.dateOfBirth = values.dateOfBirth;
   if (values.gender && values.gender !== child.gender) changes.gender = values.gender;

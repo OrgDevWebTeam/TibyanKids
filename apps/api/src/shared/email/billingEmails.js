@@ -1,6 +1,4 @@
-// The emails about the family's plan: when it starts, changes, renews, pauses or ends, with the receipt
-// of a payment, and a payment that did not go through. In MAIL_LANGUAGES, like the others.
-// The subject and the preview hold no amount and no plan: a locked phone can show them.
+// The emails about the family's plan. No amount or plan in the subject: a locked phone can show it.
 import {
   badge,
   button,

@@ -1,9 +1,7 @@
 import { type ApiResult, apiRequest } from "./client";
 import { type Locale } from "@/shared/i18n/config";
 
-// Child login by QR (docs/contracts/child-login.md). The parent's dashboard shows a QR; the child
-// scans it on their own device and is signed in there, for this child only. The code works once,
-// for one hour. Until then the API gives the same one, so every screen shows a code that works.
+// Child login by QR (docs/contracts/child-login.md): the code works once, for one hour.
 
 /** A sign-in code for the QR, and when it stops working. */
 export type ChildLoginCode = { code: string; expiresAt: string };

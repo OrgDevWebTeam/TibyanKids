@@ -24,10 +24,7 @@ import {
   type Related,
 } from "./mission-sections";
 
-// The Task form (Mohammad, 2026-12-21; no design from Ola for this version): what the child does,
-// how it is completed, who gets it on which planet and when. A family task (2026-12-25) is only
-// something suggested to the parents, so its form has no planet and nothing completes it. Add content
-// (Task and Family task) and Edit task show it.
+// The Task form: what the child does, who gets it and when. A family task has no planet and nothing completes it.
 
 type Props = {
   form: MissionForm;

@@ -1,8 +1,6 @@
 import { type ParentNotification } from "@/shared/api/notifications-api";
 
-// The content admin's notices on their Notifications page (tibyan v2, "content admin" ·
-// Notifications, 217-166464): the icon of each kind, the line under the sentence, and the page a
-// notice opens. Pure, so it is easy to test.
+// The content admin's notices: the icon of each kind, the line under it, and the page it opens.
 
 /** Ola's icons: x for rejected, a tick for approved, a triangle for a report, a globe for live. */
 export type ContentNoticeIcon = "rejected" | "approved" | "reported" | "live" | "other";

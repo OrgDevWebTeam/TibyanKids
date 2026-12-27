@@ -1,6 +1,4 @@
-// The logo at the top of every email. It travels inside the email (cid:), so it shows without loading
-// anything from the internet: mail apps hide pictures from outside, and one could tell when an email is
-// opened.
+// The logo inside every email (cid:), so nothing is loaded that could tell when an email is opened.
 import { readFileSync } from "node:fs";
 
 const LOGO_ID = "tibyan-kids-logo";

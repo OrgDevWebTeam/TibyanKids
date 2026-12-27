@@ -27,10 +27,7 @@ import { ChildQrCard } from "@/features/parent/components/child-qr-card";
 import { useDashboard, useSelectedChild } from "@/features/parent/utils/dashboard-context";
 import { DeleteProfile } from "@/features/parent/components/delete-profile";
 
-// Child Profile (Figma "Parent Dashboard", section 7): the child's photo (only with the parent's
-// consent), the details, which the parent can change (PATCH /api/v1/children/:id), the nickname and
-// gender included, the sign-in QR code, the child PIN (FE-06) and Remove child (BE-13). Add Child
-// opens this page on the new child with the PIN ready to be typed (Osama, 15/12).
+// Child Profile: the photo, the details, the sign-in QR code, the child PIN (FE-06) and Remove child (BE-13).
 
 // card/radius, border/subtle and Elevation/1.
 const CARD =
@@ -86,8 +83,7 @@ function Profile({ child }: { child: ChildDetails }) {
 
       <ProfileHeader child={child} />
 
-      {/* The design's two columns: the details, and a 400px column with the sign-in QR code, the
-          child's PIN and Remove child. */}
+      {/* Two columns: the details, and a 400px one with the QR code, the PIN and Remove child. */}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
         <section
           aria-labelledby="profile-info"

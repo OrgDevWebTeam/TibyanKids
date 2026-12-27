@@ -1,9 +1,4 @@
-// Keeps the Growth Map up to date (FR-GRW-001, FR-GRW-002): records evidence and re-derives the
-// growth state it belongs to. The rules are in growthRules.js.
-//
-// Every function takes an optional database session. With one, the evidence and the state are
-// saved in the caller's transaction. Without one, they are saved one after the other, which is
-// safe because the same source can never be counted twice (unique index on EvidenceEvent).
+// Keeps the Growth Map up to date. Safe without a transaction: the same source can never count twice.
 import Competency from "../models/Competency.js";
 import Content from "../../content/models/Content.js";
 import EvidenceEvent from "../models/EvidenceEvent.js";

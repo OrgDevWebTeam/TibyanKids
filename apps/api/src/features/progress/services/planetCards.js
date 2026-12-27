@@ -1,5 +1,4 @@
-// The two lines of each card of Child growth (Figma "Parent Dashboard", section 3): a sentence on
-// where the child is, and what they did ("12 reading sessions · 3 new letters"). Only from records.
+// The two lines of each card of Child growth. Only from records.
 import ArabicAttempt from "../../arabic/models/ArabicAttempt.js";
 import Content from "../../content/models/Content.js";
 import FaithAttempt from "../../content/models/FaithAttempt.js";

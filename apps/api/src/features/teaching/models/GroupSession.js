@@ -14,9 +14,7 @@ export const GROUP_LIMITS = Object.freeze({
   daysAhead: 90,
 });
 
-// A live session of one teacher with several children, once, on Google Meet (FE-08). A parent can
-// enroll their child with any active teacher (GroupEnrollment): the seat opens the child to that
-// teacher for the session only, as a booking does (security gate 2).
+// A live session of one teacher with several children. A seat opens the child for the session only.
 const groupSessionSchema = new mongoose.Schema(
   {
     teacherId: {
@@ -57,12 +55,10 @@ const groupSessionSchema = new mongoose.Schema(
 
     cancelledAt: { type: Date, default: null },
 
-    // When the teacher uploaded the video (GroupRecording). Kept after the video expires or is
-    // deleted with a child, so the teacher is not asked for it again; null when they remove it.
+    // When the video was uploaded. Kept after the video goes, so the teacher is not asked for it again.
     recordedAt: { type: Date, default: null },
 
-    // Goes up with each enrolment, so two parents taking the last seat at the same moment cannot
-    // both succeed (src/features/teaching/controllers/groupSessionController.js)
+    // Goes up with each enrolment, so two parents cannot both take the last seat
     changes: { type: Number, default: 0 },
   },
   { timestamps: true },

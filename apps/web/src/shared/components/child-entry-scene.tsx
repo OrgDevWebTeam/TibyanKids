@@ -12,8 +12,7 @@ import { rememberLocale } from "@/shared/i18n/preferred-locale";
 import "@/shared/styles/child-world.css";
 import "@/shared/styles/child-pin.css";
 
-// What the child's entry screens share (Figma "Child World · 6–8", sections 1 and 1c): the PIN and
-// the expired link have the same five planets and the same simple nav bar.
+// What the child's entry screens share: the five planets and the simple nav bar.
 
 /** decor/pic1–5, each with its soft glow behind it (child-pin.css). */
 export function EntryPlanets() {
@@ -38,11 +37,7 @@ export function EntryPlanets() {
   );
 }
 
-/**
- * "Nav bar (simple · logo + language)": over the page, as it is over the frame's Content (z-10: over
- * the main's top padding too, so the language switch can be clicked). 56px high on desktops, 48 on
- * tablets and 44 on phones, with the logo at 80%.
- */
+/** The simple nav bar. z-10: over the main's top padding too, so the language switch can be clicked. */
 export const ENTRY_BAR =
   "absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-4 px-4 pt-5 tablet:px-10 tablet:pt-6 desktop:h-22 desktop:px-16 desktop:pt-8";
 

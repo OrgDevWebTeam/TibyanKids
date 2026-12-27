@@ -1,8 +1,6 @@
 import { standardEasing } from "./journey";
 
-// The rocket's flight from planet to planet on the home of ages 9–11 (Figma "Child World · 6–8",
-// section "5· home space 9-11", "Planet switching · Back to Home → rocket flies Arabic → Faith"): a
-// curved path through the open middle of the orbit. The 12–14 planet map flies the same way.
+// The rocket's flight from planet to planet: a curved path through the open middle of the orbit.
 
 export type Point = { x: number; y: number };
 

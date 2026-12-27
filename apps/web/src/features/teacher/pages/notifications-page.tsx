@@ -31,10 +31,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 import { type ApiResult } from "@/shared/api/client";
 import { getSession } from "@/shared/session/session-store";
 
-// The teacher's notifications (Figma "Teacher dashboard", 9 · Notifications, List and Empty): the
-// inbox, newest first, under Today and Earlier. Opening a notice marks it read and takes the
-// teacher to its page; "Join session" opens Reserved sessions, where the lesson is joined (the
-// link is never in a notice).
+// The teacher's notifications, newest first. The lesson's link is never in a notice.
 
 /** The list's card (Notification list): 16px inside, its rows 8px apart. */
 const LIST_CARD =

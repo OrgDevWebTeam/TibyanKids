@@ -1,7 +1,4 @@
-// Story task packages (FR-STORY-001, API-006): a Content Admin links a story to its family task,
-// publishes the package once it is complete, and a child gets the task of a story they may see.
-// The rules for "complete" are in contentLinking.js. This file is the only place that touches the
-// database for them.
+// Story packages (FR-STORY-001, API-006). The only place that touches the database for them.
 import AppError from "../../../shared/AppError.js";
 import { recordAudit } from "../../../shared/security/audit.js";
 import { inTransaction } from "../../../shared/database/inTransaction.js";

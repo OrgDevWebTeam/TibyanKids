@@ -1,13 +1,7 @@
 import { apiRequest } from "@/shared/api/client";
 import { type HomePlanet } from "./home-world";
 
-/**
- * How much of each planet the child has done, 1 to 100, for its ring on the journey map: "In
- * progress" (an arc and the percentage) and "Completed" (100, the full ring). A planet that is not
- * here rests as "Not started": nothing done yet, or no progress from the API. Every planet counts
- * only what the content admin set for the child: the Quran plan and the Arabic items of their level,
- * and the lessons and stories of their level and age band. So 100 is reached with all of it done.
- */
+/** How much of each planet is done, 1 to 100. A planet that is not here rests as "Not started". */
 export type PlanetProgress = Partial<Record<HomePlanet, number>>;
 
 export type Count = { done: number; items: number };

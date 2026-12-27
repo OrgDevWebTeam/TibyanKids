@@ -1,8 +1,4 @@
-// The video of a one-to-one session (Session details · Session recording): the teacher uploads it
-// once the lesson is over and submits it, and only the child's parent and the platform admins can watch it. The video of a group session
-// (groupRecordingController.js) is played and deleted here too. The link to watch one works for a
-// few hours (the player cannot send the login token). Kept encrypted, and deleted after
-// SESSION_VIDEO_RETENTION_DAYS (deleteExpiredRecordings).
+// A session's video: encrypted, for the child's parent and the platform admins, and deleted after its days.
 import { rm } from "node:fs/promises";
 import mongoose from "mongoose";
 import Booking from "../models/Booking.js";
@@ -91,8 +87,7 @@ export async function replaceVideo(Model, of, fields, upload, source) {
         .lean();
     let previous;
     try {
-      // The swap gives back the video it replaced, in one step: with two uploads at once, each
-      // deletes the one before it, and no child's video is left behind without a record
+      // The swap gives back the replaced video, so with two uploads at once none is left behind without a record
       previous = await swap(true).catch(async (error) => {
         if (error.code !== 11000) throw error;
         // Another upload made it at the same moment, or it was submitted meanwhile

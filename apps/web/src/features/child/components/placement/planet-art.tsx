@@ -5,11 +5,7 @@ import yellowUrl from "@/assets/child/planet-yellow.webp";
 import violetUrl from "@/assets/dashboard/planet-blue.webp";
 import planet6Url from "@/assets/child/planet6.webp";
 
-// Figma "Child World · 6–8", component "CW/Planet group art": the Brand assets "planet Group1–5"
-// art, a planet with its soft glow and its lesson words around the top (the Future skills planet
-// has puzzle pieces instead). Every value here is the variant's, at 100%: the planet image box is
-// 240px, and the art is scaled as a whole so the image fits its slot, as the component asks
-// ("never restyle"). The Arabic frames use the RTL variants, which have their own word places.
+// "CW/Planet group art": a planet with its glow and lesson words, always scaled as a whole. Arabic has its own.
 
 export type PlanetName = "faith" | "quran" | "arabic" | "manners" | "future";
 
@@ -137,18 +133,12 @@ const IMAGE = 240;
 /** The planet's own picture, without its words and glow. */
 export const planetImage = (planet: PlanetName) => ART[planet].image.src;
 
-/**
- * How a planet is drawn on the Space home's journey map (Figma "CW/World planet"): "rest" (Not
- * started), "ring" (In progress or Completed) or "here" (Selected, the rocket is by it).
- */
+/** How a planet is drawn on the journey map: "rest", "ring" (in progress or done) or "here" (the rocket is by it). */
 export type MapState = "rest" | "ring" | "here";
 
 type Shift = { x: number; y: number };
 
-/**
- * The journey map's own art, in the desktop frames' pixels: the planet image's size, and how far its
- * centre sits from the ring's centre. The planet sits a little low, to leave room for its words.
- */
+/** The journey map's own art. The planet sits a little low, to leave room for its words. */
 const ON_MAP: Record<PlanetName, Record<MapState, { image: number; ltr: Shift; rtl: Shift }>> = {
   arabic: {
     rest: { image: 108.24, ltr: { x: 0, y: 8.33 }, rtl: { x: 0, y: 8.33 } },
@@ -182,8 +172,7 @@ const MAP_UNIT = 1.25;
 
 type Words = NonNullable<Art["words"]>;
 
-// The map's words ("Brand assets Group 15" and "Group 17"), in the art's units: the image box is
-// 240px at 0, 0.
+// The map's words, in the art's units: the image box is 240px at 0, 0.
 const QURAN_REST: Words = {
   size: 36.58,
   shadow: "#7c5cff",
@@ -232,11 +221,7 @@ const FAITH_WORDS: Words = {
   ],
 };
 
-/**
- * The Manners planet's words on the map follow a circle around it ("curved labels"): each word's
- * middle is this many degrees from the top, clockwise. The frames centre the letters on a 121.5px
- * circle, so their baseline is a little inside it.
- */
+/** The Manners planet's words follow a circle: each word's middle is this many degrees from the top, clockwise. */
 const CURVE = {
   radius: 125.5,
   size: 34.5,

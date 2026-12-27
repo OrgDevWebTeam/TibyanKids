@@ -1,7 +1,6 @@
 import { type ParentNotification } from "@/shared/api/notifications-api";
 
-// How the Notifications page lays out the inbox (Figma "Parent Dashboard", section 13): "Today"
-// and "Past" groups, newest first. Pure, so it is easy to test.
+// How the Notifications page lays out the inbox: "Today" and "Past" groups, newest first.
 
 /** YYYY-MM-DD of a time in the browser's time zone. */
 function localDay(time: Date): string {
@@ -22,11 +21,7 @@ export function groupByDay(
   return groups;
 }
 
-/**
- * How old a notice is in the bell's dropdown (tibyan v2, "10 · Notifications"): "10 min ago",
- * "1 h ago", "Yesterday", then its date ("2 Dec"). Under a minute (or a clock ahead of ours) is
- * "now"; hours count only on the same day, so last night's notice is "Yesterday".
- */
+/** How old a notice is: "10 min ago", "1 h ago", "Yesterday", then its date. Hours count only on the same day. */
 export type NoticeAge =
   { unit: "now" | "yesterday" | "date" } | { unit: "minutes" | "hours"; count: number };
 

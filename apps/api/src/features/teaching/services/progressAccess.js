@@ -1,6 +1,4 @@
-// "Ask for a reason to open child data" (settings.childDataReason): while it is on, a teacher says why
-// before a child's progress is shown. The reason is sent in a body, never in an address, and goes to
-// the audit log only. Parents never come through here.
+// While childDataReason is on, a teacher says why before a child's progress shows. Kept in the audit log only.
 import { createHash } from "node:crypto";
 import { ProgressAccess } from "../../progress/models/SessionState.js";
 import { settings } from "../../../shared/settings/platformSettings.js";

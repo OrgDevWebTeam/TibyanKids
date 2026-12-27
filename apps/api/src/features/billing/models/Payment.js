@@ -3,8 +3,7 @@ import { planSchema } from "./BillingAccount.js";
 
 const id = mongoose.Schema.Types.ObjectId;
 
-// One charge of a family. It is saved before PayPal is asked, so a charge whose answer was lost can
-// still be found and settled. Kept for the accounts when the family is deleted, without who paid.
+// One charge of a family, saved before PayPal is asked, so a charge whose answer was lost can be found.
 const paymentSchema = new mongoose.Schema(
   {
     // Removed when the family is deleted

@@ -1,5 +1,4 @@
-// A keyed digest of an account at the moment its recovery opened, so the case can tell that the
-// account changed since without keeping its email.
+// A digest of an account when its recovery opened, to tell that it changed without keeping its email.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import config from "../settings/env.js";
 

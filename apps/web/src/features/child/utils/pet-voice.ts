@@ -4,12 +4,7 @@ import { apiUrl } from "@/shared/api/client";
 import LINES from "./pet-lines.json";
 import { type AyahEnd, type SessionScreen } from "./session-state";
 
-// The pet's voice on the Quran planet (stage 3 of the voiced loop). Each line of pet-lines.json is
-// said in English, or in Arabic to a boy or to a girl, and its bubble shows the same words without
-// the vowel marks. The clips (<version>-<key>.mp3, made by services/ai/scripts/make_pet_voice.py)
-// are not in the repository (the public repo keeps no audio), so a clip that is missing is skipped:
-// the bubble alone says it. The pet is quiet while the recitation plays and while the child records.
-// "welcome-name" is the one clip made for each child, with their name (the API's name clip).
+// The pet's voice. The clips are not in the repository, so a missing one is skipped: the bubble says it.
 
 export type VoiceVersion = "en" | "ar-m" | "ar-f";
 type Line = { key: string; en: string; ar_m: string; ar_f: string };

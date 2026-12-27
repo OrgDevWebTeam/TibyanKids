@@ -3,10 +3,7 @@ import { DEFAULT_LOCALE, hasLocale, type Locale } from "./config";
 import ar from "@/shared/i18n/shell-dictionaries/ar.json";
 import en from "@/shared/i18n/shell-dictionaries/en.json";
 
-/**
- * The few strings the app must show even when a language file cannot download: the error pages
- * and the offline notice. They stay in the main bundle; all other text loads per language.
- */
+/** The few strings that must show even when a language file cannot download, so they are in the main bundle. */
 export type ShellText = typeof en;
 
 // ar.json must match the shape of en.json, or this line fails the type check (VAL-009).

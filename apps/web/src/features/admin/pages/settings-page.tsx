@@ -5,8 +5,7 @@ import { useSession } from "@/shared/session/session-store";
 import { Denied } from "@/features/admin/components/denied";
 import { Settings } from "@/features/admin/components/platform-settings";
 
-// The platform's settings (docs/contracts/admin-settings.md). What may be chosen, what is high risk
-// and what is only saved all come from the API.
+// The platform's settings (docs/contracts/admin-settings.md).
 
 /** The platform's settings, for admins only. */
 export function Component() {

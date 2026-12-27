@@ -7,9 +7,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 import { type ApiResult } from "@/shared/api/client";
 import { getSession } from "@/shared/session/session-store";
 
-// "Delete this draft?" (tibyan v2, "content admin" · 13 · Drafts, 434-166010): the draft's title,
-// "and its files are removed. You can't undo this.", Cancel and Delete draft. A story goes with its
-// draft missions (docs/contracts/content-drafts.md).
+// "Delete this draft?": a draft goes for good with its files, and a story with its draft missions.
 
 /** Asks before a draft is deleted. */
 export function DeleteDraftDialog({

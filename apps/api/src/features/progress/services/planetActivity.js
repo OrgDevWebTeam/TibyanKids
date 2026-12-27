@@ -1,6 +1,4 @@
-// Learning on the planets that leaves no completed Progress or Quran attempt of its own: the Arabic
-// planet's letters, words and sentences, each answer in a Faith or Character lesson, and a finished
-// lesson played again. The status card and the weekly report count these days as active too.
+// Learning that leaves no Progress or Quran attempt of its own. These days count as active too.
 import ArabicAttempt from "../../arabic/models/ArabicAttempt.js";
 import FaithAttempt from "../../content/models/FaithAttempt.js";
 import Progress from "../models/Progress.js";

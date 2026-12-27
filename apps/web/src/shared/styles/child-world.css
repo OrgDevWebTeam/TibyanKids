@@ -1,11 +1,6 @@
-/*
- * Child World (Figma "Child World · 6–8"): always the dark scene, with the age mode Little
- * Explorer 6–8. The values below are the design's "Child World · 6–8" collection and the glass
- * tokens; everything else comes from @tibyan/ui's dark scene.
- */
+/* Child World: always the dark scene. The values below are the design's "Child World · 6–8" collection. */
 .child-world {
-  /* color/glass/fill and color/glass/border: white at 8% and 16% over the night sky. The line
-     between two steps of CW/Journey steps and a planet's ring track use the border. */
+  /* color/glass/fill and color/glass/border: white at 8% and 16% over the night sky. */
   --cw-glass-fill: rgb(255 255 255 / 0.08);
   --cw-glass-border: rgb(255 255 255 / 0.16);
   --cw-step-link: var(--cw-glass-border);
@@ -44,8 +39,7 @@
   overflow: hidden;
 }
 
-/* Rewards/Celebration burst: pieces fly outward and the star pops (duration/500,
-   easing/spring-pop). Decorative only. */
+/* Rewards/Celebration burst: pieces fly outward and the star pops (duration/500, easing/spring-pop). */
 .cw-burst-piece {
   position: absolute;
   animation: cw-burst 500ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
@@ -86,8 +80,7 @@
   }
 }
 
-/* Quran session (section 16), state 04: the waveform beside "Recording · 0:04" moves while the
-   child records. Reduced motion: the bars stay still. */
+/* Quran session (section 16), state 04: the waveform beside "Recording · 0:04" moves while the child records. */
 .cw-wave span {
   transform-origin: center;
   animation: cw-wave 700ms ease-in-out infinite alternate;

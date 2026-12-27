@@ -2,9 +2,7 @@ import { CircleCheckIcon, CircleXIcon } from "@/shared/components/dashboard-icon
 import { formatDate } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 
-// The family's consent (Figma "tibyan v2", section 15 "Privacy and consent"): one choice for all
-// the children, given on the sign-up form. Once given, the parent cannot withdraw it (team lead,
-// 15/12).
+// The family's consent: one choice for all the children. Once given, it cannot be withdrawn (team lead, 15/12).
 
 /** The family's choice as the policy's bar shows it. */
 export type ConsentView = { accepted: true; since?: string } | { accepted: false };

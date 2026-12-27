@@ -1,7 +1,4 @@
-// One recited ayah of a child, with the AI result for it. Owner: Qussai.
-// Highly sensitive (a child's voice was analysed), but the audio itself is never stored here.
-// When recordings are kept, AudioRecording says where (see src/shared/storage/childRecordings.js).
-// A quality rejection is not an attempt (VAL-014), so it is never saved.
+// One recited ayah with its AI result. The audio is never here, and a quality rejection is never saved (VAL-014).
 import mongoose from "mongoose";
 import {
   AI_CATEGORIES,
@@ -83,9 +80,7 @@ const quranAttemptSchema = new mongoose.Schema(
     // Set only when the AI service failed and the fallback result was saved
     aiFailure: { type: String, enum: AI_FAILURES, default: null },
 
-    // A teacher's decision on this attempt (BE-10). It always wins over the model's (Architecture
-    // §7.2): the learner profile reads it first.
-    // "poor_audio": the recording could not be judged, so the attempt does not count at all.
+    // A teacher's decision always wins over the model's (Architecture §7.2). "poor_audio": it does not count.
     teacherDecision: { type: String, enum: ["accepted", "error", "poor_audio"], default: null },
     teacherDecidedAt: { type: Date, default: null },
 

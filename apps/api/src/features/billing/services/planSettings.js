@@ -1,6 +1,4 @@
-// Reads the plans a platform admin saved (docs/contracts/admin-plans.md) into plans.js. Every request
-// that shows, sells or changes a plan reads them first, and so does each run of the billing job, so
-// all servers sell at the same price at once.
+// Reads the saved plans into plans.js before each use, so all servers sell at the same price at once.
 import PlanSettings, { PLAN_SETTINGS_ID } from "../models/PlanSettings.js";
 import { usePlanValues } from "./plans.js";
 import { completeValues } from "./planLines.js";

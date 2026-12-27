@@ -4,8 +4,7 @@ import { type MyStudent } from "@/features/teacher/api/students-api";
 import { formatDate } from "@/shared/i18n/format";
 import { type useI18n } from "@/shared/i18n/locale-data";
 
-// What "My students" and a student's details say about a child (Figma "Teacher dashboard",
-// 12 · My students).
+// What "My students" and a student's details say about a child (Figma "Teacher dashboard", 12 · My students).
 
 type Strings = ReturnType<typeof useI18n>["dict"]["teacher"]["students"];
 type Locale = ReturnType<typeof useI18n>["locale"];

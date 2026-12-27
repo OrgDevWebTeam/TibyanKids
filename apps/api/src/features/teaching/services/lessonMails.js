@@ -1,7 +1,4 @@
-// The emails to the parent and the teacher when something happens to a lesson or a group session: a
-// request, an answer, a cancel, a seat. The reminders are in reminderEmails.js. They go out after
-// the change is saved and answered, so a slow or failed email never holds or undoes it: a problem
-// here only goes to the log, with ids and never an address.
+// The emails when something happens to a lesson. Sent after the change is saved, so a failure undoes nothing.
 import Family from "../../accounts/models/Family.js";
 import User from "../../accounts/models/User.js";
 import { familyZone } from "../../../shared/familyZone.js";

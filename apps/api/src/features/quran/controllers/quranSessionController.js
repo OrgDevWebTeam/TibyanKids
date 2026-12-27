@@ -1,6 +1,4 @@
-// The Quran session of a child (BE-02): start or resume, read, and count saved attempts and unclear
-// recordings in it.
-// The rules are in src/features/quran/services/sessionRules.js; this file reads and saves.
+// The Quran session of a child (BE-02): start or resume, read, and count tries. sessionRules.js has the rules.
 import { assertPlanetOpen } from "../../progress/services/planetTime.js";
 import mongoose from "mongoose";
 import AppError from "../../../shared/AppError.js";
@@ -194,8 +192,7 @@ export async function countAttempt(req, res) {
   const teacherCheck = needsTeacherCheck(attempt.result);
   const next = afterAttempt(session, decision, aiFailed);
   const now = new Date();
-  // Only from the state the rules were applied to: two attempts at the same moment cannot both
-  // move the session, and nothing counts once the time is over
+  // Only from the state the rules saw, so two attempts at once cannot both move the session
   const updated = await QuranSession.findOneAndUpdate(
     {
       _id: session._id,

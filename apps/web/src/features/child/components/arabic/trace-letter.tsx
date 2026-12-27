@@ -51,8 +51,7 @@ export function TraceLetter({ letter, done, onTraced, locked = false }: TraceLet
       left.current = measured?.points ?? [];
       setShape(measured);
     };
-    // The outline and the sampled shape must come from the same font. Should it not load, both use
-    // the fallback.
+    // The outline and the sampled shape must come from the same font. Should it not load, both use the fallback.
     document.fonts.load(`${WEIGHT} 100px ${family}`, letter).then(measure, measure);
     return () => {
       open = false;

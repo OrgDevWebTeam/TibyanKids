@@ -1,21 +1,16 @@
-// How evidence becomes a growth state (FR-GRW-001, FR-GRW-002, FR-FAM-004, VAL-005).
-// Pure functions with no database: easy to read and to test. Every number is in GROWTH_RULES.
-// The CRS gives no numbers, so these are the project's chosen starting rules (see docs/growth-model.md).
+// How evidence becomes a growth state (VAL-005). The CRS gives no numbers: see docs/growth-model.md.
 
 export const GROWTH_RULES = Object.freeze({
   // How much each result counts as evidence of the competency
   RESULT_SCORE: Object.freeze({ met: 1, partly_met: 0.5, not_met: 0 }),
 
-  // How much each kind of source counts. A parent's observation is the weakest: one observation
-  // is never definitive proof (VAL-005, FR-FAM-004).
+  // How much each source counts. A parent's observation is the weakest (VAL-005, FR-FAM-004).
   SOURCE_WEIGHT: Object.freeze({ assessment: 0.8, activity: 0.5, observation: 0.3 }),
 
   // Only the newest evidence decides the level, so a child's growth shows
   RECENT_EVIDENCE_LIMIT: 10,
 
-  // The highest level the evidence allows, by how many pieces of evidence there are
-  // (index = number of pieces, the last value applies from there on). One piece of evidence can
-  // never reach the top levels (VAL-005).
+  // The highest level by how many pieces of evidence: one can never reach the top (VAL-005).
   MAX_LEVEL_BY_EVIDENCE_COUNT: Object.freeze([0, 2, 3, 4, 4, 5]),
 
   // How sure the state is: enough pieces and enough total weight

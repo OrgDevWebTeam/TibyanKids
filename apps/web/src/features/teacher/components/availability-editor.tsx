@@ -98,8 +98,7 @@ export function AvailabilityEditor({
   const [openedGroup, setOpenedGroup] = useState<GridGroup>();
   const [cancellingGroup, setCancellingGroup] = useState<GridGroup>();
 
-  // A booked hour always stays available, whatever the teacher had saved before. Not a session the
-  // parent asked for outside the teacher's hours (Pick another time): it does not add to them.
+  // A booked hour always stays available, except one the parent asked for outside the teacher's hours.
   useEffect(() => {
     setEdited((current) => {
       const next = new Set(current);

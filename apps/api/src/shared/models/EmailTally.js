@@ -1,5 +1,4 @@
-// How many automatic emails of one kind went out on one day, for the Emails page of the platform admin
-// (docs/contracts/admin-emails.md). Only numbers: no address, no account and no text.
+// How many automatic emails of one kind went out on one day. Only numbers: no address or account.
 import mongoose from "mongoose";
 
 /** Every automatic email of the platform. What an admin writes is counted in ProductNews. */

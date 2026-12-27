@@ -2,8 +2,7 @@ import { type TeachingWindow, type Weekday } from "@/shared/api/sessions-api";
 import { type Cell, GRID_HOURS, GRID_WEEKDAYS, cellOf } from "./teacher-week";
 import { toMinute } from "@/shared/utils/weekly-time";
 
-// Availability's "Your usual hours" card and booked session sheet (Figma "Teacher Dashboard",
-// sections 2 and 2b). Pure, so it is easy to test.
+// Availability's "Your usual hours" card and booked session sheet.
 
 /** Usual hours: one start and end (minutes from midnight) on some days. */
 export type UsualHours = { from: number; to: number; days: Weekday[] };

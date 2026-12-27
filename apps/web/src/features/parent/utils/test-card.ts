@@ -1,8 +1,7 @@
 import { type CardFieldName } from "./card-fields";
 import { type TestCard } from "@/shared/api/subscription-api";
 
-// The form for a pretend card, when the API has pretend payments. What is typed stays in the
-// browser: the API only gets the brand, the last four digits and the last month.
+// The form for a pretend card. The API only gets the brand, the last four digits and the last month.
 
 export type CardValues = Record<CardFieldName, string>;
 

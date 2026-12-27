@@ -192,8 +192,7 @@ export function LoginForm({
         showLabel={t.showPassword}
         hideLabel={t.hidePassword}
       />
-      {/* "Forgot password?" at the end of the line, as in the design; "Remember me" (not in the
-          design, kept by Osama, 14/12) at its start. */}
+      {/* "Forgot password?" at the end of the line, as in the design; "Remember me" at its start. */}
       <div className="auth-login-row">
         <AuthCheckbox id="login-remember" checked={remember} onChange={onRememberChange} compact>
           {t.rememberMe}

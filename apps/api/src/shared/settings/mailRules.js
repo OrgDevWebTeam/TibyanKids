@@ -1,6 +1,4 @@
-// The settings for sending email with Resend (BE-20). Returns the problems found. An empty list means
-// the settings are fine. Kept free of imports so it can be tested without the app settings.
-// A message never repeats a value: the key is a secret.
+// The problems of the Resend settings (BE-20), empty when fine. A message never repeats a value.
 const MAIL_SETTINGS = ["RESEND_API_KEY", "MAIL_FROM"];
 
 /** What is missing in the server's email settings. */

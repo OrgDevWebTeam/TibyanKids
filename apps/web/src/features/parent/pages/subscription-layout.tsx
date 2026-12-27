@@ -13,8 +13,7 @@ import {
   useSubscriptionHome,
 } from "@/features/parent/components/subscription/parts";
 
-// The family's plan for every Subscription page: read once, and kept after each change, because
-// the API answers every change with the whole account.
+// The family's plan, read once: the API answers every change with the whole account.
 
 type State =
   | { status: "loading" }

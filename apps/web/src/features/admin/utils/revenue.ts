@@ -2,8 +2,7 @@ import { type Locale } from "@/shared/i18n/config";
 import { formatDate } from "@/shared/i18n/format";
 import { apiRequest } from "@/shared/api/client";
 
-// The platform's revenue: GET /api/v1/admin/revenue (docs/contracts/admin-revenue.md). Every day is
-// the platform's and comes from the API as YYYY-MM-DD; nothing here asks the browser what day it is.
+// The platform's revenue. Every day comes from the API as YYYY-MM-DD: the browser is never asked what day it is.
 
 export type Days = { from: string; to: string };
 export const NAMED = ["week", "month", "year"] as const;

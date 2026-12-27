@@ -2,13 +2,7 @@ import { type Locale } from "@/shared/i18n/config";
 import { type Point, flightPath } from "./flight";
 import { type HomePlanet } from "./home-world";
 
-// The 12–14 planet map (Figma "14· Space home 12–14 · planet map"): where its planets, lines, rocket
-// and Continue card go. planet-map-home.tsx draws it.
-//
-// The frames' planets (a ring of 166px at 1440×1024) were too small, and their group stood in the
-// middle of a wide screen. As asked in the review, the design's constellation is laid out over the
-// whole screen instead, with the largest planets it holds: Story and Manners at the two sides,
-// Quran in the middle a little above them, Arabic and Faith below.
+// The 12–14 planet map: where its planets, lines, rocket and Continue card go, as large as the screen holds.
 
 export type Size = "phone" | "tablet" | "desktop";
 
@@ -31,10 +25,7 @@ export const RING_UNITS = 177.84;
 /** Quran's ring is a tenth larger than the others, as in the frames. */
 const QURAN = 1.1;
 
-/**
- * What stays clear on each size: under the nav bar, over the bottom bar's pills, between them (the
- * widest of its two sides), at the screen's sides, and for a percentage over its ring.
- */
+/** What stays clear on each size: the bars, the pills, the screen's sides, and room for a percentage. */
 const CLEAR: Record<
   Size,
   { nav: number; bar: number; pills: number; side: number; percent: number }
@@ -71,8 +62,7 @@ export function mapLayout(size: Size, width: number, height: number): MapLayout 
   const unit = mapUnit(size, width, height);
   const ring = RING_UNITS * unit;
 
-  // The highest Quran, and the lower row over the bottom bar. The height left over opens the rows
-  // and their sides; with none, the lower row goes down between the bar's pills.
+  // The highest Quran, and the lower row over the bottom bar. The height left over opens the rows.
   const top = nav + percent + 92.3 * QURAN * unit;
   const bottom = height - bar - 130.5 * unit;
   const spare = Math.max(0, bottom - top - 260 * unit);

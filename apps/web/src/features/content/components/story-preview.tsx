@@ -15,10 +15,7 @@ import { useSides } from "./form-languages";
 import { CARD, CardHeading } from "./planet-form-look";
 import { type VideoState, VideoPreview } from "./video-card";
 
-// Step 5 · Preview (tibyan v2, "content admin" · Building a Story, 233-244015, 233-244079 and
-// 436-167157): the story as a learner sees it, in the app's language, with its challenge, its
-// missions and the outcomes "For parents and teachers", then what still stops it going to review,
-// "Ready for review", or "Sent to review" once it went.
+// Step 5 · Preview: the story as a learner sees it, then what still stops it going to review.
 
 /** A white card on the Preview's lavender panel: its small label, then what the child sees. */
 function Card({ label, children }: { label: string; children: ReactNode }) {
@@ -47,8 +44,7 @@ export function StoryPreview({
   const s = dict.contentAdmin.add.story;
   const p = s.preview;
   const { one } = useSides();
-  // The learner's app language, or the English side while the Arabic one is empty. While only one
-  // language is written, that one: the other side can be an older text's translation.
+  // The learner's app language, or the only one written: the other side can be an older translation.
   const shown = (english: string, arabic: string) =>
     (locale === "ar" && (one || arabic.trim() !== "") ? arabic : english).trim();
   const planet = (name: string) => p.planet.replace("{planet}", name);

@@ -1,6 +1,4 @@
-// The PayPal business account that gets the parents' money: the one a platform admin saved, or else
-// the PAYPAL_ variables of the server. Every request that can move or show money reads it first, and
-// so does each run of the billing job, so all servers use a change at once.
+// The PayPal account that gets the money. Read before each use, so all servers use a change at once.
 import PaymentSettings, { PAYMENT_SETTINGS_ID } from "../models/PaymentSettings.js";
 import config from "../../../shared/settings/env.js";
 import { secretBox } from "../../../shared/security/secretBox.js";

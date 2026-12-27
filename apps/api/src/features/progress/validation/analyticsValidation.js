@@ -2,7 +2,6 @@ import { z } from "zod";
 import { AGE_BANDS, DOMAINS, LANGUAGES } from "../../../shared/constants.js";
 
 // PRIVACY (CRS 12.1): no free text, no child/family/user ids, no audio, no advertising ids.
-// Every object is strict, so a field that is not listed here is rejected.
 
 const identifier = z.string().regex(/^[a-z0-9][a-z0-9_.-]{0,63}$/);
 const taskType = z.enum(["story", "family"]);

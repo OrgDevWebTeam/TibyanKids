@@ -1,5 +1,4 @@
-// The content admin's Quran plan of each checker level (src/features/quran/services/quranPlan.js): read, save or
-// clear. A cleared level practises every ayah of the prototype again.
+// The content admin's Quran plan of each level. A cleared level practises every ayah of the prototype.
 import AppError from "../../../shared/AppError.js";
 import QuranPlan from "../models/QuranPlan.js";
 import { recordAudit } from "../../../shared/security/audit.js";

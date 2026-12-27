@@ -1,6 +1,4 @@
-// What a teacher is told in their inbox (FE-08, design "9 · Notifications"): a new weekly lesson, a
-// recitation to review, and a session tomorrow. The notice 15 minutes before a lesson is in
-// lessonReminders.js, and a parent's message in messageController.js.
+// What a teacher is told in their inbox: a new lesson, a recitation to review, a session tomorrow.
 import Notification from "../../accounts/models/Notification.js";
 import AudioRecording from "../../quran/models/AudioRecording.js";
 import TeacherNote from "../models/TeacherNote.js";

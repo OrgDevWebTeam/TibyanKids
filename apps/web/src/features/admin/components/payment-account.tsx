@@ -18,8 +18,7 @@ import { plural } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { CompanyStep, BankStep, KeysStep, ModeStep } from "./payment-steps";
 
-// Where the parents' money goes: the company's own PayPal business account. It is saved apart from
-// the other settings, because PayPal checks the keys first.
+// The company's PayPal account, saved apart from the other settings because PayPal checks the keys first.
 
 const colon = ": ";
 

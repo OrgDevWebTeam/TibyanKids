@@ -1,5 +1,4 @@
-// Sends one email with Resend (BE-20), the only place that talks to it.
-// An error here never repeats the address, the text or the key: callers write its message to the log.
+// Sends one email with Resend (BE-20). An error never repeats the address, the text or the key.
 import { picturesOf } from "./logo.js";
 
 const ENDPOINT = "https://api.resend.com/emails";

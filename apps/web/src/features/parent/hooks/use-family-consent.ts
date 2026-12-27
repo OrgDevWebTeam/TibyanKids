@@ -15,8 +15,7 @@ import {
 export type FamilyConsentState =
   { status: "loading" } | { status: "failed" } | { status: "ready"; choice: FamilyChoice };
 
-// The account that accepted on the terms page in this sign-in. Memory, like the session itself: the
-// API holds the choice on the children, and a family without any has nowhere to keep it.
+// The account that accepted on the terms page in this sign-in: a family without children has nowhere to keep it.
 let acceptedBy: string | undefined;
 
 /** The family's consent, from each child's newest record. */
@@ -71,8 +70,7 @@ export function useFamilyConsent(kids: ConsentChild[], onChange: () => void) {
     : undefined;
   const waiting = choice?.state === "accepted" ? choice.waiting.join(",") : "";
 
-  // A child added after the family accepted is covered by that choice: record it for them too,
-  // once.
+  // A child added after the family accepted is covered by that choice: record it for them too, once.
   useEffect(() => {
     const session = getSession();
     const ids = waiting ? waiting.split(",").filter((id) => !asked.current.has(id)) : [];

@@ -264,11 +264,7 @@ export function Session({
     [recitation, stopListening, hush],
   );
 
-  /**
-   * Plays the whole ayah, from the start unless it was paused in the middle. A file that cannot
-   * play lets the child recite without it; a recitation the browser would not start by itself
-   * (`auto`, no tap on this page yet) waits for a tap on Listen.
-   */
+  /** Plays the whole ayah. A file that cannot play lets the child recite without it. */
   const playAyah = useCallback((auto: boolean) => {
     // The player is there only when the ayah has a recitation.
     const element = player.current;
@@ -455,8 +451,7 @@ export function Session({
 
   const recording = state.screen === "recording";
   const listening = playback === "playing" || playback === "loading";
-  // A lesson about to start takes the pet's bubble as "1 minute left" does, so never over what the
-  // checker said, and it waits for the recitation and the pet's voice to end.
+  // A lesson about to start takes the pet's bubble, but only once the recitation and the pet are quiet.
   const lessonSaid =
     reminder?.speaking && REMINDED.includes(state.screen) && !listening && !speaking;
   const answered = CAN_GO_ON.includes(state.screen);
@@ -525,8 +520,7 @@ export function Session({
               <div className="qp-after">
                 <Button
                   onClick={() => {
-                    // A new ayah starts from silence, and the child has tapped, so its
-                    // recitation can play by itself again.
+                    // A new ayah starts from silence. The child has tapped, so it can play by itself again.
                     stopListening();
                     setTapToListen(false);
                     dispatch({ type: "next" });

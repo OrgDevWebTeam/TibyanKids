@@ -1,6 +1,4 @@
-// An Arabic reading a teacher checks (docs/contracts/teacher-reviews.md): a word or a sentence the
-// child read TRIES times without a right reading. Only the recording of the last try is kept, and
-// only while teachers can listen: there is nothing to review without it.
+// An Arabic reading a teacher checks: the last of TRIES tries, only while teachers can listen to it.
 import ArabicAttempt from "../models/ArabicAttempt.js";
 import TeacherNote from "../../teaching/models/TeacherNote.js";
 import config from "../../../shared/settings/env.js";

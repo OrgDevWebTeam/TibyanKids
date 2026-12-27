@@ -1,5 +1,4 @@
-// How the minutes of the weekly report are added up (docs/contracts/weekly-report.md). Pure functions:
-// learningTime.js reads the database.
+// How the minutes of the weekly report are added up (docs/contracts/weekly-report.md).
 import { addDays, dayOf } from "../../../shared/days.js";
 
 const MINUTE_MS = 60 * 1000;

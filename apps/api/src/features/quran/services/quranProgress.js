@@ -1,6 +1,4 @@
-// The Quran progress of a child for their parent (SCR-P05): where the child is, which surahs are
-// done, and what the teacher still has to hear or already said. Worked out each time from the saved
-// attempts, so a teacher's decision shows at once. Pure functions: the controller reads the database.
+// The Quran progress for the parent (SCR-P05), worked out each time, so a teacher's decision shows at once.
 import { AYAT } from "./referenceAyat.js";
 import { afterAttempt, ayatInSurah, isTimeUp, triesLeft } from "./sessionRules.js";
 import { voiceView } from "../../../shared/storage/voiceFiles.js";

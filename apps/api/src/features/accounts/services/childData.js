@@ -36,11 +36,7 @@ import TeacherMessage from "../../teaching/models/TeacherMessage.js";
 import TeacherNote from "../../teaching/models/TeacherNote.js";
 import WeeklyInsight from "../../progress/models/WeeklyInsight.js";
 
-/**
- * Model     the collection, found by the child's id (childId)
- * hide      fields the family export leaves out: they help an attacker, never the parent
- * onDelete  "delete" removes the records with the child; "keep" leaves them as history
- */
+/** hide: fields the export leaves out. onDelete: "delete" removes the records with the child, "keep" leaves them. */
 export const CHILD_DATA = Object.freeze([
   // Recitation and learning
   { Model: QuranAttempt, hide: [], onDelete: "delete" },
@@ -62,8 +58,7 @@ export const CHILD_DATA = Object.freeze([
   { Model: GrowthState, hide: [], onDelete: "delete" },
   { Model: RewardEvent, hide: [], onDelete: "delete" },
 
-  // Plans, summaries and the parent's inbox. A notification may have no child: the family
-  // deletion also removes the parent's notifications by userId.
+  // Plans, summaries and the inbox. A notification may have no child, so the family deletion also uses userId.
   { Model: PlanetTime, hide: [], onDelete: "delete" },
   { Model: DailyPlan, hide: [], onDelete: "delete" },
   { Model: DailySummary, hide: [], onDelete: "delete" },
@@ -82,11 +77,9 @@ export const CHILD_DATA = Object.freeze([
   { Model: TeacherMessage, hide: ["voice.storageKey", "voice.sha256"], onDelete: "delete" },
   // The meeting link is also the way into the next lesson, so it stays out of a file
   { Model: Booking, hide: ["meetingUrl"], onDelete: "delete" },
-  // The videos of the child's group sessions (GroupRecording) have no childId, as several children
-  // are in each: removeChildSessionVideos deletes them first, found through these seats
+  // The group videos have no childId: removeChildSessionVideos deletes them first, found through these seats
   { Model: GroupEnrollment, hide: [], onDelete: "delete" },
-  // The session videos go first, through removeChildSessionVideos. The video itself is not in the
-  // export: the parent watches it in Past sessions.
+  // removeChildSessionVideos deletes the videos first. They are not in the export: the parent watches them in the app.
   { Model: SessionRecording, hide: ["storageKey"], onDelete: "delete" },
 
   // Proof that the parent gave consent. Kept until the PM decides (BE-13, decision 3).

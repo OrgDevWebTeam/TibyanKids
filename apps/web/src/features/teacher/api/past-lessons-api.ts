@@ -34,10 +34,7 @@ export type SessionRecording = {
   submitted: boolean;
 };
 
-/**
- * A teacher's note to the parent about one lesson (SessionNote, Osama's #216), with the parent's one
- * reply and when the teacher read it.
- */
+/** A teacher's note to the parent about one lesson, with the parent's one reply. */
 export type LessonNote = {
   id: string;
   text: string;

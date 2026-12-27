@@ -36,9 +36,7 @@ import {
   useSubscriptionHome,
 } from "@/features/parent/components/subscription/parts";
 
-// Payment methods (Figma "Parent Dashboard", section 12A): the saved cards and PayPal
-// accounts, one of them the default, and the billing details. A card has no Edit (its date): the
-// parent adds it again, because PayPal keeps the cards.
+// Payment methods. A card has no Edit: the parent adds it again, because PayPal keeps the cards.
 
 /** The family's cards. */
 export function Component() {

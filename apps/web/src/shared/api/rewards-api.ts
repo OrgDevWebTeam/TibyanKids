@@ -1,8 +1,7 @@
 import { LEVEL_NAMES, type LevelName } from "@/shared/utils/levels";
 import { type ApiResult, apiRequest } from "./client";
 
-// What the child earned (FR-GAM-001, docs/contracts/rewards.md): the API works everything out and
-// the app only shows it. The child's own login may read it too.
+// What the child earned (FR-GAM-001): the API works everything out and the app only shows it.
 
 export { LEVEL_NAMES, type LevelName };
 

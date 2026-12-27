@@ -1,7 +1,4 @@
-/**
- * Ages a parent can add a child at, as the API (src/constants/index.js). The last band is 12 and over
- * (Osama, 17/12); the screens never write the top age.
- */
+/** Ages a parent can add a child at, as in the API. The screens never write the top age. */
 export const MIN_CHILD_AGE = 6;
 export const MAX_CHILD_AGE = 18;
 
@@ -43,11 +40,7 @@ export function dateOfBirthRange(today: Date): { min: string; max: string } {
   return { min: toIsoDate(earliest), max: toIsoDate(latest) };
 }
 
-/**
- * What the parent typed as a new PIN (Child Profile, "Child PIN" card): any four digits, also easy
- * ones like 1111 or 1234 (the user's choice, 2026-12-26; the design refused those).
- * Arabic-Indic digits count as their Latin twins, since the API takes 0–9 only.
- */
+/** The new PIN: any four digits, also easy ones (2026-12-26). The API takes 0–9 only, so Arabic digits change. */
 export type NewPinCheck = { pin: string; complete: boolean };
 
 /** The PIN's digits, and whether it can be saved. */

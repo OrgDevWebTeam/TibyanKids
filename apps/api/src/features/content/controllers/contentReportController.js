@@ -229,8 +229,7 @@ export async function decideReport(req, res) {
   if (req.body.action) return moderate(req, res);
   const scope = req.user.role === "platform_admin" ? {} : CONTENT_SCOPE;
   const { status, note } = req.body;
-  // A report about the app is the Platform Admin's, whose Reports page asks for a note. This route
-  // cannot be a way around it. What a report is about never changes, so it can be read first.
+  // A report about the app is the Platform Admin's and needs a note, so this route cannot be a way around it.
   const appReport = { $and: [scope, OPERATIONAL], _id: id, status: "open" };
   if (!note && (await ContentReport.exists(appReport)))
     throw new AppError(400, "Add a resolution note", "note_required");

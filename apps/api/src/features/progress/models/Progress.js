@@ -63,8 +63,7 @@ progressSchema.pre("validate", async function () {
   await assertChildInFamily(this, { requireActive: true });
 });
 
-// A completed activity is evidence for the Growth Map (FR-GRW-002). Saving the progress must never
-// fail because of the Growth Map, so a failure is logged (ids only) and the progress stays saved.
+// Evidence for the Growth Map (FR-GRW-002). A failure there is only logged, so the progress stays saved.
 progressSchema.pre("save", function () {
   this.$locals.becameCompleted =
     this.status === "completed" && (this.isNew || this.isModified("status"));
@@ -78,8 +77,7 @@ progressSchema.post("save", async function (doc) {
   } catch (error) {
     console.error(`Growth evidence failed for progress ${doc._id}: ${error.message}`);
   }
-  // Then a home task, chosen with the growth state this completion just changed (FR-FAM-001).
-  // It has its own try/catch: a failed task must not hide the evidence or fail the save.
+  // Then a home task, with its own try/catch: a failed task must not hide the evidence or fail the save.
   try {
     await assignTaskForProgress(doc, { session: doc.$session() });
   } catch (error) {

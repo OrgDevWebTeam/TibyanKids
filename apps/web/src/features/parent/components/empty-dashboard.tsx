@@ -16,8 +16,7 @@ export function EmptyDashboard() {
     // Centered: 8px above and below on phones, 48px on desktop (under Main's own padding).
     <div className="flex justify-center pt-0 lg:pt-12">
       <PageTitle title={dict.screens.dashboard} />
-      {/* Card: card/radius (28px), border/subtle, 24px padding (32px on desktop), 12px between its
-          parts, Elevation/1. */}
+      {/* Card: card/radius, border/subtle, 24px padding, 12px between its parts, Elevation/1. */}
       <section
         aria-labelledby="empty-dashboard-title"
         className="flex w-full max-w-[720px] flex-col items-center gap-3 rounded-card border border-line bg-surface p-6 text-center shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)] lg:p-8"
@@ -30,8 +29,7 @@ export function EmptyDashboard() {
           height={140}
           className="size-30 shrink-0 lg:size-35"
         />
-        {/* Mobile H3 (22/28) on phones, H2 (32/40) on desktop, over Body, which keeps the page's
-            line height. Arabic lines are taller, as in the design's other Arabic headings (32, 48). */}
+        {/* Mobile H3 (22/28) on phones, H2 (32/40) on desktop, over Body, which keeps the page's line height. */}
         <div className="flex flex-col gap-1">
           <h1
             id="empty-dashboard-title"

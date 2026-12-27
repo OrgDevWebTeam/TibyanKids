@@ -1,5 +1,4 @@
-// Deletes recordings (the file and its record) and the voices of messages and of teachers' reviews (the
-// file only, SEC-006)
+// Deletes recordings (the file and its record) and voices (the file only, SEC-006)
 import AudioRecording from "../../features/quran/models/AudioRecording.js";
 import Child from "../../features/children/models/Child.js";
 import TeacherNote from "../../features/teaching/models/TeacherNote.js";

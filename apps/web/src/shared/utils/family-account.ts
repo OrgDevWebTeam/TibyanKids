@@ -4,9 +4,7 @@ import { type ApiError, type ApiResult, apiRequest } from "@/shared/api/client";
 import { getSession } from "@/shared/session/session-store";
 import { oncePerZone } from "./time-zone";
 
-// The parent's own settings (docs/contracts/parent-settings.md): their details, the notification
-// switches and the password. Both PATCH routes save only the fields sent and answer with the
-// whole account.
+// The parent's own settings: their details, the notification switches and the password.
 
 /** The notification switches, in the order Parent profile lists them. */
 export const NOTIFICATION_KEYS = [
@@ -73,10 +71,7 @@ export async function updateFamilyAccount(
   return result.ok ? { ok: true, data: result.data.account } : result;
 }
 
-/**
- * Saves the device's time zone on the family when it is another one, so lesson times, emails and
- * notices are at the family's own hour. Lessons stay at the moment they were booked for.
- */
+/** Saves the device's time zone on the family. Lessons stay at the moment they were booked for. */
 export const syncFamilyZone = oncePerZone(async (token, timeZone) => {
   const account = await getFamilyAccount(token);
   if (!account.ok) return false;
@@ -196,10 +191,7 @@ export function accountChanges(account: FamilyAccount, draft: AccountDraft): Acc
   };
 }
 
-/**
- * Why a password change, or deleting the account, failed: the current password is wrong (403, not 401, which means signed
- * out), too many wrong tries (429, counted with failed logins), or anything else.
- */
+/** Why a password change or deleting the account failed. A wrong password is 403: 401 means signed out. */
 export type PasswordProblem = "wrong" | "too-many" | "failed";
 
 /** Why the password was not changed. */

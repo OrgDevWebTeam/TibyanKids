@@ -1,5 +1,4 @@
-// PayPal's own card fields, drawn by PayPal inside our page: each one is PayPal's frame, so a card
-// number never reaches this app or its server. https://developer.paypal.com/sdk/js/v5/reference/
+// PayPal's own card fields, in PayPal's frames, so a card number never reaches this app or its server.
 
 export const CARD_FIELDS = ["number", "expiry", "cvv", "name"] as const;
 export type CardFieldName = (typeof CARD_FIELDS)[number];

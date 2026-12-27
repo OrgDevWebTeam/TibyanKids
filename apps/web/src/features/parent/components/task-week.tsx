@@ -20,8 +20,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 export const CARD =
   "rounded-button border border-line bg-surface p-6 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]";
 
-// The switcher's pills (Figma "Pill · chevron-left"): 48px, a 1.5px border/default ring, no fill,
-// and a 20px chevron in primary.
+// The week switcher's round buttons.
 const PILL = `grid size-12 shrink-0 place-items-center rounded-full border-[1.5px] border-[var(--tibyan-border)] text-primary transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:text-ink-disabled disabled:hover:bg-transparent ${FOCUS_RING}`;
 
 /** Goes to the week before or after. */
@@ -171,9 +170,7 @@ export function ValueLoop() {
       <h2 id="value-loop" className="leading-6 font-bold text-ink">
         {t.title}
       </h2>
-      {/* A card 768px wide or more: the steps across it, a chevron halfway between each two.
-          Narrower (phones, tablets, a narrow window): a list, one step under the other, without
-          chevrons, so no step runs out of the card. */}
+      {/* From 768px the steps are across the card; narrower they are a list, so no step runs out of it. */}
       <ol className="flex flex-col gap-4 @3xl:flex-row @3xl:items-center">
         {steps.map((step, index) => (
           <li

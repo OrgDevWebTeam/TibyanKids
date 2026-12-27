@@ -1,9 +1,4 @@
-// The only place that talks to PayPal. The family saves its PayPal account or card once (PayPal's vault) and
-// we charge it for each period (Orders v2), so the app decides the dates, the amounts and the changes
-// of plan. A card number or a PayPal password never reaches this server: the parent types them at PayPal,
-// or in PayPal's own fields on our page.
-//
-// An error here never repeats an address, a key or a whole answer: callers write its message to the log.
+// The only place that talks to PayPal. An error never repeats an address, a key or an answer, as it is logged.
 import { randomUUID } from "node:crypto";
 import {
   PayPalUnclear,
@@ -187,10 +182,7 @@ export function createPayPalClient({
       return { id: body.id, approveUrl };
     },
 
-    /**
-     * Starts saving a card. PayPal's fields on our page put the card into this setup themselves, and
-     * ask the bank for a check where the law wants one.
-     */
+    /** Starts saving a card. PayPal's fields on our page fill it in, and ask the bank for a check. */
     async startCardSetup({ returnUrl, cancelUrl }) {
       const body = await must("POST", "/v3/vault/setup-tokens", {
         requestId: randomUUID(),

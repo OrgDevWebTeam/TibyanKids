@@ -1,5 +1,4 @@
-// How a teacher's profile is shown (FE-08), the same for the teacher and for a parent. The name
-// comes from the user, so it is kept in one place.
+// How a teacher's profile is shown (FE-08), the same for the teacher and for a parent.
 import TeacherProfile from "../models/TeacherProfile.js";
 import { AGE_BANDS } from "../../../shared/constants.js";
 

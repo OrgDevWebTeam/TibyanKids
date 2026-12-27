@@ -1,5 +1,4 @@
-// What happens to a plan when its time comes: it renews, ends, pauses, or starts again after a pause.
-// The billing job calls this, and a parent who changes the payment method of an unpaid plan.
+// What happens to a plan when its time comes: it renews, ends, pauses, or starts again.
 import { FREE, planLine } from "./accountTypes.js";
 import { giveBackKept } from "./coupons.js";
 import { addDaysTo } from "./periods.js";

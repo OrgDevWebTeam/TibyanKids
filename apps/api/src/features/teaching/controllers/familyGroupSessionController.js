@@ -113,8 +113,7 @@ async function takeSeat(found, child, req) {
   try {
     return await inTransaction(async (dbSession) => {
       await assertSeatInPlan(found, child, req.family, dbSession);
-      // Touching the session makes two enrolments at the same moment wait for each other, so the
-      // seats counted here are right and the last one is given once
+      // Touching the session makes two enrolments wait for each other, so the last seat is given once
       const session = await GroupSession.findOneAndUpdate(
         { _id: found._id, status: "active", startsAt: { $gt: new Date() } },
         { $inc: { changes: 1 } },

@@ -1,19 +1,4 @@
-/*
- * The Space home of ages 9–11 (Figma "Child World · 6–8", section "5· home space 9-11"): Phone landscape
- * (844×390), Tablet (1024×768) and Desktop (1440×1024), English and Arabic, dark only.
- *
- * "Planet orbit stage": a dashed ellipse (2px, white at 16%) and the five planets on it, 72°
- * apart, drifting along it, one turn in 60s (still with reduced motion). On phones the ellipse is
- * the frame's. On tablets and desktops the planets are larger than the frames', as asked in the
- * review, so there the ellipse is a little taller, narrower and higher: the planets pass clear of
- * one another and of the bars. The stage is a size container, so its measures are cqw and cqh.
- *
- * Every planet is drawn at the desktop frame's size (the planet box P is 156px at the front of the
- * orbit) and scaled by --k (orbit-size.ts) and by its depth on the orbit. The depth is 1 at the
- * front, 0.92 at the sides and 0.82 at the back, as in the frames (156, 143.52 and 127.92 on
- * desktop). The curve through those three is 0.8888 + 0.0968·sin(a) + 0.0144·sin²(a), where a is
- * the planet's angle (90° at the front).
- */
+/* The Space home of ages 9–11: five planets drifting on one orbit (60s a turn), scaled by --k and their depth. */
 @property --cw-drift {
   syntax: "<angle>";
   inherits: true;
@@ -86,9 +71,7 @@
   z-index: 2;
 }
 
-/* The planet's art: the planet image is 108.24px of the 156px box (0.451 of the 240px art),
-   and 1.273× that when chosen. A chosen planet rises 11.85px (its ring, glow, art and tag), as
-   in the "Planet tapped" frames. */
+/* The planet's art: the planet image is 108.24px of the 156px box, and 1.273× that when chosen. */
 .cw-orbit-art {
   --cw-art-scale: 0.451;
 
@@ -105,8 +88,7 @@
   scale: 1.273;
 }
 
-/* Selected: a dashed ring in the planet's colour (1.23 P, 3px at 130px on the tablet) and a glow
-   behind it (45%, layer blur 17.5 on the tablet, half of it in CSS). */
+/* Selected: a dashed ring in the planet's colour and a glow behind it. */
 .cw-orbit-ring,
 .cw-orbit-glow {
   position: absolute;
@@ -148,8 +130,7 @@
   top: -11.85px;
 }
 
-/* The planet the rocket flies to: the Selected look at the planet's own size (ring 156, glow
-   132, filled tag), without growing or rising ("Planet switching"). */
+/* The planet the rocket flies to: the Selected look at the planet's own size, without growing or rising. */
 .cw-orbit-planet[data-target] .cw-orbit-ring {
   width: 156px;
   height: 156px;
@@ -160,8 +141,7 @@
   height: 132px;
 }
 
-/* The name tag: Glass/Child · Control, under the planet (18px over its box), in the planet's
-   colour when chosen. */
+/* The name tag: Glass/Child · Control, under the planet, in the planet's colour when chosen. */
 .cw-orbit-tag {
   position: absolute;
   left: 0;
@@ -223,8 +203,7 @@
   outline-offset: 4px;
 }
 
-/* The rocket, parked by the home planet (CW/Brand rocket, nose up, launch pad glow), lower when
-   the planet is chosen ("waiting for Continue"). Idle hover 2s; still with reduced motion. */
+/* The rocket, parked by the home planet, and lower when the planet waits for Continue. */
 .cw-orbit-rocket {
   position: absolute;
   left: -117px;
@@ -252,8 +231,7 @@
   visibility: hidden;
 }
 
-/* On phones the rocket is 7/8 of that (43.65 × 51.12 in the 844 frame), a little closer to the
-   planet. */
+/* On phones the rocket is 7/8 of that (43.65 × 51.12 in the 844 frame), a little closer to the planet. */
 @media (max-width: 767px), (max-height: 500px) {
   .cw-orbit-rocket {
     left: -111.87px;
@@ -302,8 +280,7 @@
   }
 }
 
-/* Planet → planet: the rocket follows a dashed path in the start planet's colour (3px, 80%),
-   1.6s on easing/standard, its nose along the path (flight.ts moves it). */
+/* Planet → planet: the rocket follows a dashed path in the start planet's colour (flight.ts moves it). */
 .cw-orbit-flight {
   position: absolute;
   inset: 0;
@@ -348,8 +325,7 @@
   }
 }
 
-/* "Continue": Glass/Child · Surface beside the chosen planet, scale 0.9 → 1 in 200ms
-   (easing/enter); it fades with reduced motion. */
+/* "Continue", beside the chosen planet: scales in over 200ms, and only fades with reduced motion. */
 .cw-orbit-continue {
   position: absolute;
   z-index: 4;

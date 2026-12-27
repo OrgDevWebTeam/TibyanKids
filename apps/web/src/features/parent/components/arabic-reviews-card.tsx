@@ -7,8 +7,7 @@ import { getSession } from "@/shared/session/session-store";
 import { CHIP } from "./domain-bars";
 import { TeacherVoice } from "./review-clips";
 
-// Arabic reading (not in the design): the words and sentences a teacher checks because the child
-// read them three times with no right reading, and what the teacher said. Only when there are any.
+// Arabic reading: the words and sentences a teacher checks, and what they said. Only when there are any.
 
 const SHOWN = 5;
 

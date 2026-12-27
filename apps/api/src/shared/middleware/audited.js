@@ -1,5 +1,4 @@
-// Records what a route did, once it worked and before the answer leaves. For the everyday changes. One
-// that must never happen without its event calls recordAudit in the change's own transaction instead.
+// Records what a route did, before the answer leaves. What must never go unrecorded calls recordAudit itself.
 import { noteAudit } from "../security/audit.js";
 
 /** Writes an audit event when the handler after it worked. */

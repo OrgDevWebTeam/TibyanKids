@@ -25,9 +25,7 @@ import { getSession } from "@/shared/session/session-store";
 import { StoryPlanet } from "@/features/child/components/lesson/story-planet";
 import { PlanetTime, TimeUp } from "@/features/child/components/lesson/planet-time";
 
-// The Story planet (Figma "Child World · 6–8", section "11· Story planet"): the story of the
-// child's day, or the newest one, as a video in the cockpit, then its celebration. The stories come
-// from the Content admin through the API; until there is one, the planet says so.
+// The Story planet: the story of the child's day, or the newest one, then its celebration.
 
 type StoryData =
   | {

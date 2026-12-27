@@ -1,5 +1,4 @@
-// Coupons (docs/contracts/admin-coupons.md): a code a platform admin gives out, and which families
-// used it. What a coupon says is never changed after it is made; it is only turned off or on.
+// Coupons: a code a platform admin gives out. What it says never changes; it is only turned off or on.
 import mongoose from "mongoose";
 import { FREE_KEY, PLAN_KEY } from "../services/planLines.js";
 

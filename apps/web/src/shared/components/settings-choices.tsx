@@ -75,8 +75,7 @@ export function ThemeChoiceField({
   return (
     <fieldset>
       <legend className="mb-6 leading-6 font-bold text-ink">{p.theme}</legend>
-      {/* The segmented control: a pill on bg/raised, the chosen mode on the surface. On a
-          phone it takes the whole width, the three modes sharing it. */}
+      {/* The theme's three modes as one pill, the whole width on a phone. */}
       <div
         className={`flex items-center gap-1 rounded-full p-1.5 sm:inline-flex sm:p-3 ${quiet ? "bg-surface-muted" : "bg-raised"}`}
       >

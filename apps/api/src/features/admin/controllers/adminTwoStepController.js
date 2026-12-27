@@ -1,6 +1,4 @@
-// The second step of an admin's sign-in: a code by email after the right password, while the platform
-// admin has it on (docs/contracts/admin-two-step.md). And the proof, before it is turned on, that these
-// codes reach the admin who does it.
+// An admin's second sign-in step: a code by email, and the proof that these codes arrive.
 import User from "../../accounts/models/User.js";
 import { hideEmail } from "../../billing/services/paypalAnswers.js";
 import { settings } from "../../../shared/settings/platformSettings.js";

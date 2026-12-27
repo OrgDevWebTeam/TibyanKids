@@ -1,9 +1,7 @@
 import { type ApiResult, apiRequest } from "@/shared/api/client";
 import { type ParentNotification, type Words } from "@/shared/api/notifications-api";
 
-// The teacher's notifications page (Figma "Teacher dashboard", 9 · Notifications). Each notice
-// has a heading for its kind and one line of detail. The API writes one sentence per notice, so
-// the heading comes from the kind and the sentence is the detail. Pure, apart from the two calls.
+// The teacher's notifications: a heading for each kind, with the API's sentence as the detail.
 
 /** The kinds of notice the design draws, and the one left for any other. */
 export type TeacherNoticeKind =

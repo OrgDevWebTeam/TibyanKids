@@ -1,10 +1,4 @@
-// What a child did on the planets, read as evidence for the Growth Map. EvidenceEvent needs a
-// competency on the content, and most planet work has none: a letter heard, a question answered, a
-// lesson finished or a home task seen would never show. This reads those records as they are, in the
-// shape the growth rules take, so nothing is saved twice and earlier work counts too.
-//
-// Quran is left out: it has its own progress page, and its findings map to competencies
-// (docs/ai/quran-growth-mapping.md).
+// What a child did on the planets, read as growth evidence, so nothing is saved twice. Quran is left out.
 import ArabicAttempt from "../../arabic/models/ArabicAttempt.js";
 import Assessment from "../../placement/models/Assessment.js";
 import Content from "../../content/models/Content.js";

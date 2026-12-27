@@ -1,5 +1,4 @@
-// The parent's "Quran progress" tab (SCR-P05, docs/contracts/quran-progress.md). The rules are in
-// src/features/quran/services/quranProgress.js; this file only reads.
+// The parent's "Quran progress" tab (SCR-P05). It only reads: the rules are in quranProgress.js.
 import AppError from "../../../shared/AppError.js";
 import AudioRecording from "../models/AudioRecording.js";
 import QuranAttempt from "../models/QuranAttempt.js";
@@ -30,9 +29,7 @@ export async function getQuranProgress(req, res) {
       .sort({ createdAt: -1, _id: -1 })
       .select("surah status currentAyah endedAt deadlineAt tries unclearTries.ayah")
       .lean(),
-    // Only what the checker was not sure about, or the child moved on from after the last wrong
-    // try. The quality sample is our own check, not a doubt about the child, so a parent does not
-    // wait for it.
+    // Only what the checker doubted or the child moved on from. The quality sample is no doubt about the child.
     TeacherNote.find({ ...mine, status: "open", source: { $in: QURAN_WAITING_SOURCES } })
       .select("surah ayah attemptId createdAt")
       .lean(),

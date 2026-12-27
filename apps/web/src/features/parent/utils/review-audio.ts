@@ -1,7 +1,6 @@
 import { type ApiResult, apiDownload, apiRequest, apiUrl, errorKind } from "@/shared/api/client";
 
-// What a parent can listen to about one recording: the child's recitation, and what the teacher said
-// about it (docs/contracts/quran-progress.md). Both are kept for 14 days.
+// What a parent can listen to about one recording. Both are kept for 14 days.
 
 /** What the API says about a teacher's voice: not `available` once it was deleted on its date. */
 export type ReviewVoice = { available: boolean };

@@ -7,8 +7,7 @@ import {
 } from "@/shared/api/client";
 import type { AuditAction, AuditCategory, AuditRisk } from "@/features/admin/utils/audit-catalog";
 
-// The platform admin's audit log (FE-14, FR-ADM-002): GET /api/v1/admin/audit-events and its CSV
-// export. Platform admins only; the API refuses everyone else (403). Events are append-only.
+// The platform admin's audit log (FE-14, FR-ADM-002): GET /api/v1/admin/audit-events and its CSV export.
 
 export type AuditResult = "success" | "failure" | "denied";
 
@@ -185,9 +184,7 @@ export function rangeFilter(range: AuditRange, now: Date): Pick<AuditFilters, "f
   return { from: new Date(now.getTime() - Number(range) * 24 * 60 * 60 * 1000).toISOString() };
 }
 
-// Teacher assignments (FE-14, BE-08): GET and POST /api/v1/admin/teacher-assignments and
-// PATCH /:id/end. One teacher teaches one child: the API has no classes, schools, roles in a class
-// or lists of teachers and children yet. Each change is written to the audit log by the API.
+// Teacher assignments (FE-14, BE-08): GET and POST /api/v1/admin/teacher-assignments and PATCH /:id/end.
 
 export type TeacherAssignment = {
   id: string;

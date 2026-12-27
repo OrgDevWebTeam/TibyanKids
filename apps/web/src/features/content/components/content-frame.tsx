@@ -12,10 +12,7 @@ import {
 import { FOCUS_RING } from "@/shared/components/frame-look";
 import { useI18n } from "@/shared/i18n/locale-data";
 
-// The frame of the content admin's pages (tibyan v2, "content admin": the sidebar of every frame,
-// and "Navigation drawer open" on phones): "Content workspace" over "Child World CMS · ages 6–14",
-// then its 8 pages. The same pattern as the platform admin's sidebar. Each page leads to its own
-// page once it is built; until then its row is drawn as designed and does nothing.
+// The frame of the content admin's pages: the sidebar with its 8 pages, and the drawer on phones.
 
 export const CONTENT_PAGES = [
   { key: "content", path: "content", Icon: BookOpenIcon },

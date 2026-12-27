@@ -3,9 +3,7 @@ import { type Locale } from "@/shared/i18n/config";
 import { formatDate } from "@/shared/i18n/format";
 import { type ApiResult, apiRequest } from "@/shared/api/client";
 
-// The child's weekly report for the parent (BE-12, FE-12): made by the API once a week, for the
-// last finished week of the family. Facts only, in both languages. When the week holds too little
-// evidence the report says so ("limited") and draws no conclusion. Only the fields the screens use.
+// The child's weekly report (BE-12, FE-12): facts only. "limited" is too little evidence for a conclusion.
 
 export type EvidenceStatus = "sufficient" | "limited";
 

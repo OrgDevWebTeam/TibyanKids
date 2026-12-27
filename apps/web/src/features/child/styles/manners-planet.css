@@ -1,9 +1,4 @@
-/*
- * The Manners planet (Figma "Child World · 6–8", section "13· Manners planet"), manners-planet.tsx.
- * Three sets of sizes, from the frames: Phone landscape (844×390) by default, Tablet (1024×768)
- * and Desktop (1440×1024), with the same breakpoints as the app's tablet and desktop variants.
- * The cockpit keeps the frames' distances from the edges, so the window grows with the screen.
- */
+/* The Manners planet. The cockpit keeps its distances from the edges, so the window grows with the screen. */
 .mp-cockpit {
   /* Cockpit window. */
   --mp-window-top: 34px;
@@ -18,8 +13,7 @@
   --mp-side-bottom: 6px;
   --mp-side-radius: 36px;
   --mp-side-border: 6px;
-  /* Cockpit console: how much of it is under the screen's bottom, how far Home and the progress are
-     above its middle, and the gap between it and the window. */
+  /* Cockpit console: how much is under the screen's bottom, and its gaps to Home, the progress and the window. */
   --mp-console-height: 96px;
   --mp-console-drop: 4px;
   --mp-console-lift: 9px;
@@ -57,10 +51,7 @@
   background: #1a0f4a;
 }
 
-/*
- * A phone held upright, which the design has no frame for (Mohammad, 2026-12-26: the videos fit the
- * screen): the window takes the width and the side windows go, so a video is not a strip.
- */
+/* A phone held upright (Mohammad, 2026-12-26): the window takes the width, so a video is not a strip. */
 @media (max-width: 599px) and (orientation: portrait) {
   .mp-cockpit {
     --mp-window-x: 16px;
@@ -918,16 +909,8 @@
   }
 }
 
-/*
- * "Celebration · Manners coral · reveal motion": no cockpit. The planet with its words grows in
- * and floats, over "Lesson complete!" and its two actions; the pet cheers at the bottom start.
- */
-/*
- * The celebration plays the level screen's reveal (level-reveal.css) around the planet's art, in
- * the planet's colour. As in the frames' Motion timeline: the trails meet on the planet
- * (0.4–3.3s), the flash and the glow (2.9–3.5s), the planet grows in (3.1s), the pet rises (3.9s),
- * the XP counts up (4.0s), then the title (4.3s) and the buttons (4.8s).
- */
+/* The celebration: the planet grows in and floats over "Lesson complete!", and the pet cheers. */
+/* The level screen's reveal (level-reveal.css) around the planet's art, then the pet, the XP and the buttons. */
 .mp-celebration {
   --mp-cel-gap: 24px;
   --mp-cel-copy-gap: 12px;
@@ -946,11 +929,7 @@
   overflow: hidden;
 }
 
-/*
- * The reveal in the planet's own colour (sections 13 and 12): coral trails and glow for Manners,
- * violet for Quran, the dots with a white and a gold halo. The trails meet above the planet's
- * middle (--mp-cel-centre), and the XP sits over its words (--mp-cel-xp, the room under it).
- */
+/* The reveal in the planet's own colour. The trails meet above its middle, and the XP sits over its words. */
 .mp-celebration.is-manners,
 .mp-celebration.is-quran {
   --cw-reveal-halo: var(--cw-reveal-light);

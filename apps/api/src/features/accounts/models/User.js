@@ -19,14 +19,12 @@ const userSchema = new mongoose.Schema(
     // The Google account that signs in to this one (its "sub", which never changes). Unset = none.
     googleId: { type: String, unique: true, sparse: true, select: false },
 
-    // The account was made or taken over with Google, so nobody knows its password. Removed once a
-    // password is chosen with "Forgot password?".
+    // The account was made or taken over with Google, so nobody knows its password.
     passwordUnset: { type: Boolean, select: false },
 
     role: { type: String, enum: ROLES, default: "parent", required: true },
 
-    // suspended: held back for now. deactivated: closed by an admin. Neither can sign in, nothing is
-    // deleted, and an admin can open both again.
+    // suspended: held back for now. deactivated: closed by an admin. Nothing is deleted, and both can be opened.
     status: { type: String, enum: ["active", "suspended", "deactivated"], default: "active" },
 
     country: { type: String, trim: true, maxlength: 60 },
@@ -35,9 +33,7 @@ const userSchema = new mongoose.Schema(
 
     termsAcceptedAt: { type: Date },
 
-    // When the parent consented, at sign-up, to their children's data and voice recordings. Unset =
-    // an account from before the sign-up form asked. The consent itself is recorded child by child
-    // (ConsentRecord), once the parent adds one.
+    // When the parent consented at sign-up. The consent itself is recorded child by child (ConsentRecord).
     childConsentAt: { type: Date },
 
     emailVerifiedAt: { type: Date, default: null },
@@ -50,15 +46,13 @@ const userSchema = new mongoose.Schema(
     // Codes tried since the last one was sent. At 5 the code stops working.
     verificationAttempts: { type: Number, min: 0, select: false },
 
-    // The code for a forgotten password (src/shared/security/resetCode.js): its keyed hash, the codes tried
-    // since it was sent, and when the last 5 codes were sent
+    // The code for a forgotten password: its keyed hash, the codes tried, and when the last 5 were sent
     passwordResetHash: { type: String, select: false },
     passwordResetExpiresAt: { type: Date, select: false },
     passwordResetAttempts: { type: Number, min: 0, select: false },
     passwordResetSentAt: { type: [Date], default: undefined, select: false },
 
-    // A new email waiting for its code (src/shared/security/emailChangeCode.js): the address, the code's keyed
-    // hash and the codes tried since it was sent
+    // A new email waiting for its code: the address, the code's keyed hash and the codes tried
     emailChangeTo: { type: String, lowercase: true, trim: true, maxlength: 254, select: false },
     emailChangeHash: { type: String, select: false },
     emailChangeExpiresAt: { type: Date, select: false },
@@ -70,12 +64,10 @@ const userSchema = new mongoose.Schema(
     // Set while a staff account made by an admin waits for its first password, then removed
     invitedAt: { type: Date, select: false },
 
-    // When the person last used the account, to 5 minutes (src/shared/security/lastActive.js). A child's own
-    // login does not count. Unset = not since this was first kept.
+    // When the person last used the account, to 5 minutes. A child's own login does not count.
     lastActiveAt: { type: Date, select: false },
 
-    // The countries and time zones the account was used from in the last day (accountPlaces.js).
-    // Never an address. sharedLoginAt is when they last raised a support flag.
+    // The countries and time zones of the last day, never an address. sharedLoginAt: when they last raised a flag.
     recentPlaces: {
       type: [{ _id: false, country: String, timeZone: String, at: Date }],
       default: undefined,
@@ -86,13 +78,10 @@ const userSchema = new mongoose.Schema(
     // When the password was last changed. null = never, since sign-up.
     passwordChangedAt: { type: Date, default: null },
 
-    // Goes up by 1 at each password change, so the login tokens made before it can be refused. A
-    // number and not passwordChangedAt: token times are whole seconds, so a token made in the same
-    // second as the change could not be told from an older one.
+    // Goes up at each password change, so older tokens are refused. Not a time: token times are whole seconds.
     tokenVersion: { type: Number, min: 0, default: 0 },
 
-    // The user's own settings: language (teacher settings, FE-08), the parent's and the content
-    // admin's notification switches. A parent's site language stays on the family (Family.locale).
+    // The user's own settings. A parent's site language stays on the family (Family.locale).
     preferences: {
       locale: { type: String, enum: LANGUAGES, default: "ar" },
       notifications: {
@@ -101,8 +90,7 @@ const userSchema = new mongoose.Schema(
         teacherNotes: { type: Boolean, default: true },
         // Marketing: off until the parent turns it on
         productNews: { type: Boolean, default: false },
-        // The content admin's (Admin profile, tibyan v2 "content admin" 434-168251): the review
-        // decisions on their content, and reports about it
+        // The content admin's: the review decisions on their content, and reports about it
         reviewDecisions: { type: Boolean, default: true },
         contentReports: { type: Boolean, default: true },
       },

@@ -3,9 +3,7 @@ import { type MissionDomain, type MissionStory, type Observation } from "@/share
 import { type ApiResult, apiRequest } from "@/shared/api/client";
 import { type DayActivity } from "./weekly-insights";
 
-// What happened in one week, for the Weekly reports page: GET
-// /api/v1/children/:id/insights/weekly/overview. Unlike the report, the API has it for the week that is
-// not over yet too.
+// What happened in one week, for the Weekly reports page: GET /api/v1/children/:id/insights/weekly/overview.
 
 export type WeekTask = {
   id: string;

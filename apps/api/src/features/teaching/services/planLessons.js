@@ -1,14 +1,4 @@
-// A plan gives a number of one-to-one sessions a month, and a booking is a lesson every week. So the
-// first ones of each month take place, and the rest are taken out of the booking's dates as
-// skipped `by: "plan"`: everything that reads a booking (the room, the reminders, the teacher's
-// week) already leaves skipped dates out. The weekly time stays the family's.
-//
-// - A month's lessons are counted for each child, or for the family together (a custom plan).
-// - A lesson the parent or the teacher cancelled does not count, so a later one takes its place.
-// - The plan the family has now decides, whenever the lesson was booked: without a plan there are only
-//   the free one's sessions, and a bigger plan gives the dates back.
-// - A child the plan has no place for (locked) has no lessons, and gets them back with the place.
-// - A lesson that starts within a day is never changed, nor is one that is over.
+// A plan's sessions a month: the first ones take place, and the rest are skipped `by: "plan"`.
 import Booking from "../models/Booking.js";
 import { childrenBeyond, limitsOfFamily } from "../../billing/services/planLimits.js";
 import { weekdayOf } from "../../tasks/services/planDay.js";

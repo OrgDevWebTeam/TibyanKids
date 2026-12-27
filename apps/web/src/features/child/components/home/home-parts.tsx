@@ -10,9 +10,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 import { takeFirstVisit } from "@/features/child/utils/home-world";
 import "./home-parts.css";
 
-// What both Space homes share (Figma "Child World · 6–8", sections 5 and 9): the sky's glow and
-// satellite, the bottom bar (the pet in its ship, the streak and the missions button) and the
-// missions pop-up.
+// What both Space homes share: the sky's glow and satellite, the bottom bar and the missions pop-up.
 
 /** The violet glow and the satellite behind the planets; its loop is 82s, or 72s in section 5. */
 export function HomeSky({ orbit = false }: { orbit?: boolean }) {

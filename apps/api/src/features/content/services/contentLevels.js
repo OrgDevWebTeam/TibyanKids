@@ -1,7 +1,4 @@
-// The levels of the lessons, the stories and the child (Osama, 17/12): Qusai's three checker
-// levels, the names the Quran planet uses (src/features/quran/services/quranPlan.js), never numbers. Lessons saved
-// before 17/12 have a number from 1 to 5, read like the placement levels: 1 beginner,
-// 2-3 intermediate, 4-5 advanced (scripts/migrate-content-levels.js changes them in the database).
+// The levels' names. Older content has a number: 1 is beginner, 2-3 intermediate, 4-5 advanced.
 import { RECITATION_LEVELS, recitationLevelFor } from "../../quran/services/quranPlan.js";
 
 export const LEVELS = RECITATION_LEVELS;

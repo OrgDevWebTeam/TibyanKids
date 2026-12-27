@@ -1,6 +1,4 @@
-// The planets' lessons under way, kept on this device ("Welcome back"): one name per planet, with
-// child id to lesson. Storage can be missing or full (private windows, blocked site data): every
-// access is guarded, and the lesson then starts from its first step.
+// The lessons under way, kept on this device. Storage can be missing or full: then a lesson starts at step one.
 
 /** Where a child stopped: the step (from 0), the XP it gave so far and what the planet adds. */
 export type KeptPlace = { step: number; xp: number; [key: string]: unknown };

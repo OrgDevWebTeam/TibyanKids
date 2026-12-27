@@ -1,8 +1,6 @@
 import { type ApiResult, apiRequest } from "@/shared/api/client";
 
-// The Growth Map of one child (API-004, FE-10): GET /api/v1/children/:id/growth. All five domains
-// always come, in the API's order. A domain with no evidence is "not_assessed": its level and
-// confidence are null, which is not the same as a low level (FR-GRW-001). Only what the screen uses.
+// The Growth Map of one child (API-004, FE-10). "not_assessed" is not the same as a low level (FR-GRW-001).
 
 export type GrowthDomainName = "faith" | "quran" | "arabic" | "character" | "future_skills";
 
@@ -31,10 +29,7 @@ export type GrowthDomain = {
   totalCompetencies: number;
   assessedCompetencies: number;
   nextGoal: NextGoal | null;
-  /**
-   * The design's line about the domain ("Honesty and generosity show up in daily choices."). Null
-   * when the domain is not assessed.
-   */
+  /** The design's line about the domain ("Honesty and generosity show up in daily choices."). */
   summary: Words | null;
   /** The design's counts line; empty for Quran, which has its own page. */
   counts: DomainCount[];
@@ -50,16 +45,10 @@ export type GrowthEvidence = {
 /** One domain in a point: the minutes a day the child was on its planet. */
 export type GrowthWeekDomain = { domain: GrowthDomainName; minutes: number };
 
-/**
- * One point of the growth history (BE-18, #174): the time on the planets in that day,
- * week or month. `from` and `to` are calendar days ("2026-12-07"), in the family's time zone.
- */
+/** One point of the growth history: the time on the planets, between two days in the family's time zone. */
 export type GrowthWeek = { from: string; to: string; domains: GrowthWeekDomain[] };
 
-/**
- * What the history is asked for (#174), from the day the child was added to today: "week" is a
- * point a week, "month" a point a month and "year" the same for the last 12 months.
- */
+/** What the history is asked for: a point a week, a month, or "year", the last 12 months. */
 export type GrowthPeriod = "week" | "month" | "year";
 
 export const GROWTH_PERIODS: readonly GrowthPeriod[] = ["week", "month", "year"];
@@ -74,11 +63,7 @@ type Words = { ar: string; en: string };
 /** Where a value is heading this week. */
 export type StoryTrend = "rising" | "steady" | "falling";
 
-/**
- * This week's story decisions (the dashboard's "From the growth map"): one line about them, and the
- * value they show with its domain and trend ("Manners · Generosity rising"). Null
- * without a story this week.
- */
+/** This week's story decisions: one line, and the value they show with its trend. Null without a story. */
 export type StoryDecisions = {
   line: Words;
   domain: GrowthDomainName;

@@ -1,9 +1,6 @@
 import { type ApiResult, apiRequest, apiUrl } from "./client";
 
-// The video of a session (Session details · Session recording): the teacher uploads it once the
-// session is over, and only the child's parent watches it, in Past sessions; of a group session, the
-// parents of the children who were in it. The file is
-// kept encrypted and deleted after some weeks; the player gets a link that works for a few hours.
+// The video of a session: uploaded by the teacher, watched only by the parents of the children in it.
 
 /** The video the teacher uploaded of a lesson. */
 export type SessionRecording = {

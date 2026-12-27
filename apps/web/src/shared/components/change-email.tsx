@@ -18,9 +18,7 @@ import { getSession, updateSession } from "@/shared/session/session-store";
 import { DashboardDialog } from "./dashboard-dialog";
 import { GoogleConfirm } from "./google-confirm";
 
-// "Change email" on Parent Profile (docs/contracts/parent-settings.md): the new address with the
-// parent's password or Google account, then the code sent to that address. Until the code is typed
-// the account keeps its old email. The design has no frame for it: it follows Change password.
+// "Change email": the password first, then a code. Until then the account keeps its old email.
 
 const CODE_LENGTH = 6;
 const RESEND_SECONDS = 30;

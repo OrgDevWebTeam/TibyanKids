@@ -1,5 +1,4 @@
-// The answer when someone proved who they are, but an admin suspended or deactivated the account
-// (docs/contracts/login.md). Use it only after the password or Google was right.
+// The answer for a closed account. Only after the password or Google was right.
 import { noteAudit } from "./audit.js";
 
 const MESSAGES = {

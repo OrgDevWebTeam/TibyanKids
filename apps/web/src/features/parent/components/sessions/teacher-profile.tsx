@@ -24,8 +24,7 @@ const TAUGHT_ICONS = [AwardIcon, BookOpenIcon, LanguagesIcon];
 
 type Props = {
   teacher: FamilyTeacher;
-  /** One of the family's children this teacher teaches: the profile is read through them. None
-   * before the family has a child. */
+  /** One of the family's children this teacher teaches: the profile is read through them. */
   childId?: string;
   onBack: () => void;
   onBook: () => void;
@@ -81,8 +80,7 @@ export function TeacherProfile({ teacher, childId, onBack, onBook, onPick, bookI
         {t.profile.back}
       </button>
 
-      {/* Teacher header: the 96px initials, the name (H3) and the next free time, 8px apart, then
-          the actions (220px, 8px apart); 24px between them. */}
+      {/* Teacher header: the initials, the name and the next free time, then the actions. */}
       <ProfileHeader
         name={name}
         called={called}

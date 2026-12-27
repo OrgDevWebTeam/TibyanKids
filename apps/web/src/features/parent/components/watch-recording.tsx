@@ -6,9 +6,7 @@ import { RecordingDialog } from "@/shared/components/recording-dialog";
 import { type Dictionary } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 
-// Past sessions · Watch recording: the video the teacher uploaded of a one-to-one session, for the
-// child's parent, or of a group session, for the parents of all its children. The player gets a link that works for a few hours, asked for
-// when the parent opens it (the API writes the viewing down).
+// Watch recording: the teacher's video of a session. Its link works for a few hours, asked for on opening.
 
 type Props = {
   t: Dictionary["sessions"]["past"];

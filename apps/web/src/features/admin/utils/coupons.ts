@@ -1,8 +1,7 @@
 import { apiRequest } from "@/shared/api/client";
 import { type PlanText } from "./subscriptions";
 
-// Coupons for one payment of a family (docs/contracts/admin-coupons.md). What is allowed always
-// comes from the API.
+// Coupons for one payment of a family (docs/contracts/admin-coupons.md).
 
 export const COUPON_UNITS = ["day", "week", "month", "year"] as const;
 export type CouponUnit = (typeof COUPON_UNITS)[number];

@@ -18,11 +18,7 @@ export type SignedInSession = {
   /** The email the parent signed in with, for the parent profile. */
   email?: string;
   activeChild?: ActiveChild;
-  /**
-   * Set when a child signed in on their own device with the parent's QR
-   * (docs/contracts/child-login.md): the token is the child's, works for this child only and ends
-   * at `expiresAt`. Such a session opens the child area only.
-   */
+  /** Set when a child signed in with the parent's QR: the token works for this child and the child area only. */
   childLogin?: { expiresAt: string };
 };
 
@@ -31,15 +27,9 @@ export type Session = { status: "signed-out" } | SignedInSession;
 
 const SIGNED_OUT: Session = { status: "signed-out" };
 
-// Where the session is kept (Osama, 13/12): with "Remember me" ticked at sign-in (the design's
-// default), on this device, so a parent who comes back opens the dashboard without signing in
-// again; unticked, in this tab only, until it closes. A reload keeps it either way. It lasts until
-// signing out or until the API's token runs out (a JWT, 7 days by default, JWT_EXPIRES_IN; a
-// password change ends every older token). Never in a cookie or the URL. Every API call checks
-// the token again, and one the API refuses (401) signs the device out.
+// Where the session is kept: this device with "Remember me", else this tab only. Never a cookie or the URL.
 const STORAGE_KEY = "tibyan.session.v1";
-// Set at the first sign-in of a parent or staff member, and kept after signing out: this device
-// opens the sign-in page, not the landing page, next time (`entry.ts`).
+// Kept after signing out, so this device opens the sign-in page next time (`entry.ts`).
 const RETURNING_NAME = "tibyan.returning.v1";
 
 type Keep = "device" | "tab";
@@ -185,8 +175,7 @@ export function signOut() {
   update(SIGNED_OUT);
 }
 
-// A token the API refuses (expired, or ended by a password change elsewhere) ends the session
-// here, and the visitor signs in again.
+// A token the API refuses ends the session here, and the visitor signs in again.
 setUnauthorizedHandler((token) => {
   if (current.status !== "signed-in" || current.token !== token) return;
   const wasChild = Boolean(current.childLogin);

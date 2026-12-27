@@ -41,10 +41,7 @@ import { PlanetLesson } from "@/features/child/components/lesson/planet-lesson";
 import { PlanetTime, TimeUp } from "@/features/child/components/lesson/planet-time";
 import "@/features/child/styles/manners-planet.css";
 
-// The Manners planet (Figma "Child World · 6–8", section "13· Manners planet"), named the
-// Character planet after the CRS: the questions of the child's next Character lesson, in the
-// cockpit, in coral. The Content admin writes the lessons; until there is one, the cockpit's
-// window stays empty, as the design's "Default · no content yet".
+// The Manners planet: the questions of the child's next Character lesson, in the cockpit, in coral.
 
 type MannersData =
   | {

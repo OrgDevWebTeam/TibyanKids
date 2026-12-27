@@ -27,8 +27,7 @@ import {
 import { LimitRow, LimitAmount, MinutesRow } from "./plan-limits";
 import { PriceFields } from "./plan-price-fields";
 
-// A plan's card that is changed where it stands (docs/contracts/admin-plans.md): every word, number
-// and switch on it is a field. What is allowed always comes from the API.
+// A plan's card that is changed where it stands: every word, number and switch on it is a field.
 
 type PlanEditorProps = {
   /** For a screen reader, and for what deletes it. */

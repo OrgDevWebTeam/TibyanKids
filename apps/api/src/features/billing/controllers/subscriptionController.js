@@ -1,5 +1,4 @@
-// The parent's Subscription page (docs/contracts/subscription.md). The family always comes from
-// loadFamily, and every change is made while the family's payments are locked (billingLock.js).
+// The parent's Subscription page. Every change is made while the family's payments are locked.
 import BillingAccount from "../models/BillingAccount.js";
 import Payment from "../models/Payment.js";
 import { FREE, auditDay, planLine, planText } from "../services/accountTypes.js";
@@ -314,10 +313,7 @@ export const pausePlan = changing(
   }),
 );
 
-/**
- * POST …/resume: takes back a cancellation or a pause that has not started. For a plan an admin gave,
- * the parent agrees to pay for it from its last day on. Nothing is paid now.
- */
+/** Takes back a cancellation or a pause that has not started. Nothing is paid now. */
 export const resumePlan = changing(
   "billing.resumed",
   (account) => {

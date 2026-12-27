@@ -1,6 +1,4 @@
-// What the emails about a lesson or a group session say, for each reader and each thing that can
-// happen (lessonEmails.js, lessonNoticeEmail). The label above the title, the title, the line under
-// it, and sometimes a line after the details. None names the child.
+// What the lesson emails say, for each reader and each thing that can happen. None names the child.
 
 const CANCELLED_BY = {
   ar: {

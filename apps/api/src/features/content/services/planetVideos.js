@@ -1,6 +1,4 @@
-// A planet lesson's video (Ola's Add content: "MP4, MOV, WebM, AVI or MKV · up to 200 MB"). The
-// kind is read from the file's first bytes, never from its name or what the browser says. Browsers
-// cannot play AVI or MKV, so those are turned into MP4 on the server (src/shared/storage/videoConverter.js).
+// A planet lesson's video. Its kind is read from its first bytes, never from its name or the browser.
 
 export const VIDEO_MAX_BYTES = 200 * 1024 * 1024;
 

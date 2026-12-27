@@ -44,10 +44,7 @@ import { ChildQrDialog } from "@/features/parent/components/child-qr-dialog";
 import type { DashboardContext } from "@/features/parent/utils/dashboard-context";
 import { DashboardTop, type LayoutData } from "@/features/parent/components/dashboard-top";
 
-// The parent dashboard's frame (Figma "Parent Dashboard"): top bar, the children in the sidebar,
-// then the page. Its pages get the children, the chosen child and the family's consent through the
-// outlet context. The chosen child's id is in the address (`?child=`). The consent is given on the
-// sign-up form, so nothing covers the page to ask for it (Osama, 20/12).
+// The parent dashboard's frame: top bar, the children in the sidebar, then the page.
 
 /** The frame's pages that are about the family, not a child. */
 const FAMILY_PAGES = [
@@ -95,8 +92,7 @@ export function Component() {
   const data = useLoaderData<LayoutData>();
   const session = useSession();
   const navigation = useNavigation();
-  // A page that only changes its language can stay while it loads, so what it was saying is kept
-  // (Parent Profile's "Changes saved").
+  // A page that only changes its language can stay while it loads, so what it was saying is kept.
   const keepsPage =
     (navigation.location?.state as { keepPage?: boolean } | null)?.keepPage === true;
   const isLoading = navigation.state === "loading" && !keepsPage;
@@ -107,9 +103,7 @@ export function Component() {
   const plan = useFamilyPlan(data.plan);
   // A child the plan has no place for only shows in the sidebar, locked
   const kids = useMemo(() => openChildren(allKids, plan), [allKids, plan]);
-  // The child named in the address. A page whose address names none (a link to the family's
-  // pages, a Back link) keeps the child chosen last; the dashboard opens on the youngest
-  // (PD/Sidebar: the first child is chosen).
+  // The child named in the address, or the one chosen last; the dashboard opens on the youngest.
   const [params, setParams] = useSearchParams();
   const named = params.get(CHILD_PARAM);
   const [lastId, setLastId] = useState(kids[0]?.id);
@@ -179,8 +173,7 @@ export function Component() {
     return true;
   }
 
-  // Another child: the same page with that child in the address, so Back returns to the one
-  // before.
+  // Another child: the same page with that child in the address, so Back returns to the one before.
   function choose(childId: string) {
     setMenuOpen(false);
     setParams(
@@ -205,8 +198,7 @@ export function Component() {
       }
     />
   );
-  // A family with no children sees the empty dashboard (J-01) instead of a child's pages. The
-  // family's own pages need no child.
+  // A family with no children sees the empty dashboard (J-01) instead of a child's pages.
   const familyPage = FAMILY_PAGES.some((page) => path.includes(page));
   const empty = kids.length === 0 && !familyPage;
   // Each page's own background planets; the empty dashboard has its own (States, section 10).

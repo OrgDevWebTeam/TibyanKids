@@ -29,12 +29,7 @@ import { getSession } from "@/shared/session/session-store";
 import { ChildLessonDock } from "@/features/child/components/child-lesson-bubble";
 import { PlanetClock, PlanetTime, TimeUp } from "@/features/child/components/lesson/planet-time";
 
-// C-area lesson journey (KAN-39, FR-STORY-002): Figma "Child World · 6–8", section 5. A story,
-// its decision challenge, a learning activity, then the real-life mission the story gives, and
-// "Lesson complete". Always the dark scene; it draws its own header (`bare`). The story comes from
-// memory (`openStory`), not the address. The way in is the Space home and its planets (sections 3
-// and 4), which come with their APIs. A Character story is a story too: the Manners planet plays
-// Character lessons (section 13, `/manners`), as the API counts them.
+// The lesson journey (KAN-39, FR-STORY-002): a story, its challenge, an activity, then its mission.
 
 type StoryData = {
   childId: string;
@@ -223,7 +218,6 @@ function SpaceJourney({ journey, lesson }: { journey: StoryJourney; lesson: Less
         )}
         {state.screen === "mission" && (
           // "Do it later" also ends the lesson: the mission stays open for the grown-up to observe.
-          // On phones the two actions stack, as in the design.
           <div className="flex w-full flex-col items-center gap-3 md:w-auto md:flex-row">
             <Button variant="fun" className="w-full md:w-75" onClick={next}>
               {t.didIt}

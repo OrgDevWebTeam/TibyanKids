@@ -1,7 +1,6 @@
 import { type ApiResult, apiRequest } from "@/shared/api/client";
 
-// The question lessons of the Faith and Character (Manners) planets. The Content admin writes them,
-// never this app, and the right answer stays in the API.
+// The question lessons of the Faith and Character (Manners) planets.
 
 /** A text in both interface languages. */
 type Words = { ar: string; en: string };
@@ -35,8 +34,7 @@ export type QuestionPlanet = "faith" | "character";
 const lessonPath = (childId: string, planet: QuestionPlanet) =>
   `/api/v1/children/${encodeURIComponent(childId)}/${planet}`;
 
-// The lesson a task's Start named. Like the chosen story it stays in memory, so no id is in the
-// address. The API then keeps it as the child's open lesson.
+// The lesson a task's Start named. It stays in memory, so no id is in the address.
 let asked: string | undefined;
 
 /** The next lesson read is this one, if the child can open it. */

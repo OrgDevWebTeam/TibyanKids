@@ -6,10 +6,7 @@ import { LevelSection } from "./planet-parts";
 import { type Dragged, OrderList, type OrderRow } from "./order-list";
 import { useAges, useKindName, useStepName } from "./placement-look";
 
-// Placement test · Order in the test (Mousa, 2026-12-27; Ola drew none, so it is the Quran planet's
-// list on Planets Content): the published questions and passages of each step, in the order children
-// get them. In each step the test asks the first one a child may get (docs/contracts/
-// placement-items.md v1.1). A question a reviewer turned off keeps its place and says so.
+// Placement test · Order in the test (Mousa, 2026-12-27): each step asks the first item a child may get.
 
 /** The steps in the order of the test, each a list of its own. */
 const GROUPS = [

@@ -1,8 +1,7 @@
 import { type Locale } from "@/shared/i18n/config";
 import { type TeacherNote } from "@/features/teacher/api/notes-api";
 
-// How the Quran reviews name a recording and what they let the teacher answer. Pure, so it is easy
-// to test.
+// How the Quran reviews name a recording and what they let the teacher answer. Pure, so it is easy to test.
 
 /** An ayah's surah names, as GET /api/v1/quran/ayat sends them. */
 type SurahNames = { surah: number; surahNameAr: string; surahNameEn: string };

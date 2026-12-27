@@ -1,8 +1,4 @@
-// The reciter's recitation of the surahs, for the content admin (docs/contracts/reference-recitations.md):
-// every surah of the Quran with how many of its ayat have a checked file, one surah's ayat, and the
-// upload of one ayah's file. The AI service checks the file (its words, then their timings); only a
-// file that passed is kept, in REFERENCE_AUDIO_DIR, and a surah whose every ayah has one joins the
-// app's ayat (src/features/quran/services/referenceUploads.js).
+// The reciter's uploads: the AI service checks each file, and a surah joins the app once every ayah has one.
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import config from "../../../shared/settings/env.js";

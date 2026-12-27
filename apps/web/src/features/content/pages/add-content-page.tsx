@@ -46,14 +46,7 @@ import { getSession } from "@/shared/session/session-store";
 import { zonedNow } from "@/shared/utils/weekly-time";
 import { AddContentHeader } from "@/features/content/components/add-content-header";
 
-// Add content (tibyan v2, "content admin" · 16 · Add content, /admin/content/new): choose the type,
-// then its form. "Save draft" keeps it; "Send to review" checks everything first and lists what is
-// missing ("Fix 3 things"). Task (the mission), Family task, Faith and Manners have their forms. Story has the
-// builder of Building a Story (story-builder.tsx). Quran and Arabic are not in the type menu: they
-// open here from Planets Content (no design from Ola). Quran has each level's plan (lesson-plans.tsx)
-// and under it the reciter's surahs to upload (reference-recitations.tsx); Arabic has the letters,
-// words and sentences the content admin adds (arabic-items.tsx). They save on their own, so they have
-// no buttons. Drafts' Continue editing opens a saved mission, Faith or Manners lesson here, its id in the link's state.
+// Add content: choose the type, then its form. "Send to review" checks everything first and lists what is missing.
 
 /** Card: radius/2xl on the page's lavender, 24px inside. */
 const CARD = "flex flex-col gap-4 rounded-card bg-surface p-4 md:p-6";
@@ -202,10 +195,7 @@ function AddContent({ draft, start }: { draft: OpenedDraft | null; start: Conten
     return back.ok;
   }
 
-  /**
-   * Saves the draft of whichever form is open, once its other language is written. Only then is it
-   * taken back from the reviewer, so a failed translation leaves it in review.
-   */
+  /** Saves the open form's draft. Translated before it leaves review, so a failed translation leaves it there. */
   async function saveDraft(token: string) {
     if (planet) {
       const whole = await lessonWords.complete(token, lesson);

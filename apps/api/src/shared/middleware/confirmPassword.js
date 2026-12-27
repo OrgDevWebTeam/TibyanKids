@@ -1,6 +1,4 @@
-// "Confirm it's you" (design section 8): a change to somebody's account asks for the signed-in
-// person's own password again, so a session left open cannot do it. Use it after validate(), with
-// reauthLimiter before it.
+// "Confirm it's you" with the password, so an open session cannot do it. After validate() and reauthLimiter.
 import bcrypt from "bcrypt";
 import User from "../../features/accounts/models/User.js";
 import { recordAudit } from "../security/audit.js";

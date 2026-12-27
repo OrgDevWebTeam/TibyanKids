@@ -7,9 +7,7 @@ import {
   soonestFree,
 } from "@/shared/utils/weekly-time";
 
-// The filter of Book a one-to-one session (Figma "Parent Dashboard", section 14, PD/Filter): the
-// subject, the nationality, the teacher, and a day with or without a time. A family has few
-// teachers and the API sends them all, so they are filtered here (docs/contracts/teacher-profile.md).
+// The filter of Book a one-to-one session. The API sends all the teachers, so they are filtered here.
 
 /** What the parent looks for; null is any. A time always has a day. */
 export type TeacherFilter = {

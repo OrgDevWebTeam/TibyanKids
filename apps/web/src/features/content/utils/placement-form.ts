@@ -13,10 +13,7 @@ import {
   type Words,
 } from "@/features/content/api/placement-items-api";
 
-// The placement item editor's form (docs/contracts/placement-items.md): one form for every kind of
-// item, the body the API saves made from it, and what is missing before it is saved. A missing
-// field's key is its path in the body ("choices.1.ar"), the same as the API's errors without
-// "body.", so both show on the same field.
+// The placement item's form. A missing field's key is its path in the body, the same as in the API's errors.
 
 /** What the editor makes: each kind of question, a passage, and the reading prompt. */
 export const EDITOR_KINDS = [

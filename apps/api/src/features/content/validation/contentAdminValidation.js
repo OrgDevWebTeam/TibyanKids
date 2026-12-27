@@ -2,8 +2,7 @@ import { z } from "zod";
 import { LANGUAGES, USER_NAME_MAX_LENGTH } from "../../../shared/constants.js";
 import { oneOf, text } from "../../../shared/validationHelpers.js";
 
-// The content admin's Admin profile (tibyan v2, "content admin" 434-168251;
-// docs/contracts/content-admin-profile.md). The email has its own routes, as the parent's.
+// The content admin's Admin profile. The email has its own routes, as the parent's.
 
 /** Whether anything was sent. */
 const notEmpty = (body) => Object.keys(body).length > 0;

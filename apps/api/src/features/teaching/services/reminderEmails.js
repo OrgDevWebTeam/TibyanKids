@@ -1,15 +1,11 @@
-// The emails around the start of a lesson or a group session (BE-20): to the parent 15 minutes before,
-// with its Google Meet link, and to the teacher 15 minutes before and at the start, with a button to
-// the app. lessonReminders.js decides which are due and makes the notification in the app; this
-// sends the email that goes with it, once. The notification keeps when: `emailedAt`.
+// The emails around a lesson's start (BE-20), each sent once: the notification keeps `emailedAt`.
 import Notification from "../../accounts/models/Notification.js";
 import { mailer } from "../../../shared/email/mailer.js";
 import { addressOf } from "./lessonMails.js";
 
 const MINUTE_MS = 60 * 1000;
 
-// A teacher may still add the link after the first reminder. The email waits for it until this long
-// before the start, and then goes without it.
+// A teacher may still add the link, so the email waits for it until this long before the start.
 const LINK_WAIT_MINUTES = 5;
 
 // The job runs every minute, so one run stops here and the next one sends the rest

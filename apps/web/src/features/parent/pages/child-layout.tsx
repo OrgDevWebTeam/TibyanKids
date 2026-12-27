@@ -9,10 +9,7 @@ import { formatNumber, plural } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { useDashboard, useSelectedChild } from "@/features/parent/utils/dashboard-context";
 
-// The chosen child above the child's pages, with tabs between them (Figma "Parent Dashboard":
-// Child context). "Enter child interface" opens the child's PIN screen on the profile picker
-// (FE-06). "Week 12 of the journey" shows once the API sends the week. On phones the header is a
-// pill with the child's name and age that opens the menu of children (Dashboard · Mobile).
+// The chosen child above the child's pages, with tabs between them.
 
 /** The frame of one child's pages. */
 export function Component() {
@@ -66,11 +63,9 @@ export function Component() {
             {t.enterChildInterface}
           </Link>
         </div>
-        {/* Child navigation: the chosen tab's label in brand with a 3px underline; the others
-            with a 1px baseline, all over the tabs' 1px baseline. */}
+        {/* The tabs: the chosen one in brand with a 3px underline, all over a 1px baseline. */}
         <nav aria-label={t.tabsLabel} className="border-b border-line">
-          {/* On phones the tabs stay on one line and the row scrolls sideways without a bar
-              (Dashboard · Mobile). */}
+          {/* On phones the tabs stay on one line and the row scrolls sideways without a bar (Dashboard · Mobile). */}
           <ul className="-mb-px flex [scrollbar-width:none] gap-1 overflow-x-auto [&::-webkit-scrollbar]:hidden">
             <Tab to={tab("")} end label={t.tabs.home} />
             <Tab to={tab("growth")} label={t.tabs.growth} />

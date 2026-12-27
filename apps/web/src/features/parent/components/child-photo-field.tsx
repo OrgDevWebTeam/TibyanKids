@@ -2,16 +2,7 @@ import { CircleAlertIcon } from "@tibyan/ui";
 import { type ChangeEvent, useId, useRef, useState } from "react";
 import { PencilIcon, PlusIcon } from "@/shared/components/dashboard-icons";
 
-// The design's "Photo upload" (Figma "Parent Dashboard": Add Child, and Change photo on Child
-// Profile): a 64px round slot, dashed with a plus while empty; with a photo, a selected border and
-// an edit badge. Only the parent adds or changes the child's photo. Beside the slot, "or" and the
-// ready-made avatars (64px, a 3px selected border), five to a row; without the family's consent
-// there is no slot, only the avatars ("Consent rejected · avatars only"). A photo and an avatar
-// replace each other. The page that shows the field saves the choice.
-//
-// The preview is drawn on a canvas from the decoded picture, never given to the page as an address
-// (CodeQL "DOM text reinterpreted as HTML"), so a file can only ever show as pixels. A file that
-// does not decode as a picture gets the wrong-file message, whatever its name says.
+// The child's photo or avatar. The preview is drawn on a canvas, so a file can only ever show as pixels.
 
 export type ChildPhotoText = {
   heading: string;
@@ -81,8 +72,7 @@ export function PhotoEditBadge() {
 
 type ChildPhotoFieldProps<Id extends string> = {
   text: ChildPhotoText;
-  /** Add Child, or Change photo on the child's profile: the line under the heading differs, and
-   * only Add Child says the photo is optional. */
+  /** Add Child, or Change photo on the profile: only Add Child says the photo is optional. */
   mode: "add" | "change";
   /** The photo the child has now, as an address only this page knows. */
   photo?: string;

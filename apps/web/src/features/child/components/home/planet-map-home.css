@@ -1,5 +1,4 @@
-/* The 12–14 planet map (planet-map-home.tsx), over the whole screen: its still lines and its
-   rocket. The flight is the orbit's (orbit-home.css), and the planets are the journey map's (space-home.css). */
+/* The 12–14 planet map over the whole screen: its still lines and its rocket (the rest is the orbit's). */
 
 .cw-map-sky {
   position: absolute;
@@ -27,8 +26,7 @@
   stroke-linecap: round;
 }
 
-/* "Rocket (CW/Brand rocket)": it rests between the planets until its first flight, then parks nose
-   up by its planet, over the launch pad's glow, with the orbit's 2s idle hover. */
+/* The rocket rests between the planets until its first flight, then parks nose up by its planet. */
 .cw-map-rocket {
   position: absolute;
   max-width: none;

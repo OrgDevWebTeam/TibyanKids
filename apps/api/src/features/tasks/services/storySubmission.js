@@ -1,6 +1,4 @@
-// Sending a whole story to review (Ola's Building a Story, step 5 · Preview, "Send to review"): the
-// story, its story mission and its optional second mission go to the Review Admin together, once the
-// story and its package are complete in English and Arabic. docs/contracts/story-package.md.
+// Sends a whole story to review: the story and its missions go together, once complete in both languages.
 import AppError from "../../../shared/AppError.js";
 import { recordAudit } from "../../../shared/security/audit.js";
 import { inTransaction } from "../../../shared/database/inTransaction.js";

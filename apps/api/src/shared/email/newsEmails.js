@@ -1,6 +1,4 @@
-// What a platform admin writes: product news, an offer with a coupon, or a message about someone's
-// account. The words are typed, so all of them are made safe. News and offers say why they came and
-// how to stop them.
+// What a platform admin writes. The typed words are made safe, and news and offers say how to stop them.
 import {
   button,
   details,
@@ -88,8 +86,7 @@ export function newsEmail({
       stop: message ? null : { label: stop, url: stopUrl, offer },
     }),
     text: message ? inText(() => plain) : `${inText(() => plain)}${stop.en}: ${stopUrl("en")}\n`,
-    // Mail apps show their own "Unsubscribe" with this. An address on a developer's computer works for
-    // nobody and makes mailboxes take the email for spam, so it is left out
+    // For the mail apps' "Unsubscribe". A local address looks like spam, so it is left out
     ...(message || !stopUrl("en").startsWith("https://")
       ? {}
       : { headers: { "List-Unsubscribe": `<${stopUrl("en")}>` } }),

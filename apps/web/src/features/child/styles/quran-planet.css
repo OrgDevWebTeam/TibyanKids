@@ -1,15 +1,10 @@
-/*
- * The Quran planet (Figma "Child World · 6–8", section 12), quran-page.tsx: what it adds to the
- * Manners planet's cockpit (manners-planet.css). The same three sets of sizes: Phone landscape
- * (844×390) by default, Tablet (1024×768) and Desktop (1440×1024).
- */
+/* What the Quran planet adds to the Manners planet's cockpit (manners-planet.css), in the same sizes. */
 .qp-cockpit {
   /* The session timer: the design's pill at 64%, 95% and 115%. */
   --qp-timer-scale: 0.64;
   --qp-top-y: 12px;
   --qp-top-x: 14px;
-  /* Quran session content: the Ayah card's distance from the window's sides, and how far under
-     the window's middle the content sits. */
+  /* The Ayah card's distance from the window's sides, and how far under the middle the content sits. */
   --qp-content-x: 57px;
   --qp-content-drop: 26px;
   --qp-content-gap: 6px;
@@ -129,8 +124,7 @@
   translate: -50% 0;
 }
 
-/* State 1: the AI notice, a 642px card in the window, over the window's scrim. The design draws it
-   at 81% on phones, 115% on tablets and 140% on desktops. */
+/* The AI notice: a card in the window, at 81% on phones, 115% on tablets and 140% on desktops. */
 .qp-note {
   position: absolute;
   inset: 0;

@@ -6,8 +6,7 @@ import { addDays, dayOf, startOfDay } from "../../../shared/days.js";
 import { averageMinutes } from "./planetMinutes.js";
 import { deriveCompetencyState, summarizeWithPractice } from "./growthRules.js";
 
-// The finest first. A period with too few points is drawn in finer steps, so a child who joined
-// this week has a line and not a single dot.
+// The finest first, so a child who joined this week has a line and not a single dot.
 const STEPS = ["day", "week", "month"];
 const PERIOD_STEP = { week: "week", month: "month", year: "month" };
 const MIN_POINTS = 3;

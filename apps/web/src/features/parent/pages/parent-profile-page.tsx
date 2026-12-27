@@ -16,11 +16,7 @@ import { NotificationsCard } from "@/shared/components/notifications-card";
 import { PersonalInfoCard } from "@/shared/components/personal-info-card";
 import { SecurityCard } from "@/shared/components/security-card";
 
-// Parent Profile (Figma "Parent Dashboard", section 8): the parent's header, Personal information
-// (with its edit form), Safety and security, Notifications, logging out and deleting the account.
-// The consent card of "tibyan v2" (section 15) is not here: a parent cannot withdraw consent (team
-// lead, 15/12); only a family that has not accepted sees a way to do it. The account comes from GET /families/me (docs/contracts/parent-settings.md); until
-// it does, the header and details show what sign-in gave.
+// Parent Profile. The details show what sign-in gave until the account comes from GET /families/me.
 
 /** The parent's own profile. */
 export function Component() {

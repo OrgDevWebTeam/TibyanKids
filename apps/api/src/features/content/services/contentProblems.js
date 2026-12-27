@@ -1,5 +1,4 @@
-// Everything that stops a piece of content from going to review, or from being published. Pure
-// functions with no database: a new rule is one more entry in RULES.
+// Everything that stops content from going to review or out. A new rule is one more entry in RULES.
 import { alwaysNeedsReview } from "./reviewRules.js";
 import {
   hasOutcomes,
@@ -15,16 +14,14 @@ const needsApproval = (content) =>
   (content.reviewRequired || alwaysNeedsReview(content)) &&
   !(content.reviewedBy && content.approvedAt);
 
-// `code` is for the app, which shows its own text in Arabic or English. `field` is what to fix, or
-// null when the content itself is fine. `stops` is which steps the problem stops.
+// `code` is for the app's own text, `field` what to fix (or null), `stops` the steps the problem stops.
 const RULES = [
   {
     code: "competency_missing",
     field: "competencies",
     message: "Add at least one competency",
     stops: ["submit", "publish"],
-    // A mission's competencies are its pillars (Ola's Add content: Arabic, Quran, Faith, Manners)
-    // and so are a planet lesson's (its planet) and a story's (the Story planet, or its outcomes')
+    // A task, a planet lesson and a story get their competencies from their pillars, planet or outcomes
     found: (content) =>
       content.type !== "task" &&
       !isPlanetLesson(content) &&

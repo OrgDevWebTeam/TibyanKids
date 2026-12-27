@@ -3,8 +3,7 @@ import { assertChildInFamily } from "../../../shared/security/assertChildInFamil
 
 export const SESSION_NOTE_MAX = 1000;
 
-// What a teacher wrote to the parent about one child after a session, and the parent's one reply
-// (FE-08, design "14 · Sessions"). One note per child and session.
+// A teacher's note to the parent after a session, and the parent's one reply (FE-08).
 const sessionNoteSchema = new mongoose.Schema(
   {
     familyId: {
@@ -38,8 +37,7 @@ const sessionNoteSchema = new mongoose.Schema(
 
     text: { type: String, trim: true, required: true, maxlength: SESSION_NOTE_MAX },
 
-    // Only the teacher sees it, and can still change it, until they submit it to the parent
-    // (src/features/teaching/services/sessionDrafts.js). Not set on what was sent before there were drafts.
+    // Only the teacher sees it, until they submit it. Not set on what was sent before there were drafts.
     draft: { type: Boolean },
     // When it was submitted. null for an older note, sent when it was created.
     sentAt: { type: Date, default: null },

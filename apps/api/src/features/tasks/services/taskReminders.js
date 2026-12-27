@@ -1,6 +1,4 @@
-// The parent's daily reminder of the child's home tasks (FR-NOT-001, design "13 · Notifications"):
-// one notice per child at 07:30 in the family's time zone, with the tasks still to do. It follows
-// "Daily family-task reminder" in the parent's profile, read at the moment of sending.
+// The parent's daily reminder (FR-NOT-001): one per child at 07:30 in the family's time zone.
 import { isChildLocked } from "../../billing/services/planLimits.js";
 import Child from "../../children/models/Child.js";
 import Content from "../../content/models/Content.js";
@@ -42,8 +40,7 @@ async function openTasks(child, { zone, now }) {
     .select("taskId storyRoot assignedAt")
     .sort({ assignedAt: 1, _id: 1 })
     .lean();
-  // A story's task stays open with its story, but the family is reminded of it only as long as of
-  // any other
+  // A story's task stays open, but the family is reminded of it only as long as of any other
   const stories = await storiesOf(given);
   const due = given.filter(
     (item) => !item.storyRoot || (!storyIsOver(item, stories) && expiryFor(item.assignedAt) > now),

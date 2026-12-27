@@ -1,5 +1,4 @@
-// What the parent is told when the teacher submits a note about a session (FR-NOT-001, design "13 ·
-// Notifications"): once per note.
+// What the parent is told when the teacher submits a note (FR-NOT-001): once per note.
 import Family from "../../accounts/models/Family.js";
 import Notification from "../../accounts/models/Notification.js";
 import User from "../../accounts/models/User.js";

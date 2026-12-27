@@ -17,11 +17,7 @@ import { mealsFor } from "../services/taskMeals.js";
 import { linksOf, refreshTasks, zoneOf } from "../services/scheduledTasks.js";
 import { activeChild, findMyChild } from "../../../shared/security/findMyChild.js";
 import { childTasksQuery, tasksQuery } from "../validation/taskValidation.js";
-// The family loop endpoints (FR-FAM-001 to FR-FAM-003, API-005). Each action exists twice:
-// under the child (/children/:id/tasks/...) and as the CRS paths (/tasks/...). Both end in the
-// same service functions, so they behave the same.
-//
-// Another family's child or task is a 404, and is written to the audit log.
+// The family loop (API-005), under the child and as the CRS paths. Another family's is a 404, and audited.
 
 // The child in the URL (:id), if it belongs to the parent's family
 async function childOfUrl(req) {

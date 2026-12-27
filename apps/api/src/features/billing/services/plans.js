@@ -1,7 +1,4 @@
-// Everything the Subscription page sells, in one place: the plans, the custom plan's rates and the
-// payment cycles. The numbers here are where the platform starts, from Figma "Parent Dashboard",
-// sections 12 and 12A. A platform admin can change them (planSettings.js). The web app reads them
-// from the API and never has its own.
+// The plans, rates and cycles where the platform starts. A platform admin can change them.
 import AppError from "../../../shared/AppError.js";
 import {
   CURRENCY,

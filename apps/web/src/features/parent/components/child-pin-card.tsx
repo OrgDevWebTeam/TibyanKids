@@ -6,10 +6,7 @@ import { LockIcon } from "@/shared/components/dashboard-icons";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 
-// "Child PIN" on Child Profile (Figma "Parent Dashboard", section 7, PD/Child PIN card): View,
-// Edit and Saved. View shows the PIN itself, as the design does, or that there is no PIN yet with a
-// button to set it. The API gives it to the child's own parent only. Any four digits can be saved
-// (the design refused easy ones). PIN digits always run left to right.
+// "Child PIN": view, edit and saved. The API gives the PIN to the child's own parent only.
 
 /** While it loads, and for a PIN from before the API could show one. */
 const MASK = "••••";

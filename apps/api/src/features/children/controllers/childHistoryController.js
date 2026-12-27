@@ -1,6 +1,4 @@
-// The parent's "Past sessions" (FE-08): the lessons and group sessions one child already had. Only
-// the family's own child, and only the teacher's name. `hasRecording` says whether the teacher
-// uploaded the video of the session.
+// The parent's "Past sessions" (FE-08) of one child: only the family's own, with only the teacher's name.
 import Booking from "../../teaching/models/Booking.js";
 import GroupEnrollment from "../../teaching/models/GroupEnrollment.js";
 import GroupSession from "../../teaching/models/GroupSession.js";

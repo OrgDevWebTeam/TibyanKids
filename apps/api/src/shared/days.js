@@ -1,5 +1,4 @@
 // Calendar days in a time zone, so "today" for a family means their day, not the server's.
-// Only Intl (built into Node) is used: no date library.
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

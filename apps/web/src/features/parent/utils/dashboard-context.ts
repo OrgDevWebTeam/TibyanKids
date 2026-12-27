@@ -6,12 +6,7 @@ import { type PlanetPage } from "@/shared/components/dashboard-planets";
 import { type FamilyPlan } from "@/shared/utils/family-plan";
 import { type LiveLesson } from "./live-lesson";
 
-/**
- * What the dashboard frame gives its pages: the children the plan has a place for (youngest first) and the one
- * chosen in the sidebar (none before the first child is added). The chosen child's id is in the
- * address (`?child=`, see `childPage`), so a page opens another child's page by its address. Also
- * the family's consent (section 15), the children's photos, and the phone's menu of children (`openChildren`, its id `menuId`).
- */
+/** What the dashboard frame gives its pages: the children, the chosen one, the consent and the photos. */
 export type DashboardContext = {
   kids: ChildDetails[];
   /** All the family's children, also the ones locked because the plan has no place for them. */

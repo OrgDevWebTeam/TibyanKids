@@ -12,13 +12,7 @@ import { signInAsChild } from "@/shared/session/session-store";
 import { ENTRY_BAR, EntryPlanets, LanguagePill } from "@/shared/components/child-entry-scene";
 import "./child-login-page.css";
 
-// The child's side of the sign-in QR (docs/contracts/child-login.md). The QR opens
-// /<locale>/child-login#<code> on the child's own device. The code is taken from after the `#`, which
-// no server ever sees, and wiped from the address at once, so it stays out of the history too. A
-// good code signs the child in for this child only and opens their day. A used, expired or replaced
-// one shows "This link has expired" (Figma "Child World · 6–8", section "1c · Entry · Expired link"),
-// with the planets and the nav bar of the PIN screen. The logo is no link: there may be no account on
-// this device. Not in the design: no "Try again" when the address has no code, as there is none to send.
+// The child's side of the sign-in QR. The code is wiped from the address at once, so it stays out of the history.
 
 type Step = "signing-in" | "expired";
 

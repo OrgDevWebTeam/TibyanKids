@@ -2,10 +2,7 @@ import { z } from "zod";
 
 export const ARABIC_STAGES = ["letters", "words", "meanings", "sentences"];
 
-// A step can also answer a question: one the content team wrote inside a letter, or one that is not
-// in the content file: "Which letter do you hear?" (one for each letter, among the letters of the
-// child's day) and "Which word fills the gap?" (one for each sentence, among the words of the
-// child's day).
+// A step can also answer a question: one written inside a letter, or one the app makes (a sound, a gap).
 export const QUESTIONS = "questions";
 
 export const ATTEMPT_STAGES = [...ARABIC_STAGES, QUESTIONS];

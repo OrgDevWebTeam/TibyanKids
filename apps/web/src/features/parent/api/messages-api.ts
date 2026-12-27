@@ -1,8 +1,6 @@
 import { type ApiResult, apiDownload, apiRequest } from "@/shared/api/client";
 
-// A parent's conversation with one of their child's teachers (docs/contracts/teacher-messages.md,
-// v1.0): GET /api/v1/children/:id/teachers/:teacherId/messages, newest first, 30 at a time. The
-// dashboard home shows the teacher's latest message. Only what the screens use.
+// A parent's conversation with one teacher (docs/contracts/teacher-messages.md), newest first, 30 at a time.
 
 export type TeacherMessage = {
   id: string;

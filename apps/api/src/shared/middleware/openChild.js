@@ -1,9 +1,7 @@
-// The children the family's plan has no place for are locked (src/features/billing/services/planLimits.js): nothing under
-// /children/:id opens for them. For `router.use("/:id", ...)`, after loadFamily.
+// Children the plan has no place for are locked: nothing under /children/:id opens. After loadFamily.
 import { assertChildOpen } from "../../features/billing/services/planLimits.js";
 
-// What a parent can still do: see the picture next to the name, end the child's logins, and take the
-// child away, for good or not
+// What a parent can still do with a locked child: see the picture, end its logins, and take it away
 const STILL_OPEN = new Set(["GET /photo", "DELETE /child-login", "PATCH /archive", "DELETE /"]);
 
 /** Refuses a child the family's plan has no place for. */

@@ -1,8 +1,6 @@
 import { JOURNEY_STEPS, type JourneyScreen, type JourneyState, stepState } from "./journey-state";
 
-// The Manners planet (Figma "Child World · 6–8", section "13· Manners planet"): the lesson journey
-// of a manners (character) story in the cockpit. Pure parts and the little the planet keeps on
-// this device, so they are easy to test.
+// The Manners planet: the lesson journey of a manners story in the cockpit.
 
 /** What the planet opens on: welcome back, the greeting of the day, or the journey's step. */
 export type PlanetOpening = "welcome-back" | "greeting" | "steps";

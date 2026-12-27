@@ -21,11 +21,7 @@ import { areaRedirect } from "@/shared/session/area-access";
 import { getSession, useSession } from "@/shared/session/session-store";
 import { useTheme } from "@/shared/utils/theme";
 
-// The content admin's frame (tibyan v2, "content admin": the top bar and sidebar of every frame,
-// "Notifications dropdown" and "Navigation drawer open"): the top bar with "Child World · Admin"
-// and the role, the workspace's sidebar, then the page. The same frame as the platform admin's
-// pages. The bell opens the content admin's newest notices (approved, sent back, live, reported).
-// The logo leads to /admin, which opens the content admin's workspace.
+// The content admin's frame: the top bar with the bell, the workspace's sidebar, then the page.
 
 type LayoutData = {
   /** Unread notifications, for the bell's dot (0 when they cannot be read). */
@@ -42,10 +38,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<LayoutData
   return { unread: inbox.ok ? inbox.data.unread : 0 };
 }
 
-/**
- * What the pages share with the frame: Notifications gives the bell the count it read, and learns
- * when the bell marked notices read.
- */
+/** What the pages share with the frame, so the bell and Notifications show the same count. */
 type ContentOutlet = {
   setCounted: (counted: { unread: number }) => void;
   /** Goes up each time the bell marks something read. */

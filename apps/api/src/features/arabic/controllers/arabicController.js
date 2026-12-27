@@ -1,6 +1,4 @@
-// The Arabic track of a child (BE-07, FR-ARB-001 to FR-ARB-003): letters, words, meanings and
-// sentences. Every step is saved as an ArabicAttempt. Only a word or a sentence read aloud calls
-// the AI (POST /v1/arabic/word, POST /v1/arabic/sentence).
+// The Arabic track of a child (BE-07). Only a word or a sentence read aloud calls the AI.
 import mongoose from "mongoose";
 import AppError from "../../../shared/AppError.js";
 import ArabicAttempt from "../models/ArabicAttempt.js";
@@ -22,8 +20,7 @@ function wordMessageKey(outcome) {
     return "FEEDBACK_ARABIC_WORD_AUDIO_UNCLEAR";
   }
   if (outcome.result.decision === "accepted") return "FEEDBACK_ARABIC_WORD_CORRECT";
-  // Not recognised, and also when the AI failed: FEEDBACK_ARABIC_WORD_DELAYED is not used in
-  // self-practice until it is reworded (arabic-word-stage-feedback.md, Q5)
+  // Not recognised, or the AI failed. FEEDBACK_ARABIC_WORD_DELAYED waits for new words (Q5 of the feedback doc)
   return "FEEDBACK_ARABIC_WORD_TRY_AGAIN_SOFT";
 }
 

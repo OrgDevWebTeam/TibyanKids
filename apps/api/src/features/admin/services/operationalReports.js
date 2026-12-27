@@ -1,14 +1,10 @@
 import ContentReport, { TEACHER_REPORT_TYPES } from "../../content/models/ContentReport.js";
 
-// The Platform Admin sees every report and handles those about the app. Everything about content,
-// also a parent's general report of the type "content", is the Review Admin's to decide.
-// "technical", "other" and what only a teacher reports, such as harassment.
+// Reports about the app are the Platform Admin's. Those about content are the Review Admin's to decide.
 const OPERATIONAL_TYPES = TEACHER_REPORT_TYPES;
 export const OPERATIONAL = { contentId: null, type: { $in: OPERATIONAL_TYPES } };
 
-// "open" stays the stored status until a decision. An open report with an administrator, or one
-// about content sent on to a Content Admin, is in progress, so the review team's routes and the
-// dashboard keep their meaning of open. null also finds a missing field.
+// "open" stays the stored status until a decision; in progress is worked out. null also finds a missing field.
 export const REPORT_STATES = {
   active: { status: "open" },
   new: { status: "open", assignedTo: null, forwardedAt: null },

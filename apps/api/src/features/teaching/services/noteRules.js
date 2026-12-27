@@ -38,8 +38,7 @@ const NOTED_ONLY = ["incomplete_session", "unclear_audio"];
 /** The notes where the teacher listens to a recording the child and the parent wait on. */
 export const QURAN_WAITING_SOURCES = ["uncertain_ayah", "retry_limit"];
 export const WAITING_SOURCES = [...QURAN_WAITING_SOURCES, ...ARABIC_SOURCES];
-// The labels of the teacher review screen (SCR-T02, tajweed_taxonomy_and_feedback.md §4.2, and
-// teacher_annotation_guide.md §2), and "noted" for a session that ran out of time or unclear audio
+// The labels of the teacher review screen (SCR-T02), and "noted" when there is no recording to judge
 export const NOTE_DECISIONS = ["correct", "needs_practice", "poor_audio", "noted"];
 
 // The codes a teacher can name. Technical codes are the model's, never the child's.

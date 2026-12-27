@@ -90,8 +90,7 @@ export const createBookingSchema = z
   })
   .strict();
 
-// ?status=open|closed (default open), text only (BE-10). ?source= one source, or several with
-// commas (uncertain_ayah,retry_limit)
+// ?status=open|closed (default open). ?source= one source, or several with commas
 export const listNotesQuery = z
   .object({
     status: oneOf("Status", ["open", "closed"]).default("open"),
@@ -139,8 +138,7 @@ export const levelUpConfirmationSchema = z
   })
   .strict();
 
-// GET /teacher/lessons/past: an optional range of days. The controller fills in the default
-// (the last 28 days) and checks the order and the length.
+// GET /teacher/lessons/past: an optional range of days. The controller has the default and checks it.
 export const pastLessonsQuerySchema = z
   .object({ from: day("from").optional(), to: day("to").optional() })
   .strict();
@@ -174,7 +172,6 @@ export const lessonTopicSchema = z
   .object({ topic: filled("Topic", TOPIC_MAX_LENGTH).nullable() })
   .strict();
 
-// The teacher's note about a session, and the parent's reply
 // The notes the parent saw, as many as one answer of past sessions shows
 export const readSessionNotesSchema = z
   .object({

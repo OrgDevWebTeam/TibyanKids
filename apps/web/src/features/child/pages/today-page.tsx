@@ -42,18 +42,7 @@ import { clearActiveChild, getSession } from "@/shared/session/session-store";
 import { linkStart, planetStop } from "@/features/child/components/home/today-missions";
 import { MissionRow, FamilyMissionRow } from "@/features/child/components/home/mission-row";
 
-// C01 — the child's home (FE-02, BE-04): Figma "Child World · 6–8", by age: section "5· home space
-// 9-11" (the planets on one orbit) for ages 9–11, section "14· Space home 12–14 · planet map" for ages
-// 12–14, else "9· Space home 6–8 · Journey map", all in pages/home, and section "6 · Mission flow",
-// the missions pop-up opened from its missions button. Each item the planner chose for today is one
-// mission: an ayah to recite (continue or review) or a lesson. After them come the real-life
-// missions given today: one linked to a lesson opens it and is done with it, any other is confirmed
-// by the parent. A story opens the lesson journey and
-// an ayah the Quran session (FE-01); the other lessons have no screen yet (no design), so their
-// missions say "Soon". Each one Done feeds the pet. A new child first
-// takes the placement tests (section 2, "Welcome + placement assessment"), then chooses a pet
-// (section 4), then sees the planets. The plan needs the parent's consent (403). Tapping the planet the
-// rocket is parked by opens it, as its mission would (the design has no frame for this tap).
+// C01, the child's home (FE-02, BE-04): the Space home of the child's age. Placement tests and a pet come first.
 
 type TodayData =
   | {
@@ -78,8 +67,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<TodayData 
   const child = session.activeChild;
   if (!child) return redirect(`/${params.locale}/dashboard`);
 
-  // The placement tests first, before the API makes today's plan from the child's levels. When the
-  // list fails, the day opens as it is: the tests can come next time.
+  // The placement tests come first, before today's plan is made from the levels. If the list fails, the day opens.
   const placements = await listPlacements(session.token, child.id);
   // The plan got smaller while the child was here, and has no place for them now
   if (!placements.ok && isChildLocked(placements.error)) {

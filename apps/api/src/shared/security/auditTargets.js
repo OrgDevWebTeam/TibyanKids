@@ -1,6 +1,4 @@
-// Who or what an audit event was about, in words, for the platform admin's audit page. Read when the
-// page is opened and never saved: the log itself keeps ids only, so nothing about a person stays in it
-// once they delete their account. A child is never named: `name` is then their parent's.
+// Who an audit event was about, read when shown and never saved. A child's is their parent's name.
 import ArabicItem from "../../features/arabic/models/ArabicItem.js";
 import ArabicPlan from "../../features/arabic/models/ArabicPlan.js";
 import Booking from "../../features/teaching/models/Booking.js";

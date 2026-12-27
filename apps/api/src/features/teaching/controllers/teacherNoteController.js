@@ -1,6 +1,4 @@
-// A teacher reads the notes of their children's Quran sessions and Arabic reading, decides and closes them (BE-10).
-// Only notes of the children they review now, and the shared ones of children without a teacher
-// (src/features/teaching/services/reviewTeacher.js, security gate 2).
+// A teacher reads and decides the notes (BE-10) of the children they review now (security gate 2).
 import mongoose from "mongoose";
 import AppError from "../../../shared/AppError.js";
 import AudioRecording from "../../quran/models/AudioRecording.js";

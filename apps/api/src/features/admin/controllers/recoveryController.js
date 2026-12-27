@@ -1,6 +1,4 @@
-// Account recovery for a parent who lost access (docs/contracts/admin-account-recovery.md). Every
-// step reads, checks and saves the case in one transaction, so two requests at the same moment can
-// both change the account. Audit events name the account and never the answers or an email address.
+// Account recovery. Each step runs in one transaction, and audit events never hold the answers or an email.
 import { randomBytes } from "node:crypto";
 import bcrypt from "bcrypt";
 import { settings } from "../../../shared/settings/platformSettings.js";

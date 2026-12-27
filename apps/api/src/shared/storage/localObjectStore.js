@@ -39,8 +39,7 @@ export function createLocalObjectStore(directory) {
       await copyFile(filePath, pathOf(key), constants.COPYFILE_EXCL);
     },
 
-    // Its size and a stream of the bytes from start to end (both included), or null when it is not
-    // there. With no range, the whole file. range is { start, end } or { suffix } (the last bytes).
+    // Its size and a stream of its bytes, or null. range: { start, end } (both included) or { suffix }.
     async open(key, range) {
       let size;
       try {

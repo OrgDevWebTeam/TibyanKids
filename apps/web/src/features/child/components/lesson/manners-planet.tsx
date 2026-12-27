@@ -17,10 +17,7 @@ import { type ProgressState } from "@/features/child/utils/manners-planet-state"
 import { SpaceBackground } from "@/shared/components/space-background";
 import { CheckGlyph } from "./story-icons";
 
-// The Manners planet's cockpit parts (Figma "Child World · 6–8", section "13· Manners planet ·
-// first visit · default · question · welcome back · leave · celebration (6–8)"): the mission
-// progress, "Welcome back", the leave bubble and the celebration. The planets' lessons share them
-// (planet-lesson.tsx); the Manners planet itself is manners-page.tsx.
+// The cockpit's parts, shared by the planets' lessons: the progress, "Welcome back", leaving and the celebration.
 
 type ProgressProps = {
   states: ProgressState[];
@@ -146,11 +143,7 @@ type CelebrationProps = {
   childId: string;
   pet: Pet;
   headingRef?: Ref<HTMLHeadingElement>;
-  /**
-   * The planet celebrated: the Manners planet's coral, the Quran planet's violet (section 12),
-   * the Arabic planet's yellow (section 7), the Faith planet's pink (section 8) or the Story
-   * planet's green (section 11).
-   */
+  /** The planet celebrated, which gives the celebration its colour. */
   planet?: "manners" | "quran" | "arabic" | "faith" | "story";
   /** The XP the lesson gave, above the planet: no badge for 0. */
   xp?: number;

@@ -1,13 +1,7 @@
 import { type ApiResult, apiRequest } from "@/shared/api/client";
 import { type ReviewVoice } from "./review-audio";
 
-// The parent's Quran progress tab (SCR-P05, Figma "Parent Dashboard", section 5):
-// GET /api/v1/children/:id/quran-progress (docs/contracts/quran-progress.md v1.1, #173 and #184).
-// Where the child is in the surahs of the prototype, the recitations waiting for the teacher, the
-// surahs the child knows by heart, and what the teacher said about each recording.
-//
-// What the AI was unsure about ("the madd") is read here once the API sends it. The recordings and the
-// teacher's voice are played through review-audio.ts.
+// The parent's Quran progress (SCR-P05, docs/contracts/quran-progress.md v1.1).
 
 /** A surah's name as the API sends it (names only, no Quranic text). */
 export type SurahName = { en: string; ar: string };

@@ -9,8 +9,7 @@ import type { LessonNote, SessionRecording } from "@/features/teacher/api/past-l
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 
-// The parts of Reserved sessions (Figma "tibyan v2", Teacher section 3) that the lists and the
-// session's page share: the status, Join, the title and the note to the parent.
+// What the lists and the session's page share: the status, Join, the title and the note.
 
 /** Before the session, while it is on (Live now), or after it. */
 export type LessonState = "upcoming" | "live" | "ended";

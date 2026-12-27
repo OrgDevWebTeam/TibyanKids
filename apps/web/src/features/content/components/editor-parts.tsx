@@ -19,8 +19,7 @@ import { AgeChips, LevelChips } from "./form-choices";
 import { CARD, CardHeading } from "./planet-form-look";
 import { type VideoError } from "./video-card";
 
-// The Content editor's own parts (tibyan v2, "content admin", 119-4329): the video with its drop
-// zone and the file under it, the outcomes, and the Tags card with the age band and the level.
+// The Content editor's own parts: the video, the outcomes, and the Tags card with the age band and the level.
 
 const MB = 1024 * 1024;
 const REQUIRED_SIGN = "*";

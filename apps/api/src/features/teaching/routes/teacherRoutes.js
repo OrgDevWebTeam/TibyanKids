@@ -112,8 +112,7 @@ import audited, { ownAccount, param } from "../../../shared/middleware/audited.j
 const router = Router();
 router.use(apiLimiter);
 
-// Teachers only. A refused request is audited by authorize. Children are reached only through an
-// active assignment (src/features/teaching/services/assignedChild.js, security gate 2).
+// Teachers only. Children are reached only through an active assignment (security gate 2).
 router.use(authenticate, authorize("teacher"));
 
 // The teacher's home: today's and this week's lessons, what waits for them and the tile numbers
@@ -164,8 +163,7 @@ router.patch(
   audited("booking.declined", param("Booking", "bookingId")),
   declineBooking,
 );
-// The Google Meet link of a lesson: the teacher saves it, and the room route gives it around the
-// lesson's time only (BE-09, FE-08)
+// The teacher saves the lesson's link; the room route gives it around the lesson's time only
 router.put(
   "/bookings/:bookingId/meeting-link",
   validate(meetingLinkSchema),
@@ -182,8 +180,7 @@ router.put(
 // What the teacher tells the parent about a lesson that is over: a draft until it is submitted
 router.put("/bookings/:bookingId/lessons/:date/note", validate(sessionNoteSchema), saveLessonNote);
 router.delete("/bookings/:bookingId/lessons/:date/note", deleteLessonNote);
-// The video of a lesson that is over (multipart, the file in "video"), which only the parent can
-// watch. Checked before the upload is read.
+// The video of a lesson that is over. Checked before the upload is read.
 router.put(
   "/bookings/:bookingId/lessons/:date/recording",
   uploadLimiter,

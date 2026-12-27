@@ -1,8 +1,4 @@
-// The content admin's own Arabic items (features/arabic/models/ArabicItem.js), added to the app's. Children get a
-// letter once its name and its sound are recorded, a letter question with its letter, a word once its
-// voice is approved and its letters are theirs, and a sentence once its voice is approved and its word
-// is theirs too. The items are read when the API starts, every minute (so
-// every copy of the API sees another one's change) and after each change.
+// The content admin's Arabic items that are ready, read again every minute so every copy of the API sees them.
 import ArabicItem from "../models/ArabicItem.js";
 import { BUILT_IN, setAdminItems } from "./arabicItems.js";
 

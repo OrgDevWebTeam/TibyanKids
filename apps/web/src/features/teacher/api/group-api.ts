@@ -4,9 +4,7 @@ import { type TeacherChild, toChild } from "./teacher-api";
 import { type SessionRecording } from "./past-lessons-api";
 import { type Subject } from "./bookings-api";
 
-// The teacher's group sessions (docs/contracts/lessons.md, Group sessions): planned once, with a
-// title and a Google Meet link; the parents of the teacher's students book the seats. Once it is
-// over the teacher uploads its recording.
+// The teacher's group sessions (docs/contracts/lessons.md, Group sessions).
 
 const BASE = "/api/v1/teacher/group-sessions";
 /** The address of a group session. */

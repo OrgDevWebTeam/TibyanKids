@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react";
 import { type FamilyMission, type Meals } from "@/shared/api/missions-api";
 
-// The child's side of a real-life mission (Figma "Child World · 6–8", section "6 · Mission flow").
-// The child has no Done: the parent confirms the mission, or finishing its lesson does. So the
-// pet's "Great job!" and its meal run when the child comes back to a mission done since last time.
+// The child's side of a mission. A parent confirms it, so the pet's "Great job!" comes on the next visit.
 
 /** great: the pet cheers. meal: the pet is fed. */
 export type Cheer = "great" | "meal";

@@ -1,7 +1,4 @@
-// Where a teacher is: the time zone of their weekly hours and of every time they read. The web app
-// saves the device's zone (PATCH /teacher/settings), so it follows them. A weekly lesson keeps the
-// zone it was booked in, so a move never changes when a family's lesson starts; what the teacher
-// reads, and what is compared with another zone's times, is worked out here.
+// Where a teacher is. A weekly lesson keeps the zone it was booked in, so a move never changes its start.
 import TeacherAvailability from "../models/TeacherAvailability.js";
 import { settings } from "../../../shared/settings/platformSettings.js";
 import { addDays, clockAt, dayOf, instantAt, offsetAt } from "../../../shared/days.js";

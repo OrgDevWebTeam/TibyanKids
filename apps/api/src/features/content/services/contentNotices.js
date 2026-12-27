@@ -1,8 +1,4 @@
-// Tells the author of a piece of content what happened to it (approved, sent back, published or
-// reported), and the chosen reviewer that it waits for them. Each notice is one sentence, the
-// content's id and, where Ola's Notifications page gives one (tibyan v2, "content admin",
-// 217-166464), a fixed line under it. The reviewer's notes and the report's words are never copied
-// into the inbox: the list reads the first note from the content for its author.
+// Tells the author what happened to their content. Notes and reports are never copied into the inbox.
 import Notification from "../../accounts/models/Notification.js";
 import User from "../../accounts/models/User.js";
 
@@ -105,8 +101,7 @@ async function tell({ userId, content, type, actorId, details, session }) {
   );
 }
 
-// The switches on the content admin's Admin profile (tibyan v2 "content admin" 434-168251): Review
-// decisions and Reports on my content. Content going live is always told.
+// The content admin's switches. Content going live is always told.
 const SWITCHES = {
   content_rejected: "reviewDecisions",
   content_approved: "reviewDecisions",

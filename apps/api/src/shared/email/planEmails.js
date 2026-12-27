@@ -2,8 +2,7 @@ import { inMail } from "./layout.js";
 import { dayText } from "./words.js";
 import { LABELS, money, billingEmail } from "./billingEmails.js";
 
-// The label above the title, and the line under it. `dateLabel` is what the date is, when it is not
-// the last day or the day of the next payment.
+// The label above the title, and the line under it. `dateLabel` says what the date is.
 const PLAN_NOTICES = {
   plan_changed: {
     tone: "info",

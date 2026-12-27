@@ -69,8 +69,7 @@ export function OtherWay({
     <div ref={formPanelRef} className="auth-panel auth-panel-form">
       <div key={view} className="auth-content" style={{ "--auth-way": shown.way } as CSSProperties}>
         {panel}
-        {/* The design has no "Don't have an account?" line on the code and forgotten-password
-                  screens. */}
+        {/* The design has no "Don't have an account?" line on the code and forgotten-password screens. */}
         {view !== "success" &&
           view !== "signup-code" &&
           view !== "login-code" &&

@@ -3,9 +3,7 @@ import { formatDate } from "@/shared/i18n/format";
 import { type Dictionary } from "@/shared/i18n/locale-data";
 import { type DailySummary, type ParentNotification } from "@/shared/api/notifications-api";
 
-// A notice as the parent reads it (Figma "Parent Dashboard", section 13, "PD/Notification item"):
-// the title is what happened, after the child's name (Osama, 15/12), and the details go under it.
-// The API's `title` is one sentence with everything in it, so the words come from here, by type.
+// A notice as the parent reads it. The API's `title` has everything in one sentence, so the words are here.
 
 const DAY = /\d{4}-\d{2}-\d{2}/g;
 

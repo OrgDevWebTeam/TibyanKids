@@ -39,12 +39,7 @@ import {
 } from "@/features/content/components/video-card";
 import { EditorHeader } from "@/features/content/components/editor-header";
 
-// The Content editor (tibyan v2, "content admin", 119-4329, /admin/content/edit, with the content's
-// id in the link's state, so no data is in the address). Ola has drawn it for
-// a story: the title, the video, the challenge question, the story mission, an optional second
-// mission and the outcomes, with the age band and level as Tags. Only draft and rejected content can
-// be changed; anything else opens read-only. A story goes to review once Ola's other Story steps are
-// drawn, as on Add content (docs/contracts/content-add.md, "Stories").
+// The Content editor, drawn for a story. Only draft and rejected content can be changed.
 
 const SECTION = "flex flex-col gap-3";
 

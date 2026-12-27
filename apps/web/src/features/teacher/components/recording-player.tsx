@@ -8,10 +8,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 import { clock, readWaveform } from "@/shared/utils/waveform";
 
-// The child's recording in the recitation review (Figma "Teacher dashboard", 11 · Recitation
-// review: Default, Audio loading, Audio unsupported). Only recordings a teacher reviews are kept,
-// for 14 days (Mohammad, 2026-12-19). The AI gives no times in the child's recording,
-// so the flags are not marked on the waveform (Mousa, 2026-12-17).
+// The child's recording. The AI gives no times in it, so the flags are not on the waveform (Mousa, 2026-12-17).
 
 /** How many bars the waveform has. */
 const BARS = 64;

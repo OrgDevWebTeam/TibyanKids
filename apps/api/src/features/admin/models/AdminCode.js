@@ -1,6 +1,4 @@
-// The second step of an admin's sign-in, and the proof that these codes reach them
-// (docs/contracts/admin-two-step.md). One for each account and purpose, so a new code replaces the old
-// one. No code is here, only its keyed hash.
+// The code of an admin's second sign-in step. One for each account and purpose, kept only as a keyed hash.
 import mongoose from "mongoose";
 
 export default mongoose.model(

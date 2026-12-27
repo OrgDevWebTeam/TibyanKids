@@ -1,5 +1,4 @@
-// What PayPal tells us on its own: a payment that ended later, a refund made from PayPal's site, or an
-// account the parent removed there. Each message can come more than once, and in any order.
+// What PayPal tells us on its own. Each message can come more than once, and in any order.
 import BillingAccount from "../models/BillingAccount.js";
 import Payment from "../models/Payment.js";
 import AppError from "../../../shared/AppError.js";

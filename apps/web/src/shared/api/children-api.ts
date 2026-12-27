@@ -8,10 +8,7 @@ export type ChildProfile = {
   hasPin: boolean;
 };
 
-/**
- * What Add Child sends: the API needs a name and the full date of birth (YYYY-MM-DD); the rest is
- * optional, and a field the API does not know is refused (400), so only these are sent.
- */
+/** What Add Child sends. A field the API does not know is refused (400), so only these. */
 export type NewChild = {
   name: string;
   dateOfBirth: string;
@@ -25,10 +22,7 @@ export type NewChild = {
 /** The API's genders (optional on a child). */
 export type Gender = "male" | "female";
 
-/**
- * The ready-made avatars (#168, `CHILD_AVATAR_IDS`), in the design's order: Figma's "Avatar image"
- * component, Girl 34, 38, 17, 40, 33, then Boy 11, 12, 18, 20, 19.
- */
+/** The ready-made avatars (`CHILD_AVATAR_IDS`), in the design's order: the girls, then the boys. */
 export const AVATAR_IDS = [
   "girl-34",
   "girl-38",
@@ -110,9 +104,7 @@ export type ChildDetails = {
   hasPhoto?: boolean;
   /** The space buddy the child chose, as the API names it; null before that. */
   pet: string | null;
-  /**
-   * The week of the child's journey ("Week 12 of the journey"), from 1.
-   */
+  /** The week of the child's journey ("Week 12 of the journey"), from 1. */
   journeyWeek?: number;
 };
 

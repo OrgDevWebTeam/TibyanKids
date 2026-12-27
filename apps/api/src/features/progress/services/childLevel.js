@@ -1,17 +1,4 @@
-// The child's level (Osama's decisions, 17/12): one level for every planet, named like Qusai's
-// checker levels: beginner, intermediate, advanced (src/features/content/services/contentLevels.js).
-// - The placement tests set the first one: the lower of the Quran and Arabic levels, by name.
-// - The level's tasks are what the admins set for it: the content admin's Quran plan of the level
-//   (src/features/quran/services/quranPlan.js), its Arabic items (src/features/arabic/services/arabicOrder.js: letters, words, sentences), the
-//   Faith and Character lessons and the stories published at the level for the child's age band.
-// - The XP bar: its end is the XP of all those tasks, and each task adds its own XP when done
-//   (an ayah 10, an Arabic item 5, a lesson 5 for each question, a story 15), so the bar is full
-//   exactly when the level's tasks are done.
-// - Moving up: the lessons and stories need nobody, but a teacher confirms the Quran and the Arabic
-//   level-ups (Qusai's rule, src/features/quran/services/levelUp.js, src/features/arabic/services/arabicLevelUp.js). So once the bar is
-//   full, the child moves up by itself as soon as the teacher has moved both tracks past the level.
-//   A plan without level increase keeps the child on the level (src/features/billing/services/planLimits.js).
-//   The parent confirms family tasks (an observation), never a level.
+// The child's level: one for every planet. It moves up when its tasks are done and a teacher moved both tracks.
 import { limitsOfFamily } from "../../billing/services/planLimits.js";
 import Child from "../../children/models/Child.js";
 import FaithAttempt from "../../content/models/FaithAttempt.js";
@@ -88,8 +75,7 @@ async function trackParts(child, name) {
       }),
     );
   }
-  // The Arabic planet follows the child's level (arabicStage.js), so its items are counted even for
-  // a child whose Arabic test alone gave a higher one
+  // The Arabic planet follows the child's level, so its items count even when the Arabic test gave a higher one
   if (trackLevel(arabicLevel)) {
     const stage = ARABIC_STAGE[name];
     parts.push(
@@ -161,8 +147,7 @@ async function readLevel(child, name) {
 export async function childLevel(child) {
   // `from` is the level before, when the child moved up during this call
   const before = levelOf(child);
-  // A child placed before levels existed: the level from the tests is saved once, so a teacher's
-  // later level-up on one track never moves it without its tasks
+  // The level from the tests is saved once, so a teacher's later level-up never moves it without its tasks
   let stored = assignedLevel(child);
   if (!child.level && stored) {
     await Child.updateOne(

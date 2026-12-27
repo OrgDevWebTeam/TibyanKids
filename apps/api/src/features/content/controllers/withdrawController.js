@@ -1,6 +1,4 @@
-// PATCH /content/:id/withdraw: the author takes back what waits for a reviewer, to change it. It is a
-// draft again and any approval goes, so nothing a reviewer has not read can be published. A story
-// comes back with its missions. Published content stays as it is.
+// The author takes back what waits for a reviewer. Any approval goes, so nothing unread can be published.
 import Content from "../models/Content.js";
 import StoryTask from "../../tasks/models/StoryTask.js";
 import AppError from "../../../shared/AppError.js";

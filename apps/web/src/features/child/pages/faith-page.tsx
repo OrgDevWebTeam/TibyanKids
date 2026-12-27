@@ -32,9 +32,7 @@ import { getSession } from "@/shared/session/session-store";
 import { PlanetLesson } from "@/features/child/components/lesson/planet-lesson";
 import { PlanetTime, TimeUp } from "@/features/child/components/lesson/planet-time";
 
-// The Faith planet (Figma "Child World · 6–8", section "8· Faith planet"): the questions of the
-// child's next lesson, in the same cockpit as the Arabic planet, in pink. The lessons come from the
-// Content admin through the API; until there is one, the planet says so.
+// The Faith planet: the questions of the child's next lesson, in the cockpit, in pink.
 
 type FaithData =
   | {
@@ -65,8 +63,7 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<FaithData 
     getFaithLesson(session.token, child.id),
     getChildDetails(session.token, child.id),
   ]);
-  // A child's own login is refused (403) every route its list does not have, so also this one until
-  // the API has Faith lessons: there are none to show.
+  // A child's own login is refused (403) any route its list does not have: then there are no lessons to show.
   const notYet = !lesson.ok && lesson.error.kind === "forbidden" && session.childLogin;
   if (!lesson.ok && !notYet) return { error: lesson.error };
   return {

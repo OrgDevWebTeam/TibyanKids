@@ -1,7 +1,6 @@
 import { type ApiResult, apiDownload, apiRequest } from "@/shared/api/client";
 
-// The Story planet's stories (Figma "Child World · 6–8", section 11): published stories for the
-// child's age, with the video the Content admin uploaded. Only the fields the planet uses.
+// The Story planet's stories: published ones for the child's age, with their video.
 
 /** A story the planet can play. */
 export type VideoStory = { id: string; title: string };

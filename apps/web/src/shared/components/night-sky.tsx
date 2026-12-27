@@ -77,8 +77,7 @@ export function NightSky({ className = "auth-sky", scroll, theme = "dark" }: Nig
         ctx!.fillStyle = day.current
           ? `rgba(${violet},${alpha / 2})`
           : `rgba(${star.colour},${alpha})`;
-        // On the screen deeper stars move more: 6 to 16% of the page's scroll, and back in from the
-        // other side. A section's canvas already moves with the page, so its stars hold back.
+        // Deeper stars move more. A section's canvas already moves with the page, so its stars hold back.
         const speed = 0.06 + star.depth * 0.1;
         const shift = scrolled * (scroll === "section" ? 1 - speed : -speed);
         const room = height + 8;

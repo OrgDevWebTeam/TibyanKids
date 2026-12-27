@@ -1,6 +1,4 @@
-// A parent's booking is a request until the teacher answers it (Reserved sessions). Accepting
-// gives the session its title and its Google Meet link, with a note for the parent if the teacher
-// wants; declining frees the time. The parent is told either way.
+// A parent's booking is a request until the teacher answers. The parent is told either way.
 import mongoose from "mongoose";
 import AppError from "../../../shared/AppError.js";
 import Booking from "../models/Booking.js";

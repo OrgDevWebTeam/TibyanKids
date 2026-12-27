@@ -1,18 +1,13 @@
 import { formatDate } from "@/shared/i18n/format";
 import { apiRequest, type ApiResult } from "@/shared/api/client";
 
-// The content admin's Content page (tibyan v2, "content admin" · Content dashboard): the content that
-// was sent, with its status, found by title or code, a kind, age band, competency, level, status and
-// when it was last edited, 8 at a time, the newest edit first (docs/contracts/content-list.md).
+// The Content page's list and its filters (docs/contracts/content-list.md).
 
 /** Mohd's kinds of content, in the menu's order. */
 export const KINDS = ["task", "family", "faith", "manners", "story", "quran", "arabic"] as const;
 export type Kind = (typeof KINDS)[number];
 
-/**
- * The kinds in the Content type menus. Not Quran and Arabic: their lessons come with the app and are
- * on Planets Content.
- */
+/** The kinds in the Content type menus. */
 export const MENU_KINDS = [
   "task",
   "family",
@@ -50,10 +45,7 @@ export type Level = (typeof LEVELS)[number];
 export const EDITED = ["1", "7", "30"] as const;
 export type Edited = (typeof EDITED)[number];
 
-/**
- * The Content page's statuses, and the API's for each. Pending waits for the reviewer; Approved
- * waits to be published (Mohammad, 2026-12-26: not only Pending). Unsent work is on Drafts.
- */
+/** The Content page's statuses, and the API's for each. Unsent work is on Drafts. */
 export const STATUSES = ["published", "approved", "pending", "declined"] as const;
 export type Status = (typeof STATUSES)[number];
 const STATUS_QUERY: Record<Status, string> = {
@@ -73,10 +65,7 @@ export const statusOf = (row: Pick<ContentRow, "status">): Status =>
 
 export const PAGE_SIZE = 8;
 
-/**
- * Content (every kind), Drafts (the signed-in person's drafts, 434-165388) or In review (what they
- * sent to review, 434-166809).
- */
+/** Content (every kind), Drafts (the signed-in person's) or In review (what they sent). */
 export type Scope = "all" | "drafts" | "review";
 
 /** In review's tabs: All, In review, Approved and Rejected. */

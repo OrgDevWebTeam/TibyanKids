@@ -1,11 +1,7 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/shared/i18n/locale-data";
 
-// Cinema mode and fullscreen for a planet's video (Mousa, 2026-12-27; Ola drew neither). Cinema
-// takes the cockpit's frame, sky, clock and side windows away, so the video fills the screen with
-// Play and Home still under it. Fullscreen is cinema with the browser and the console out of the
-// way too: Play floats over the video while the child touches it. The timeline shows only for a
-// few seconds after a touch or a hover, and while the video is not playing (Mousa, 2026-12-27).
+// Cinema mode and fullscreen for a planet's video (Mousa, 2026-12-27; Ola drew neither).
 
 /** How long the timeline, and Play in fullscreen, stay after the last touch or hover. */
 export const SHOWN_MS = 3000;
@@ -24,8 +20,7 @@ export function useVideoView(cockpit: RefObject<HTMLElement | null>, playing: bo
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setTouched(false), SHOWN_MS);
   };
-  // iPhone Safari cannot put a page part in fullscreen, only a bare video, which would hide the
-  // lesson's questions. There the button is left out and cinema still fills the screen.
+  // iPhone Safari puts only a bare video in fullscreen, which would hide the questions, so there is no button there.
   const [canFull] = useState(
     () => typeof document !== "undefined" && document.fullscreenEnabled === true,
   );

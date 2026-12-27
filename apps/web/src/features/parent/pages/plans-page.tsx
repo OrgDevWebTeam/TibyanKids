@@ -11,8 +11,7 @@ import {
 } from "@/features/parent/components/subscription/parts";
 import { PlanPicker } from "@/features/parent/components/subscription/plan-picker";
 
-// Changing the plan (Figma "Parent Dashboard", section 12A): the plan the family has, then the plans.
-// A family without one chooses on the Subscription page itself.
+// Changing the plan: the plan the family has, then the plans.
 
 /** Where the family chooses a plan. */
 export function Component() {

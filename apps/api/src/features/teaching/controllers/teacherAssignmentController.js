@@ -1,5 +1,4 @@
-// A platform admin gives a child a teacher, or ends it (BE-08). Both are written to the audit log
-// in the same transaction as the change: no change without its audit event.
+// Gives a child a teacher, or ends it (BE-08). The change and its audit event are one transaction.
 import mongoose from "mongoose";
 import AppError from "../../../shared/AppError.js";
 import Booking from "../models/Booking.js";

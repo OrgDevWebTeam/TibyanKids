@@ -6,10 +6,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 import { type PlacementLevel } from "@/shared/api/placement-api";
 import "./level-reveal.css";
 
-// "Level reveal · Animated" (Figma "Child World · 6–8", section 3 · assessment), in Phone
-// landscape, Tablet and Desktop. The level sits in the middle of the screen, the XP badge above it,
-// the words and the button under it. The frames draw a number; the level is shown by its name (Ismail,
-// 20/12), in a smaller size on the number's line. Never a mark.
+// "Level reveal": the level by its name (Ismail, 20/12), the XP above it, the words under it. Never a mark.
 
 /** Where the trails meet in the 1440×1024 frame: the flash's centre, 16px under the number's. */
 const MEET = { x: 720, y: 528 };
@@ -137,8 +134,7 @@ export function LevelReveal({ level, xp, heading, next }: LevelRevealProps) {
     <main className="relative grid min-h-dvh grid-rows-[1fr_auto_1fr] justify-items-center overflow-hidden px-4 text-center">
       <RevealTrails className="inset-0 size-full" />
 
-      {/* The number, its glow, the flash and the sparkles' ring (--ring). Full width, so the glow,
-          wider than the number, is centred by mx-auto. */}
+      {/* The number, its glow, the flash and the sparkles' ring (--ring). */}
       <div className="relative row-start-2 w-full [--ring:84px] tablet:[--ring:128px] desktop:[--ring:160px]">
         <span
           aria-hidden="true"

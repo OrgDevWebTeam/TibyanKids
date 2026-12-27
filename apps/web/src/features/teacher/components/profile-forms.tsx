@@ -25,9 +25,7 @@ import {
   type Qualification,
 } from "@/shared/api/teacher-profile";
 
-// The forms inside the teacher's profile (Figma "tibyan v2", 1 · Profile, Edit): the experience
-// and qualification forms open in place, in their card, and the subject chips. A form's Save only
-// changes the list on the page; Save changes at the top sends the profile.
+// The forms inside the teacher's profile. A form's Save only changes the page; Save changes sends the profile.
 
 /** The frame of an item's form, with Cancel and Save. */
 function ItemForm({

@@ -1,5 +1,4 @@
-// The Platform Admin's Settings page (docs/contracts/admin-settings.md). What a setting allows and
-// whether it is high risk is decided here, never by the page.
+// The Settings page. What a setting allows and whether it is high risk is decided here, never by the page.
 import PlatformSettings, { SETTINGS_ID } from "../../../shared/models/PlatformSettings.js";
 import {
   SETTINGS,
@@ -150,8 +149,7 @@ export async function saveSettings(req, res) {
 
 /** GET /platform: what a visitor without an account needs. No other setting is public. */
 export function getPublicSettings(_req, res) {
-  // All are public: Google's client id is in every page that shows its button, and the support
-  // email, accounts and number are for whoever wants to reach us
+  // All are public: Google's client id is in every page with its button, and the rest is for reaching us
   res.json({
     defaultLanguage: settings.defaultLanguage,
     googleClientId: settings.googleClientId,

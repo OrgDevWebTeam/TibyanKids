@@ -38,8 +38,7 @@ const contentFields = {
   language: oneOf("Language", LANGUAGES),
   // null: a family task, which is on no planet
   domain: oneOf("Domain", DOMAINS).nullable(),
-  // A name; an older client's number (1 to 5) is read as its name
-  // null: a task for every level
+  // A name, or an older client's number (1 to 5). null: a task for every level
   level: z.preprocess(levelName, oneOf("Level", LEVELS).nullable()),
   estimatedMinutes: whole("Estimated minutes", 1, 240),
   competencies: z
@@ -87,8 +86,7 @@ const contentFields = {
     .nullable(),
   taskDate: z.iso.date({ error: "Task date must be a real day, like 2026-12-14" }).nullable(),
   daily: z.boolean({ error: "Daily must be true or false" }),
-  // A task's plan (Add content · Task): its days, or once for a new child, for these age bands, and
-  // the content that finishes it (null: a parent confirms it)
+  // A task's plan: its days or once for a new child, its age bands, and what finishes it (null: a parent)
   taskDates: z
     .array(z.iso.date({ error: "Each day must be a real day, like 2026-12-14" }), {
       error: "Days must be a list",

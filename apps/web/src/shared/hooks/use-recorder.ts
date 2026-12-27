@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-// The child's recitation of one ayah, recorded in the browser (MediaRecorder, no library).
-// The microphone is asked for on the first tap of "Tap to record", and released after each
-// recording so the browser stops showing it in use. A refusal shows "Ask a parent to turn on the
-// microphone" (Figma "Child World · 6–8", section 16, state 04b).
+// The child's recitation, recorded in the browser. The microphone is released after each recording.
 
 /** A recording longer than this stops on its own: an ayah of the prototype takes a few seconds. */
 export const MAX_RECORDING_SECONDS = 60;

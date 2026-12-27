@@ -1,8 +1,6 @@
 import mongoose from "mongoose";
 
-// A recording of a letter the content admin added (features/arabic/models/ArabicItem.js): its name ("hamza") or its
-// sound ("a"). A second or two each, so they are kept here and need no folder on the server. The
-// app's own letters are files (LETTER_AUDIO_DIR).
+// A recording of a letter the content admin added. A second or two, so it is kept in the database.
 export const LETTER_RECORDINGS = ["name", "sound"];
 
 const letterRecordingSchema = new mongoose.Schema(

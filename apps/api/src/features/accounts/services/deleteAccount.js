@@ -1,6 +1,4 @@
-// Deletes an account for good, whoever asked: the parent themselves (familyDataController.js) or a
-// platform admin (adminUserController.js). Both go through here, so they leave the same things behind:
-// the audit log (ids only), the consent records, and payments and reports without who they were from.
+// Deletes an account for good, for a parent and for an admin alike, so both leave the same things behind.
 import AppError from "../../../shared/AppError.js";
 import BillingAccount from "../../billing/models/BillingAccount.js";
 import Child from "../../children/models/Child.js";
@@ -20,8 +18,7 @@ import { deleteChildData, removeChildFiles } from "./deleteChildData.js";
 
 /** Makes PayPal forget the family and deletes the children's files; gives the children's ids. */
 export async function closeFamily(paypalClient, familyId) {
-  // This cannot be undone, so it goes first. When it stops halfway (503) it can be tried again.
-  // Nobody is charged for an account that is gone
+  // This cannot be undone, so it goes first: if it stops halfway (503), nobody is charged for a gone account
   if (!(await forgetBilling(paypalClient, familyId))) {
     throw new AppError(503, "Could not close the payments, try again", "payments_open");
   }

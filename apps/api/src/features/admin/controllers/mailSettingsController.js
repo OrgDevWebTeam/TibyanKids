@@ -1,5 +1,4 @@
-// The account the platform sends email with, and what is still missing before the launch, for the
-// Settings page (docs/contracts/admin-settings.md). The key goes in and never comes out again.
+// The email account, and what is missing before the launch. The key goes in and never comes out again.
 import PlatformSettings, { SETTINGS_ID } from "../../../shared/models/PlatformSettings.js";
 import { paymentMode, readAccount } from "../../billing/services/paymentAccount.js";
 import config from "../../../shared/settings/env.js";

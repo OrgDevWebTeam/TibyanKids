@@ -1,6 +1,4 @@
-// The past lessons of a weekly booking (FE-08), worked out from the booking itself: a booking is
-// "every <weekday> at <start> for <minutes>", from when it was made until it is cancelled. No
-// lesson is stored, so nothing new is kept about a child.
+// The past lessons of a weekly booking (FE-08), worked out from it, so nothing new is kept about a child.
 import { addDays } from "../../../shared/days.js";
 import { weekdayOf } from "../../tasks/services/planDay.js";
 import { isSkipped, lessonTimes } from "./lessonRoom.js";

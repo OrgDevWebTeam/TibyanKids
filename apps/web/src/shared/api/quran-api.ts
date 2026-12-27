@@ -1,12 +1,7 @@
 import type { AiDecision, AiFinding } from "@tibyan/contracts/ai";
 import { type ApiResult, apiDownload, apiRequest, apiUrl } from "./client";
 
-// The Quran session (BE-01, BE-02, FE-01): the child recites a surah of the app ayah by
-// ayah, for as long as the plan gives. Each recording is uploaded and checked (an AI model that may make
-// mistakes, FE-15), then counted in the session: "accepted" or "uncertain" moves on ("uncertain"
-// goes to the teacher), "error" stays on the same ayah. 403 until the parent's consent is recorded.
-// The reference recitation (Sheikh Al-Husary, licence confirmed, docs/ai/model-register.md) plays
-// when the API serves it, that is when its REFERENCE_AUDIO_DIR is set.
+// The Quran session (BE-01, BE-02, FE-01, FE-15). Each recording is checked, then counted in the session.
 
 /** One of the app's ayat, with the reference text the API serves (not typed by us). */
 export type Ayah = {
@@ -33,10 +28,7 @@ export type QuranSession = {
   forTeacher: number[];
   /** Whether a teacher checks them. False on a plan without teacher review: the pet promises none. */
   teacherReview?: boolean;
-  /**
-   * Every counted recording of the session, oldest first. `aiFailed`: the AI gave no answer, so its
-   * "uncertain" moved on instead of asking for the ayah again.
-   */
+  /** Every counted recording, oldest first. `aiFailed`: no answer from the AI, so its "uncertain" moved on. */
   tries: { ayah: number; decision: AiDecision; aiFailed: boolean }[];
   /** Every recording the checker could not hear clearly, oldest first. They count as tries. */
   unclearTries: { ayah: number }[];
@@ -45,11 +37,7 @@ export type QuranSession = {
 /** What the checker said about one recording. */
 export type RecitationCheck =
   | { kind: "checked"; attemptId: string; decision: AiDecision; findings: AiFinding[] }
-  /**
-   * Too quiet, too short, too noisy or too long: not an attempt, record again. `session` when the
-   * session counted it as a try (it may have moved on), and `xp` what the surah gave when that
-   * completed it.
-   */
+  /** Not an attempt: record again. `session` when it counted as a try, `xp` when that completed the surah. */
   | { kind: "record-again"; reason: string; session?: QuranSession; xp?: number };
 
 /** The level the checker is strict at; the app sends it until the session engine decides it. */

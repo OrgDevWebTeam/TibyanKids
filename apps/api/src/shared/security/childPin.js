@@ -36,9 +36,7 @@ export async function checkChildPin(childId, pin, now = new Date()) {
     );
   }
 
-  // The try is counted BEFORE the PIN is checked, in one atomic step that only succeeds while the
-  // profile is not locked. Tries sent at the same moment are each counted, so no more than 5 are
-  // ever checked before the lock.
+  // Counted BEFORE the PIN is checked, in one atomic step, so tries sent together never pass 5.
   const counted = await Child.findOneAndUpdate(
     {
       _id: childId,

@@ -8,9 +8,7 @@ import {
 } from "@/shared/api/teacher-profile";
 import { type DetailsProblems, checkDetails, toYears, yearsText } from "./profile-edit";
 
-// The teacher's first setup (Figma "Teacher dashboard", 6 · Onboarding): About you, What you
-// teach, Time zone, then All set. Nothing is saved until "Finish setup": one PUT of the whole
-// profile, so a teacher who stops halfway is asked again next time.
+// The teacher's first setup. Nothing is saved until "Finish setup", so half a setup is asked again.
 
 export const ONBOARDING_STEPS = ["about", "teaching", "zone", "done"] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];

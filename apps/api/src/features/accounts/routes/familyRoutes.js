@@ -43,8 +43,7 @@ import audited, { ownAccount, ownSwitches } from "../../../shared/middleware/aud
 const router = Router();
 router.use(apiLimiter);
 
-// The parent's own family only: "me" is the family loadFamily finds for the signed-in parent.
-// No route takes a family id, so none can reach another family (SEC-002).
+// The parent's own family only. No route takes a family id, so none can reach another family (SEC-002).
 router.use(authenticate, authorize("parent"), loadFamily);
 
 // The parent's settings (FE-08): their account, and which notices they get
@@ -62,9 +61,7 @@ router.patch(
   saveMyNotifications,
 );
 
-// A new email for the account. It changes only once the code sent to the new address is typed.
-// loginLimiter counts wrong passwords and codes; emailChangeLimiter counts the emails, so it comes
-// after the password.
+// emailChangeLimiter counts the emails sent, so it comes after the password; loginLimiter counts wrong tries.
 router.post(
   "/me/email",
   loginLimiter,
@@ -81,8 +78,7 @@ router.post("/me/email/confirm", loginLimiter, validate(emailChangeCodeSchema), 
 router.get("/me/plan", getFamilyPlan);
 router.use("/me/subscription", subscriptionRoutes);
 
-// What a parent can look at before they have a child: the teachers with their free times, and the
-// group sessions. Booking a lesson and taking a seat are a child's, under /children/:id.
+// What a parent can look at before they have a child. Booking is a child's, under /children/:id.
 router.get("/me/teachers", listFamilyTeachers);
 router.get("/me/teachers/:teacherId/profile", getFamilyTeacherProfile);
 router.get("/me/group-sessions", listFamilyGroupSessions);
@@ -90,8 +86,7 @@ router.get("/me/group-sessions", listFamilyGroupSessions);
 // BE-13: all the family's data as one file. Audited (family.data_exported).
 router.get("/me/export", exportFamilyData);
 
-// BE-13: delete the account, the family and all the children's data, for good.
-// loginLimiter counts wrong passwords, so the password cannot be guessed here either.
+// BE-13: deletes everything, for good. loginLimiter, so the password cannot be guessed here either.
 router.delete(
   "/me",
   loginLimiter,
@@ -101,8 +96,7 @@ router.delete(
   deleteFamily,
 );
 
-// A parent with no password leaves the child's screens with their Google account. Only refusals count
-// in loginLimiter.
+// A parent with no password leaves the child's screens with their Google account.
 router.post("/me/confirm", loginLimiter, validate(googleLoginSchema), confirmGoogle, confirmMe);
 
 export default router;

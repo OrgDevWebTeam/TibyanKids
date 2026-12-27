@@ -1,7 +1,4 @@
-// What a child's own login may call. Nothing else works with it: a route that is not on this list is
-// refused in authenticate, so a new route stays closed to children until it is added here.
-// The parent's side is left out on purpose: PIN, consent, observations (only a parent marks a task), booking, messages,
-// notifications, general reports, settings and every deletion.
+// What a child's own login may call. Any other route is refused, so a new one stays closed until added here.
 
 const ID = "[0-9a-f]{24}";
 const CODE = "[A-Za-z0-9_-]{1,60}";

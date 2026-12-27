@@ -1,7 +1,6 @@
 import { apiUrl } from "./client";
 
-// Google's own sign-in script (Google Identity Services). Google allows it only from its address,
-// so it is loaded when the sign-in page needs it and is not part of our bundle.
+// Google's own sign-in script. Google allows it only from its address, so it is not in our bundle.
 const SCRIPT_URL = "https://accounts.google.com/gsi/client";
 
 /** The client id this app was built with. Used only while the API does not say which one it has. */

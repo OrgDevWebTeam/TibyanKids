@@ -1,6 +1,4 @@
-// The learner profile (BE-03): built from all of a child's Quran attempts each time one is saved.
-// Building it again from the start (instead of adding to it) means a repeated or lost update can
-// never make it wrong, and it can be rebuilt at any time.
+// The learner profile (BE-03), built again from all attempts each time, so a lost update never harms it.
 import Child from "../../children/models/Child.js";
 import LearnerProfile from "../models/LearnerProfile.js";
 import QuranAttempt from "../../quran/models/QuranAttempt.js";
@@ -83,8 +81,7 @@ export function buildProfile(allAttempts, levels = {}) {
       .filter((mistake) => mistake.count >= REPEATED_AFTER)
       .sort((a, b) => b.count - a.count || b.lastAt - a.lastAt)
       .slice(0, MAX_REPEATED_ERRORS),
-    // All attempts, also the ones that do not count: a teacher's decision never lowers it, so the
-    // rebuild after a decision is never mistaken for an older one
+    // All attempts, also those that do not count, so a rebuild after a decision is never mistaken for an old one
     attemptCount: allAttempts.length,
   };
 }

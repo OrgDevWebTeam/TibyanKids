@@ -1,9 +1,4 @@
-// What a platform admin's change of a parent's plan makes of the subscription. Pure: the preview and
-// the change use the same function, so what the admin reads is what happens.
-//
-// Nothing is ever charged here. A parent who pays goes on paying, at the new plan's price, from the
-// end of the time that is open now. Anyone else never agreed to a payment, so the plan is `granted`:
-// it is open until its last day and then ends.
+// What an admin's change makes of a plan. The preview uses it too, and nothing is ever charged here.
 import AppError from "../../../shared/AppError.js";
 import { addDaysTo, addMonths } from "./periods.js";
 import { PRICE_NOTICE_DAYS, isLive, nextPlanOf } from "./quote.js";

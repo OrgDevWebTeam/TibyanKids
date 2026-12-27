@@ -17,9 +17,7 @@ import { Avatar, FOCUS_RING } from "./frame-look";
 import { plural } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 
-// The frame of the teacher's pages (Figma "Teacher Dashboard", section 0, TD/Sidebar): the same
-// pattern as the parent's sidebar. Notifications is drawn as designed and waits for its page; the
-// others lead to theirs.
+// The frame of the teacher's pages: the same pattern as the parent's sidebar.
 
 /** Card: radius/2xl, border/subtle, 24px padding (16px on phones), Elevation/1. */
 export const TEACHER_CARD =
@@ -226,10 +224,7 @@ export function SuccessToast({
   body: string;
   closeLabel: string;
   onClose: () => void;
-  /**
-   * In the page, full width above its title, as in Quran reviews' "Review sent"; else it floats
-   * under the top bar.
-   */
+  /** In the page, full width above its title; else it floats under the top bar. */
   inline?: boolean;
 }) {
   useEffect(() => {

@@ -1,7 +1,4 @@
-// GET /teacher/dashboard (Figma "tibyan v2", Teacher dashboard, 13 · Dashboard): the teacher's home
-// in one request. The lessons of today and of the next 7 days, the recitations waiting for them,
-// the newest parent replies, and the numbers on the tiles. Only children the teacher is assigned to
-// now (src/features/teaching/services/assignedChild.js, security gate 2), and only the limited child view.
+// The teacher's home in one request. Only children assigned to them now (security gate 2).
 import Booking from "../models/Booking.js";
 import GroupSession from "../models/GroupSession.js";
 import TeacherAvailability from "../models/TeacherAvailability.js";

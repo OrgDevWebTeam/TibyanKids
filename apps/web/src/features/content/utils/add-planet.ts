@@ -2,9 +2,7 @@ import { type ApiResult, apiDownload, apiRequest } from "@/shared/api/client";
 import { type AgeBand, LEVELS, type Level } from "./content-list";
 import { saveContent } from "./add-content";
 
-// Add content · Faith and Manners (tibyan v2, "content admin" · Planet content, 568-197656 and
-// 568-198080): a lesson for the Faith or the Manners planet, in English and Arabic, with its Faith
-// or Manners card, an optional video and optional questions (docs/contracts/content-add.md v1.1).
+// Add content · Faith and Manners: a lesson in English and Arabic (docs/contracts/content-add.md v1.1).
 
 export { LEVELS };
 export type { Level };
@@ -20,10 +18,7 @@ export type MannersPlace = (typeof MANNERS_PLACES)[number];
 
 export type Words = { en: string; ar: string };
 
-/**
- * One question with two to four choices in both languages. `at` is the second of the video where it
- * is asked; null asks it after the video.
- */
+/** One question with two to four choices. `at` is the second of the video where it is asked; null is after it. */
 export type Question = {
   key: number;
   prompt: Words;

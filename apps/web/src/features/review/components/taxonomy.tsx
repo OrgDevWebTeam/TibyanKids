@@ -12,9 +12,7 @@ import { type Rule, type Live, type Data, Toggle, MappingRules } from "./taxonom
 import { Editor, TagsEditor } from "./taxonomy-editor";
 import { TaxonomyFilters } from "./taxonomy-table";
 
-// Taxonomy: every piece of live content with its tags, and its switch. Deactivated content stays
-// published but no child gets it (PATCH /content/:id/visibility). Beside the list, the mapping rules
-// of the chosen content's competency: which age bands and levels may carry it.
+// Taxonomy: every live content with its tags and its switch. Off, it stays published but no child gets it.
 
 /** The planets, skills and tags of the content. */
 export function Taxonomy() {

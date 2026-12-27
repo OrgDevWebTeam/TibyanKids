@@ -7,9 +7,7 @@ import { countryCode, oneOf, text, whole } from "../../../shared/validationHelpe
 const minutes = whole("Minutes", MINUTES_STEP, PLAN_LIMITS.minutes[1]).multipleOf(MINUTES_STEP);
 const PICKS = ["children", "planets", "oneToOne", "groupSessions", "teacherReview", "levelUp"];
 
-// The choice only. A price is never taken from the request, and what is sold now is checked with it
-// (src/features/billing/services/plans.js). A custom plan has all the picks, for each child. Without any of them it is
-// the family's own one from before there were picks, to be paid again.
+// The choice only: a price is never taken from the request. Without picks it is the family's old custom plan.
 export const planChoice = z
   .object({
     key: text("Plan").regex(PLAN_KEY, "There is no such plan"),

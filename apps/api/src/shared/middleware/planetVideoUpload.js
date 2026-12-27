@@ -1,5 +1,4 @@
-// A planet lesson's video (up to 200 MB) is written to a temporary file as it arrives, never held
-// in memory. The controller removes the file when it is done with it.
+// A video of up to 200 MB goes to a temporary file, never into memory. The controller removes it.
 import multer from "multer";
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";

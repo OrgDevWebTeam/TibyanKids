@@ -6,10 +6,7 @@ import { listTeachers, readLesson } from "@/shared/api/sessions-api";
 import { getSession } from "@/shared/session/session-store";
 import { type LiveLesson, isLive } from "@/features/parent/utils/live-lesson";
 
-// The reminder of a booked lesson or group session (Figma "Parent Dashboard", 14 · Sessions, "Session link
-// notification (pop-up)"): the API writes it 15 minutes before the lesson, for booked lessons only,
-// and does not push it, so the dashboard asks for the inbox while it is on screen. The notice has no
-// link: the teacher saves it on the lesson, and Join asks for it.
+// The reminder of a session, 15 minutes before. The API does not push it, so the dashboard asks for the inbox.
 
 const CHECK_MS = 60_000;
 

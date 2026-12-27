@@ -1,7 +1,4 @@
-// The microphone check before the placement test's first reading: is there real sound, not only a
-// microphone the browser lets the page open? The page measures the level of short frames and asks
-// these functions. The numbers are the AI service's quality gate's (services/ai/app/audio.py), so a
-// check that passes means a reading could pass too. Nothing is recorded or sent.
+// The microphone check before the first reading. Its numbers are the AI service's quality gate's (audio.py).
 
 /** Sound below this is not speech (MIN_SPEECH_DBFS). */
 export const SPEECH_DBFS = -50;

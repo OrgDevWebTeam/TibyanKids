@@ -1,6 +1,4 @@
-// Checks the ID token that Google's button gives the web app. Google signs it, so nothing in it is
-// trusted before the signature, the audience (our client id), the issuer and the expiry are checked.
-// https://developers.google.com/identity/gsi/web/guides/verify-google-id-token
+// Checks the ID token of Google's button: the signature, audience, issuer and expiry, before trusting it.
 import { createPublicKey } from "node:crypto";
 import jwt from "jsonwebtoken";
 
@@ -80,8 +78,7 @@ export function createGoogleVerifier({ clientId, fetchKeys = fetchGoogleKeys }) 
       email,
       issuedAt: new Date(claims.iat * 1000),
       name: typeof claims.name === "string" ? claims.name.trim() : "",
-      // Google runs this mailbox now (Gmail, or a Google Workspace domain). Any other address was
-      // only checked once, when the Google account was made, and may belong to someone else today.
+      // Google runs this mailbox now. Any other address was checked only once, and may belong to someone else today.
       ownsEmail: email.endsWith("@gmail.com") || Boolean(claims.hd),
     };
   };

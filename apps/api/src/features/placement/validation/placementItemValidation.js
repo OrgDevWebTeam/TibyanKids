@@ -1,6 +1,4 @@
-// The requests of the placement items' admin routes (docs/contracts/placement-items.md). What an item
-// itself may hold is checked by the placement schemas (src/features/placement/services/placementItems.js), the same
-// that check placement_items.json.
+// The requests of the placement items' routes. placementItems.js checks what an item itself may hold.
 import { z } from "zod";
 import { AGE_BANDS } from "../../../shared/constants.js";
 import { CONTENT_STATUSES, REVIEW_NOTE_MAX_LENGTH } from "../../content/services/reviewRules.js";

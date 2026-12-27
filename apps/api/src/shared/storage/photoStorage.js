@@ -1,8 +1,7 @@
 // Saves, reads and deletes the profile pictures. Only names made here are accepted.
 import { randomUUID } from "node:crypto";
 
-// Exactly the names that save() makes: .bin for an encrypted picture, .webp for a plain one.
-// Anything else, such as "../.env", is refused.
+// Exactly the names that save() makes. Anything else, such as "../.env", is refused.
 const KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(webp|bin)$/;
 
 /** Refuses a file name that is not one of ours. */

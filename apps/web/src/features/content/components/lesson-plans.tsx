@@ -27,10 +27,7 @@ import { type ApiResult } from "@/shared/api/client";
 import { getSession } from "@/shared/session/session-store";
 import { FormSelect } from "./form-parts";
 
-// The Quran type of Add content (no design from Ola yet: Mousa's choice, 2026-12-20): the content
-// admin plans each level, Beginner, Intermediate and Advanced, day by day. A day is a range of ayat
-// of one surah (docs/contracts/child-level.md). They are the app's own ayat, so a plan saves at once,
-// with no review. The cards follow Add content's.
+// The Quran plans: each level day by day, a range of ayat a day. The app's own ayat, so no review.
 
 const CARD = "flex flex-col gap-4 rounded-card bg-surface p-4 md:p-6";
 const SUBTITLE = "text-[13px] leading-5 font-medium text-ink-muted";

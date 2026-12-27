@@ -6,9 +6,7 @@ import { type RoomLesson, groupAsLesson, openLessonRoom } from "@/shared/utils/r
 import { listBookings } from "@/shared/api/sessions-api";
 import { getSession } from "@/shared/session/session-store";
 
-// The child's reminder of a booked lesson or group session, 15 minutes before it (Osama, 15/12). A child's login may
-// not read /notifications, but it may read its own lessons and ask for their room, so the reminder
-// comes from the lessons: they are read every minute while the page is on screen.
+// The child's reminder of a session, 15 minutes before. A child may not read /notifications, only its lessons.
 
 const READ_MS = 60_000;
 /** The clock is looked at more often than the API is asked, so the reminder comes on time. */

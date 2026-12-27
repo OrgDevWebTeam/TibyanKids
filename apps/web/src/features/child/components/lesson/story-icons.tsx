@@ -1,7 +1,6 @@
 import { type ReactNode } from "react";
 
-// The Child World glyphs of the lesson journey (Lucide 0.469 paths, 24×24, stroke = current
-// colour). Decorative only: every control that shows one also has a text label or an aria-label.
+// The Child World glyphs of the lesson journey (Lucide 0.469 paths, 24×24, stroke = current colour).
 
 /** One icon, drawn from its lines. */
 function Icon({ children, className }: { children: ReactNode; className?: string }) {

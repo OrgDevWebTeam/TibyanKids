@@ -6,11 +6,7 @@ import { recordAudit } from "../../../shared/security/audit.js";
 import { contentMediaStorage } from "../../../shared/storage/contentMediaStorage.js";
 import { publishedContentCache } from "../../../shared/database/readCaches.js";
 
-// Drafts (tibyan v2, "content admin" · 13 · Drafts, 434-166010): "Delete this draft?" removes a draft
-// for good, with its files: "You can't undo this." Only a draft, and only by the person who made it.
-// A story's draft missions go with it, and so does its package. A mission that belongs to a story
-// leaves the story's package. A file another version still uses is kept.
-// docs/contracts/content-drafts.md
+// Deletes a draft for good, only by its author. A file another version still uses is kept.
 
 /** The stored files of a content item: its video and its learning material. */
 const filesOf = (content) =>
@@ -37,8 +33,7 @@ async function leavePackage(mission, session) {
   }
   const asMain = await StoryTask.findOne({ taskId: mission._id }).session(session);
   if (!asMain) return;
-  // A package always has its mission: without it, the draft package goes. The story stays, and
-  // gets a new mission the next time its Mission step is saved.
+  // A package always has its mission: without it, the draft package goes and the story stays.
   if (asMain.status !== "draft") {
     throw new AppError(409, "This task belongs to a published story package");
   }

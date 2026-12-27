@@ -1,5 +1,4 @@
-// What a parent is told about the family's plan: in the app's inbox and by email, and by email alone
-// for what the parent just did on the Subscription page. Telling never stops the payment itself: a problem here only goes to the log.
+// What a parent is told about the plan. Telling never stops the payment: a problem only goes to the log.
 import Family from "../../accounts/models/Family.js";
 import Notification from "../../accounts/models/Notification.js";
 import User from "../../accounts/models/User.js";

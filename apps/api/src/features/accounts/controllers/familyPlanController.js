@@ -1,5 +1,4 @@
-// What the family's plan allows now, for the parent's pages (docs/contracts/admin-plans.md, "Limits").
-// The pages offer the plans where there is nothing left. Every limit is still kept by its own route.
+// What the family's plan allows now, for the parent's pages. Every limit is still kept by its own route.
 import Child from "../../children/models/Child.js";
 import { childrenBeyond, planOfFamily } from "../../billing/services/planLimits.js";
 import { nameOf } from "../../billing/services/plans.js";

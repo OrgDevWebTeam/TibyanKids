@@ -1,5 +1,4 @@
-// The PayPal business account that gets the parents' money, for the Platform Admin
-// (docs/contracts/admin-payments.md). The secret goes in and never comes out again.
+// The PayPal account that gets the parents' money. The secret goes in and never comes out again.
 import BillingAccount from "../../billing/models/BillingAccount.js";
 import Payment from "../../billing/models/Payment.js";
 import PaymentSettings, { PAYMENT_SETTINGS_ID } from "../../billing/models/PaymentSettings.js";

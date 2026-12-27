@@ -4,9 +4,7 @@ import { formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { button, field, panel } from "./controls";
 
-// Every sentence of the content in English and Arabic, side by side. The author writes one language
-// and our translator the other, so the reviewer reads both here and corrects them before approving
-// (docs/contracts/content-translation.md).
+// Every sentence in English and Arabic, side by side, to read and correct before approving.
 
 /** One sentence; `key` is the API's own name for it, such as "question.0.choice.1". */
 export type ReviewText = { key: string; en: string; ar: string; max: number };

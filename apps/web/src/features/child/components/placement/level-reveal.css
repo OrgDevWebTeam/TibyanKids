@@ -1,14 +1,6 @@
-/*
- * "Level reveal · Animated" (Figma "Child World · 6–8", section 3 · assessment). One 5.6s run, as
- * in the frame's Motion timeline: the light trails sweep in and meet on the level number
- * (0.4–3.3s), a white flash (2.9–3.5s), the number scales in inside a soft violet glow with a ring
- * of sparkles (3.1–4.1s), then the words (4.3s) and the button (4.8s). The times were read from
- * the timeline; the trails' paths and the sparkles' ring follow the frames by eye.
- */
+/* "Level reveal": one 5.6s run. The trails meet on the level, a flash, the level, then the words and the button. */
 
-/* The trails: a comet along each path, its dot at the head. pathLength is 1. The strokes scale with
-   the scene like the paths: a non-scaling stroke would lay the dashes in screen pixels, off the
-   pathLength, and the trails would come out short wherever the scene is not 1:1. */
+/* The trails: a comet along each path. A non-scaling stroke would make them too short, so they scale too. */
 .cw-reveal-trails {
   filter: drop-shadow(0 0 8px var(--cw-reveal-halo, #7c5cff));
 }

@@ -1,5 +1,4 @@
-// Who really pays (docs/contracts/admin-subscriptions.md). A plan can be open without any money: a free
-// trial, a coupon for all of it, or a plan an admin gave. Those never count as paying.
+// Who really pays. A free trial, a full coupon or a plan an admin gave never counts as paying.
 import Payment from "../models/Payment.js";
 import { FREE } from "./accountTypes.js";
 import { isTest } from "./revenue.js";

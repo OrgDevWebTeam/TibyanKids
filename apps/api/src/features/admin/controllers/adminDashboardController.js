@@ -1,6 +1,4 @@
-// The numbers on the platform admin's first page (Ola's design, "Platform admin", section 2).
-// Counts only, computed on request. The one list names the staff behind the latest high-risk
-// actions, never a child.
+// The numbers on the platform admin's first page. Counts only; the one list names staff, never a child.
 import { settings } from "../../../shared/settings/platformSettings.js";
 import { openCount } from "../../children/services/supportFlags.js";
 import { OPERATIONAL, REPORT_STATES } from "../services/operationalReports.js";

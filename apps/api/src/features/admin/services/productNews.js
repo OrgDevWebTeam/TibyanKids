@@ -1,6 +1,4 @@
-// Sends what an admin wrote to the people it is for, one email at a time. How far it is is saved after
-// each one, so a server that stops goes on where it was. Each reader is looked up just before their
-// email: someone who turns it off meanwhile gets nothing.
+// Sends an admin's email one person at a time. The progress is saved, so a server that stops goes on.
 import { randomUUID } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 import mongoose from "mongoose";

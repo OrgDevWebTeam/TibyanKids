@@ -1,5 +1,4 @@
-// What the plans cost and give, for the Platform Admin (docs/contracts/admin-plans.md). A change is
-// for everyone who buys from now on, and for the families that have the plan from their next payment.
+// What the plans cost and give. A change is for new buyers now, and for families from their next payment.
 import { randomBytes } from "node:crypto";
 import PlanSettings, { PLAN_SETTINGS_ID } from "../../billing/models/PlanSettings.js";
 import { refreshPlans, savedValues } from "../../billing/services/planSettings.js";

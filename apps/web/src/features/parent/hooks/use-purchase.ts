@@ -2,15 +2,7 @@ import { useRef, useState } from "react";
 import { type ApiError } from "@/shared/api/client";
 import { type BillingAnswer, type PlanChoice, changePlan } from "@/shared/api/subscription-api";
 
-/**
- * Why a purchase did not finish:
- * - declined: PayPal said no, nothing was taken
- * - lost: no answer came, so nobody knows yet; trying again is the same payment, not a second one
- * - changed: the amount is no longer what the page showed
- * - coupon: the coupon ended, or was used, since the page showed the amount
- * - pending: another payment is still being confirmed
- * - off: payments are not open
- */
+/** Why a purchase did not finish. "lost" is no answer yet: trying again is the same payment, not a second one. */
 export type PurchaseProblem =
   "declined" | "lost" | "changed" | "coupon" | "pending" | "off" | "other";
 

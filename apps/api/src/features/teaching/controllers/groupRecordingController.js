@@ -1,6 +1,4 @@
-// The video of a group session: its teacher uploads it once the session is over, and the parents of
-// the children who had a seat can watch it, as for a one-to-one session
-// (sessionRecordingController.js, which also plays it and deletes it when it expires).
+// The video of a group session, for the parents of the children who had a seat.
 import mongoose from "mongoose";
 import GroupEnrollment from "../models/GroupEnrollment.js";
 import GroupRecording from "../models/GroupRecording.js";

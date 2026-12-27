@@ -32,10 +32,7 @@ import { type ApiResult } from "@/shared/api/client";
 import { getSession } from "@/shared/session/session-store";
 import { noteLine } from "@/features/teacher/utils/note-line";
 
-// The Arabic words and sentences a child could not read are in the same lists.
-// Reviews (Figma "Teacher dashboard", 7 · Quran recording review: Waiting list, Review sent,
-// Empty). The recitations our AI was not sure about, oldest first, and the ones already reviewed.
-// Only what Ola's frames show: the notes with nothing to listen to stay in the API, not here.
+// Reviews: the recitations and Arabic readings the AI was not sure about, oldest first, and the reviewed ones.
 
 export type ReviewsTab = "waiting" | "reviewed";
 

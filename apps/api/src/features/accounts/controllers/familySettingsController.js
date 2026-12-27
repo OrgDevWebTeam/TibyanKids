@@ -1,5 +1,4 @@
-// The parent's own settings (FE-08). The family always comes from loadFamily and the account from
-// the login, never from the request.
+// The parent's own settings (FE-08). The family comes from loadFamily, never from the request.
 import User from "../models/User.js";
 import Family from "../models/Family.js";
 import { inTransaction } from "../../../shared/database/inTransaction.js";
@@ -79,8 +78,7 @@ export async function saveMyNotifications(req, res) {
     if (req.body[name] !== undefined) changes[`${at}.${name}`] = req.body[name];
   }
 
-  // Product news needs a proof of consent. Turning it on keeps the date, but only when it was off:
-  // sending "on" again must not move the date the parent really agreed.
+  // Turning product news on keeps the date only when it was off: it is the proof of the parent's consent.
   if (req.body.productNews === true) {
     await User.updateOne(
       { _id: req.user._id, [`${at}.productNews`]: { $ne: true } },

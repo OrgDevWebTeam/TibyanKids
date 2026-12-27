@@ -1,6 +1,4 @@
-// HTTP client for the internal translation service (services/translate). It sends what a content admin
-// wrote for children and gets it back in the other language. Only content crosses this boundary:
-// never a name, an id or anything about a family.
+// The translation service. Only content crosses this boundary: never a name, an id or a family.
 import { z } from "zod";
 
 const answer = z.object({ texts: z.array(z.string()) });

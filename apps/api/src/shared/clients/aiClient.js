@@ -104,25 +104,15 @@ export function createAiClient({ baseUrl, timeoutMs, fetchFn = fetch }) {
     return send(recitationUrl, attemptId, fields, audio);
   }
 
-  /**
-   * One read word of the Arabic words stage (FR-ARB-002). Same outcomes and the same result
-   * format; the decision is "accepted" or "uncertain", never "error" (ADR-0010 §4).
-   */
+  /** One read word (FR-ARB-002): "accepted" or "uncertain", never "error" (ADR-0010 §4). */
   const checkWord = ({ attemptId, expectedWord, audio }) =>
     send(wordUrl, attemptId, { expectedWord }, audio);
 
-  /**
-   * One read sentence of the Arabic planet's sentences level: the same outcomes and result format,
-   * "accepted" only when every word was read with its letters, else "uncertain".
-   */
+  /** One read sentence: "accepted" only when every word was read with its letters, else "uncertain". */
   const checkSentence = ({ attemptId, expectedSentence, audio }) =>
     send(sentenceUrl, attemptId, { expectedSentence }, audio);
 
-  /**
-   * A reciter's recording of one ayah, uploaded by the content admin: `{ kind: "result", check }`
-   * (docs/contracts/reference-recitations.md), or `{ kind: "failed", reason }` when the AI service
-   * is down, slow, or answers something else. Nothing is saved on a failure.
-   */
+  /** Checks a reciter's recording of one ayah: { kind: "result", check } or { kind: "failed", reason }. */
   async function checkReference({ surah, ayah, audio }) {
     const form = new FormData();
     form.set("surah", String(surah));

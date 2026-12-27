@@ -1,5 +1,4 @@
-// Dates, times and counts as they are written in emails, in both languages. Digits are 0-9 in
-// Arabic too, as in the app.
+// Dates, times and counts as written in emails. Digits are 0-9 in Arabic too, as in the app.
 const LOCALES = { ar: "ar-u-nu-latn", en: "en" };
 
 /** "30 دقيقة" or "30 minutes". Arabic counts 3 to 10 with the plural, 11 and more with the singular. */

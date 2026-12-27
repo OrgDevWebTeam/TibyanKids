@@ -1,5 +1,4 @@
-// The content admin's Quran plan a child practises now: the plan of their checker level, or null
-// (every ayah of the prototype). Rules in src/features/quran/services/quranPlan.js.
+// The Quran plan a child practises now, or null (every ayah of the prototype).
 import QuranLesson from "../models/QuranLesson.js";
 import QuranPlan from "../models/QuranPlan.js";
 import { arrange, orderOf } from "../../content/services/planetOrder.js";

@@ -1,6 +1,4 @@
-// The content admin's own Arabic items (docs/contracts/arabic-items.md): letters, words with their meaning
-// question, sentences with their gap, and questions after a letter. The app's own items are shown
-// and cannot change. An item is checked with the whole content before it is saved.
+// The content admin's own Arabic items. Each is checked with the whole content before it is saved.
 import mongoose from "mongoose";
 import ArabicAttempt from "../models/ArabicAttempt.js";
 import ArabicItem from "../models/ArabicItem.js";
@@ -13,8 +11,7 @@ import { invalidInput } from "../../../shared/middleware/validate.js";
 import { CONTENT_OF_KIND } from "../validation/arabicItemValidation.js";
 
 const PREFIX = { letter: "L", word: "W", sentence: "S", letterQuestion: "Q" };
-// What children hear or read aloud: changing it needs its recordings or its voice again, and is
-// refused once a child used it
+// What children hear or read aloud: changing it needs new recordings, and is refused once a child used it
 const SPOKEN = { letter: "letter", word: "word", sentence: "sentence" };
 
 /** A new code for an item of this kind: its letter and a unique id (W-6650A1B2C3D4E5F601234567). */

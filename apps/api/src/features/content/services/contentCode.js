@@ -1,6 +1,4 @@
-// The content's readable code (tibyan v2, "content admin": "CW-0124" under each title, and
-// "Search · Title or ID"). Made by the API when content is first created, never changed, and shared
-// by every version of it, so the content team can name a piece of content in a message.
+// The content's readable code (CW-0124), never changed and shared by every version, so the team can name it.
 import Counter from "../../../shared/models/Counter.js";
 
 const CODE_PREFIX = "CW-";

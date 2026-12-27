@@ -1,6 +1,4 @@
-// The two recordings of a letter the content admin added: its name and its sound. Children get the
-// letter once it has both (src/features/arabic/services/arabicContent.js), since they hear them and are asked which
-// letter a sound is.
+// A letter's two recordings, its name and its sound. Children get the letter once it has both.
 import ArabicItem from "../models/ArabicItem.js";
 import LetterRecording, { LETTER_RECORDINGS } from "../models/LetterRecording.js";
 import { showSaved } from "./arabicItemController.js";

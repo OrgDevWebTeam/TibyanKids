@@ -26,9 +26,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 import { FieldNote } from "./form-parts";
 import { CARD, CardHeading } from "./planet-form-look";
 
-// Video · optional (tibyan v2, "content admin" · Planet content): a drop zone until a video is
-// sent, then the video with its name, when it was sent, its length, size and kind, "Ready to
-// publish", and "Replace video". AVI and MKV are made ready on the server first.
+// Video · optional: a drop zone, then the video with its details. AVI and MKV are made ready on the server first.
 
 export type VideoState =
   | { stage: "empty" }

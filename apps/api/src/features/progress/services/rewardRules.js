@@ -1,5 +1,4 @@
-// The rules of the rewards (FR-GAM-001, FR-GAM-002): XP, level and streak. Pure values and functions
-// with no database. The CRS gives no numbers, so these are the project's chosen starting rules.
+// The rules of the rewards (FR-GAM-001, FR-GAM-002). The CRS gives no numbers: these are the project's.
 import { addDays } from "../../../shared/days.js";
 
 export const REWARD_RULES = Object.freeze({
@@ -13,14 +12,12 @@ export const REWARD_RULES = Object.freeze({
     faith_question: 5,
     character_question: 5,
     arabic_item: 5,
-    // Every task given on a day finished: it lights the day of the streak, and gives no XP of its own
-    // (Osama, 23/12; from 17/12 until then the first thing finished lit it)
+    // Every task of a day finished: it lights the streak's day, and gives no XP of its own (Osama, 23/12)
     task_done: 0,
     practice: 0, // older days only: trying counted for the streak before 17/12
   }),
 
-  // The most XP of one day. It is applied when the XP is read, so lowering it or the level size
-  // would take XP or levels from children: only ever raise the limit.
+  // The most XP of one day. Only ever raise it: it is applied when read, so lowering takes XP from children.
   DAILY_XP: 100,
 
   LATE_FAMILY_TASK_XP: 7,

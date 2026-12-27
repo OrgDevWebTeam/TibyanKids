@@ -2,8 +2,7 @@ import mongoose from "mongoose";
 
 export const SETTINGS_ID = "platform";
 
-// One document for the whole platform. `values` holds only what a platform admin has saved; the rest
-// follows the defaults in src/shared/settings/platformSettings.js, which also checks every value.
+// One document for the whole platform: only what an admin saved. The defaults are in platformSettings.js.
 export default mongoose.model(
   "PlatformSettings",
   new mongoose.Schema(

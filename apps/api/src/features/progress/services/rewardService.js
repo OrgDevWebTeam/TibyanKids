@@ -1,6 +1,4 @@
-// Gives a child their rewards (FR-GAM-001). The rewards are found by looking at what the child has
-// really finished, as saved in the database, and never at what a request says. So a missed reward is
-// found again the next time, and what was done before this feature counts too.
+// Gives rewards (FR-GAM-001) from what the database says is finished, never from what a request says.
 import { settings } from "../../../shared/settings/platformSettings.js";
 import FaithAttempt from "../../content/models/FaithAttempt.js";
 import ArabicAttempt from "../../arabic/models/ArabicAttempt.js";
@@ -144,8 +142,7 @@ async function saveRewards(child, { since, done, onlyKey }) {
   if (child.status !== "active") return [];
 
   const facts = await finishedSince(child._id, since);
-  // A day stays lit once it is saved, also when it gets another task later. It gives no XP, so it is
-  // saved beside the one reward asked for.
+  // A day stays lit once saved, also with another task later. It gives no XP, so it is saved beside the reward.
   const daysDone = [...done].map(([day, at]) => ({
     source: STREAK_SOURCE,
     key: `${STREAK_SOURCE}:${day}`,

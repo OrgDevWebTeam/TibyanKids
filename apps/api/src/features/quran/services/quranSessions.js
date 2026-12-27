@@ -1,7 +1,4 @@
-// Ending Quran sessions whose time is over (BE-02, FR-QUR-007): the minutes a day the family's plan
-// gives on the Quran planet are used up, or the child went away. The server's clock decides, never
-// the app's. A session is ended when a request touches it after its deadline, and by a job every
-// minute for the sessions nobody touches again.
+// Ends Quran sessions whose time is over (FR-QUR-007). The server's clock decides, never the app's.
 import Child from "../../children/models/Child.js";
 import Family from "../../accounts/models/Family.js";
 import Notification from "../../accounts/models/Notification.js";

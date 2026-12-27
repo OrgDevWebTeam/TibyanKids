@@ -57,8 +57,7 @@ export function Worlds() {
         aria-roledescription={t.role}
         aria-label={t.label}
       >
-        {/* A scrolling row must be reachable by keyboard (WCAG 2.1.1): it takes focus and the
-            arrow keys move it, as in the design. The linter only expects that of widget roles. */}
+        {/* A scrolling row must be reachable by keyboard (WCAG 2.1.1). The linter only expects that of widget roles. */}
         {/* eslint-disable jsx-a11y/no-noninteractive-tabindex, jsx-a11y/no-noninteractive-element-interactions */}
         <div
           ref={track}

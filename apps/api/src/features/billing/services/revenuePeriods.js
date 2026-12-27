@@ -1,6 +1,4 @@
-// The dates of the Revenue page (docs/contracts/admin-revenue.md): which days a period holds, what it
-// is compared with, and how its chart is grouped. Pure: days are YYYY-MM-DD, already in the
-// platform's time zone, and every range includes both its ends.
+// The dates of the Revenue page, in the platform's time zone. Every range includes both its ends.
 import { addDays } from "../../../shared/days.js";
 import { weekOf } from "../../../shared/weeks.js";
 

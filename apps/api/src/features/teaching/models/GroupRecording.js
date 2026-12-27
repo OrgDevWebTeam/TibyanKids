@@ -1,9 +1,6 @@
 import mongoose from "mongoose";
 
-// The video of one group session, uploaded by its teacher after the session. The parents of the
-// children who had a seat in it, and the platform admins, can watch it (src/features/teaching/controllers/groupRecordingController.js). Kept
-// encrypted (src/shared/storage/sessionVideoStorage.js) until `expiresAt`, then deleted. It shows several
-// children, so it has no childId: deleting any one of them deletes the whole video.
+// The video of a group session. It shows several children, so deleting any one of them deletes all of it.
 const groupRecordingSchema = new mongoose.Schema(
   {
     // One video for one session
@@ -19,8 +16,7 @@ const groupRecordingSchema = new mongoose.Schema(
     contentType: { type: String, required: true },
     bytes: { type: Number, required: true, min: 1 },
     expiresAt: { type: Date, required: true },
-    // Only the teacher sees it, and can still change it, until they submit it to the parent
-    // (src/features/teaching/services/sessionDrafts.js). Not set on what was sent before there were drafts.
+    // Only the teacher sees it, until they submit it. Not set on what was sent before there were drafts.
     draft: { type: Boolean },
   },
   { timestamps: true },

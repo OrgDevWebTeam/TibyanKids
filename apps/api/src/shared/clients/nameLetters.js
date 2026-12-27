@@ -1,5 +1,4 @@
-// A voice can read a name only in its own letters: an Arabic name gets no English clip, and the
-// other way round. Arabic: the letters and their vowel marks. English: the Latin letters.
+// A voice can read a name only in its own letters: an Arabic name gets no English clip, and the other way.
 const LETTERS = {
   ar: /^[\u0621-\u063A\u0641-\u0652 ]+$/,
   en: /^[A-Za-z][A-Za-z' -]*$/,

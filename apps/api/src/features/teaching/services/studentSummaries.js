@@ -1,6 +1,4 @@
-// What "My students" shows next to each child (FE-08, design section 12): where they are in the
-// Quran, the last review and how many messages the teacher wrote. The caller has already checked
-// that the teacher may see these children (security gate 2).
+// What "My students" shows next to each child. The caller already checked access (security gate 2).
 import QuranAttempt from "../../quran/models/QuranAttempt.js";
 import QuranSession from "../../quran/models/QuranSession.js";
 import TeacherMessage from "../models/TeacherMessage.js";

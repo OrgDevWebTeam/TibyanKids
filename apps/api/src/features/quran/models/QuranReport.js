@@ -1,9 +1,6 @@
 import mongoose from "mongoose";
 
-// A teacher says the Quran content of an ayah is wrong: its text or tashkeel, its reference audio,
-// or something not suitable for children (Figma "Teacher dashboard", 11 · Recitation review, Flag
-// content). The content team checks it. It names the ayah and the teacher only, never a child.
-// Lessons and stories are reported through ContentReport; ayat are not Content documents.
+// A teacher says an ayah's content is wrong. It names the ayah and the teacher only, never a child.
 
 export const QURAN_REPORT_REASONS = ["verse_text", "reference_audio", "inappropriate", "other"];
 export const QURAN_REPORT_DETAILS_MAX = 500;

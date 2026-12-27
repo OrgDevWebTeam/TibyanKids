@@ -1,14 +1,8 @@
-// What the whole placement bank needs before children can be given it (docs/contracts/placement-items.md):
-// every item right on its own, codes that are different, no ayah in both a circle question and a
-// passage, and enough items in each track, step, difficulty and age band for placementFlow.js to run.
-// Pure: no database. placementBank.js checks a release with it before it is made.
+// What the whole bank needs before children get it: enough items for placementFlow.js in every age band.
 import { AGE_BANDS } from "../../../shared/constants.js";
 import { sameCodes, sharedAyat, itemIssues } from "./placementFile.js";
 
-/**
- * What placementFlow.js draws, for each age band. Letters: two questions that need no recording, so
- * the test runs where the letter recordings are not set up (LETTER_AUDIO_DIR).
- */
+/** What placementFlow.js draws. Two letter questions need no recording, so the test runs without them. */
 export const BANK_NEEDS = Object.freeze([
   { track: "arabic", step: "letters", kind: "choice", need: 2 },
   { track: "arabic", step: "words", need: 2 },

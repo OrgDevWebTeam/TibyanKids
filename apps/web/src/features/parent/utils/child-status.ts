@@ -3,11 +3,7 @@ import { type Locale } from "@/shared/i18n/config";
 import { formatNumber } from "@/shared/i18n/format";
 import { type ApiResult, apiRequest } from "@/shared/api/client";
 
-// The child's status at a glance for the dashboard home (Figma "Parent Dashboard", section 1,
-// "Status at a glance"): GET /api/v1/children/:id/status (#176). The last 7 days in the family's
-// time zone: how many had any learning, whether they held enough to say how the child is
-// doing, and per planet the XP earned there as a percentage of a full week, with its change from the
-// 7 days before. Only what the card uses.
+// The child's status at a glance (#176): the last 7 days in the family's time zone, and the XP per planet.
 
 export type DomainTrend = "improved" | "declined" | "steady";
 

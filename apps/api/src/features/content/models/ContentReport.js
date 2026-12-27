@@ -23,8 +23,7 @@ function contentSpecific() {
   return !this.type;
 }
 
-// Someone says that a piece of content is wrong or not suitable (SEC-013). The content team reads
-// it and closes it: "fixed" (the content was changed or removed) or "dismissed".
+// Someone says that a piece of content is wrong (SEC-013). "fixed": it was changed or removed.
 const contentReportSchema = new mongoose.Schema(
   {
     contentId: {
@@ -34,8 +33,7 @@ const contentReportSchema = new mongoose.Schema(
       immutable: true,
     },
 
-    // General reports belong to the signed-in family. Keep reporterId exclusive to
-    // content reports so its one-open-report index never limits general submissions.
+    // General reports belong to the family: reporterId is only for content reports, or its index would limit them.
     familyId: { type: mongoose.Schema.Types.ObjectId, ref: "Family", select: false },
     reference: { type: String, immutable: true },
     // The teacher who sent a general report. Not reporterId, for the same reason.
@@ -49,8 +47,7 @@ const contentReportSchema = new mongoose.Schema(
     subject: { type: String, trim: true, maxlength: SUBJECT_MAX },
     description: { type: String, trim: true, maxlength: TEACHER_TEXT_MAX },
 
-    // Who reported it. Removed when a parent deletes their account: the report itself stays,
-    // because other families may still see the content.
+    // Who reported it. Removed with their account: the report stays, as other families may see the content.
     reporterId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
 
     reporterRole: { type: String, required: true, immutable: true },
@@ -61,8 +58,7 @@ const contentReportSchema = new mongoose.Schema(
 
     status: { type: String, enum: ["open", "fixed", "dismissed"], default: "open" },
 
-    // When the reviewer last wrote to the content's author about it, and what (Mohammad,
-    // 2026-12-26: a note to the author, not the report itself). For the team only.
+    // When the reviewer last wrote to the content's author about it, and what.
     forwardedAt: Date,
     authorNote: { type: String, trim: true, maxlength: REPORT_TEXT_MAX },
     unpublishedAt: Date,
@@ -73,8 +69,7 @@ const contentReportSchema = new mongoose.Schema(
     // What the content team found, for the team only
     decisionNote: { type: String, trim: true, maxlength: REPORT_TEXT_MAX, default: "" },
 
-    // For a report about the app: the platform admin who handles it, and who gave it to whom
-    // (operationalReportController). version refuses a change made from an old page.
+    // The admin who handles a report about the app. version refuses a change made from an old page.
     assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     assignments: {
       type: [

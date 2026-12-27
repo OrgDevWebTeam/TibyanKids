@@ -8,20 +8,7 @@ import type { ApiResult } from "@/shared/api/client";
 import { getSession } from "@/shared/session/session-store";
 import { type Data, load, PlanetList } from "@/features/content/components/planet-list";
 
-// The content admin's Planets Content page (/admin/planets-content): the planets of Child World, each
-// opened by its arrow (?open=faith opens one at once), and in each its three levels: Beginner,
-// Intermediate and Advanced (Mohammad, 21/12). This replaces Ola's list of Faith and Manners (tibyan
-// v2, 432-164337).
-//
-// What is created on a level of Faith, Manners or Story is a lesson of that level, for the age band it
-// shows. It stays until the admin removes it. It is dragged to another place, level or planet; a new
-// level or planet opens it in Edit planet content, since a Review admin approves the change. Quran
-// and Arabic are the lessons that come with the app: their order can change, never their words, since
-// each has its recordings and its AI check. The admin adds letters, words and sentences to Arabic. What was sent to review is on its level from that moment.
-// A planet's tasks, which belong to days, are apart from its lessons. They are dragged too: to another
-// place or planet, which sends the task to review for its new planet. Family tasks are not tasks of the
-// child's: they are suggested to the parents and on no planet, so they have a card of their own after
-// the planets, and stay in it.
+// Planets Content: each planet's levels and their order. A new level or planet is reviewed again, a place is not.
 
 /** All the content. */
 export function Component() {

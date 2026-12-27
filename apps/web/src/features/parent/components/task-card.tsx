@@ -15,9 +15,7 @@ import {
 } from "./task-parts";
 import { type ObserveProps, useObservation, ObservationFields } from "./task-observation";
 
-// The design's family task (Figma "Parent Dashboard"): PD/Family task card on Family Tasks, and
-// the shorter rows of Today's tasks and Pending observations on the dashboard home. Both carry
-// PD/Observation (P03): "How did it go?" with three one-tap answers and an optional note.
+// The family task's card, and its shorter row on the home, both with "How did it go?".
 
 type TaskCardProps = ObserveProps & {
   locale: Locale;
@@ -59,8 +57,7 @@ export function TaskCard({
           : "border border-line shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)]",
       ].join(" ")}
     >
-      {/* The title with the status beside it; no time chip, as in the design (Osama, 14/12). The
-          task's own words may be in another language than the page, so they keep theirs. */}
+      {/* The title with the status beside it. The task's own words may be in another language than the page. */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           {childName && (

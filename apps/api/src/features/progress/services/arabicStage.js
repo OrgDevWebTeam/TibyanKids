@@ -1,6 +1,4 @@
-// What a child learns on the Arabic planet: the stage of the child's one level, as on every other
-// planet (Mohammad, 2026-12-21). A beginner starts with the letters, whatever the Arabic placement
-// test alone said.
+// The Arabic stage of the child's one level: a beginner starts with the letters, whatever the test said.
 import { ARABIC_STAGES_IN_ORDER, arabicLevelFor } from "../../arabic/services/arabicDay.js";
 import { finishedItems } from "../../arabic/services/arabicLevelUp.js";
 import { stageCodes } from "../../arabic/services/arabicOrder.js";

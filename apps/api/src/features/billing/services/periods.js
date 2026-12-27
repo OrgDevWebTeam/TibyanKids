@@ -1,5 +1,4 @@
-// The dates of a subscription. Pure functions, in UTC: a family that changes its time zone keeps
-// the same payment dates.
+// The dates of a subscription, in UTC: a family that changes its time zone keeps its payment dates.
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The same day some months later; `anchorDay` keeps the 31st after a short month. */

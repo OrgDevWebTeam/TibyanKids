@@ -2,10 +2,7 @@ import { type ApiResult } from "@/shared/api/client";
 import { type GroupSession, openGroupRoom } from "@/shared/api/group-sessions-api";
 import { type Booking, type Room, openRoom } from "@/shared/api/sessions-api";
 
-/**
- * What a reminder needs of a session, one-to-one or group: whose it is, when it is next, and whether
- * its link is there. A weekly lesson's `Booking` is one as it is.
- */
+/** What a reminder needs of a session, one-to-one or group. A weekly lesson's `Booking` is one as it is. */
 export type RoomLesson = Pick<
   Booking,
   "id" | "teacherId" | "teacherName" | "childId" | "hasMeetingLink" | "nextLesson"

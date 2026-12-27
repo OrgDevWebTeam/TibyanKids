@@ -1,8 +1,7 @@
 import { PLATFORM_TIME_ZONE, deviceTimeZone, oncePerZone } from "@/shared/utils/time-zone";
 import { getSettings, saveTimeZone } from "@/features/teacher/api/teacher-settings-api";
 
-// The teacher's time zone follows their device: it is saved when they open the dashboard, and their
-// hours and lessons are then read at their own hour. Moving never changes when a lesson starts.
+// The teacher's time zone follows their device. Moving never changes when a lesson starts.
 
 let saved: string | undefined;
 let moves = 0;

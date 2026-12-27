@@ -26,7 +26,6 @@ export function homeOf(
 /** Where a visitor goes instead of an area's pages, or null to stay. */
 export function areaRedirect(area: Area, session: Session): AreaTarget | null {
   // This only shapes the page: the API checks every permission itself (ADR-0006)
-  // A visitor without a session logs in first (G06).
   if (session.status !== "signed-in") return "sign-in";
   // A child signed in with the parent's QR sees only their own day, never the family's pages.
   if (session.childLogin) return area === "child" ? null : "today";
@@ -37,8 +36,7 @@ export function areaRedirect(area: Area, session: Session): AreaTarget | null {
   if (area === "content") return home === "admin/content" ? null : home;
   if (area === "teacher") return hasRole(session, "teacher") ? null : home;
   if (home !== "dashboard" && !session.account.roles.includes("parent")) return home;
-  // The child area opens only after the child's correct PIN, which the dashboard's "Enter child
-  // interface" asks for; without it, the parent's dashboard.
+  // The child area opens only after the child's correct PIN; without it, the parent's dashboard.
   if (area === "child" && !session.activeChild) return "dashboard";
   return null;
 }

@@ -6,9 +6,7 @@ import {
 } from "@/shared/utils/family-sessions";
 import { type GroupSession } from "@/shared/api/group-sessions-api";
 
-// The Sessions page lists the family's group sessions once each (Figma "Parent Dashboard", 14 ·
-// Sessions, Upcoming group sessions), with the children each one is for. The API answers per child,
-// so the answers are put together here.
+// The family's group sessions once each, with their children: the API answers per child.
 
 /** A group session with the family's children who may join it, and those who have a seat. */
 export type FamilyGroupSession = Omit<GroupSession, "enrolled" | "inPlan"> & {

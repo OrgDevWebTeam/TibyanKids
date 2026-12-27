@@ -31,8 +31,7 @@ async function showItems(child, { items, childId, familyId, date, timeZone }) {
   const arabic = items.find((item) => item.kind === "arabic");
   let arabicLevel = arabic?.level;
   let arabicItems = arabic ? await arabicItemsToday(child, arabicLevel) : [];
-  // The level can change after the day's plan was made (a teacher sets it): a day not done yet
-  // shows what the planet gives now
+  // The level can change after the day's plan was made: a day not done yet shows what the planet gives now
   if (arabic && !arabicItems.every(({ finished: done }) => done)) {
     const now = await arabicStage(child);
     if (now && now !== arabicLevel) {

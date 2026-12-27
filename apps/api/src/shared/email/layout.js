@@ -1,14 +1,9 @@
-// The frame every email shares: plain tables and colours written on each part, because mail apps
-// ignore most styles. The only picture is the logo, which is inside the email (logo.js). No script or
-// tracking: nothing is loaded when the email is opened.
+// The frame every email shares: plain tables, as mail apps ignore most styles. Nothing is loaded.
 
 import { settings } from "../settings/platformSettings.js";
 import { LOGO_SRC } from "./logo.js";
 
-/**
- * The languages every email is written in, in this order. English only for now. The Arabic words are
- * still next to the English ones: ["ar", "en"] sends both again.
- */
+/** The languages every email is written in. ["ar", "en"] sends both again. */
 export const MAIL_LANGUAGES = Object.freeze(["en"]);
 
 /** One line in the languages of the emails: a subject, or what a phone shows under it. */

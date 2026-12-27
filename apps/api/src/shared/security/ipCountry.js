@@ -1,6 +1,4 @@
-// The country of an internet address, from a file that comes with the app (public domain, CC0). The
-// address is looked up here and never sent to another service, saved or logged. The file ages: update
-// the @ip-location-db package with the other packages.
+// The country of an address, from a file in the app: the address is never sent, saved or logged.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { BlockList, isIP } from "node:net";
@@ -9,8 +7,7 @@ import { Reader } from "mmdb-lib";
 const FILE = "@ip-location-db/geo-whois-asn-country-mmdb/geo-whois-asn-country.mmdb";
 let reader;
 
-// Addresses inside a home, an office or a data centre. They are in no country, but the file has
-// answers for some of them.
+// Private addresses. They are in no country, but the file has answers for some of them.
 const inside = new BlockList();
 for (const [network, bits] of [
   ["0.0.0.0", 8],

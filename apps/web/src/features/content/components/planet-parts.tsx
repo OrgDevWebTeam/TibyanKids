@@ -13,8 +13,7 @@ import { type Dragged, OrderList, type OrderRow } from "./order-list";
 import { useDropArea } from "@/features/content/hooks/use-drop-area";
 import { useRowText } from "@/features/content/hooks/use-row-text";
 
-// What is inside a planet on Planets Content: a level behind its arrow, the Quran and Arabic levels,
-// and the rows that have no order, which are the tasks and what waits for a reviewer.
+// What is inside a planet on Planets Content: its levels, and the rows with no order.
 
 export const MUTED = "text-sm leading-5 font-medium text-ink-muted";
 

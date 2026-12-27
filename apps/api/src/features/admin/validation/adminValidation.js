@@ -8,8 +8,7 @@ import {
 } from "../../../shared/security/auditCatalog.js";
 import { objectId, oneOf, text } from "../../../shared/validationHelpers.js";
 
-// Why the log is exported. A fixed list and no free text: the reason is itself written to the audit
-// log, which is never changed or deleted and holds no personal data.
+// Why the log is exported. A fixed list: the audit log is never changed and holds no personal data.
 export const EXPORT_REASONS = Object.freeze([
   "incident",
   "security_review",
@@ -97,8 +96,7 @@ export const auditExportQuery = z
   .strict()
   .refine(...dateOrder);
 
-// The list to pick a child from when assigning a teacher. A search is required: the whole list of
-// children is never sent.
+// The list to pick a child from when assigning a teacher.
 export const adminChildrenQuery = z
   .object({
     search: text("Search")

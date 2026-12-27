@@ -7,9 +7,7 @@ import { separator } from "./moderation-list";
 import { useDayRefresh, useList, usePages, field, button, link, sub } from "./controls";
 import { QueueFilters, QueueTable, type Item, type Data } from "./publish-table";
 
-// Publish: every approved, published and declined piece of content, with why. Ready content that
-// cannot go out yet says why (its day, its approval, its mappings); declined content gives the
-// reviewer's reasons. Details opens the whole content.
+// Publish: approved, published and declined content, with why something cannot go out yet.
 
 /** The approved content: publish it or plan its day. */
 export function Queue() {

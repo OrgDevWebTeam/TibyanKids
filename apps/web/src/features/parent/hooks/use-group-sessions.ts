@@ -65,10 +65,7 @@ export function useGroupSessions(kids: { id: string; status: string }[]) {
     void reload();
   }, [reload]);
 
-  /**
-   * Asks for each child in turn, as the API takes one at a time, then shows how things are now. The
-   * answer is the first refusal, if any: the other children's seats stand.
-   */
+  /** Asks for each child in turn, as the API takes one at a time. The answer is the first refusal, if any. */
   const forEach = useCallback(
     async (
       ids: string[],

@@ -22,10 +22,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 import "./learning-complete-page.css";
 
-// FR-JRN-002, FR-GAM-001: the day's plan is finished (Figma "Child World · 6–8", section "15· Daily
-// learning complete · celebration"). Once a day, when the child comes back to the Space home with
-// every ayah and lesson of the plan done (today-page.tsx sends them here, after the streak's page
-// when both are due): all the XP, counting up by today's. The button opens the Space home.
+// FR-JRN-002, FR-GAM-001: the day's plan is finished. Shown once a day, with all the XP.
 
 type LearningCompleteData = {
   childId: string;

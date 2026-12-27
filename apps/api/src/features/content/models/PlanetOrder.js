@@ -6,9 +6,7 @@ export const TASKS = "tasks";
 /** The order of the placement test's questions and passages, by code (Mousa, 2026-12-27). */
 export const PLACEMENT = "placement";
 
-// The order the content admin gave a planet's content (src/features/content/services/planetOrder.js): surah numbers
-// for Quran, else the first version's id of each lesson or story, so a new version keeps its place.
-// The Arabic planet's order is apart (features/arabic/models/ArabicPlan.js).
+// The order the content admin gave a planet: surah numbers, or first versions' ids, so a new version stays.
 export default mongoose.model(
   "PlanetOrder",
   new mongoose.Schema(

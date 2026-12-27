@@ -11,9 +11,7 @@ import {
   zonedNow,
 } from "@/shared/utils/weekly-time";
 
-// The teacher's week (FE-08, Figma "Teacher Dashboard", sections 2 and 3). The API keeps weekly
-// hours as windows on the quarter hour; the grid shows whole hours, all 24 of the day, Monday first.
-// Pure, so it is easy to test.
+// The teacher's week (FE-08): the API's quarter-hour windows as whole hours, Monday first.
 
 /** The grid's hours: the whole day, 12:00 AM to 11:00 PM (the design shows 8 AM to 7 PM). */
 export const GRID_HOURS = Array.from({ length: 24 }, (_, hour) => hour);

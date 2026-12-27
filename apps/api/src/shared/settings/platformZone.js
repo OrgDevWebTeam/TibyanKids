@@ -1,5 +1,4 @@
-// The platform's time zone, for code that must load without the whole config (the task code, which
-// the models use). platformSettings.js hands over its settings when the API loads it.
+// The platform's time zone, for code that must load without the whole config.
 let settings = null;
 
 /** Uses these settings from now on. */

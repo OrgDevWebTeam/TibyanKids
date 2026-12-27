@@ -1,12 +1,4 @@
-// The content team's placement items (docs/contracts/placement-items.md): write, review, publish and
-// archive the questions, passages and reading prompt of the placement test. The review is content's
-// (docs/contracts/content-review.md), with its statuses and audit events, except that every version
-// needs a reviewer's approval before it is published, and nobody approves what they wrote.
-//
-// Publishing or archiving makes the next release of the bank (src/features/placement/services/placementBank.js), and
-// only when the whole bank still works. A test already open keeps the release it started with.
-// A release lists its versions in the content admin's order, which the test follows, and leaves out
-// those a reviewer turned off (Mousa, 2026-12-27).
+// The placement items' review (docs/contracts/placement-items.md). Nobody approves what they wrote.
 import PlacementItem from "../models/PlacementItem.js";
 import { invalidInput } from "../../../shared/middleware/validate.js";
 import { READING_PROMPT_CODE, itemIssues } from "../services/placementFile.js";

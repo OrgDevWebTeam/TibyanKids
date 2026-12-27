@@ -1,5 +1,4 @@
-// The list to pick a child from when a platform admin assigns a teacher (BE-08, FR-ADM-001). Only
-// what is needed to tell two children apart: no birth date, photo, levels or anything they did.
+// The list to pick a child from when assigning a teacher (BE-08): only what tells two children apart.
 import mongoose from "mongoose";
 import Child from "../../children/models/Child.js";
 import Family from "../../accounts/models/Family.js";

@@ -18,9 +18,7 @@ import { useDashboard } from "@/features/parent/utils/dashboard-context";
 import { SESSIONS_CARD, SessionsHeader } from "@/features/parent/components/sessions-header";
 import { type NoteLink } from "@/features/parent/components/teacher-notes-card";
 
-// Sessions · Past sessions (Figma "Parent Dashboard", section 14, 673:79892): what every child of
-// the family had in the last 4 weeks, newest first, with each teacher's note and the parent's
-// one reply. The notes are shown in full, so the new ones are marked read. The design's recording and its "About recordings" card wait for their API.
+// Past sessions: the last 4 weeks. The notes are shown in full, so the new ones are marked read.
 
 type State = { status: "loading" | "failed" } | { status: "ready"; past: FamilyPast };
 

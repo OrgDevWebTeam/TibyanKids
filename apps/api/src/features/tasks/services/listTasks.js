@@ -167,8 +167,7 @@ export async function listTasks(
   const today = dayOf(new Date(), zone);
   const links = linksOf ? await linksOf(assignments) : new Map();
   const stories = await storiesOf(assignments);
-  // A task deactivated on Taxonomy is no longer asked for, nor one whose story is not live any more;
-  // what was done stays in the history
+  // A task switched off, or whose story is not live, is no longer asked for; what was done stays
   const shown = assignments.filter(
     (a) => a.completedAt || (!tasks.get(String(a.taskId))?.hidden && !storyIsOver(a, stories)),
   );

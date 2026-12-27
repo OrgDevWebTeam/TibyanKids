@@ -34,23 +34,7 @@ import type { PlanetProgress } from "@/features/child/utils/planet-progress";
 import "./space-home.css";
 import { FlightLines, PlanetStops, type Trip } from "./space-planets";
 
-// The Space home of ages 6–8 (Figma "Child World · 6–8", sections "9· Space home · Journey map" and "9b· …
-// tap a planet → rocket travels on the main line, orbits once, parks"), in Phone landscape
-// (844×390), Tablet (1024×768) and Desktop (1440×1024), English and Arabic: the five planets on a
-// map that scrolls sideways (journey.ts), each with its dashed orbit line, the main journey line
-// through the orbits' bottom points, and the rocket parked on its planet's bottom point. The pet
-// in its ship sits at the bottom start and the missions button at the bottom end, which opens
-// today's missions in a pop-up (section "6 · Mission flow", step 1). In Arabic the map is
-// mirrored and starts at its right end.
-//
-// A tap on another planet: the rocket travels on the main line to it, goes once round its orbit
-// and parks at the bottom point, its nose along the way (3.74s to the next planet, 0.9s more for
-// each one on the way, as the 9b prototype plays it; with reduced motion it fades there). The map
-// follows the rocket. The planet the rocket is by shows "Selected" (dashed ring, glow, filled
-// tag), from the moment the rocket reaches its orbit; Arabic and Quran grow then, as the frames draw them. The others rest as
-// "Not started", "In progress" (an arc and the percentage) or "Completed" (the full ring), by the
-// planets' progress (planet-progress.ts: Arabic and Quran so far). The rocket's planet and the first visit's greeting are kept on this device (home-world). The pet meals
-// of the frames come with their API.
+// The Space home of ages 6–8: a map that scrolls sideways. A tap on a planet sends the rocket there.
 
 /** The last part of a trip: the parked rocket turns nose up. */
 const SETTLE_MS = 400;
@@ -94,10 +78,7 @@ type SpaceHomeProps = TodaysCount & {
   missions: ReactNode;
   /** What the pet says in place of its greeting: the lesson about to start. */
   reminder?: ReactNode;
-  /**
-   * What opens a planet when the child taps the one the rocket is parked by: undefined for a
-   * planet with no screen yet. The design has no frame for this tap (noted for Ola).
-   */
+  /** What opens a planet when the child taps the one the rocket is by: undefined with no screen yet. */
   openPlanet?: (planet: HomePlanet) => (() => void) | undefined;
 };
 
@@ -167,7 +148,6 @@ export function SpaceHome({
   }, [map, rtl]);
 
   // The trip: the rocket follows the route, its nose along it, and the map keeps it in sight.
-  // At the end it turns nose up.
   useEffect(() => {
     if (!trip) return;
     const path = route.current;

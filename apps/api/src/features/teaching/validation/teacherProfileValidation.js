@@ -14,8 +14,7 @@ const subjects = (label) =>
     .array(oneOf(label, SUBJECTS))
     .refine((list) => new Set(list).size === list.length, "Each subject only once");
 
-// PUT /teacher/profile: the whole profile. A field left out is saved empty (except the name, which
-// is required), so the profile is always exactly what the teacher's screen sent.
+// PUT /teacher/profile: the whole profile. A field left out is saved empty, except the required name.
 export const teacherProfileSchema = z
   .object({
     name: filled("Name", USER_NAME_MAX_LENGTH),

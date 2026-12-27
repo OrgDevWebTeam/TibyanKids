@@ -70,15 +70,13 @@ async function sendTeachers(req, res, child) {
       windows: (availability?.windows ?? []).map(showWindow),
       taken: taken.map(({ weekday, start }) => ({ weekday, start: toClock(start) })),
       freeSlots: freeSlots(week),
-      // Inside the teacher's hours but taken (a lesson, a group session, or this child's own
-      // lesson): shown as busy, so the parent sees the teacher is not free then
+      // Inside the teacher's hours but taken: shown as busy, so the parent sees it is not free
       busySlots: busySlots(week),
     });
   }
   res.status(200).json({
     status: "success",
-    // How long the live lesson lasts: what the parent is shown. Each lesson takes a slot of
-    // `slotMinutes` in the teacher's week, so the teacher is busy for all of it.
+    // How long the live lesson lasts. The teacher is busy for the whole slot of `slotMinutes`.
     bookingMinutes: settings.lessonMinutes,
     slotMinutes: config.bookingMinutes,
     familyTimeZone: familyZone(req.family),

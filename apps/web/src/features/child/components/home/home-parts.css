@@ -1,13 +1,6 @@
-/*
- * What both Space homes share (Figma "Child World · 6–8", sections 5 and 9): the glow, the
- * satellite, the bottom bar and the missions pop-up. Phone landscape (844×390), Tablet (1024×768)
- * and Desktop (1440×1024), English and Arabic, dark only.
- */
+/* What both Space homes share: the glow, the satellite, the bottom bar and the missions pop-up. */
 
-/* "Space background glow" (section 0k, "Nebula · violet · centre"): a violet light over the sky,
-   behind the map, that stays put when the map scrolls. 955×658 at 255, 147 in the 1440×1024
-   frame, #5b2eff (world/nebula/violet) at 10%, layer blur 240 (half of it in CSS); the smaller
-   frames scale it, the blur with their width. */
+/* "Space background glow": a violet light behind the map that stays put when the map scrolls. */
 .cw-home-glow {
   position: absolute;
   left: 17.71%;
@@ -20,10 +13,7 @@
   pointer-events: none;
 }
 
-/* "Satellite (brand asset · slow drift across the whole screen, nav bar → bottom bar · 82s loop)":
-   one loop round the middle of the screen, over the glow and behind the planets and the bars,
-   mirrored in Arabic. The two keyframes are the frame's timeline (1440×1024) in shares of the
-   screen. Reduced motion: it stays where the loop starts. */
+/* The satellite: one loop of the screen in 82s, over the glow and behind the planets, mirrored in Arabic. */
 .cw-home-satellite {
   --cw-satellite-side: 1;
 
@@ -96,11 +86,7 @@
   }
 }
 
-/*
- * The bottom bar: the pet dock at the start, the missions button at the end, vertically centred
- * on the pet. Inset 48 / 40 / 64px from the sides and 7.4 / 14.8 / 20.9px from the bottom. The
- * dock is drawn in --u, the desktop px (121.79px pet): 0.833 of it on tablets, 0.594 on phones.
- */
+/* The bottom bar: the pet at the start, the missions at the end. The dock is drawn in --u, the desktop px. */
 .cw-home-bottom {
   --u: 0.5938px;
 
@@ -209,8 +195,7 @@
 /* "Hi <name>": a white bubble over the pet, its tail on the pet, opening toward the middle. */
 .cw-home-bubble {
   position: absolute;
-  /* The frame's bubble: 84.51px high from 78.31px above the dock, so its tail ends 6.2px into the
-     pet's box. */
+  /* The frame's bubble: 84.51px high from 78.31px above the dock, so its tail ends 6.2px into the pet's box. */
   inset-inline-start: calc(8.1 * var(--u));
   bottom: calc(115.59 * var(--u));
   display: flex;
@@ -245,8 +230,7 @@
   clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 
-/* "Today's missions" (section "6 · Mission flow", "Mission pop-up · centred modal"): it fades and
-   scales in, 0.96 → 1 in 240ms ease-out; it only fades with reduced motion. */
+/* "Today's missions": it fades and scales in, 0.96 → 1 in 240ms ease-out; it only fades with reduced motion. */
 .cw-home-popup[open] .cw-home-popup-panel {
   animation: cw-popup-in 240ms ease-out;
 }

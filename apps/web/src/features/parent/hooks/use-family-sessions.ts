@@ -85,12 +85,7 @@ export function useFamilySessions(kids: { id: string; status: string }[]) {
     [reload],
   );
 
-  /**
-   * Cancels the session for good ("Cancel this session?"): the weekly lesson ends, or a request the
-   * teacher has not accepted is withdrawn, and it is gone for the family and the teacher, who are
-   * both told. When it is already gone (404) it leaves the list; when it cannot be cancelled after
-   * all (409: within 15 minutes) the lessons load again, so Cancel shows how things are now.
-   */
+  /** Cancels the session for good. When it is already gone (404) it leaves the list; on 409 the list loads again. */
   const cancel = useCallback(
     async (booking: Booking): Promise<ApiResult<Booking>> => {
       const session = getSession();
@@ -110,11 +105,7 @@ export function useFamilySessions(kids: { id: string; status: string }[]) {
     [reload],
   );
 
-  /**
-   * The lesson's Google Meet room, for Join. When it is not open after all (409: not time yet, or
-   * the teacher took the link away) or the lesson is gone (404), the lessons load again so Join
-   * shows how things are now.
-   */
+  /** The lesson's Google Meet room. When it is not open after all (409, 404), the lessons load again. */
   const join = useCallback(
     async (booking: Booking): Promise<ApiResult<Room>> => {
       const session = getSession();

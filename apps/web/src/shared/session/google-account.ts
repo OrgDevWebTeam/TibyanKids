@@ -10,10 +10,7 @@ import {
 /** The name and email of a Google account that has no Tibyan Kids account yet. */
 export type GoogleProfile = { name: string; email: string };
 
-/**
- * Why Google sign-in stopped, as a dictionary key under `auth.google.errors`, or under `auth.closed`
- * for an account that an admin closed.
- */
+/** Why Google sign-in stopped, as a dictionary key under `auth.google.errors` or `auth.closed`. */
 export type GoogleProblem =
   "usePassword" | "refused" | "expired" | "unavailable" | "tooManyTries" | "failed" | ClosedAccount;
 

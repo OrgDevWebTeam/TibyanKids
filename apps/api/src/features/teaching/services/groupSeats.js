@@ -1,5 +1,4 @@
-// Who was in a group session: the children with a seat when it started. A seat given back after the
-// start, or when the assignment ended later, was still used.
+// Who was in a group session: a seat when it started, also one given back later.
 export const wasSeated = (seat, session) =>
   !seat.cancelledAt || seat.cancelledAt > session.startsAt;
 

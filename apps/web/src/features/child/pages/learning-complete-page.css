@@ -1,8 +1,4 @@
-/*
- * "Today's learning complete!" (Figma "Child World · 6–8", section 15): Phone landscape first, then
- * Tablet and Desktop. As in the frames' Motion timelines: everything comes in at once (0–0.4s), the
- * XP counts (0.7–1.8s, in the page), then the pet's bubble pops (1.9s).
- */
+/* "Today's learning complete!": everything comes in at once, the XP counts, then the pet's bubble pops. */
 .cw-day {
   --cw-day-gap: 6px;
   --cw-day-lift: 12px;

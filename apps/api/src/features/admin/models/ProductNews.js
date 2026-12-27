@@ -1,5 +1,4 @@
-// One email a platform admin wrote (docs/contracts/admin-emails.md), product news or a message, and how
-// far its sending is. Who gets it is kept only until it is sent; then only how many.
+// One email a platform admin wrote, and how far its sending is. Who gets it is kept only until it is sent.
 import mongoose from "mongoose";
 
 /** The longest a part can be. */
@@ -16,8 +15,7 @@ const text = (max) => ({ type: String, required: true, maxlength: max, immutable
 
 const productNewsSchema = new mongoose.Schema(
   {
-    // news: only to people who turned product news on. offer: a coupon, to everyone chosen who did not
-    // stop offers. message: about someone's account
+    // news: to people who turned it on. offer: a coupon, to who did not stop offers. message: about an account
     kind: { type: String, enum: ["news", "offer", "message"], default: "news", immutable: true },
     audience: {
       type: String,

@@ -1,11 +1,7 @@
 import { type ChildDetails, getChildDetails } from "@/shared/api/children-api";
 import { type Rewards, getRewards } from "@/shared/api/rewards-api";
 
-/**
- * What the Child World's bars show about the child besides the name: the picture, and the level, XP
- * and streak. The age band chooses the Space home. Each part is missing when the API did not answer:
- * the screens open without it.
- */
+/** What the Child World's bars show about the child. Each part is missing when the API did not answer. */
 export type ChildSummary = {
   details?: Pick<
     ChildDetails,

@@ -1,7 +1,6 @@
 import { type ReactNode } from "react";
 
-// Line icons and drawings from the designer's landing page. Decorative only: every control that
-// shows one also has words or an aria-label.
+// Line icons and drawings from the designer's landing page.
 
 /** One icon, drawn from its lines. */
 function Icon({ children, className = "lp-icon" }: { children: ReactNode; className?: string }) {

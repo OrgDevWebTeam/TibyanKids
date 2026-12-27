@@ -25,9 +25,7 @@ import { LEVELS } from "@/features/content/utils/content-list";
 import { LanguageNote, OneLanguage } from "@/features/content/components/form-languages";
 import { useVideo } from "@/features/content/hooks/use-video";
 
-// New planet content (tibyan v2, "content admin", 450-189168 and 450-189518, /admin/planets-content/new):
-// the Faith and Manners form of Add content, with Ola's Category (Faith or Manners) in its details
-// card. "Save draft" keeps it; "Send to review" checks everything first and lists what is missing.
+// New planet content: Add content's Faith and Manners form, with the category in its details card.
 
 type Saving = "idle" | "draft" | "review";
 

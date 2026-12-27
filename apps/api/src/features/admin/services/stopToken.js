@@ -1,5 +1,4 @@
-// The link in every news email and every offer that stops them without signing in. It says whose it is
-// and what it stops, and is signed, so nobody can stop them for someone else. It never runs out.
+// The link that stops these emails, signed, so nobody can stop them for someone else. It never runs out.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import config from "../../../shared/settings/env.js";
 

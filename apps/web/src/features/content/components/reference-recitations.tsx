@@ -17,11 +17,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 import { apiUrl } from "@/shared/api/client";
 import { getSession } from "@/shared/session/session-store";
 
-// The reciter's recitation of each surah, under the Quran plans (no design from Ola yet): the content
-// admin picks a surah and uploads one mp3 per ayah. The AI service checks each file (its words, then
-// when each word is said); a file that did not pass is not kept, and the page says why. Each word of
-// a kept file plays on its own, to hear that its timing is right. A surah whose every ayah has a file
-// can be chosen in the plans (docs/contracts/reference-recitations.md).
+// The recitation of each surah: one mp3 per ayah, which the AI service checks before it is kept.
 
 const CARD = "flex flex-col gap-4 rounded-card bg-surface p-4 md:p-6";
 const SUBTITLE = "text-[13px] leading-5 font-medium text-ink-muted";

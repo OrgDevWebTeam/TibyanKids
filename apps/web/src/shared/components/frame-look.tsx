@@ -9,8 +9,7 @@ import type { Theme } from "@/shared/utils/theme";
 export const FOCUS_RING =
   "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
-// color/glass/fill, border and shadow: the pills of the top bar.
-// Every pill of the top bar can be pressed: the ghost states (action/ghostHover, then ghostPressed).
+// The pills of the top bar, with the ghost states when pressed.
 export const GLASS =
   "border border-[color-mix(in_srgb,var(--tibyan-sheen)_60%,transparent)] bg-surface/70 shadow-[0_2px_8px_color-mix(in_srgb,var(--tibyan-shadow)_12%,transparent)] backdrop-blur-md hover:bg-background active:bg-secondary";
 
@@ -38,8 +37,7 @@ export function initials(name: string, count: 1 | 2): string {
     .join("‌");
 }
 
-// Sidebar: 36px with a 15px letter. Child header: 56px, 24px. Child Profile: 64px. Top bar: 32px,
-// Caption. Child Profile's "Profile picture" line: 28px, Caption.
+// The avatar's sizes: sidebar, child header, Child Profile, top bar and the "Profile picture" line.
 const AVATAR_SIZES = {
   sidebar: "size-9 text-[15px]",
   row: "size-12 text-xl",
@@ -142,10 +140,7 @@ export function ThemeToggle({
   );
 }
 
-/**
- * Notifications: a glass circle with the bell (40px on phones, 48px on desktop). The area's page
- * gives the bell its dropdown; an area without an inbox (the admin's) draws it and it does nothing.
- */
+/** The bell in its glass circle. An area without an inbox draws it and it does nothing. */
 export const BELL_LOOK = `grid size-10 shrink-0 place-items-center rounded-full text-primary lg:size-12 ${GLASS} ${FOCUS_RING}`;
 
 /** The family's phone top bar (Dashboard · Mobile): the menu and the bell bare, no circle. */

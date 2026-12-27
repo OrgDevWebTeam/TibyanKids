@@ -10,8 +10,7 @@ import { NewsForm } from "@/features/admin/components/emails/news-form";
 import { SentList } from "@/features/admin/components/emails/sent-list";
 import { AutomaticList, ClosedAccounts } from "@/features/admin/components/emails/automatic-emails";
 
-// Emails (docs/contracts/admin-emails.md): news to the
-// people who turned it on, offers with a coupon, messages to chosen people, and the email about a suspended or deactivated account once more.
+// Emails (docs/contracts/admin-emails.md): news, offers with a coupon, and messages to chosen people.
 
 /** The emails the platform sends. */
 export function Component() {

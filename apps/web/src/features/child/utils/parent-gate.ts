@@ -1,10 +1,6 @@
 import { logIn } from "@/shared/session/account";
 
-// The parent password gate out of the child's world (Figma "Parent Dashboard", section 16, and
-// "Child World · 6–8", section 0l). The API's own sign-in checks the password; nothing of it is
-// kept here. The sign-in does not count tries per family, so the design's 5 tries and 60 seconds
-// are counted here, in this tab, so that closing the pop-up or a reload does not start them again.
-// Under it, the API's own limit on failed sign-ins (429) still holds.
+// The parent password gate out of the child's world. The 5 tries are counted in this tab, also over a reload.
 
 export const GATE_TRIES = 5;
 export const GATE_LOCK_MS = 60_000;

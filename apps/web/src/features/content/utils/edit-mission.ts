@@ -12,9 +12,7 @@ import {
 import { AGE_BANDS, LEVELS } from "./content-list";
 import { discardVersion, hasOpenVersion, startVersion } from "./edit-planet";
 
-// Edit task (tibyan v2, "content admin", 438-179819): a published mission of its own (not a
-// story's) in Add content's Task form. As with Edit planet content, Send to review makes a new
-// draft version, saves the changes there and sends it; children keep the published mission.
+// Edit task: Send to review makes a new draft version, and children keep the published mission.
 
 export type ApiMission = {
   _id: string;
@@ -61,8 +59,7 @@ function linkOf({ link, domain }: ApiMission): TaskLink | null {
 /** The mission as the form holds it, with every competency it is marked with. */
 export function missionFormOf(content: ApiMission): MissionForm {
   const bands = content.ageBands?.length ? content.ageBands : [content.ageBand];
-  // A task from before several days could be chosen has one. An old daily task has none: its first
-  // day is over, so the author picks new ones.
+  // A task from before several days could be chosen has one. An old daily task has none.
   const days = content.taskDates?.length
     ? content.taskDates
     : content.taskDate && !content.daily

@@ -22,9 +22,7 @@ import {
   Stepper,
 } from "@/features/parent/components/subscription/custom-fields";
 
-// Build your own plan (Figma "Parent Dashboard", section 12, Custom plan): every planet, the time on
-// it, the sessions and the extras are picked by themselves, for each child. The price follows each
-// choice, worked out from the API's rates. What is paid is always the API's own number.
+// Build your own plan. The page works out the price from the API's rates; what is paid is the API's number.
 
 /** Builds a plan of the family's own. */
 export function Component() {

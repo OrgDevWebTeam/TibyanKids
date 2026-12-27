@@ -3,10 +3,7 @@ import { type ReactNode, createContext, useContext } from "react";
 import { GlobeIcon } from "@/shared/components/dashboard-icons";
 import { useI18n } from "@/shared/i18n/locale-data";
 
-/**
- * Whether a form shows only the app's language (features/content/utils/one-language.ts). A form
- * with no provider shows both.
- */
+/** Whether a form shows only the app's language (features/content/utils/one-language.ts). */
 export const OneLanguage = createContext(false);
 
 /** The languages a form shows: the app's own, or both with English on the left in Arabic too. */

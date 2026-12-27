@@ -1,5 +1,4 @@
-// The parent's daily summary (BE-11, FR-PAR-004): for each child who did something yesterday, the
-// facts of that day in 3 lines, and a notification in the parent's inbox.
+// The parent's daily summary (BE-11, FR-PAR-004): yesterday's facts in 3 lines, and a notification.
 import { settings } from "../../../shared/settings/platformSettings.js";
 import Child from "../../children/models/Child.js";
 import ChildReflection from "../../children/models/ChildReflection.js";

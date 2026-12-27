@@ -1,5 +1,4 @@
-// Signs an admin out after a time without a request (settings.adminIdleMinutes). The time is kept
-// here and not in the browser, so a copied or forgotten login stops working too.
+// Signs an admin out after a time without a request. Kept here, so a copied login stops working too.
 import { createHash } from "node:crypto";
 import { AdminSession } from "../../features/progress/models/SessionState.js";
 import { settings } from "../settings/platformSettings.js";

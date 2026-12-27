@@ -61,8 +61,7 @@ export function ViewProfile({
         </Button>
       </TeacherPageHeader>
 
-      {/* Profile card · Identity: the name (H3), then the nationality and the subjects, 8px
-          apart; the years box at the end, 24px away. */}
+      {/* The name, then the nationality and the subjects, with the years box at the end. */}
       <section
         aria-labelledby="teacher-name"
         className={`${CARD} gap-4 sm:flex-row sm:items-center sm:gap-6`}

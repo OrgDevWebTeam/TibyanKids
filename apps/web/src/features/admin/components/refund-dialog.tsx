@@ -5,8 +5,7 @@ import { centsOf, type Refundable } from "@/features/admin/utils/revenue";
 import { formatAmount } from "@/features/admin/utils/subscriptions";
 import { useI18n } from "@/shared/i18n/locale-data";
 
-// Gives a payment back: how much first, then the admin's password. A refund PayPal has not finished
-// goes straight to the password, for the same amount.
+// Gives a payment back: how much first, then the admin's password.
 
 type Props = {
   token: string;

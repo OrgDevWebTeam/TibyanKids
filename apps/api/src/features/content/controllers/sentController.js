@@ -3,10 +3,7 @@ import { teamView, withStories } from "../services/contentHelpers.js";
 import { familyOnly } from "../../tasks/services/contentLinking.js";
 import { sentContentQuery } from "../validation/contentListValidation.js";
 
-// In review (tibyan v2, "content admin" · In review, 434-166809): "Everything you sent to the
-// Review admin · they approve or reject each item". Only what the signed-in person made and sent:
-// what waits for a reviewer, what was approved (also once it is published), and what was rejected,
-// with the reviewer's notes. docs/contracts/content-in-review.md
+// In review: only what the signed-in person made and sent, with the reviewer's notes.
 
 // Each tab, as a filter. Published content counts as approved only when a reviewer approved it.
 const TABS = {

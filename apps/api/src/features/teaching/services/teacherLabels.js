@@ -1,16 +1,4 @@
-// Teachers' decisions on notes (BE-10) as labelled data for the AI evaluation (AI-08). Pure functions.
-//
-// One row per closed note on an attempt: what the model said, what the teacher decided, and the
-// mistakes the teacher named. Only the fields in LABEL_FIELDS leave this module: no family, child
-// or teacher id, no audio, no transcript, no free text (NFR-OBS-001, SEC-011).
-//
-// Notes are made for "uncertain" ayat, for a sample of "accepted" ones, and for "error" ayat the
-// child moved on from after the retry limit (noteRules.js). So notes measure false accepts
-// (review_sample accepted -> needs_practice), unneeded teacher reviews (uncertain_ayah -> correct)
-// and false rejects (retry_limit error -> correct), the last ones only after repeated wrong tries.
-//
-// Rows are NOT filtered by consent (SEC-017: ConsentRecord has no model-use field yet), so they may
-// be used only to evaluate the live model, never for training (AI-05).
+// Teachers' decisions as labels for the AI evaluation (AI-08). No ids or text, and never for training (AI-05).
 import { AI_CATEGORIES } from "@tibyan/contracts";
 import { categoryOf, TEACHER_ERROR_CODES } from "./noteRules.js";
 

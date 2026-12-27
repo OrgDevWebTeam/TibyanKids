@@ -35,15 +35,9 @@ import {
 import { useDashboard } from "@/features/parent/utils/dashboard-context";
 import { SessionsHelp } from "@/features/parent/components/sessions/booked-lessons";
 
-// Sessions (Figma "Parent Dashboard", section 14: Overview (Upcoming), FE-09): the family's
-// group sessions and one-to-one sessions, every child's together, with the way to book one and how
-// joining works.
-// Join opens the lesson's Google Meet link (docs/contracts/lessons.md). The notice that a lesson
-// starts is in the bell (lesson-notice-row.tsx). Past sessions are
-// their own page (past-sessions-page.tsx).
+// Sessions (FE-09): every child's group and one-to-one sessions together, and the way to book one.
 
-// Join unlocks 15 minutes before a lesson and locks when it ends: the page looks at the clock
-// this often, so it does without a reload.
+// How often the page looks at the clock, so Join unlocks and locks without a reload.
 const CLOCK_MS = 30_000;
 
 /** The children's sessions with teachers. */
@@ -109,15 +103,13 @@ export function Component() {
   const [joiningId, setJoiningId] = useState<string>();
   const [joinFailed, setJoinFailed] = useState(false);
   const [cancelling, setCancelling] = useState<UpcomingLesson>();
-  // Cancelled on this visit: only the alert says so. The cancelled date's card is gone (the
-  // weekly lesson shows its next date), for the teacher too.
+  // Cancelled on this visit: only the alert says so, as the cancelled date's card is gone.
   const [cancelled, setCancelled] = useState<UpcomingLesson[]>([]);
   const [cancelledGroup, setCancelledGroup] = useState<FamilyGroupSession>();
   // Booking ends here (Book a one-to-one session sends `booked`): screen readers hear it.
   const booked = (useLocation().state as { booked?: boolean } | null)?.booked === true;
   const announcement = booked ? t.booked : "";
-  // A cancelled session's card leaves the page with its button: focus goes to the list instead,
-  // once the dialog has closed (its own effect runs first and gives focus back to the button).
+  // A cancelled card takes its button away, so focus goes to the list once the dialog has closed.
   const listHeading = useRef<HTMLHeadingElement>(null);
   const [focusList, setFocusList] = useState(false);
   useEffect(() => {
@@ -171,8 +163,7 @@ export function Component() {
     <>
       <PageTitle title={t.title} />
       <SessionsHeader tab="upcoming">
-        {/* Alert · Session cancelled (success), between the header and the tabs. The design's "View
-            receipt" link is left out: sessions have no receipt yet. */}
+        {/* Session cancelled, between the header and the tabs. No "View receipt": sessions have no receipt yet. */}
         {lastCancelled && (
           <AlertBanner tone="success" title={t.cancelDialog.doneTitle}>
             {fill(t.cancelDialog.doneBody, {
@@ -200,8 +191,7 @@ export function Component() {
         {announcement}
       </p>
 
-      {/* Content: the sessions, and the 400px rail beside them from 1280px (under them before);
-          24px apart, 16px on phones. */}
+      {/* The sessions, and the 400px rail beside them from 1280px. */}
       <div className="grid gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start">
         <div className="flex flex-col gap-4 lg:gap-6">
           <GroupSessionsSection

@@ -1,7 +1,4 @@
-/*
- * The Arabic and Faith planets (Figma "Child World · 6–8", sections 7 and 8), planet-lesson.tsx:
- * what they add to the Manners planet's cockpit. Phone landscape by default, then Tablet and Desktop.
- */
+/* What the Arabic and Faith planets add to the Manners planet's cockpit. */
 
 /* The progress and the sound button in the planet's colour (world/planet/*). */
 .ap-cockpit {
@@ -289,10 +286,7 @@
   height: 11px;
 }
 
-/*
- * "Lesson complete · celebration (yellow · reveal motion)": the celebration of manners-planet.css,
- * yellow for Arabic and pink for Faith.
- */
+/* The celebration of manners-planet.css, yellow for Arabic and pink for Faith. */
 .mp-celebration.is-arabic {
   --mp-cel-gap: 12px;
   --mp-cel-centre: 55.6%;

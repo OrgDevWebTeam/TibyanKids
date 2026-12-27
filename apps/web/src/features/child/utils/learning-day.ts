@@ -1,5 +1,4 @@
-// When "Today's learning complete!" shows (Figma "Child World · 6–8", section "15· Daily learning
-// complete · celebration"). Pure parts and the little kept on this device, so they are easy to test.
+// When "Today's learning complete!" shows.
 
 /** What is read of the day's plan (GET /today): the API says what was finished today. */
 type PlanPart = { done?: boolean };

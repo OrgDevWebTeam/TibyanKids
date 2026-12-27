@@ -18,8 +18,7 @@ import { Challenges, clock } from "./planet-questions";
 import { type useVideo } from "@/features/content/hooks/use-video";
 import { VideoCard } from "./video-card";
 
-// What a Faith or Manners lesson has after its card, in every form that writes one: the video, the
-// questions at a moment of the video or after it, and the mission at the end. All three are optional.
+// What a Faith or Manners lesson has after its card: the video, the questions and the mission, all optional.
 
 type Props = {
   form: PlanetForm;

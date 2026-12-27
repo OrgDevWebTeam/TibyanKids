@@ -50,8 +50,7 @@ import { EditOrPreview, PlanCards } from "@/features/admin/components/plans-prev
 import { CustomPlan, Discounts } from "@/features/admin/components/custom-plan-section";
 import { UnsavedPlans } from "@/features/admin/components/unsaved-plans";
 
-// What the plans cost and give (docs/contracts/admin-plans.md). The cards parents see are changed
-// where they stand. One bar saves or undoes everything that was changed, with one password.
+// What the plans cost and give (docs/contracts/admin-plans.md).
 
 /** The plans, for admins only. */
 export function Component() {

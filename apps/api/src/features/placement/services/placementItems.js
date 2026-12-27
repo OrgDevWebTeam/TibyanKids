@@ -1,8 +1,4 @@
-// The placement test's item bank, schema v2 (docs/ai/placement-test-design.md §7). The bank children
-// get is in the database (placementBank.js, docs/contracts/placement-items.md), and
-// packages/contracts/data/placement_items.json is its seed, release 1. The schemas here check every
-// item when it is saved, the seed when the API starts, and a whole bank before it is released. An
-// ayah's text is never in an item: it comes from features/quran/services/referenceAyat.js.
+// The placement bank's schemas. An ayah's text is never in an item: it comes from referenceAyat.js.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";

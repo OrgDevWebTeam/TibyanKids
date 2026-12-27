@@ -2,11 +2,7 @@ import type { Locale } from "@/shared/i18n/config";
 import { type ApiResult, apiRequest } from "@/shared/api/client";
 import { BASE } from "./teacher-api";
 
-/**
- * The teacher's settings (GET and PATCH /api/v1/teacher/settings, Mousa's contract): the dashboard's
- * language, and the time zone they read their hours and lessons in (teacher-zone.ts saves it). The
- * theme stays in the browser: the API refuses it.
- */
+/** The teacher's settings: language and time zone. The theme stays in the browser, as the API refuses it. */
 export type TeacherSettings = { locale: Locale; timeZone: string };
 
 type SettingsResponse = { settings: TeacherSettings };

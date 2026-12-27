@@ -5,10 +5,7 @@ import logoEnUrl from "@/assets/tibyan-logo.svg";
 import { type Locale } from "@/shared/i18n/config";
 import { type Theme } from "./theme";
 
-/**
- * The logo for each colour mode and language (PD/Logo): the design system's logos in light mode,
- * the on-dark logos from the brand assets in dark mode. Widths are at the image's own height.
- */
+/** The logo for each colour mode and language. Widths are at the image's own height. */
 export const LOGOS: Record<
   Theme,
   Record<Locale, { src: string; width: number; height: number }>

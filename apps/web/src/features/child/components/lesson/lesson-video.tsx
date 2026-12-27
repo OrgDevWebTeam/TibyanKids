@@ -8,8 +8,7 @@ import { ReportContent } from "./report-content";
 import { type VideoView, VideoViewButtons } from "./video-view";
 import "./story-planet.css";
 
-// The video of a planet's window: a story's, or a Faith or Manners lesson's, which stops at its
-// questions (planet-lesson.tsx).
+// The video of a planet's window: a story's, or a Faith or Manners lesson's, which stops at its questions.
 
 export type Playback = "waiting" | "playing" | "ended";
 

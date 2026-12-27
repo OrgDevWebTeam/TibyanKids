@@ -1,5 +1,4 @@
-// The XP a child earned on each planet in a week, for the dashboard's "Status at a glance". It comes
-// from the rewards the child already has (features/progress/services/rewardRules.js), so the parent sees the same XP.
+// The XP a child earned on each planet in a week, from the rewards, so the parent sees the same XP.
 import Content from "../../content/models/Content.js";
 import Progress from "../models/Progress.js";
 import RewardEvent from "../models/RewardEvent.js";

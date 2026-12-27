@@ -1,9 +1,7 @@
 import { type ApiResult, apiRequest } from "./client";
 import { type Room, openRoomAt } from "./sessions-api";
 
-// Group sessions (FE-09, docs/contracts/lessons.md): a teacher plans one, on one date, and a parent
-// gives their child a seat. The API lists every teacher's: for a child those of their age, and all
-// of them for a family with no child yet. Who else is coming is never told.
+// Group sessions (FE-09): a parent gives their child a seat. Who else is coming is never told.
 
 export type GroupSession = {
   id: string;

@@ -1,8 +1,6 @@
 import { type ApiResult, apiRequest } from "@/shared/api/client";
 
-// The reciter's recitation of each surah (docs/contracts/reference-recitations.md): GET
-// /api/v1/content/reference-surahs and one surah, and the upload of one ayah's mp3. The AI service
-// checks a file before it is kept; a surah joins the app's ayat once every ayah has one.
+// The recitation of each surah (docs/contracts/reference-recitations.md), and the upload of an ayah's mp3.
 
 export type ReferenceSurahRow = {
   surah: number;

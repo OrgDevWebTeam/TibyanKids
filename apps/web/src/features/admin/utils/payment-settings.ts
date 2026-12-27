@@ -1,7 +1,6 @@
 import { apiRequest } from "@/shared/api/client";
 
-// The PayPal business account that gets the parents' money (docs/contracts/admin-payments.md). The
-// secret is only ever sent: the API never gives it back.
+// The PayPal business account that gets the parents' money. The API never gives the secret back.
 
 /** mock: nothing leaves the server. sandbox: PayPal's test accounts. live: real money. */
 export type PaymentMode = "off" | "mock" | "sandbox" | "live";

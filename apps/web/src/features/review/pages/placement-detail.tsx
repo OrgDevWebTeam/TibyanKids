@@ -25,9 +25,7 @@ import { ApprovalLine, StatusTag, fill } from "@/features/content/components/pla
 import { field } from "@/features/review/components/controls";
 import { useReview } from "./review-layout";
 
-// A placement item's review (docs/contracts/placement-items.md): the version as written, its
-// preview as the child sees it and its history, and the decision. Nobody approves a version they
-// wrote or edited; any reviewer may publish an approved one. The id travels in the link's state.
+// A placement item's review. Nobody approves a version they wrote or edited.
 
 /** One placement item to review. */
 export function Component() {

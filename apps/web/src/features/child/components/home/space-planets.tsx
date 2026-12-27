@@ -10,10 +10,7 @@ import { PlanetArt } from "@/features/child/components/placement/planet-art";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { HOME_PLANETS, type HomePlanet, PLANET_COLOR } from "@/features/child/utils/home-world";
 
-/**
- * Every planet grows when the rocket is there: from 124.8px to 149.76 in the frames, and these two
- * to 153.6. With a progress ring it is 142.27px.
- */
+/** Every planet grows when the rocket is there, and these two a little more. */
 const GROWS: ReadonlySet<HomePlanet> = new Set(["arabic", "quran"]);
 
 type FlightLinesProps = {

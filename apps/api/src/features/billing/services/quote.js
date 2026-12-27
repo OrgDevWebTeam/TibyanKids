@@ -1,8 +1,4 @@
-// What a family pays when it starts, changes or takes back its plan, before it says yes. Pure: the
-// page shows this, and the payment uses the same function, so the two can never differ.
-//
-// Like the big memberships (Amazon Prime and others): going up starts today and only the difference
-// for the days left is paid; going down starts when the paid time ends, and nothing is paid today.
+// What a family pays, before it says yes. Going up starts today for the difference; going down waits.
 import AppError from "../../../shared/AppError.js";
 import { planToday, samePlan } from "./plans.js";
 import { CYCLES, FREE_KEY } from "./planLines.js";

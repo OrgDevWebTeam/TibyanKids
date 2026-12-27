@@ -1,9 +1,4 @@
-// Who reviews a child's recitations, and who their Arabic reading: one teacher for each subject. The
-// first teacher of that subject the child had a one-to-one session with (assignAtStart.js),
-// until the parent chooses another of the child's teachers.
-// A child without a teacher of the subject: each recitation goes to the teachers whose weekly hours were
-// on when it was recorded, or to every teacher when nobody's were, so none is lost. They are not told
-// the child's name, and the teacher who opens one has it alone for a while.
+// Who reviews a child: their first teacher of the subject, or the parent's choice. Without one, it is shared.
 import AudioRecording from "../../quran/models/AudioRecording.js";
 import Child from "../../children/models/Child.js";
 import TeacherAssignment from "../models/TeacherAssignment.js";

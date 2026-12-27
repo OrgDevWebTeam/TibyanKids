@@ -1,9 +1,7 @@
 import { apiRequest, type ApiResult } from "@/shared/api/client";
 import { AGE_BANDS, type AgeBand, type Kind, type Level, MENU_KINDS } from "./content-list";
 
-// Add content (tibyan v2, "content admin" · 16 · Add content, /admin/content/new): choose the type,
-// then the form for it: Task (the mission) here, Faith and Manners in add-planet.ts
-// (docs/contracts/content-add.md).
+// Add content: choose the type, then the form for it: Task here, Faith and Manners in add-planet.ts.
 
 /** The types to choose from, as the Content page names them (Mohammad): Task is the mission. */
 export const CONTENT_TYPES = MENU_KINDS;
@@ -16,10 +14,7 @@ export type Competency = (typeof COMPETENCIES)[number];
 
 export { AGE_BANDS };
 
-/**
- * Where a task is: its planet. "family" is a family task, which is on none: something to do with the
- * child, suggested to the parents.
- */
+/** Where a task is: its planet, or "family", a family task, which is on none. */
 export type TaskPlace = Competency | "family";
 
 export type MissionForm = {

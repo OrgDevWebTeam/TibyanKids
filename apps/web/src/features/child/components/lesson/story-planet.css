@@ -1,8 +1,4 @@
-/*
- * The Story planet (Figma "Child World · 6–8", section "11· Story planet"), story-planet.tsx: the
- * cockpit of manners-planet.css in world/planet/future, with the video in its window. Phone
- * landscape (844×390) by default, then Tablet (1024×768) and Desktop (1440×1024).
- */
+/* The Story planet: the Manners planet's cockpit in the Story planet's colour, with the video in its window. */
 .ap-cockpit.is-story {
   --ap-accent: #71e3ab;
   --ap-accent-edge: rgb(0 0 0 / 0.25);
@@ -139,8 +135,7 @@
   stroke-linejoin: round;
 }
 
-/* Cinema: the window takes the whole screen in black, with no frame, sky, clock or side windows.
-   The console stays under it for Play and Home. Fullscreen looks the same. */
+/* Cinema: the window takes the whole screen in black, with the console under it for Play and Home. */
 .ap-cockpit.is-cinema {
   --mp-window-top: 0px;
   --mp-window-x: 0px;
@@ -178,8 +173,7 @@
   background: rgb(20 11 58 / 0.92);
 }
 
-/* Fullscreen: the video to the screen's bottom, with no console, Home or pet. Play floats in the
-   video's middle while the child touches it, so the video can still be paused. */
+/* Fullscreen: only the video. Play floats in its middle while the child touches it, so it can be paused. */
 .ap-cockpit.is-full {
   --mp-window-bottom: 0px;
 }

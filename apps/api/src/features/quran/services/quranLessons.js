@@ -1,11 +1,4 @@
-// The child's Quran lesson: the next day of the content admin's plan, or a few ayat of every ayah of the prototype when the level has no plan. Pure rules here; the lessons are
-// stored in features/quran/models/QuranLesson.js and read in src/features/quran/services/childLesson.js.
-//
-// A lesson never crosses into another surah, so one session recites it. The child can finish an
-// unfinished lesson later. There is no daily limit: the next lesson opens as soon as one is finished
-// (Mohammad, 2026-12-26). After the plan's last ayah, only the ayat not finished come again: those
-// the teacher marked wrong, and those the content admin added since. Then there is no lesson: the
-// teacher confirms the level-up.
+// The child's next Quran lesson. One surah only, no daily limit, and at the end only what is not finished.
 
 /** Ayat in a lesson when the level has no plan (the user's choice, 2026-12-20). */
 export const DEFAULT_AYAT_PER_LESSON = 5;

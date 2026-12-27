@@ -1,7 +1,4 @@
-// What the teacher's session page shows besides the booking (Reserved sessions · Session details):
-// the child's biggest gap in the Quran, for "Teacher sets title". The
-// gap is worked out from the mistake counts the learner profile keeps (surah, ayah, how many
-// times): no recording or sound of the child is read or kept here.
+// The child's biggest gap in the Quran, for the session's page. From mistake counts: no recording is read.
 import LearnerProfile from "../../progress/models/LearnerProfile.js";
 import { surahName } from "../../quran/services/quranProgress.js";
 

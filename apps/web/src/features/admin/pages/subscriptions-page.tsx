@@ -29,8 +29,7 @@ import {
   SubscriptionFilters,
 } from "@/features/admin/components/subscriptions/subscription-filters";
 
-// Parents and their plans, and a window to change or cancel each. No payment is taken or given back
-// here. The type and the page are in the address. The search is not, because it can be a name or an email.
+// Parents and their plans. The search is not in the address, because it can be a name or an email.
 
 /** The subscriptions, for admins only. */
 export function Component() {

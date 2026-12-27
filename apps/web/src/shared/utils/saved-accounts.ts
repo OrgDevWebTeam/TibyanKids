@@ -1,9 +1,6 @@
 import { nameFromEmail } from "./auth-rules";
 
-/**
- * An account remembered on this device so a parent can pick it at sign-in. Only the email and a
- * display name: never a password. The session and its token are kept by session-store.
- */
+/** An account remembered on this device, to pick at sign-in: the email and a name, never a password. */
 export type SavedAccount = { email: string; name: string };
 
 const ACCOUNTS_KEY = "tibyan.accounts.v1";

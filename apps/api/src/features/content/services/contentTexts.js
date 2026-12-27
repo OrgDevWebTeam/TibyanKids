@@ -1,6 +1,4 @@
-// Every sentence of a piece of content in English and Arabic, side by side. The author writes one
-// language and the translation service the other, so the reviewer reads both here and corrects them
-// before children see it. Pure: no database.
+// Every sentence of a piece of content in English and Arabic, side by side, for the reviewer.
 import { EDITOR_LIMITS } from "./editorLimits.js";
 import { PLANET_TEXT_MAX } from "./planetLessons.js";
 

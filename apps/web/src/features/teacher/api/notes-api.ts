@@ -1,11 +1,7 @@
 import { type ApiResult, apiDownload, apiRequest } from "@/shared/api/client";
 import { BASE, type TeacherChild, type ApiChild, toChild } from "./teacher-api";
 
-/**
- * Why a note was made: an ayah the checker was not sure about, an ayah the child moved on from after
- * three wrong or unclear tries (with a wrong one, or every one unclear), a sample or a session cut
- * short.
- */
+/** Why a note was made: an unsure ayah, one moved on from after three tries, a sample, or a session cut short. */
 export type NoteSource =
   | "uncertain_ayah"
   | "retry_limit"
@@ -27,10 +23,7 @@ export const WAITING_SOURCES: NoteSource[] = [
 /** The Arabic word or sentence a child read aloud. */
 export type Reading = { stage: "words" | "sentences"; text: string | null };
 
-/**
- * The notes with no recording to judge, which the teacher only marks "noted": every recording of an
- * ayah was unclear, or a session ran out of time. The "To note" list.
- */
+/** The notes with no recording to judge, which the teacher only marks "noted". */
 export const NOTED_ONLY_SOURCES: NoteSource[] = ["unclear_audio", "incomplete_session"];
 
 /** How many notes of these kinds are open, from the open notes of each kind. */

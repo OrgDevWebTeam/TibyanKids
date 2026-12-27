@@ -6,9 +6,7 @@ import {
   type TeacherPlanetPage,
 } from "@/features/teacher/components/teacher-planets";
 
-// Which planet each page shows, as the decor/planet layers of its Figma frames name them (read
-// 23/12, Light · EN). A planet changed in the code alone fails here; when the design changes,
-// change its row. Left: desktop. Right: phone.
+// Which planet each page shows, as in Figma. When the design changes, change its row. Desktop, then phone.
 
 /** The parent's layers name the picture; the same planet may be square or cut (landing). */
 const PARENT_ART: Record<string, string> = {

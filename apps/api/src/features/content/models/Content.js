@@ -46,8 +46,7 @@ const mannersSchema = new mongoose.Schema(
   { _id: false },
 );
 
-// The mission a planet lesson can end with (Add content · Mission · optional): the child gets it when
-// they finish the lesson. It is part of the lesson, so it is reviewed and published with it.
+// The mission a lesson can end with. It is part of the lesson, so it is reviewed and published with it.
 const lessonMissionSchema = new mongoose.Schema(
   {
     title: bothLanguages(),
@@ -56,8 +55,7 @@ const lessonMissionSchema = new mongoose.Schema(
   { _id: false },
 );
 
-// A planet lesson's video. It is kept apart from the material, so a lesson has a video and
-// questions together. AVI and MKV are turned into MP4 first, while the status is "processing".
+// A planet lesson's video, apart from the material, so a lesson has a video and questions together.
 const videoSchema = new mongoose.Schema(
   {
     storageKey: { type: String, default: null },
@@ -87,8 +85,7 @@ const rejectionSchema = new mongoose.Schema(
   { _id: false },
 );
 
-// The question a child decides on, and its kind (the content editor). Ola's Content editor
-// (119-4329) shows only the question, so the kind may be left out.
+// The question a child decides on. The editor shows only the question, so the kind may be left out.
 const challengeSchema = new mongoose.Schema(
   {
     type: { type: String, match: CHALLENGE_TYPE },
@@ -135,8 +132,7 @@ const contentSchema = new mongoose.Schema(
 
     ageBand: { type: String, enum: AGE_BANDS, required: true },
 
-    // Every age band of a task or a story; `ageBand` is the first of them. Empty: only `ageBand`,
-    // as everything else.
+    // Every age band of a task or a story. Empty: only `ageBand`.
     ageBands: { type: [{ type: String, enum: AGE_BANDS }], default: undefined },
 
     language: {
@@ -155,9 +151,7 @@ const contentSchema = new mongoose.Schema(
       },
     },
 
-    // beginner, intermediate or advanced; an older number becomes its name (contentLevels.js)
-    // A mission (type task) has neither: Ola's Add content form asks for no level and no time, and
-    // the task picker reads a mission without a level as fitting every level.
+    // An older number becomes its name (contentLevels.js). A task has neither: without a level it fits every level.
     level: { type: String, enum: LEVELS, required: needsLevel, set: levelName },
 
     // Every level of a story (Building a Story); `level` is the first of them. Empty: only `level`.
@@ -167,8 +161,7 @@ const contentSchema = new mongoose.Schema(
 
     competencies: [{ type: mongoose.Schema.Types.ObjectId, ref: "Competency" }],
 
-    // Everything it teaches. `domain` is the main one, and is always in the list. Content from
-    // before this field has only its domain.
+    // Everything it teaches. `domain` is always in the list. Older content has only its domain.
     pillars: {
       type: [{ type: String, enum: DOMAINS }],
       default() {
@@ -187,8 +180,7 @@ const contentSchema = new mongoose.Schema(
 
     challenge: { type: challengeSchema, default: null },
 
-    // The task to do at home, and its day (YYYY-MM-DD, with no time: it starts in each child's own
-    // time zone). Only the content team gets them until the day is enforced.
+    // The task to do at home, and its day in each child's own time zone. Only the content team gets the day.
     taskText: {
       type: String,
       trim: true,
@@ -209,12 +201,10 @@ const contentSchema = new mongoose.Schema(
     publishDate: String,
     publishedAt: Date,
     publishedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
-    // Deactivated by a Review admin on Taxonomy: still published, but no child gets it until it is
-    // activated again. Every version of the content carries it, so a new version keeps it.
+    // Deactivated on Taxonomy: still published, but no child gets it. Every version carries it.
     hidden: { type: Boolean, default: false },
     taskDate: { type: String, match: /^\d{4}-\d{2}-\d{2}$/, default: null },
-    // A daily mission shows every day from taskDate; otherwise only on taskDate. With no taskDate,
-    // whenever the task picker chooses it, as before.
+    // A daily mission shows every day from taskDate. With no taskDate, whenever the picker chooses it.
     daily: { type: Boolean, default: false },
 
     // A task's days (YYYY-MM-DD). taskDate is the first of them, for what reads one day.
@@ -230,15 +220,13 @@ const contentSchema = new mongoose.Schema(
     // Given once, to a child who has just joined, instead of on a day
     starter: { type: Boolean, default: undefined },
 
-    // What finishes the task: a lesson or story (every version of it), or the day's Quran or Arabic
-    // lesson. Without it a parent confirms the task.
+    // What finishes the task: a lesson or story, or the day's lesson. Without it a parent confirms the task.
     link: {
       kind: { type: String, enum: LINK_KINDS },
       contentRoot: { type: mongoose.Schema.Types.ObjectId, ref: "Content" },
     },
 
-    // The Arabic side of a piece written in both languages (Add content: "Write it in Arabic and
-    // English"). title and taskText above are the English side.
+    // The Arabic side of a piece written in both languages. title and taskText above are the English side.
     arabic: {
       type: new mongoose.Schema(
         {
@@ -281,8 +269,7 @@ const contentSchema = new mongoose.Schema(
 
     reviewRequired: { type: Boolean, default: false },
 
-    // The reviewer chosen for it. Any other reviewer can still decide, so content never waits for
-    // someone who is away. reviewedBy is who really approved it.
+    // The reviewer chosen for it. Any other can still decide, so content never waits for someone away.
     assignedReviewer: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
 
     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
@@ -292,18 +279,15 @@ const contentSchema = new mongoose.Schema(
     // When it was last sent to review (In review, tibyan v2 "content admin"). Older content has none.
     submittedAt: { type: Date },
 
-    // The last rejection. It stays while the content is fixed and reviewed again, so the reviewer
-    // sees what was asked for, and goes away when the content is approved.
+    // The last rejection. It stays while the content is fixed, and goes when it is approved.
     rejection: { type: rejectionSchema },
 
     version: { type: Number, default: 1, min: 1 },
 
-    // The readable code (CW-0124), the same for every version (src/features/content/services/contentCode.js). Content
-    // from before codes gets one from scripts/backfill-content-codes.js.
+    // The readable code (CW-0124), the same for every version. Older content gets one from a script.
     code: { type: String, match: CODE_PATTERN, immutable: true },
 
-    // All versions of one piece of content share the id of its first version (FR-CMS-001).
-    // Content created before versions existed has no rootId: its own _id is the root.
+    // The id of the first version, shared by all (FR-CMS-001). Older content has none: its own _id is the root.
     rootId: { type: mongoose.Schema.Types.ObjectId, ref: "Content", immutable: true },
 
     // The published version this one was made from (null for a first version)
@@ -375,8 +359,7 @@ contentSchema.pre("validate", function () {
     this.reviewRequired = true;
   }
   if (this.status === "published") {
-    // A mission, a planet lesson and a story of the Story planet are mapped by their pillars, and any
-    // other story by its outcomes: Ola's forms have no competency list
+    // Mapped by their pillars or outcomes: Ola's forms have no competency list
     const mapped =
       this.type === "task" ||
       Boolean(this.faith || this.manners) ||

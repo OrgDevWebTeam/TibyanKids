@@ -22,8 +22,7 @@ export function LanguageSwitcher({ current, label }: LanguageSwitcherProps) {
           <li key={locale}>
             <Link
               to={localizedPath(pathname, locale) + search}
-              // What the page keeps in its history entry (the child of the PIN screen, the
-              // teacher shown) comes along, as it is the same page.
+              // What the page keeps in its history entry comes along, as it is the same page.
               state={state}
               hrefLang={locale}
               // The same page in the other language: keep the scroll position.

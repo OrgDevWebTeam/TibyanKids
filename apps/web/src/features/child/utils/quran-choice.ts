@@ -1,7 +1,4 @@
-// The surah the child chose on "Today's missions" (the API's lesson of the day decides what is
-// recited). Like the story of the lesson journey, it stays in memory, so the address carries the
-// language only (no ids in URLs). Without one (a reload), the Quran page resumes the session that
-// is running, if any.
+// The surah chosen on "Today's missions". In memory, so no id is in the address; a reload resumes the open one.
 let chosen: number | undefined;
 
 /** Remembers the surah the child chose. */

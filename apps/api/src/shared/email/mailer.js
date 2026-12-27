@@ -25,8 +25,7 @@ import { CODE_LIFETIME_MINUTES } from "../security/verificationCode.js";
 /** Emails "sent" in development and tests, instead of real ones. */
 export const outbox = [];
 
-// Addresses that belong to nobody, kept for examples and tests (RFC 2606). Real email to them
-// bounces, and many bounces make mailboxes distrust our domain.
+// Addresses kept for examples (RFC 2606). Real email to them bounces, which harms our domain.
 const NOBODYS = /[@.](?:example\.(?:com|net|org)|example|test|invalid|localhost)$/i;
 
 /** Whether no email can ever reach this address. */
@@ -87,8 +86,7 @@ const stopNewsUrl = (token) => (language) =>
 const codeUrl = (page, email) => (language) =>
   new URL(`/${language}/${page}#email=${encodeURIComponent(email)}`, settings.siteAddress).href;
 
-// All mail goes through this object, so the provider is in one place, and tests can replace a
-// single method. The code is in the text only, never in the subject: a phone shows that when locked.
+// All mail goes through here, so tests can replace a method. A code is never in the subject.
 export const mailer = {
   async sendVerificationEmail({ to, code }) {
     await send({
@@ -147,10 +145,7 @@ export const mailer = {
     });
   },
 
-  /**
-   * Whether Resend sends with this key and from this address. It goes to Resend's own test address,
-   * so nobody gets it.
-   */
+  /** Whether Resend sends with this key and address. It goes to Resend's own test address. */
   async tryMailAccount(account) {
     await sendWithResend(
       {
@@ -211,10 +206,7 @@ export const mailer = {
     });
   },
 
-  /**
-   * Any other news about a lesson, once for each `key`. A teacher's button opens the app and not
-   * Google Meet: Join there writes down that they came. `lesson` is as lessonNoticeEmail takes it.
-   */
+  /** Any other news about a lesson, once for each `key`. The teacher's button opens the app, not Google Meet. */
   async sendLessonNoticeEmail({ to, key, ...lesson }) {
     const { audience, kind } = lesson;
     await send({

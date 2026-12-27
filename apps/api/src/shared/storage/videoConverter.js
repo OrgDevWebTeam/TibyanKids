@@ -1,7 +1,4 @@
-// Turns an AVI or MKV planet video into an MP4 that every browser plays, with ffmpeg. ffmpeg runs
-// only when FFMPEG_PATH names it (the API's Docker image installs it); without it, AVI and MKV are
-// refused. It reads only the server's own temporary file: no shell, a fixed list of arguments, local
-// files only, one input format, and a time limit.
+// Turns AVI or MKV into MP4 with ffmpeg (FFMPEG_PATH). Fixed arguments, local files only, and a time limit.
 import { spawn } from "node:child_process";
 import config from "../settings/env.js";
 

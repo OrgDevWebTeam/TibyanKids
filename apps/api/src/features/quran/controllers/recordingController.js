@@ -1,5 +1,4 @@
-// Listening to the recording of a recitation (SEC-003): the child's parent, and, when
-// TEACHER_RECORDING_ACCESS is on, the teacher who reviews it (FR-QUR-006, reviewTeacher.js).
+// Listening to a recitation (SEC-003): the child's parent, and the reviewing teacher when that is on.
 import mongoose from "mongoose";
 import AudioRecording from "../models/AudioRecording.js";
 import TeacherNote from "../../teaching/models/TeacherNote.js";

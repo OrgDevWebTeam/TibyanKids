@@ -1,10 +1,4 @@
-/*
- * The streak celebration (Figma "Child World Â· 6â€“8", section 10): Phone landscape first, then
- * Tablet and Desktop. As in the frames' Motion timelines, the daily one: a spark lights the flame
- * and its glow blooms (0â€“1s), the words (1.85s), the card (2.2s), the button (3.65s), the pet
- * (3.9s). The gold one lights slower (0.3â€“1.7s), and its XP comes at 2.9s. The phone's frame is
- * 544px high, so a shorter screen scrolls.
- */
+/* The streak celebration: the flame lights, then the words, the card, the button and the pet. Gold is slower. */
 .cw-streak {
   --cw-streak-stage: 128px;
   --cw-streak-stage-h: var(--cw-streak-stage);
@@ -587,8 +581,7 @@
   }
 }
 
-/* A laptop is shorter than the desktop's 1024px frame: the tablet's flame, so the button shows
-   without scrolling. */
+/* A laptop is shorter than the desktop frame: the tablet's flame, so the button shows without scrolling. */
 @media (min-width: 1280px) and (min-height: 501px) and (max-height: 940px) {
   .cw-streak.is-daily {
     --cw-streak-stage: 160px;

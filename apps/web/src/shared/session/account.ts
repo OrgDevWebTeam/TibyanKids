@@ -47,10 +47,7 @@ export async function logIn(
 /** The number of digits in an admin's sign-in code. */
 export const ADMIN_CODE_LENGTH = 6;
 
-/**
- * Why a code did not sign the admin in: wrong with tries left, used up or too old, the sign-in itself is
- * over, too many requests, the email could not be sent, or a failure worth trying again.
- */
+/** Why a code did not sign the admin in. */
 export type AdminCodeProblem = "wrong" | "expired" | "again" | "rate-limited" | "unsent" | "failed";
 
 /** Why the admin's code was not accepted. */
@@ -91,10 +88,7 @@ export function unverifiedAccount(result: ApiResult<unknown>): SignedInAccount |
   return token && user ? toSignedIn({ token, user }) : undefined;
 }
 
-/**
- * Which of an admin's two ways to close an account refused a sign-in that was otherwise right
- * (403 `account_suspended` or `account_deactivated`), as a dictionary key under `auth.closed`.
- */
+/** Which way an admin closed the account, as a dictionary key under `auth.closed`. */
 export type ClosedAccount = "suspended" | "deactivated";
 
 /** Whether the account is suspended or closed. */
@@ -119,11 +113,7 @@ export type NewParent = {
 /** The number of digits in the code emailed at sign-up (G04), as the API checks it. */
 export const EMAIL_CODE_LENGTH = 4;
 
-/**
- * What checking the emailed code did: verified (or verified already), a wrong code with tries
- * left, no tries left (5 wrong codes), an expired or missing code (it lasts 10 minutes), or a
- * failure worth trying again (no network, too many requests, a server error).
- */
+/** What checking the emailed code did. It has 5 tries and lasts 10 minutes. */
 export type EmailCodeCheck = "verified" | "wrong" | "locked" | "expired" | "failed";
 
 /** What came of the emailed code. */
@@ -166,11 +156,7 @@ export async function resendEmailCode(token: string): Promise<EmailCodeResend> {
   return toEmailCodeResend(result);
 }
 
-/**
- * What changing the email before it is verified did: changed (a new code went to it), changed but
- * the code could not be sent, the address belongs to another account, too many changes, or a
- * failure to retry.
- */
+/** What changing the email before it is verified did. */
 export type EmailChange = "changed" | "changed-unsent" | "taken" | "rate-limited" | "failed";
 
 /** What came of changing the email. */
@@ -195,10 +181,7 @@ export async function changeEmail(token: string, email: string): Promise<EmailCh
 /** The number of digits in the code emailed for a forgotten password (docs/contracts/forgot-password.md). */
 export const RESET_CODE_LENGTH = 6;
 
-/**
- * What asking for a reset code did. The API answers the same whether or not the email has an
- * account, so "sent" only means the request was taken.
- */
+/** What asking for a reset code did. "sent" only means the request was taken: the API never says who has an account. */
 export type ResetCodeRequest = "sent" | "rate-limited" | "failed";
 
 /** What came of asking for a new password. */
@@ -216,10 +199,7 @@ export async function requestPasswordReset(email: string): Promise<ResetCodeRequ
   return toResetCodeRequest(result);
 }
 
-/**
- * What setting a new password did: changed, a refused code (wrong, expired, used or unknown all
- * get the same answer, on purpose), too many requests, or a failure worth trying again.
- */
+/** What setting a new password did. A wrong, expired or used code gets the same answer, on purpose. */
 export type PasswordReset = "changed" | "refused" | "rate-limited" | "failed";
 
 /** What came of the new password. */

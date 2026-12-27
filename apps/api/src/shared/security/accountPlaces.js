@@ -1,6 +1,4 @@
-// Where an account is used from: only the country and the time zone, never the address
-// (docs/contracts/admin-support-flags.md, "Shared login"). Two people who share a login in two
-// countries are seen here, and so is a family that travels: it is a sign to look at, not a proof.
+// Where an account is used from: the country and the time zone, never the address. A sign, not a proof.
 import { isTimeZone, offsetAt } from "../days.js";
 import { countryOf } from "./ipCountry.js";
 

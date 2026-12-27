@@ -1,7 +1,4 @@
-// The platform admin's Users page (FR-ADM-001): find an account, suspend or deactivate it and open it
-// again, delete it for good, make an account for a teacher or a staff member, and change their role. Every change is written to the
-// audit log in the same transaction: no change without its audit event. No child is
-// listed: a child has no account of their own.
+// The Users page (FR-ADM-001). Each change and its audit event are saved in the same transaction.
 import { summaries, flagSubjects } from "../../children/services/supportFlags.js";
 import AppError from "../../../shared/AppError.js";
 import AuditEvent from "../../../shared/models/AuditEvent.js";

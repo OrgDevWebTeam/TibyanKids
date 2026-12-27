@@ -1,5 +1,4 @@
-// The Google Meet link of a lesson. The teacher makes the meeting in their own Google account and
-// saves its link here; the API never talks to Google.
+// The Google Meet link of a lesson. The teacher makes the meeting; the API never talks to Google.
 import Booking from "../models/Booking.js";
 import GroupSession from "../models/GroupSession.js";
 

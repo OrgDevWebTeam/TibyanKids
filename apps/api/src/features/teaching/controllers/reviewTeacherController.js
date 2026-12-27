@@ -1,5 +1,4 @@
-// Which of the child's teachers reviews their recitations, and which their Arabic reading: the parent reads it and can choose
-// another teacher the child already had a one-to-one session with.
+// Which teacher reviews the child's recitations and Arabic reading, and the parent's choice of another.
 import Child from "../../children/models/Child.js";
 import AppError from "../../../shared/AppError.js";
 import { recordAudit } from "../../../shared/security/audit.js";

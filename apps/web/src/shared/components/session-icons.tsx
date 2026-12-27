@@ -1,8 +1,6 @@
 import { type ReactNode } from "react";
 
-// Line icons of the Sessions section (Figma "Parent Dashboard", section 14) that the dashboard's
-// own set does not have: Lucide paths, 24×24, stroke = current colour. Decorative only: every
-// control that shows one also has a text label.
+// Line icons of the Sessions section that the dashboard's own set does not have. Decorative only.
 
 /** One icon, drawn from its lines. */
 function Icon({ children, className }: { children: ReactNode; className: string }) {

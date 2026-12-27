@@ -33,9 +33,7 @@ import {
 } from "@/features/parent/components/subscription/payments-table";
 import { PlanDetails, PlanMethod } from "@/features/parent/components/subscription/overview-cards";
 
-// Subscription (Figma "Parent Dashboard", section 12A): the plan in each of its states (active,
-// trial, past due, cancelled, paused), and the last payments under it. Without a plan it is the page
-// to choose one, at once (Mohammad, 19/12).
+// Subscription: the plan in each of its states, and the last payments under it.
 
 const LAST_PAYMENTS = 5;
 

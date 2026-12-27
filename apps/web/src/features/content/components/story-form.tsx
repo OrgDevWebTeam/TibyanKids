@@ -21,10 +21,7 @@ import { DateField } from "./form-dates";
 import { Sides } from "./form-languages";
 import { CARD, CardHeading, SUBTITLE } from "./planet-form-look";
 
-// The story's steps (tibyan v2, "content admin" · Add content · Story, 576-235676, and Building a
-// Story, 233-243391): the step bar, step 1 (the story's title, its planet and its video) and step 3
-// (the story's optional task, and a second one). Steps 2 and 4 are in story-challenge.tsx, the
-// Preview in story-preview.tsx.
+// The step bar, step 1 (the title, the planet and the video) and step 3 (the optional tasks).
 
 /** The lavender panel inside a card (Ola's "Story mission", "Second mission", "Story planet"). */
 export const PANEL = "flex flex-col gap-4 rounded-card bg-secondary/40 p-3.5";

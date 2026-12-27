@@ -1,14 +1,11 @@
-// What the Faith, Character and Story planets open: the published lessons and stories of the
-// child's age band and level (Content.level), and which of them the child finished. The level rules
-// are in src/features/progress/services/childLevel.js.
+// What the Faith, Character and Story planets open: published content for the child's age band and level.
 import Content from "../models/Content.js";
 import Progress from "../../progress/models/Progress.js";
 import { atLevel, forAge } from "../../tasks/services/contentLinking.js";
 import { arrange, orderOf } from "./planetOrder.js";
 import { characterMaterial, faithMaterial } from "../validation/contentMaterialValidation.js";
 
-// The Faith and Character planets play the same kind of lesson: questions with choices and one
-// answer each. Faith lessons also need a reviewer's approval (the Quran and Islamic content rule).
+// Faith and Character play the same kind of lesson. Faith also needs a reviewer's approval.
 export const PLANETS = {
   faith: {
     filter: {

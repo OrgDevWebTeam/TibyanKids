@@ -1,11 +1,4 @@
-/*
- * G01, the public landing page, from the designer's file "landing page" (27/12): the page's frame,
- * the header, the opening, the footer and the journey rail. The sections between them are in
- * sections.css. Theme colours come from the @tibyan/ui tokens: the page follows the light or dark
- * mode (data-theme="dark" on .landing), and the night parts (the opening, and the header over it)
- * stay dark in both. The five planets keep their own colours from the design system's ramps
- * (Foundations / Color), set once below.
- */
+/* G01, the landing page's frame: the header, the opening, the footer and the rail. The night parts stay dark. */
 
 .landing {
   --lp-violet-200: #c1baff;
@@ -608,9 +601,7 @@
   }
 }
 
-/* The girls change sides with the language (review, 30/11): on the left in English, on the right in
-   Arabic. The design has them on the other side. The words stay first for screen readers and the
-   keyboard, and beside the girls, not halfway down the taller picture. */
+/* The girls change sides with the language (review, 30/11). The words stay first for screen readers. */
 @media (min-width: 768px) {
   .lp-hero {
     --ah: 340px;
@@ -641,8 +632,7 @@
   }
 }
 
-/* The section's bottom edge hides the lower part of the moon. --lp-leave goes from 0 to 1 as the page
-   scrolls (landing-page.tsx), and the moon sinks with the girls' shadows on it. */
+/* --lp-leave goes from 0 to 1 as the page scrolls (landing-page.tsx), and the moon sinks with it. */
 .lp-stage {
   --sink: calc(var(--lp-leave, 0) * (0.46 * var(--ah) + 4px));
 
@@ -651,8 +641,7 @@
   height: calc(16px + 1.4684 * var(--ah));
 }
 
-/* The moonlight behind the girls. Many small steps, so no edge or band shows, and it is gone before
-   the section's bottom edge. */
+/* The moonlight behind the girls. Many small steps, so no edge or band shows. */
 .lp-glow {
   position: absolute;
   top: calc(16px + 1.01 * var(--ah));
@@ -711,8 +700,7 @@
   will-change: transform;
 }
 
-/* They drift as if weightless: up and down, sideways and tilting, each with its own length, so the
-   three together never seem to repeat. At the lowest point their boots touch the moon. */
+/* They drift as if weightless, each with its own length, so the three never seem to repeat. */
 .lp-girl {
   --drift: cubic-bezier(0.37, 0, 0.63, 1);
 
@@ -1025,9 +1013,7 @@
 
 /* ---------- Journey rail: a glass line, a dot per section and a rocket (from 1240px) ---------- */
 
-/* The browser's own scrollbar is hidden on this page: the rocket rail and the top progress bar
-   show where the visitor is instead. With reduced motion the progress bar is hidden, so below the
-   rail's size the scrollbar stays. */
+/* The rocket rail and the progress bar replace the scrollbar. With reduced motion, below the rail, it stays. */
 @media (prefers-reduced-motion: no-preference), (min-width: 1240px) {
   html:has(.landing) {
     scrollbar-width: none;

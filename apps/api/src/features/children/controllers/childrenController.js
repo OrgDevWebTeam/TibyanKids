@@ -93,8 +93,7 @@ export async function updateChild(req, res) {
     return res.status(404).json({ message: "Child not found" });
   }
 
-  // The first Quran or Arabic level is allowed, but a later change needs the teacher's
-  // confirmation (BE-16; the Arabic one too since 2026-12-27, Mousa)
+  // The first level is allowed, but a later change needs the teacher (BE-16; Arabic too since 2026-12-27)
   for (const [field, name] of [
     ["quranLevel", "Quran"],
     ["arabicLevel", "Arabic"],
@@ -140,8 +139,7 @@ export async function archiveChild(req, res) {
 
 /** Deletes a child and all their data, for good; archived children too. */
 export async function deleteChild(req, res) {
-  // The files go first: when one cannot be removed, nothing else is deleted and it can be tried again
-  // Not findMyChild: that one leaves out archived children
+  // The files go first, so it can be tried again. Not findMyChild: that one leaves out archived children
   const child = await Child.findOne({
     _id: { $eq: String(req.params.id) },
     familyId: req.family._id,

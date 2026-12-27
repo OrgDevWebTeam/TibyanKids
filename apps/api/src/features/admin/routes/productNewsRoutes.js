@@ -9,8 +9,7 @@ import { noteAudit } from "../../../shared/security/audit.js";
 
 const router = Router();
 
-// POST /product-news/stop: the link of a news email or an offer, without signing in. The page asks first, because
-// mail apps open links by themselves to check them.
+// The stop link of a news email, without signing in. The page asks first, because mail apps open links.
 router.post(
   "/stop",
   apiLimiter,

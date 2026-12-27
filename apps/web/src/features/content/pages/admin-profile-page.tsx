@@ -42,11 +42,7 @@ import { Detail } from "@/shared/components/personal-info-card";
 import { LanguageChoice, ThemeChoiceField } from "@/shared/components/settings-choices";
 import { SecurityCard } from "@/shared/components/security-card";
 
-// The content admin's Admin profile (tibyan v2, "content admin" · Admin profile, 434-168251, its
-// Editing frame 571-209391, tablet, phone, Arabic and dark; docs/contracts/content-admin-profile.md):
-// the header, Personal information and its edit form, Security (the password), Notifications and
-// Log out. It follows Parent profile, whose cards it shares. Ola drew no pop-up for the password or a
-// new email: those are the parent's.
+// The content admin's profile (docs/contracts/content-admin-profile.md). It shares the parent profile's cards.
 
 /** Whose account the page shows: the content admin's, or the reviewer's Settings. */
 type Where = {

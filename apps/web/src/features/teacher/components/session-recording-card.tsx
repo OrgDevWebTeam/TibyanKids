@@ -17,11 +17,7 @@ import { zonedNow } from "@/shared/utils/weekly-time";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 
-// Session details · Session recording (the teacher's design): the video of a session that is over,
-// which only the child's parent can watch, or for a group session the parents of the children who
-// were in it. None yet (Upload session recording), uploading (how far,
-// Cancel), or uploaded (its size, when it is deleted). Replace and Remove are there until the teacher
-// submits the session to the parent.
+// The session's video, for the parents only: upload, progress, or uploaded. Fixed once submitted.
 
 type Props = {
   lesson: RecordedSession;

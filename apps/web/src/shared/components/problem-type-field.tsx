@@ -2,9 +2,7 @@ import { CircleAlertIcon } from "@tibyan/ui";
 import { type KeyboardEvent, useId, useState } from "react";
 import { CheckIcon, ChevronDownIcon } from "@/shared/components/dashboard-icons";
 
-// Problem type (section 9, "Dropdown open"): the list opens in the page under the field and pushes
-// the rest down, with a check on the chosen type. A select-only combobox: focus stays on the
-// field; the arrows, Home and End move, Enter or Space chooses, and Escape or Tab closes.
+// Problem type: a select-only combobox. Focus stays on the field, and its keys work the list.
 
 /** The design's red asterisk; aria-required says it to assistive tech. */
 export function RequiredMark() {

@@ -45,10 +45,7 @@ import {
   CHANGEABLE,
 } from "@/features/content/components/placement-editor-parts";
 
-// A placement item's editor (docs/contracts/placement-items.md). A new item is written here and
-// saved as a draft; a draft or a rejected version is changed, sent to review or taken back; an
-// approved one is published; a published one is never changed: a new version is made from it.
-// The item's id, or a new item's kind, travels in the link's state, as on the Content editor.
+// A placement item's editor. A published item is never changed: a new version is made from it.
 
 type Opened = { id?: string; kind?: EditorKind } | null;
 

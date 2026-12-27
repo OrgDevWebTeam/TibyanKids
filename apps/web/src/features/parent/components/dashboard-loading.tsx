@@ -2,14 +2,9 @@ import { Skeleton } from "@tibyan/ui";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { LoaderCircleIcon } from "@/shared/components/dashboard-icons";
 
-// Figma "tibyan v2", States · Dashboard loading (Desktop 1440 and Mobile 390, EN and AR, light and
-// dark): under the child's header, the greeting's two lines, the status card, the cards (two side
-// by side on desktop, one on phones), and the line saying what is loading. Every block is bg/raised:
-// radius/sm (8px) for lines, radius/md (12px) for rows, a pill where the design has 999px. Widths
-// are the design's: the phone's under lg, the desktop's from lg, never wider than the page.
+// The dashboard while it loads: grey blocks with the sizes of what comes.
 
-/** Skeleton · status and Skeleton · card: card/radius, border/subtle, Elevation/1. Phones: 16px
- * padding and 12px between; desktop: 24px and 16px. */
+/** A grey card: 16px padding and 12px between on phones, 24px and 16px on desktops. */
 const CARD =
   "flex flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)] lg:gap-4 lg:p-6";
 
@@ -25,8 +20,7 @@ export function DashboardLoading() {
         <Skeleton className="h-4.5 w-full max-w-75 rounded-lg! lg:max-w-120" />
       </div>
 
-      {/* Skeleton · status: a 160×28 pill, two 24px lines (310 and 270 on phones, 600 and 420 on
-          desktop) and two 10px bars (310 on phones, the card's width on desktop). */}
+      {/* The status card's grey blocks: a pill, two lines and two bars. */}
       <div aria-hidden="true" className={CARD}>
         <Skeleton className="h-7 w-40 rounded-full!" />
         <Skeleton className="h-6 w-full max-w-77.5 rounded-lg! lg:max-w-150" />
@@ -52,8 +46,7 @@ export function DashboardLoading() {
         ))}
       </div>
 
-      {/* Row: icon/loader-circle (20px, brand) and Body Small (14/22, 14/24 in Arabic) in
-          text/secondary, 8px between. */}
+      {/* A row with the turning loader and its words, 8px between. */}
       <p
         role="status"
         className="flex items-center gap-2 text-sm leading-[22px] font-medium text-ink-muted rtl:leading-6"

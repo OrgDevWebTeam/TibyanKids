@@ -20,12 +20,7 @@ import { useDashboard } from "@/features/parent/utils/dashboard-context";
 import { LessonNoticeRow } from "@/features/parent/components/lesson-notice-row";
 import { noticePage, noticeState } from "@/features/parent/utils/notice-page";
 
-// Notifications (FE-11, BE-11): Figma "Parent Dashboard", section 13, "Notifications" and
-// "Notifications · Empty". The parent's inbox, newest first, in "Today" and "Past": each child's
-// daily summary (its 3 lines, facts only), a Quran session that ran out of time, a teacher's note. Opening one
-// marks it read (the unread row's tint and dot go). "Mark all as read" marks them all, the
-// older pages too. Older pages load on demand. A notice opens its
-// page for that child: the dashboard, the weekly report, Quran progress or the sessions.
+// Notifications (FE-11, BE-11): the parent's inbox, newest first, in "Today" and "Past".
 
 const CARD =
   "rounded-card border border-[#eeebf7] bg-surface p-4 shadow-[0_1px_3px_color-mix(in_srgb,var(--tibyan-shadow)_10%,transparent)] dark:border-line sm:p-6";

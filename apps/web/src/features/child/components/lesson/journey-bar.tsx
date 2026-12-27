@@ -14,9 +14,7 @@ const GLYPHS: Record<JourneyStep, ComponentType<{ className?: string }>> = {
   mission: RocketGlyph,
 };
 
-// CW/Journey steps: the current step is a 64px violet circle, the others 52px glass circles, and a
-// done step turns green with a dark check, as does the line after it. On phones the bar is 72% of
-// that.
+// CW/Journey steps: the current step is violet and larger, a done one green with a check. 72% on phones.
 const DOT = {
   current: "size-[46px] md:size-16 bg-primary text-[var(--tibyan-sheen)]",
   done: "size-[37px] md:size-13 border border-[var(--cw-glass-border)] bg-success-fill text-on-primary",

@@ -1,5 +1,4 @@
-// Log in and sign up with a Google account (docs/contracts/google-sign-in.md), next to the email and
-// password. Google has checked the email, so no code is sent.
+// Log in and sign up with Google (docs/contracts/google-sign-in.md). Google checked the email, so no code.
 import { settings } from "../../../shared/settings/platformSettings.js";
 import { randomBytes } from "node:crypto";
 import bcrypt from "bcrypt";

@@ -11,8 +11,7 @@ import {
   type Person,
 } from "@/features/admin/utils/emails";
 
-// Who an email is for (docs/contracts/admin-emails.md): news or an offer to everyone, to the
-// ones on some plans or to chosen people, or a message to chosen people. The API decides who really gets it.
+// Who an email is for: everyone, the ones on some plans, or chosen people. The API decides who really gets it.
 
 const FOCUS = "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 const WAIT_MS = 300;

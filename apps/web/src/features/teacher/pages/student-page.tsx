@@ -21,10 +21,7 @@ import { MemorizedSurahs } from "@/features/teacher/components/memorized-surahs"
 import { LearningContextCard } from "@/features/teacher/components/recitation-history";
 import { Initial, reviewLine } from "@/features/teacher/components/students-parts";
 
-// A student's details (Figma "Teacher dashboard", 12 · My students, Student details), and "Not
-// assigned (access blocked)" for a child who is not, or no longer, the teacher's. The child chosen
-// in the list stays in the history entry (`location.state`), not in the address. The API never
-// names a child who is not assigned, so neither does the blocked page.
+// A student's details. The API never names a child who is not assigned, so neither does the blocked page.
 
 type Data = { students: ApiResult<MyStudent[]>; ayat: Ayah[] };
 

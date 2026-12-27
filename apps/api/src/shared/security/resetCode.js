@@ -1,5 +1,4 @@
-// The 6-digit code that sets a new password when the old one is forgotten (FR-AUTH-002). It gives
-// the whole account, and it can be tried without a login, so it is longer than the email code.
+// The 6-digit code for a new password (FR-AUTH-002): longer than the email code, as it gives the whole account.
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import config from "../settings/env.js";
 

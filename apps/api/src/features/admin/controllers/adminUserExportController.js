@@ -1,6 +1,4 @@
-// POST /admin/users/export: the chosen accounts as a spreadsheet file (CSV), for a platform admin who
-// gave their password again. `details` is one line for each account; `activity` is what the audit log
-// holds about them. No child is named, and no password, code or token is ever read.
+// The chosen accounts as a CSV file, after the password. No child, password, code or token is in it.
 import AppError from "../../../shared/AppError.js";
 import AuditEvent from "../../../shared/models/AuditEvent.js";
 import User from "../../accounts/models/User.js";

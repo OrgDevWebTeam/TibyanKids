@@ -22,11 +22,7 @@ import { LEVELS, type Level } from "@/features/content/utils/content-list";
 import { LanguageNote, OneLanguage } from "@/features/content/components/form-languages";
 import { useVideo } from "@/features/content/hooks/use-video";
 
-// Edit planet content (tibyan v2, "content admin", 450-189859, /admin/planets-content/edit, with the
-// lesson's id in the link's state): a published Faith or Manners lesson in the New planet content
-// form. Children keep the published version: "Send to review" makes a new draft version, saves the
-// changes there and sends it. "Discard changes" goes back to the list. A lesson
-// dragged to the other planet opens here with that planet's card to fill in.
+// Edit planet content: a new draft version goes to review, and children keep the published one.
 
 type Loaded = { stage: "loading" } | { stage: "failed" } | { stage: "ready"; lesson: LoadedPlanet };
 

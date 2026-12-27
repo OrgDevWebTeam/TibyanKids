@@ -1,6 +1,4 @@
-// Messages between a teacher and a child's parent, as text or voice (FE-08). One conversation per
-// teacher and child. Both sides use the same code: each route first finds the conversation the
-// signed-in person may be in, and everything after that works only inside it.
+// Messages between a teacher and a parent. Each route first finds the conversation the person may be in.
 import mongoose from "mongoose";
 import AppError from "../../../shared/AppError.js";
 import Child from "../../children/models/Child.js";

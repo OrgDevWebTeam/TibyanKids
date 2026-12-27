@@ -4,8 +4,7 @@ import { email, userName } from "../../accounts/validation/authValidation.js";
 import { EXPORT_REASONS } from "./adminValidation.js";
 import { objectId, oneOf, text } from "../../../shared/validationHelpers.js";
 
-// Staff directory roles. Grants of platform_admin are denied and audited. Parents sign up themselves, with their family and the policies, and a
-// child has no account.
+// Staff directory roles. Grants of platform_admin are denied and audited; parents and children are not here.
 export const STAFF_ROLES = Object.freeze([
   "teacher",
   "content_admin",
@@ -17,8 +16,7 @@ export const STAFF_ROLES = Object.freeze([
 export const ACCOUNT_ROLES = Object.freeze(["parent", ...STAFF_ROLES]);
 const ACCOUNT_STATES = Object.freeze(["active", "pending", "suspended", "deactivated"]);
 
-// Why an account is suspended or deactivated. A fixed list and no free text: the reason goes to the audit log, which
-// is never changed or deleted and holds no personal data.
+// Why an account is closed. A fixed list: the audit log is never changed and holds no personal data.
 export const SUSPEND_REASONS = Object.freeze([
   "shared_login",
   "security",

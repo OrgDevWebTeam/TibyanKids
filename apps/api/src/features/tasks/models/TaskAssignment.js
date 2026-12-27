@@ -40,12 +40,10 @@ const taskAssignmentSchema = new mongoose.Schema(
     },
 
     // A planned task: every version of it, and the day (YYYY-MM-DD, the family's) or "starter".
-    // A story's task: "story:" and its story
     taskRoot: { type: mongoose.Schema.Types.ObjectId, ref: "Content", immutable: true },
     scheduleKey: { type: String, immutable: true },
 
-    // The story this task came with, whatever its version. The task stays while the story is live
-    // (features/tasks/services/storyTasks.js).
+    // The story this task came with, whatever its version. The task stays while the story is live.
     storyRoot: { type: mongoose.Schema.Types.ObjectId, ref: "Content", immutable: true },
 
     // A suggestion for the parent (a family task): the parent marks it done on its day. The child does not see it, so it gives no meal, XP or evidence and lights no streak.
@@ -62,8 +60,7 @@ const taskAssignmentSchema = new mongoose.Schema(
     // Set from assignedAt by the rules file. Never sent by a client.
     expiresAt: { type: Date, immutable: true },
 
-    // When the child had done it (the parent confirmed, or its content was finished), and the pet's
-    // meals of that day
+    // When the child had done it, and the pet's meals of that day
     childDoneAt: Date,
     childDoneMeals: Number,
     // Set once: the parent's observation is saved, or the linked content is finished

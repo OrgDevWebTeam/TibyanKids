@@ -17,8 +17,7 @@ const itemSchema = new mongoose.Schema(
     // A placement question: its choices' ids, in the order this child sees them
     choiceOrder: { type: [String], default: undefined },
 
-    // A placement item read aloud: the outcome and the counts only. Never the audio nor what was
-    // said (docs/ai/placement-test-design.md §10)
+    // Read aloud: the outcome and the counts only, never the audio nor what was said (placement-test-design.md §10)
     reads: { type: Number, min: 0 },
     decision: { type: String, enum: ["accepted", "error", "uncertain", "unreadable"] },
     wordErrors: { type: Number, min: 0 },
@@ -26,9 +25,7 @@ const itemSchema = new mongoose.Schema(
     qalqala: { type: Boolean },
     // The last recording sent, so the same upload sent twice counts once
     lastAttemptId: { type: String, maxlength: 64 },
-    // Recordings that were not readings (features/placement/services/placementFlow.js): how many, how many of them
-    // were times that ran out with nothing recorded, how many times the AI service failed, and the
-    // last reason. Codes and counts only. A test from before these fields reads them as none.
+    // Recordings that were not readings: codes and counts only. An older test reads them as none.
     unclear: { type: Number, min: 0 },
     timeouts: { type: Number, min: 0 },
     aiFailures: { type: Number, min: 0 },
@@ -77,16 +74,13 @@ const assessmentSchema = new mongoose.Schema(
 
     items: [itemSchema],
 
-    // A placement: the release of the placement bank it was drawn from, kept to the end, so the
-    // content team's changes never reach a test already open (docs/contracts/placement-items.md).
-    // A placement from before the bank moved to the database has none: it was drawn from release 1.
+    // The bank release a test was drawn from, kept to the end. None: release 1, from before the database.
     placementBank: { type: mongoose.Schema.Types.ObjectId, ref: "PlacementBank", immutable: true },
 
     // A Quran placement: a child at the first Arabic level reads the passage's first ayah only
     firstAyahOnly: { type: Boolean },
 
-    // A Quran placement whose reading was not clear enough: the circle questions gave the level,
-    // and the teacher confirms it
+    // A reading that was not clear enough: the questions gave the level, and the teacher confirms it
     provisional: { type: Boolean },
 
     score: { type: Number, min: 0, max: 100, default: null },
@@ -114,8 +108,7 @@ assessmentSchema.pre("validate", async function () {
   await assertChildInFamily(this, { requireActive: true });
 });
 
-// A completed assessment is evidence for the Growth Map (FR-GRW-001). Saving the assessment must
-// never fail because of the Growth Map, so a failure is logged (ids only) and it stays saved.
+// Evidence for the Growth Map (FR-GRW-001). A failure there is only logged, so the assessment stays saved.
 assessmentSchema.pre("save", function () {
   this.$locals.becameCompleted =
     this.status === "completed" && (this.isNew || this.isModified("status"));

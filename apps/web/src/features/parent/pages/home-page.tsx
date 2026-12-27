@@ -28,11 +28,7 @@ import { InsightCard, useWeekInsight } from "@/features/parent/components/insigh
 import { StatusCard } from "@/features/parent/components/status-card";
 import { TodayCard, WaitingCard } from "@/features/parent/components/home-tasks";
 
-// P01, the dashboard home (Figma "Parent Dashboard", section 1): the greeting, Status at a glance
-// (#176), then Today's priorities. Start column: Today's tasks (answered today, and open ones with
-// the one-tap observation), Pending observations (the latest earlier day's, and the older days' behind
-// "1 more from Saturday", in the same card) and From the growth map. End column: This week's insight (BE-12), the teacher's
-// latest message and Quran progress. The last three show only when their APIs have something.
+// P01, the dashboard home: today's tasks and what needs the parent, with the insight cards beside them.
 
 /** Keeps a name in its own direction inside a sentence of the other language. */
 const isolate = (text: string) => `⁨${text}⁩`;

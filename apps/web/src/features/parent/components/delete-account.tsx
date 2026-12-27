@@ -13,10 +13,7 @@ import { ConfirmDeleteForm, DangerZone } from "./danger-zone";
 import { DashboardDialog } from "@/shared/components/dashboard-dialog";
 import { GoogleConfirm } from "@/shared/components/google-confirm";
 
-// "Delete account" on Parent Profile (DELETE /families/me, BE-13): the account, the family and all
-// the children's data, for good. The design has no frame for it: it follows Remove child's, with
-// the parent's password in place of the child's name (Osama, 15/12). A parent who signs in with
-// Google may have no password, so they can confirm with the same Google account (Osama, 16/12).
+// "Delete account" (BE-13), for good, with the password or the same Google account (Osama, 15 and 16/12).
 
 type DeleteAccountProps = { email?: string; googleLinked?: boolean };
 

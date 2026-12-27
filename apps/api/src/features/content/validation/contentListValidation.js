@@ -35,8 +35,7 @@ export const listContentQuery = z.object({
   family: z.enum(["true", "false"], { error: "Family must be true or false" }).optional(),
   // Drafts (tibyan v2, "content admin" · 13 · Drafts): only what the signed-in person made
   mine: z.enum(["true"], { error: "Mine can only be true" }).optional(),
-  // The content team's list (tibyan v2, "content admin" · Content): a title or a code, the level,
-  // a competency (one of the pillars), edited in the last days, and the newest edit first.
+  // The content team's list: a title or a code, and its filters, the newest edit first.
   search: z.string().trim().min(1).max(100, "Search can be at most 100 characters").optional(),
   level: oneOf("Level", LEVELS).optional(),
   pillar: oneOf("Competency", DOMAINS).optional(),
@@ -55,9 +54,7 @@ export const listContentQuery = z.object({
     .default(20),
 });
 
-// In review (tibyan v2, "content admin" · In review, 434-166809): what the signed-in person sent
-// to review. A tab (All, In review, Approved, Rejected), the type, a title or code, and sent in the
-// last days. docs/contracts/content-in-review.md
+// In review: a tab, the type, a title or code, and the last days (docs/contracts/content-in-review.md).
 const SENT_TABS = ["all", "in_review", "approved", "rejected"];
 
 export const sentContentQuery = z.object({
@@ -81,6 +78,5 @@ export const sentContentQuery = z.object({
     .default(20),
 });
 
-// GET /content/:id. A parent can say which child it is for, and then only gets content that
-// suits the child (API-006).
+// GET /content/:id. With a child, a parent only gets content that suits the child (API-006).
 export const contentChildQuery = z.object({ childId: objectId("childId").optional() });

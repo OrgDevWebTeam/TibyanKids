@@ -1,5 +1,4 @@
-// The Arabic planet's levels on Planets Content: their items in the order children learn them, and
-// changing that order (src/features/arabic/services/arabicOrder.js).
+// The Arabic planet's levels on Planets Content: their items in order, and changing that order.
 import AppError from "../../../shared/AppError.js";
 import ArabicPlan from "../models/ArabicPlan.js";
 import { recordAudit } from "../../../shared/security/audit.js";

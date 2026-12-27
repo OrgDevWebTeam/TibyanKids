@@ -62,8 +62,7 @@ function box(map: MapLayout, planet: (typeof HOME_PLANETS)[number]) {
 
 describe("mapLayout", () => {
   it("draws larger planets than the design's frames, over the whole screen", () => {
-    // The rings were 166px in the Desktop frame, 120px in the Tablet one and 73px in the Phone one,
-    // and smaller still on a laptop, whose browser is lower than the frame
+    // The rings were 166px, 120px and 73px in the frames, and smaller still on a laptop
     expect(layout(1440, 1024).spots.story.ring).toBeCloseTo(249, 0);
     expect(layout(1024, 768).spots.story.ring).toBeGreaterThan(170);
     expect(layout(844, 390).spots.story.ring).toBeGreaterThan(90);

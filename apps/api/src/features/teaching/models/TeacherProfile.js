@@ -1,9 +1,7 @@
 import mongoose from "mongoose";
 import { AGE_BANDS } from "../../../shared/constants.js";
 
-// A teacher's profile (FE-08): what a parent reads before booking. The teacher saves the whole
-// profile at once (PUT /teacher/profile). The name stays on the user and the time zone on the
-// teacher's hours (TeacherAvailability), so each is kept in one place only.
+// A teacher's profile (FE-08). The name stays on the user and the time zone on their hours.
 export const PROFILE_LIMITS = Object.freeze({
   // A title, organisation, location, certificate or institution
   itemText: 100,
@@ -115,8 +113,7 @@ const teacherProfileSchema = new mongoose.Schema(
       },
     },
     subjects: { type: subjectList(), validate: eachOnce },
-    // The file name of the picture in the photo store, not the picture itself. select: false leaves
-    // it out of queries unless they ask for it; answers only say `hasPhoto`.
+    // The picture's file name in the photo store. select: false leaves it out; answers only say `hasPhoto`.
     photoKey: { type: String, trim: true, maxlength: 100, select: false },
     experiences: {
       type: [experienceSchema],

@@ -1,7 +1,4 @@
-// The Platform Admin's Subscriptions page: parents and their plans
-// (docs/contracts/admin-subscriptions.md). An admin can change or cancel a parent's plan, and never
-// takes a payment or gives one back. The list answers with what the table shows: no email of the account, no child, no billing address, no card number beyond
-// the last 4 digits, and no key of PayPal.
+// The Platform Admin's Subscriptions page. An admin changes or cancels a plan, and never takes a payment.
 import mongoose from "mongoose";
 import Family from "../../accounts/models/Family.js";
 import Payment from "../../billing/models/Payment.js";

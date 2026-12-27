@@ -11,10 +11,7 @@ import { plural } from "@/shared/i18n/format";
 import { type Dictionary, useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 
-// "Recommended actions" on Family tasks (Figma "Parent Dashboard", section 4, where the box stood on
-// the weekly report): what the parents can do with their child. First the family tasks suggested for
-// the day, each with "Mark as done", then the ideas of the last weekly report. The ideas are only
-// read: the design's "Add to family tasks" is left out, as parents do not add tasks (Osama, 24/12).
+// "Recommended actions": the day's family tasks, then the weekly report's ideas, which are only read.
 
 type Missions = ReturnType<typeof useChildMissions>;
 

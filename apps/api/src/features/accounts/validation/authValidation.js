@@ -13,8 +13,7 @@ const newPassword = (label) =>
   text(label)
     .min(6, `${label} must be at least 6 characters`)
     .max(72, `${label} must be at most 72 characters`)
-    // \p{Lu} is a capital letter in any alphabet. A special character is anything that is not a
-    // letter, an accent mark, a number or a space.
+    // \p{Lu} is a capital in any alphabet. Special: not a letter, an accent mark, a number or a space.
     .regex(/\p{Lu}/u, `${label} must contain at least one capital letter`)
     .regex(/[^\p{L}\p{M}\p{N}\s]/u, `${label} must contain at least one special character`);
 

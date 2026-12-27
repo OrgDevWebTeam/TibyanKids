@@ -1,8 +1,6 @@
 import { type ApiResult, apiRequest } from "@/shared/api/client";
 
-// The questions of the placement test, for the content team and the reviewers
-// (docs/contracts/placement-items.md): /api/v1/placement-items. Content admins write them, reviewers
-// approve them, and publishing or archiving one makes the next release of the bank children get.
+// The placement test's questions, for the content team. Publishing or archiving one makes the next release.
 
 export const PLACEMENT_AGE_BANDS = ["6-8", "9-11", "12-14"] as const;
 export type PlacementAgeBand = (typeof PLACEMENT_AGE_BANDS)[number];

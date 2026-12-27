@@ -1,6 +1,4 @@
-// "Confirm it's you" with Google, for a parent who signs in with Google and has no password: the
-// token must be for the Google account joined to this one, and just made by Google's button. Without
-// a `credential` in the body it does nothing, and the route asks for the password as before.
+// "Confirm it's you" with Google, for a parent with no password. Without a `credential` it does nothing.
 import User from "../../features/accounts/models/User.js";
 import { GoogleOffError, GoogleUnavailableError } from "../security/googleToken.js";
 

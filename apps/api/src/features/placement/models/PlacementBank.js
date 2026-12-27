@@ -1,15 +1,10 @@
 import mongoose from "mongoose";
 import { signOffSchema } from "./PlacementItem.js";
 
-// One release of the placement test's published bank (docs/contracts/placement-items.md): the
-// versions of the items, passages and reading prompt children were given from then on. A release
-// never changes: a test is pinned to the release it started with (Assessment.placementBank), so
-// editing or archiving an item never touches a test in progress. Each publish or archive makes the
-// next one.
+// One release of the placement bank. It never changes, so editing an item never touches a test in progress.
 const placementBankSchema = new mongoose.Schema(
   {
-    // 1 is the seed (packages/contracts/data/placement_items.json). Unique, so two publishes at the
-    // same moment cannot both make the next release.
+    // 1 is the seed (placement_items.json). Unique, so two publishes at once cannot both make the next one.
     number: { type: Number, required: true, min: 1, immutable: true },
 
     items: {

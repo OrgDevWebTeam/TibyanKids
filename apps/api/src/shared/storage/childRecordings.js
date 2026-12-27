@@ -39,10 +39,7 @@ export const audioTokens = keepsRecordings
 /** The SHA-256 of a recording, as hex. */
 export const sha256Of = (buffer) => createHash("sha256").update(buffer).digest("hex");
 
-// Only a try the teacher may have to review can be kept (Mohammad and Qussai, 2026-12-17): one
-// the model was not sure about, or a wrong one (the last of them goes to the teacher after the
-// retry limit). A correct try is never kept. When the session ends, those that did not become a
-// review are deleted (dropUnreviewedRecordings).
+// Only a try a teacher may review is kept, never a correct one. The session's end deletes the rest.
 const KEPT_DECISIONS = ["uncertain", "error"];
 
 /** Keeps the recording of a saved attempt; false when it failed, and the result still counts. */

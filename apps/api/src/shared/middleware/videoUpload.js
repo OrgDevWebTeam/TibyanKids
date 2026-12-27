@@ -7,9 +7,7 @@ import config from "../settings/env.js";
 // The kinds of video a phone or a computer records, and Google Meet saves
 export const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
 
-// A video can be a gigabyte, so it goes to a temporary file, never into memory. The controller
-// encrypts it into the store and deletes the temporary file, whatever happens. The server makes up
-// the file's name and keeps its path in req.videoPath, apart from what the user sent (req.file).
+// A video goes to a temporary file, never into memory. req.videoPath is ours, apart from what the user sent.
 const upload = multer({
   storage: multer.diskStorage({
     destination: tmpdir(),

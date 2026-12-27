@@ -1,5 +1,4 @@
-// GET /children/:id/name-clip?language=ar|en: the pet's welcome with the child's name, for the Quran
-// planet. A missing clip is made in the background, for the next visit.
+// The pet's welcome with the child's name. A missing clip is made in the background, for the next visit.
 import AppError from "../../../shared/AppError.js";
 import {
   NAME_CLIP_LANGUAGES,

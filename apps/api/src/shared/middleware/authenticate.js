@@ -68,8 +68,7 @@ async function checkToken(req, res, next, { allowUnverified }) {
     return res.status(401).json({ status: "fail", message: "Invalid or expired token" });
   }
 
-  // Only for a token of ours, so a visitor is refused without the database. Every check below can
-  // depend on a setting: when they cannot be read, the request ends here
+  // Only for a token of ours, so a visitor never reaches the database. Unreadable settings end the request
   await loadSettings();
 
   const user = await User.findById(payload.userId).select(
@@ -80,8 +79,7 @@ async function checkToken(req, res, next, { allowUnverified }) {
     return res.status(401).json({ status: "fail", message: "Invalid or inactive account" });
   }
 
-  // A token from before the last password change. Tokens made before this check existed carry no
-  // version and count as 0, like an account whose password never changed.
+  // A token from before the last password change. One with no version counts as 0.
   if ((payload.tokenVersion ?? 0) !== (user.tokenVersion ?? 0)) {
     return res.status(401).json({ status: "fail", message: "Invalid or expired token" });
   }

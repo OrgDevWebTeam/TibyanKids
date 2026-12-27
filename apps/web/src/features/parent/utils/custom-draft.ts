@@ -1,8 +1,7 @@
 import { type Plan, type PlanChoice } from "@/shared/api/subscription-api";
 import { choiceOf, planFromSearch, planToSearch } from "@/shared/utils/plans";
 
-// What is picked for a custom plan, kept in this tab, so it is still there in the other language,
-// after a refresh and on the way back from the checkout.
+// What is picked for a custom plan, kept in this tab for a refresh and the way back from the checkout.
 
 const KEY = "tibyan.custom-plan.v1";
 

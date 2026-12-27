@@ -1,7 +1,4 @@
-// A child is assigned to a teacher the moment their first session together starts (Mohammad,
-// 2026-12-25): a parent books any teacher, and from the start of the lesson the teacher has the child as a
-// student (My students, messages, reviews). Until then the booking alone lets the teacher reach
-// the child, for its sessions only (src/features/teaching/services/assignedChild.js, bookedChildFor).
+// A child is assigned the moment their first session starts. Until then only the booking opens the child.
 import Booking from "../models/Booking.js";
 import TeacherAssignment from "../models/TeacherAssignment.js";
 import User from "../../accounts/models/User.js";

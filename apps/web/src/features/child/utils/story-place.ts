@@ -1,7 +1,6 @@
 import { keepPlace, keptPlace } from "@/shared/utils/kept-lessons";
 
-// Where each child paused each video, kept on this device, so leaving the planet and coming back,
-// also another day, goes on from there. Only the planet's minutes start anew each day.
+// Where each child paused each video, kept on this device, so it goes on from there another day too.
 const STORAGE_NAME = "tibyan.video.v1";
 
 /** The name a story's place is kept under. */

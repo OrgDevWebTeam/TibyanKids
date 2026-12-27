@@ -71,8 +71,7 @@ export const planSchema = new mongoose.Schema(
 
 const subscriptionSchema = new mongoose.Schema(
   {
-    // ended: the family has no plan now. "Cancelled" in the app is `cancelledAt` on a plan that is
-    // still open until the end of the paid time.
+    // ended: the family has no plan now. A cancelled plan stays open (`cancelledAt`) until the paid time ends.
     status: {
       type: String,
       enum: ["trialing", "active", "past_due", "paused", "ended"],
@@ -121,17 +120,14 @@ const subscriptionSchema = new mongoose.Schema(
   { _id: false },
 );
 
-// A family's payments side (docs/contracts/subscription.md): its plan, its saved PayPal accounts and cards, and
-// what its receipts say. One document per family, so a change is always saved whole. No card number
-// and no PayPal password ever reaches this server: only PayPal's own key for what is saved.
+// A family's payments side. No card number or PayPal password is here: only PayPal's own key for them.
 const billingAccountSchema = new mongoose.Schema(
   {
     familyId: { type: id, ref: "Family", required: true, immutable: true, unique: true },
 
     methods: [
       new mongoose.Schema({
-        // "paypal" or "card", from paypalClient.js. Not an enum: a test account from before can hold
-        // another word, and must still be able to save (shownMethod in features/billing/services/payments.js)
+        // "paypal" or "card". Not an enum: an old test account can hold another word, and must still be able to save
         provider: { type: String, maxlength: 20, default: "paypal" },
         // Lets us charge the account, so it never leaves the server
         vaultId: { type: String, required: true, select: false },

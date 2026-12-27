@@ -1,8 +1,4 @@
-// The emails that carry a code: verify an email address, set a new password (FR-AUTH-001/002) and
-// change the email. And the notice to the old address after that change.
-// In MAIL_LANGUAGES. The API does not know a person's own language at sign-up.
-// Nothing the person typed is in them, not even their name: anyone can sign up with someone else's
-// address, and would choose the words that person gets from us.
+// The emails that carry a code. Nothing the person typed is in them, as anyone can type another's address.
 import {
   button,
   codeBox,

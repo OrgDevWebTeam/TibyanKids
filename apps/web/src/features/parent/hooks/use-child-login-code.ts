@@ -8,10 +8,7 @@ import {
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 
-// The child's sign-in code, for the two places that draw it as a QR: the pop-up (Child menu → QR
-// code) and the card on Child Profile. A code works once, for an hour (docs/contracts/child-login.md).
-// The API gives the same code until then, so the page asks again while it is on the screen: once the
-// child has scanned the code, or its hour is over, the new one takes its place by itself.
+// The child's sign-in code, for the pop-up and the card. The page asks again, so a used code is replaced.
 
 const CHECK_MS = 10_000;
 
@@ -21,8 +18,7 @@ type CodeState =
 type Listener = (childId: string, code: ChildLoginCode) => void;
 const listeners = new Set<Listener>();
 
-// One request at a time for a child: of two sent together, the API may keep the code of either, so
-// the QR could hold the one that no longer works.
+// One request at a time for a child: of two sent together, the API may keep the code of either.
 const asking = new Map<string, ReturnType<typeof createChildLogin>>();
 
 /** Asks for a login code, once at a time. */

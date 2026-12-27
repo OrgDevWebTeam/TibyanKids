@@ -1,6 +1,4 @@
-// What a teacher prepares after a session, the note and the video, stays a draft that they can still
-// change until they submit it to the parent (Mohammad, 2026-12-25). Nothing changes it after that.
-// What was sent before there were drafts has no `draft` field, so it counts as submitted.
+// A teacher's note and video are drafts until submitted. No `draft` field, from before drafts: submitted.
 import AppError from "../../../shared/AppError.js";
 
 /** The filter of what the parent may see. */

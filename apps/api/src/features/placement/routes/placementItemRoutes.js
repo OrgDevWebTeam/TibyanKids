@@ -1,5 +1,4 @@
-// The placement test's items, for the content team (docs/contracts/placement-items.md). Children never
-// read these routes: they get the published bank through /children/:id/placement.
+// The placement items, for the content team. Children never read these routes.
 import { Router } from "express";
 import authenticate from "../../../shared/middleware/authenticate.js";
 import authorize from "../../../shared/middleware/authorize.js";
@@ -48,8 +47,7 @@ router.use(apiLimiter, authenticate);
 const team = authorize("content_admin", "reviewer", "platform_admin");
 const writers = authorize("content_admin", "platform_admin");
 const reviewers = authorize(...REVIEWER_ROLES);
-// Any reviewer may publish any approved version, not only one they approved themselves. Only an
-// approved version can be published (placementItemController.js)
+// Any reviewer may publish any approved version. The controller checks that it is approved
 const publishers = authorize("content_admin", "platform_admin", "reviewer");
 
 // Before "/:id", so these words are not read as an id

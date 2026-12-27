@@ -1,8 +1,7 @@
 import mongoose from "mongoose";
 import { assertChildInFamily } from "../../../shared/security/assertChildInFamily.js";
 
-// One child's seat in a group session (GroupSession.js). Other families never see it: they only see
-// how many seats are left.
+// One child's seat in a group session. Other families only see how many seats are left.
 const groupEnrollmentSchema = new mongoose.Schema(
   {
     sessionId: {
@@ -26,9 +25,7 @@ const groupEnrollmentSchema = new mongoose.Schema(
       immutable: true,
     },
 
-    // The child's assignment to the teacher. Null for a teacher the child does not have: then the
-    // seat alone opens the child to the teacher, for this session only (seatedChildFor). Ending the
-    // assignment gives the seat back.
+    // The child's assignment. Null: the seat alone opens the child to the teacher, for this session only.
     assignmentId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "TeacherAssignment",

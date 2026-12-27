@@ -5,12 +5,7 @@ import { RotatePrompt } from "@/features/child/components/lesson/rotate-prompt";
 import { useI18n } from "@/shared/i18n/locale-data";
 import "@/features/child/styles/welcome.css";
 
-// The child's first screen before the placement test (FE-05): Figma "Child World · 6–8",
-// section "2.Welcome", in Phone landscape (844×390, and 568×320 for small phones), Tablet
-// (1024×768) and Desktop (1440×1024), English and Arabic. The five planets turn slowly around a
-// dashed orbit (24s a turn, the planets stay upright, still with reduced motion), then "Pick your
-// adventure level!" and Start. On a phone held upright the rotate prompt asks the child to turn it.
-// The design has no portrait layout: there the orbit sits above the text.
+// The child's first screen before the placement test (FE-05): the planets on their orbit, and Start.
 
 // Clockwise from the top, as in the frames: Faith, Quran, Arabic, Manners, Future skills.
 const ORBIT: PlanetName[] = ["faith", "quran", "arabic", "manners", "future"];
@@ -31,8 +26,7 @@ export function PlacementWelcome({ onStart }: PlacementWelcomeProps) {
 
   return (
     <main className="relative flex min-h-dvh items-center justify-center">
-      {/* The frame's Content: one column, side by side on phones held sideways. On desktops the
-          frame's column ("Right") is 780px high with its content at the top. */}
+      {/* The frame's Content: one column, side by side on phones held sideways. */}
       <div className="cw-welcome flex flex-col items-center gap-6 px-4 py-6 phone-landscape:flex-row phone-landscape:gap-10 phone-landscape:px-12 phone-landscape:py-4 tablet:px-16 desktop:min-h-[828px] desktop:gap-8">
         {/* "Planet orbit": decorative, the heading says what the screen is for. */}
         <div aria-hidden="true" className="cw-orbit">

@@ -8,10 +8,7 @@ import {
   saveChildPhoto,
 } from "@/shared/api/children-api";
 
-// The children's photos on the parent dashboard. The API gives a photo only with the parent's
-// token, so each one is fetched and shown from memory: an address only this page knows, gone when
-// the parent leaves the dashboard. Only an active child (with the parent's consent) has one, and a
-// child the API says has none (`hasPhoto`, #166) is not asked for it.
+// The children's photos. Fetched with the parent's token and shown from memory: gone on leaving the dashboard.
 
 export type ChildPhotos = {
   /** The address of each child's photo; a child without one is missing. */

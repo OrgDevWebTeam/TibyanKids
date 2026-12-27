@@ -38,9 +38,7 @@ import noStore from "./shared/middleware/noStore.js";
 
 const app = express();
 
-// How many proxies are in front of the API (TRUST_PROXY, 0 = none). It decides which address
-// the rate limits see: with a load balancer in front and this left at 0, every client would
-// share the balancer's address.
+// How many proxies are in front of the API. Left at 0 behind one, every client would share its rate limit.
 app.set("trust proxy", config.trustProxy);
 
 // The internal AI service. Tests replace it with a fake (app.locals.aiClient = ...)
@@ -48,21 +46,18 @@ app.locals.aiClient = createAiClient({
   baseUrl: config.aiServiceUrl,
   timeoutMs: config.aiTimeoutMs,
 });
-// The internal voice service, for the children's name clips. Off without its address, and without
-// the photo key, because the clips are kept only encrypted. Tests replace it with a fake.
+// The voice service, for the name clips. Off without its address or the photo key, as clips are kept encrypted.
 app.locals.voiceClient =
   config.voiceServiceUrl && config.photoEncryptionKey
     ? createVoiceClient({ baseUrl: config.voiceServiceUrl, timeoutMs: config.voiceTimeoutMs })
     : null;
 
-// The same service, for the takes of the content admin's Arabic words and sentences: these need no
-// encryption, so only its address. Tests replace it with a fake.
+// The voice service, for the content admin's Arabic takes: these need no encryption, so only its address.
 app.locals.takeClient = config.voiceServiceUrl
   ? createVoiceClient({ baseUrl: config.voiceServiceUrl, timeoutMs: config.voiceTimeoutMs })
   : null;
 
-// The internal translation service, for what the content admins write. Off without its address: the
-// form then asks for both languages. Tests replace it with a fake.
+// The translation service, for what the content admins write. Off without its address.
 app.locals.translateClient = config.translateServiceUrl
   ? createTranslateClient({
       baseUrl: config.translateServiceUrl,
@@ -96,8 +91,7 @@ app.use(
 app.use("/api", noStore);
 // PayPal's own messages, read as they arrive: their signature covers the exact text
 app.use("/api/v1/webhooks/paypal", paypalWebhookRoutes);
-// The teacher's whole profile can pass 10 KB in Arabic (2 bytes a letter: about 31 KB when
-// every field is full, more with emoji); only this route gets more
+// The teacher's whole profile can pass 10 KB in Arabic, so only this route gets more
 app.use("/api/v1/teacher/profile", express.json({ limit: "48kb" }));
 // Every plan with all its lines in both languages, product news, and the confirmation of both
 app.use(
@@ -177,8 +171,7 @@ app.use((err, req, res, next) => {
     return res.status(409).json({ status: "fail", message: `${field} already exists` });
   }
 
-  // Only the stack (name, message, code locations): the whole error object can carry values from
-  // the request or the database, such as a child's data (SEC-003, gate 11)
+  // Only the stack: the whole error can carry a child's data from the request or the database (SEC-003, gate 11)
   console.error("Unhandled error:", err?.stack ?? String(err));
   res.status(500).json({ status: "error", message: "Server error" });
 });

@@ -17,9 +17,7 @@ import { useScrollState, useSectionLinks, Rail } from "@/features/landing/compon
 import { Hero } from "@/features/landing/components/landing-hero";
 import { Footer } from "@/features/landing/components/landing-footer";
 
-// G01, the public landing page, from the designer's file "landing page" (27/12). Not built
-// from the file, on purpose: its example prices (the plans come from the API), and the footer's
-// Company column and Help centre (Osama, 27/12). Its contact details are the ones saved in Settings.
+// G01, the landing page. Its prices come from the API and its contact details from Settings, not the design.
 
 /** Sections rise in as they scroll into view. */
 function useReveal(root: RefObject<HTMLElement | null>, locale: string) {

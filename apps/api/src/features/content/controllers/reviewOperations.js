@@ -40,8 +40,7 @@ export async function schedule(req, res) {
   res.json({ publishDate, timeZone: settings.timeZone });
 }
 
-// What contentProblems reads to say why content cannot go out: without these, a story's video or a
-// task's text looked missing and complete content showed "Check competency mappings".
+// What contentProblems reads: without these, complete content looked as if something were missing.
 const PUBLISH_CHECK =
   "taskText arabic.title arabic.taskText taskDate taskDates starter faith manners mission video.status material.format outcomes";
 
@@ -82,8 +81,7 @@ export async function publicationQueue(req, res) {
       } = item;
       const live = item.status === "published";
       const declined = item.status === "rejected";
-      // Why approved content cannot go out yet: shown with it, it is still ready. Its day does not
-      // stop the reviewer, who may publish it before then or without one.
+      // Why approved content cannot go out yet. Its day does not stop the reviewer from publishing it.
       const block = live || declined ? null : byHand(publicationBlock(item, map));
       return {
         id: _id,

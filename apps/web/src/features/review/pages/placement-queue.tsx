@@ -16,10 +16,7 @@ import { useReview } from "./review-layout";
 import { Toggle } from "@/features/review/components/taxonomy-rules";
 import { button, link } from "@/features/review/components/controls";
 
-// The reviewers' Placement test (docs/contracts/placement-items.md): the versions waiting for a
-// review, the approved ones waiting to be published, or every item, with the bank's health. "In the
-// test" lists the published ones with Taxonomy's switch: off, a question stays published but no
-// child gets it (Mousa, 2026-12-27).
+// The reviewers' Placement test. Switched off, a question stays published but no child gets it.
 
 const TABS = ["in_review", "approved", "live", "all"] as const;
 type Tab = (typeof TABS)[number];

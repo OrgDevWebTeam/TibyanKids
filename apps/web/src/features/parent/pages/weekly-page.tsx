@@ -40,17 +40,7 @@ import {
 import { TaskList, ReviewRow } from "@/features/parent/components/weekly/week-lists";
 import { dayCounts, WeekDays } from "@/features/parent/components/weekly/week-days";
 
-// Weekly report (FE-12, BE-12): Figma "Parent Dashboard", section 4 "Weekly Reports", and section
-// 10 "States · Weekly report not ready". The chosen child's report for one finished week
-// (GET /children/:id/insights/weekly). A week with too little evidence says so in the Summary card and
-// draws no conclusion.
-//
-// The API takes whole weeks only, so "From" picks a day of this week or the last 12
-// (…/weekly/history) and "To" follows its week. The page opens on the last finished week's report, or on
-// this week while there is none. The Summary card is the report's (#163); the other cards are the week's
-// overview (week-overview.ts), so they have this week too (25/12): the XP on
-// each planet, the active days, the family tasks done and not done in place of the design's
-// Recommended actions, and the teachers' reviews in place of Needs reinforcement.
+// Weekly report (FE-12, BE-12) of one week. With too little evidence it says so and draws no conclusion.
 
 type Period = { from: string; to: string; current?: boolean };
 
@@ -83,8 +73,7 @@ function WeeklyReport({ childId }: { childId: string }) {
   // The week chosen in "From", once the parent picks one.
   const [period, setPeriod] = useState<Period>();
   const [week, setWeek] = useState<ApiResult<Week>>();
-  // While another week loads, the one on screen stays (dimmed) instead of the skeleton, so the
-  // page does not flash.
+  // While another week loads, the one on screen stays, dimmed, so the page does not flash.
   const [loading, setLoading] = useState(false);
   // Only the answer for the week asked last is shown, when the parent changes week quickly.
   const asked = useRef(0);
@@ -274,8 +263,7 @@ function Report({
         </section>
       )}
 
-      {/* Two columns from lg up. Below that the columns melt into one list (display: contents) in
-          the design's phone order: Progress, Consistency, Teacher reviews, Family tasks. */}
+      {/* Two columns from lg up. Below that they melt into one list, in the design's phone order. */}
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start">
         <div className="contents lg:flex lg:flex-col lg:gap-6">
           <ReportCard icon={ChartColumnIcon} title={t.progress} hint={t.progressHint}>
@@ -306,8 +294,7 @@ function Report({
             className="order-2 lg:order-none"
           >
             <WeekDays days={days} />
-            {/* "A gentle rhythm…" is a conclusion, so a week with limited evidence has none
-                (CRS FR-PAR-002: "states limited evidence instead of inventing conclusions"). */}
+            {/* "A gentle rhythm…" is a conclusion, so a week with limited evidence has none (CRS FR-PAR-002). */}
             {report && report.averageMinutes !== null && report.evidenceStatus !== "limited" && (
               <p className="text-sm leading-5 font-medium text-ink-muted">
                 {plural(locale, report.averageMinutes, t.rhythm)}

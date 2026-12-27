@@ -17,8 +17,7 @@ import { formatNumber } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { RefundDialog } from "./refund-dialog";
 
-// The payments and refunds behind the total of the Revenue page, for the same days, and the
-// button that gives a payment back.
+// The payments and refunds behind the Revenue page's total, and the button that gives a payment back.
 
 const gap = "…",
   dash = "—";

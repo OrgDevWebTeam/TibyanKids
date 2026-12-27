@@ -1,9 +1,6 @@
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 
-// The planets' slider, as in the designer's file (27/12). Once the row is on screen it moves on by
-// itself every 5 seconds and starts again after the last card. It waits while the visitor points at
-// it, holds it, or is inside it with the keyboard; while it is off screen or the tab is hidden; and
-// it never moves by itself with reduced motion.
+// The slider moves every 5 seconds, but never off screen, while in use, or with reduced motion.
 const AUTO_MS = 5000;
 const SLIDE_MS = 700;
 const WRAP_MS = 900;
@@ -83,8 +80,7 @@ export function useSlider(total: number, locale: string) {
         } else if (index === target.current) target.current = undefined;
       });
     };
-    // Only the visitor's own scroll gives up the target. "scrollend" would not do: a move that was
-    // cut short sends one too, while the next is already on its way.
+    // Only the visitor's own scroll gives up the target: "scrollend" also comes from a move that was cut short.
     const release = () => {
       target.current = undefined;
     };

@@ -3,8 +3,7 @@ import { AI_DECISIONS } from "@tibyan/contracts";
 import { SESSION_STATES } from "../services/sessionRules.js";
 import { assertChildInFamily } from "../../../shared/security/assertChildInFamily.js";
 
-// One sitting of a child reciting a surah (BE-02). The rules are in src/features/quran/services/sessionRules.js.
-// Only ids, numbers, decisions and reasons: the audio and the findings stay with the attempts.
+// One sitting of a child reciting a surah (BE-02). Only ids, numbers, decisions and reasons.
 const trySchema = new mongoose.Schema(
   {
     attemptId: { type: mongoose.Schema.Types.ObjectId, ref: "QuranAttempt", required: true },
@@ -12,8 +11,7 @@ const trySchema = new mongoose.Schema(
     decision: { type: String, enum: AI_DECISIONS, required: true },
     // The AI gave no answer (down, slow or off): its "uncertain" moved the child on (sessionRules.js)
     aiFailed: { type: Boolean, default: false },
-    // Accepted, but the AI marked a finding for the teacher (policy v2: a sure quran-muaalem
-    // pronunciation finding at intermediate or advanced). The ayah goes to the teacher
+    // Accepted, but the AI marked a finding for the teacher (policy v2), so the ayah goes to them
     teacherCheck: { type: Boolean, default: false },
     at: { type: Date, required: true },
   },
@@ -56,8 +54,7 @@ const quranSessionSchema = new mongoose.Schema(
     // The ayah the child is on. Never goes back.
     currentAyah: { type: Number, min: 1, required: true },
 
-    // The lesson it recites (features/quran/models/QuranLesson.js): its ayat are firstAyah to lastAyah, and the
-    // session ends after lastAyah. Null for a session from before lessons: the whole surah.
+    // The lesson it recites: firstAyah to lastAyah. Null for a session from before lessons: the whole surah.
     lessonId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "QuranLesson",
@@ -69,8 +66,7 @@ const quranSessionSchema = new mongoose.Schema(
 
     startedAt: { type: Date, required: true, immutable: true },
 
-    // When it ends unless the child is heard from again (FR-QUR-007): it moves on while the Quran
-    // planet is open, and stops when the plan's time is used up (quranSessions.js, keepSession)
+    // When it ends unless the child is heard from again (FR-QUR-007). It moves on while the planet is open.
     deadlineAt: { type: Date, required: true },
 
     endedAt: { type: Date, default: null },
@@ -86,8 +82,7 @@ const quranSessionSchema = new mongoose.Schema(
     // Every attempt counted in this session, in order
     tries: [trySchema],
 
-    // Every unclear recording counted in this session, in order. With the wrong tries, they count
-    // toward the retry limit (sessionRules.js).
+    // Every unclear recording, in order. With the wrong tries, they count toward the retry limit.
     unclearTries: [unclearTrySchema],
 
     // When the notes job made this session's teacher notes (BE-10). null: not yet

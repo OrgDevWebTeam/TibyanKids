@@ -8,12 +8,7 @@ import { OfflineBanner } from "./offline-banner";
 import { RouteAnnouncer } from "./route-announcer";
 import { SiteHeader } from "./site-header";
 
-/**
- * A route's `handle` can mark it `bare`: the page draws its own header (the sign-in pages). With
- * `ownMeta` it also writes its own description (the landing page). With `followsTheme` the page
- * and the header take the visitor's light or dark mode, with a button to change it (pages that draw their own frame apply it
- * themselves).
- */
+/** A route's `handle` can mark it `bare`: the page draws its own header (the sign-in pages). */
 type RouteHandle = { bare?: boolean; ownMeta?: boolean; followsTheme?: boolean } | undefined;
 
 /** Frame of every localized page: language and direction, header, offline notice, then the page. */

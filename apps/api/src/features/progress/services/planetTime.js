@@ -1,6 +1,4 @@
-// The minutes a day a plan gives on each planet. The open planet says every few seconds that the
-// child is there; the time between two of those is added up. When it is used up, the child finishes
-// the step they are on (the app does that) and the planet does not open again until tomorrow.
+// The minutes a day on each planet. When used up, the child finishes the step and it closes until tomorrow.
 import PlanetTime from "../models/PlanetTime.js";
 import { limitsOfFamily, overLimit } from "../../billing/services/planLimits.js";
 import { settings } from "../../../shared/settings/platformSettings.js";

@@ -38,9 +38,7 @@ import {
   useSubscriptionHome,
 } from "./parts";
 
-// Changing the plan (Figma "Parent Dashboard", section 12A: Upgrade, Yearly and Downgrade pop-ups,
-// with their failed and done states). What is paid today and from when the new plan starts come
-// from the API's quote, and the payment uses the same numbers.
+// Changing the plan. The page and the payment use the same numbers, from the API's quote.
 
 type Props = { choice: PlanChoice; onClose: () => void };
 

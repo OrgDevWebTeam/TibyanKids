@@ -2,9 +2,7 @@ import { type Locale } from "@/shared/i18n/config";
 import { formatDate } from "@/shared/i18n/format";
 import { type CalendarDay, dayAsDate, sameDay, toMinute, zonedNow } from "./weekly-time";
 
-// Days and hours as the Sessions design writes them ("Thu 3 Dec", "5:00–5:30 PM"), in the page
-// language. Days and minutes are already in their time zone (weekly-time.ts), so they are
-// formatted as they are, in UTC, never moved into the browser's time zone.
+// Days and hours as the design writes them. They are already in their time zone, so they are formatted in UTC.
 
 const UTC = { timeZone: "UTC" } as const;
 
@@ -101,8 +99,7 @@ export function zoneOffset(timeZone: string, now: Date): string {
   return part?.value ?? timeZone;
 }
 
-// The browser has no names for a time zone's city, so the family's (one for the whole platform
-// while it serves one country) is named here; any other shows its IANA city.
+// The browser has no names for a time zone's city: the family's is named here, any other shows its IANA city.
 const CITIES: Record<string, Record<Locale, string>> = {
   "Asia/Amman": { en: "Amman", ar: "عمّان" },
 };

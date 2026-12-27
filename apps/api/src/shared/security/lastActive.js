@@ -1,7 +1,4 @@
-// When a person last used their account, for the platform admin's Users page and the dashboard's
-// active users (docs/contracts/admin-users.md). Only the latest time is kept, never what they did.
-// It also notes the country and time zone of the last day, which can raise a support flag
-// (accountPlaces.js).
+// When a person last used their account: only the latest time, never what they did.
 import User from "../../features/accounts/models/User.js";
 import { raiseSharedLoginFlag } from "../../features/children/services/supportFlags.js";
 import { PLACES_KEPT_MS, isElsewhere, samePlace } from "./accountPlaces.js";

@@ -67,10 +67,7 @@ type PlanetLessonProps = {
   ) => Promise<ApiResult<StepResult>>;
   /** Keeps the place on this device, or forgets it (undefined) once the lesson is finished. */
   keep: (place: { step: number; xp: number } | undefined) => void;
-  /**
-   * The lesson's video (Faith and Manners). It stops at each step that has a second in `stops`, goes
-   * on after the right answer, and the other steps come once it has ended.
-   */
+  /** The lesson's video (Faith and Manners). It stops at each step that has a second in `stops`. */
   video?: {
     contentId: string;
     /** For each step, the second it is asked at; undefined comes after the video. */
@@ -82,10 +79,7 @@ type PlanetLessonProps = {
   };
   /** The lesson finished, for its own mission. */
   lessonId?: string;
-  /**
-   * The pet speaks (the Arabic planet): its lines in this version, and the welcome with the child's
-   * name when the API made it. Without it the pet is quiet, as on the Faith planet.
-   */
+  /** The pet speaks: its lines in this version, and the welcome with the child's name when the API made it. */
   voice?: { version: VoiceVersion; nameClip: Blob | null };
   /** "Next lesson" at the end: opens it. */
   onNext?: () => void;
@@ -144,10 +138,7 @@ export function PlanetLesson({
     voice?.nameClip ? { "welcome-name": voice.nameClip } : {},
     served,
   );
-  /**
-   * The step whose lines the pet has said: its sound may play. It names the step, so a new step is
-   * never ready before its own lines are said (two voices at once).
-   */
+  /** The step whose lines the pet has said. It names the step, so two voices never play at once. */
   const [readyStep, setReadyStep] = useState<number>();
   /** The step's sound is playing. */
   const [sounding, setSounding] = useState(false);
@@ -367,8 +358,7 @@ export function PlanetLesson({
     await praiseThenNext(result.xp);
   };
 
-  // "Well done" and "You're amazing" take turns, as the two questions' frames do. Meeting a letter
-  // asks nothing, so it is not counted.
+  // "Well done" and "You're amazing" take turns, as the two questions' frames do.
   const asked = lesson.steps.slice(0, index).filter((item) => item.kind !== "meet").length;
   const praise = asked % 2 === 0 ? words.say.wellDone : words.say.amazing;
   const praiseLine = asked % 2 === 0 ? "arabic-well-done" : "arabic-amazing";
@@ -391,8 +381,7 @@ export function PlanetLesson({
     return at < index ? "done" : "current";
   });
   const labels = lesson.steps.map((item) => stepName(item, t));
-  // Strict like the Quran planet: nothing can be tapped while the pet speaks or the step's sound
-  // plays, and a step with a sound waits until it was heard once.
+  // Nothing can be tapped while the pet speaks, and a step with a sound waits until it was heard once.
   const busy = !ready || speaking || sounding;
   const waitsForSound = step !== undefined && Boolean(stepSound(step)) && !heard;
   const sound = {

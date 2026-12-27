@@ -130,8 +130,7 @@ export function WaitingCard({
           onFinish={finish}
         />
       ))}
-      {/* The older days' wait here until they are done (Ola, 14/12): "1 more from
-                    Saturday" shows them in this card, each with its day. */}
+      {/* The older days wait here until they are done: "1 more from Saturday" shows them (Ola, 14/12). */}
       {showRest
         ? rest.map((mission) => (
             <TaskRow

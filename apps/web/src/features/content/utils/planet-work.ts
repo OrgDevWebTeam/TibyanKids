@@ -1,8 +1,7 @@
 import { type ApiResult } from "@/shared/api/client";
 import { type ContentRow, readContentPage } from "./content-list";
 
-// What Planets Content shows on each planet besides the lessons children get in order: its published
-// tasks, and everything of the planet that waits for review (docs/contracts/planet-order.md).
+// What Planets Content shows besides the ordered lessons: published tasks, and what waits for review.
 
 /** The planets as Planets Content names them; "character" is the Manners planet. */
 export const PLANETS = ["quran", "arabic", "faith", "character", "story"] as const;

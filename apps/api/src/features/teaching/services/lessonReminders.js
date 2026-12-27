@@ -1,8 +1,4 @@
-// Tells the parent and the teacher 15 minutes before a weekly lesson or a group session (FR-NOT-001),
-// and the teacher again when it starts. The child's reminder is not here: the child's own pages read
-// their lessons (apps/web, use-child-lesson.ts). It runs as every minute begins. The link is never in the notification: the app asks for it when the person
-// joins, so access is checked again and written down. Both also get an email (reminderEmails.js):
-// the parent's has the link, the teacher's opens the app.
+// The reminders 15 minutes before a session (FR-NOT-001). The link is never in the notification.
 import Booking from "../models/Booking.js";
 import GroupSession from "../models/GroupSession.js";
 import { OPENS_EARLY_MINUTES, lessonWindow, sessionWindow } from "./lessonRoom.js";

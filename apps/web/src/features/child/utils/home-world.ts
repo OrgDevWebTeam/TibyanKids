@@ -1,9 +1,7 @@
 import { type PlanetName } from "@/features/child/components/placement/planet-art";
 import { type PlanRow } from "./plan-rows";
 
-// The Space home (Figma "Child World · 6–8", sections 5 and 9): the five
-// planets, the rocket parked by the child's planet and the pet in its ship.
-// Pure parts and the little the home keeps on this device, so they are easy to test.
+// The Space home's planets, rocket and pet: pure parts, and the little the home keeps on this device.
 
 /** A planet of the journey map: the Story planet took the Future skills planet's place. */
 export type HomePlanet = Exclude<PlanetName, "future"> | "story";
@@ -11,10 +9,7 @@ export type HomePlanet = Exclude<PlanetName, "future"> | "story";
 /** The planets in the map's order, from its start: Arabic (the default home planet) to Story. */
 export const HOME_PLANETS: readonly HomePlanet[] = ["arabic", "quran", "manners", "faith", "story"];
 
-/**
- * Each planet's colour (world/planet/*): its glow, its dot, and its ring and tag when the rocket
- * is there. The Story planet uses world/planet/future.
- */
+/** Each planet's colour: its glow, its dot, and its ring and tag when the rocket is there. */
 export const PLANET_COLOR: Record<PlanetName | "story", string> = {
   arabic: "#ffc53d",
   manners: "#ff7a59",

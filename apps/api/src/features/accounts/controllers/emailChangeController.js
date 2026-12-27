@@ -1,5 +1,4 @@
-// A parent changes the email of a verified account. The new address is kept aside until its code is
-// typed: until then they sign in, and get their emails, with the old one.
+// A parent changes a verified email. Until the new one's code is typed, the old one signs in and gets the emails.
 import User from "../models/User.js";
 import { recordAudit } from "../../../shared/security/audit.js";
 import {

@@ -1,10 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-// Light and dark modes (the designer's landing page and Parent Dashboard both have a theme
-// toggle). Dark uses the design system's dark tokens (data-theme="dark"). The first visit follows
-// the device's setting (only the landing page starts dark, as its design does), then the visitor's
-// choice is remembered on this device. A display preference, not personal data. Every page reads the same
-// value, so a mode chosen on one page applies on the next.
+// Light and dark modes. The first visit follows the device, then the choice is remembered on this device.
 
 export type Theme = "light" | "dark";
 

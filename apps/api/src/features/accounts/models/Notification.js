@@ -94,9 +94,7 @@ const notificationSchema = new mongoose.Schema(
     noteId: { type: mongoose.Schema.Types.ObjectId, ref: "SessionNote", immutable: true },
     subject: { type: String, enum: SUBJECTS, immutable: true },
 
-    // What this notice is about, so each person is told once: the lesson and its day for
-    // lesson_starting, lesson_started and lesson_tomorrow, the Quran session for recitation_to_review, the note for
-    // session_note, the child and the day for task_reminder
+    // What this notice is about (a lesson and its day, a session, a note…), so each person is told once
     reminderKey: { type: String, maxlength: 80, immutable: true },
 
     // For lesson_starting and lesson_started: when the same was sent by email. null: not yet

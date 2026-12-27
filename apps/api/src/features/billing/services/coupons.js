@@ -1,5 +1,4 @@
-// Coupons (docs/contracts/admin-coupons.md): a percentage off one payment, up to all of it, once for
-// each family. It is typed when a plan is bought or made bigger, or for the next payment of a plan.
+// Coupons: a percentage off one payment, once for each family.
 import mongoose from "mongoose";
 import Coupon, { CouponUse } from "../models/Coupon.js";
 import AppError from "../../../shared/AppError.js";

@@ -18,8 +18,7 @@ import type { Cycle, Picked, Plan, PlanChoice, PlanKey } from "@/shared/api/subs
 import { useI18n } from "@/shared/i18n/locale-data";
 import { CustomParts } from "./manage-plan-fields";
 
-// Changing or cancelling one parent's plan. Nothing is charged or given back here: before the
-// password the admin reads until when the plan is open, and what the parent pays then.
+// Changing or cancelling one parent's plan.
 
 const MAX_MONTHS = 24;
 

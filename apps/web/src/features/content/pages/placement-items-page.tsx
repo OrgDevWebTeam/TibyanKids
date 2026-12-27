@@ -28,9 +28,7 @@ import {
 } from "@/features/content/components/placement-look";
 import { PlacementOrder } from "@/features/content/components/placement-order";
 
-// Placement test (docs/contracts/placement-items.md): every question, passage and the reading prompt
-// of the placement test, with the bank's health over them. The filters are in the address, so a
-// list can be opened again as it was.
+// Placement test: every item, with the bank's health over them. The filters are in the address.
 
 const FILTER_KEYS = ["track", "step", "ageBand", "status", "q"] as const;
 /** The reading prompt is never made again: it has one code, and a code is never used twice. */
@@ -67,8 +65,7 @@ export function Component() {
     };
   }, [token, query, revision]);
 
-  // The code typed in the search goes to the address once the typing stops. Only a change does:
-  // a navigation for nothing could take the place of the link just clicked.
+  // The typed code goes to the address once typing stops, and only when it changed, so no click is lost.
   useEffect(() => {
     if (search.trim() === (filters.q ?? "")) return;
     const timer = window.setTimeout(() => setFilter("q", search.trim()), 300);

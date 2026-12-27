@@ -1,10 +1,4 @@
-/*
- * The child's PIN screen (Figma "Child World · 6–8", section 1: Enter PIN, Typing, Error,
- * Success). Always the dark scene of the Child World. Values from the Mobile 390×844, Tablet
- * 1024×768 and Desktop 1440×1024 frames: the keys are 64px with a 40px digit on phones, 80px with
- * a 56px digit on tablets and 88px with a 56px digit on desktops, as the frames have them (the key
- * component's note says 88 on tablets too).
- */
+/* The child's PIN screen: always the dark scene. The keys are 64px on phones, 80px on tablets, 88px on desktops. */
 .cw-pin {
   /* world/glass/fill and world/glass/border: white at 3% and 16%. */
   --cw-pin-glass: rgb(255 255 255 / 0.03);
@@ -111,15 +105,7 @@
   }
 }
 
-/*
- * The five planets around the screen (decor/pic1–5) and the soft glow behind each one ("Planet
- * glows"), as in the Mobile 390×844, Tablet 1024×768 and Desktop 1440×1024 frames (the same
- * breakpoints as the tablet and desktop variants of styles.css). A planet keeps its size in px and
- * its place in % of the screen, from the frame edge it sits by; on phones, in % of the page under
- * the frame's 47px status bar (797px). The Arabic frames keep the planets where the English ones
- * have them, so they never mirror. A glow is the planet's colour at 22%, 0.86 of the planet's
- * size, with a layer blur of a quarter of that size (CSS blur is half the Figma value).
- */
+/* The five planets around the screen and their glows. Placed in % from their edge, and never mirrored. */
 .cw-pin-planet {
   position: absolute;
   display: grid;
@@ -259,12 +245,7 @@
   }
 }
 
-/*
- * Success: the rocket goes round the greeting ("Rocket · orbit": clockwise, linear, a 3.6s lap that
- * loops, the nose along the path). It starts at the top, as the frames draw it. The radius is the
- * rocket's distance from the middle of each frame, and its size each frame's too (24×46.8 on phones,
- * 30×58.5 on tablets, 33×64.35 on desktops).
- */
+/* Success: the rocket goes round the greeting, 3.6s a lap, from the top. */
 .cw-pin-orbit {
   --radius: 275px;
   --rocket: 24px;

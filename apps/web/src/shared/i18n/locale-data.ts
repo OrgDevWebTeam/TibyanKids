@@ -10,8 +10,7 @@ export type LocaleData = { locale: Locale; dict: Dictionary };
 
 export const LOCALE_ROUTE_ID = "locale";
 
-// Each loader must return the full Dictionary shape, so a key missing
-// from ar.json fails the type check instead of reaching users (VAL-009).
+// Each loader returns the full Dictionary shape, so a key missing in ar.json fails the type check (VAL-009).
 const loaders: Record<Locale, () => Promise<Dictionary>> = {
   ar: () => import("@/shared/i18n/dictionaries/ar.json").then((m) => m.default),
   en: () => import("@/shared/i18n/dictionaries/en.json").then((m) => m.default),

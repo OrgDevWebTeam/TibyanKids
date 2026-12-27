@@ -3,8 +3,7 @@ import { withPayments } from "../services/paymentAccount.js";
 import { onPayPalEvent } from "../services/onPayPalEvent.js";
 import { apiLimiter } from "../../../shared/middleware/rateLimiter.js";
 
-// POST /webhooks/paypal: PayPal calls it, not a user, so there is no login. Its signature is checked
-// before anything in it is read. Any answer but 2xx makes PayPal send the message again later.
+// PayPal calls it, so no login: its signature is checked first. Any answer but 2xx makes it send again.
 const router = Router();
 
 router.post(

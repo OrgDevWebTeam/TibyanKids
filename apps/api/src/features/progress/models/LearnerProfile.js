@@ -1,9 +1,6 @@
 import mongoose from "mongoose";
 
-// Where one child stands, for the daily planner (BE-03, BE-04): the level in each track, the last
-// ayah, and the mistakes that keep coming back. Derived from the child's Quran attempts by
-// src/features/progress/services/learnerProfile.js, so it can always be built again from them. Facts only: codes and
-// counts, never audio or free text (docs/ai/genai_and_safety_boundaries.md, 2.2).
+// Where one child stands (BE-03, BE-04). Built from the Quran attempts, so it can always be built again.
 const ayahSchema = new mongoose.Schema(
   {
     surah: { type: Number, required: true },
@@ -70,8 +67,7 @@ const learnerProfileSchema = new mongoose.Schema(
     // The same mistake (ayah, word and code) seen at least twice
     repeatedErrors: [mistakeSchema],
 
-    // How many attempts the profile was built from. A slower update built from fewer attempts
-    // never overwrites a newer one.
+    // How many attempts it was built from, so a slower, older update never overwrites a newer one.
     attemptCount: { type: Number, min: 0, default: 0 },
   },
   { timestamps: true },

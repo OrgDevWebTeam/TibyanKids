@@ -24,9 +24,7 @@ import {
   QuietBell,
 } from "./frame-look";
 
-// The frame of every dashboard page (Figma "Parent Dashboard", section 0: PD/Top bar and
-// PD/Sidebar, and "tibyan v2"), in the design's sizes. The design system has no glass tokens yet, so the glass uses
-// surface and sheen.
+// The frame of every dashboard page. The design system has no glass tokens yet: surface and sheen.
 
 type TopBarProps = ThemeProps & {
   parentName?: string;
@@ -45,10 +43,7 @@ type TopBarProps = ThemeProps & {
   areaLabelShort?: string;
   /** The staff role's chip before the profile (Platform Admin: "Role: Platform Admin"). */
   roleLabel?: string;
-  /**
-   * The family's phone top bar (Dashboard · Mobile): the globe in a light circle, and the menu
-   * bare. The page gives the bell FAMILY_BELL_LOOK.
-   */
+  /** The family's phone top bar (Dashboard · Mobile): the globe in a light circle, and the menu bare. */
   familyPhone?: boolean;
 };
 
@@ -118,8 +113,7 @@ export function ParentTopBar({
           <LanguagePill />
           <ThemeToggle theme={theme} onThemeChange={onThemeChange} />
         </div>
-        {/* The family's phone top bar has the globe too (Dashboard · Mobile); the theme stays in
-            the menu. */}
+        {/* The family's phone top bar has the globe too (Dashboard · Mobile); the theme stays in the menu. */}
         {familyPhone && (
           <div className="lg:hidden">
             <LanguagePill compact />
@@ -223,9 +217,7 @@ function AccountMenu({
           className={`hidden size-4 text-ink-muted transition-transform lg:block ${open ? "rotate-180" : ""}`}
         />
       </button>
-      {/* Profile menu ("tibyan v2", States · Profile menu open): 240px, 8px padding, 4px apart,
-          card radius, Elevation/3. The parent's initials and name, a divider, then Log out in the
-          error colour (44px, radius/md, a 20px icon, Body Small). */}
+      {/* Profile menu: the parent's initials and name, a divider, then Log out in the error colour. */}
       <div
         id={menuId}
         hidden={!open}

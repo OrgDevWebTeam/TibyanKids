@@ -190,8 +190,7 @@ export async function listPastLessons(req, res) {
   const since = startOfDay(from, timeZone);
   const until = startOfDay(addDays(to, 1), timeZone);
 
-  // 2. The teacher's bookings that could have a lesson in the range: active or cancelled, made
-  //    before the range ends, and not cancelled before it starts
+  // 2. The teacher's bookings that could have a lesson in the range, also those cancelled during it
   const candidates = await Booking.find({
     teacherId: req.user._id,
     createdAt: { $lt: until },

@@ -23,8 +23,7 @@ import { type Dictionary, useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 import { draftProblems, lastDay, startOf } from "@/features/teacher/utils/group-draft";
 
-// Reserved sessions · group sessions: the pop-ups that create one (its title, Google Meet link and
-// time), change its link, and cancel it.
+// Group sessions: the pop-ups that create one, change its link, and cancel it.
 
 const LINK_EXAMPLE = "https://meet.google.com/abc-defg-hij";
 

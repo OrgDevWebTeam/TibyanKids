@@ -24,10 +24,7 @@ import { QuranCards } from "@/features/teacher/components/quran-cards";
 import { type Reason, ReviewActions } from "@/features/teacher/components/review-actions";
 import { ReviewHeader } from "@/features/teacher/components/review-header";
 
-// Recitation review (Figma "Teacher dashboard", 11 · Recitation review). The teacher reads what
-// the AI found in one recited ayah and decides (POST /teacher/notes/:id/decision), with a note
-// the child's parent reads, or a voice they hear, or both. The child's recording plays when the note has one (only recordings a
-// teacher reviews are kept, for 14 days).
+// Recitation review: the teacher reads what the AI found and decides, with a note or a voice for the parent.
 
 type Data = { ayat: Ayah[] };
 

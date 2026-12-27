@@ -1,5 +1,4 @@
-// The app's ayat for the Quran practice screen (BE-01, FR-QUR-009): the 25 prototype ayat and the
-// surahs the content admin uploaded (src/features/quran/services/referenceAyat.js)
+// The app's ayat (BE-01, FR-QUR-009): the 25 of the prototype and the uploaded surahs
 import config from "../../../shared/settings/env.js";
 import ReferenceRecitation from "../models/ReferenceRecitation.js";
 import AppError from "../../../shared/AppError.js";

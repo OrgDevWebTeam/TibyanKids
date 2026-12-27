@@ -1,7 +1,4 @@
-// The Quran and Arabic levels a child learns at. The placement test sets them, on a plan that has it
-// (`placementTest`, src/features/billing/services/planLimits.js). On a plan without the test, such as the free one, a
-// child who was never tested starts both planets as a beginner. Nothing is saved, so the test still
-// comes first once the family has a plan with it.
+// The Quran and Arabic levels. On a plan without the test the child starts as a beginner, and nothing is saved.
 import { limitsOfFamily } from "../../billing/services/planLimits.js";
 
 /** `{ quranLevel, arabicLevel }`, 0 to 5; null: the placement test comes first. */

@@ -79,8 +79,7 @@ export function HistoryRange({
         <DateRangePicker
           label={dict.datePicker.pick}
           value={{ from: first.from, to: last.to < today ? last.to : today }}
-          // Nothing before the child was added. The API takes a range of up to 366 days, ending
-          // today at the latest.
+          // Nothing before the child was added. The API takes a range of up to 366 days, ending today at the latest.
           min={createdOn ?? "2020-01-01"}
           max={today}
           maxDays={366}

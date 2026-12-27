@@ -1,5 +1,4 @@
-// The session notes job (BE-10): makes the teacher notes of every Quran session that has ended,
-// once. The rules are in noteRules.js.
+// The session notes job (BE-10): makes the teacher notes of every ended session, once.
 import { createHmac } from "node:crypto";
 import config from "../../../shared/settings/env.js";
 import { settings } from "../../../shared/settings/platformSettings.js";
@@ -35,8 +34,7 @@ async function noteSession(session, percent) {
       if (error.code !== 11000) throw error;
     }
   }
-  // Before the session is marked, so a run that stops here tells them the next time. A session that
-  // only ran out of time has no recitation to review.
+  // Before the session is marked, so a run that stops here tells them the next time.
   if (notes.some((note) => note.attemptId)) await tellRecitationsToReview(session);
   // Only the recordings a teacher reviews are kept. It never throws.
   await dropUnreviewedRecordings(session);

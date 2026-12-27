@@ -2,8 +2,7 @@ import mongoose from "mongoose";
 
 export const PLAN_SETTINGS_ID = "plans";
 
-// One document: what the plans cost and give, once a platform admin has changed them. Until then
-// there is none, and the plans are the ones in src/features/billing/services/plans.js.
+// What the plans cost and give, once changed. Until then they are the ones in plans.js.
 export default mongoose.model(
   "PlanSettings",
   new mongoose.Schema(

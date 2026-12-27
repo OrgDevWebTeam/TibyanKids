@@ -1,5 +1,4 @@
-// Where the recording of one recitation attempt is kept, and when it must be deleted (SEC-006).
-// The audio itself is encrypted in the audio storage, never in the database.
+// Where a recording is kept, and when it must be deleted (SEC-006). The audio is never in the database.
 import mongoose from "mongoose";
 import ArabicAttempt from "../../arabic/models/ArabicAttempt.js";
 import QuranAttempt from "./QuranAttempt.js";
@@ -43,8 +42,7 @@ const audioRecordingSchema = new mongoose.Schema(
     // The size of the recording before encryption, in bytes
     bytes: { type: Number, min: 1, immutable: true },
 
-    // SHA-256 of the recording before encryption: checked each time it is played, so a damaged or
-    // replaced file is never sent. Not required, for records from before it existed.
+    // SHA-256 of the recording, checked each time it is played. Older records have none.
     sha256: { type: String, match: /^[0-9a-f]{64}$/, immutable: true },
 
     expiresAt: { type: Date, required: true, immutable: true },
@@ -69,8 +67,7 @@ audioRecordingSchema.pre("validate", async function () {
 
 // One recording per attempt
 audioRecordingSchema.index({ attemptId: 1 }, { unique: true });
-// Finding what must be deleted: everything of a child, or everything that has expired.
-// Not a TTL index: MongoDB would delete this record and leave the file behind.
+// Finding what must be deleted. Not a TTL index: MongoDB would delete this and leave the file behind.
 audioRecordingSchema.index({ childId: 1 });
 audioRecordingSchema.index({ expiresAt: 1 });
 

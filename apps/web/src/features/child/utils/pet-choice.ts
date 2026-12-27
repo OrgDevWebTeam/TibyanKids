@@ -11,9 +11,7 @@ import rabbitWaveUrl from "@/assets/pets/rabbit-ship-wave.webp";
 import rabbitShipUrl from "@/assets/pets/rabbit-ship.webp";
 import rabbitUrl from "@/assets/pets/rabbit.webp";
 
-// The child's space buddy (Figma "Child World · 6–8", section 4 · Pet). The API keeps
-// the choice (pet-api.ts). A copy stays on this device, per child, so every screen of the child's
-// world draws the pet without waiting; the pet screen and the home bring it up to date.
+// The child's pet. The API keeps the choice; the copy on this device draws it without waiting.
 
 /** The pets of the design, in the frames' order. */
 export const PETS = ["rabbit", "cat", "dog", "bird"] as const;
@@ -28,10 +26,7 @@ export const PET_ART: Record<Pet, string> = {
   bird: birdUrl,
 };
 
-/**
- * The pet in its ship (CW/Pet in ship, Brand assets), for the Space home's pet dock: quiet
- * ("Default") and waving ("Greeting", the first visit only). 256px, about twice the desktop size.
- */
+/** The pet in its ship, for the Space home's pet dock: quiet and waving. 256px, about twice the desktop size. */
 export const PET_SHIP_ART: Record<Pet, { quiet: string; waving: string }> = {
   rabbit: { quiet: rabbitShipUrl, waving: rabbitWaveUrl },
   cat: { quiet: catShipUrl, waving: catWaveUrl },

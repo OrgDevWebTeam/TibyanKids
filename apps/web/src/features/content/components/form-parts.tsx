@@ -3,8 +3,7 @@ import { ELEVATION_3, filterFieldClasses } from "@/shared/components/filter-sele
 import { CircleAlertIcon } from "@/shared/components/dashboard-icons";
 import { ChevronDownIcon } from "@/shared/components/session-icons";
 
-// The fields of Ola's Add content forms: a list with a placeholder, a switch, the day field with its
-// calendar, and the languages of a form. Each has its label, hint and error, linked for screen readers.
+// The fields of the Add content forms, each with its label, hint and error linked for screen readers.
 
 /** A hint under a field, or its error in its place (Caption, danger, with the alert icon). */
 export function FieldNote({

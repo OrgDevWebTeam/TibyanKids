@@ -35,10 +35,7 @@ import { areaRedirect } from "@/shared/session/area-access";
 import { getSession, useSession } from "@/shared/session/session-store";
 import { useTheme } from "@/shared/utils/theme";
 
-// The teacher's frame (Figma "Teacher Dashboard"): the top bar, the teacher's sidebar, then the
-// page. The same frame as the parent dashboard, with the teacher's pages in the sidebar. The bell
-// opens the teacher's newest notifications in a dropdown. From any page, a group session that is over
-// takes the teacher to upload its recording (use-recording-due.ts).
+// The teacher's frame. A group session that is over takes the teacher to upload its recording.
 
 type LayoutData = {
   /** Recordings waiting for the teacher, for the sidebar's count (0 when they cannot be read). */

@@ -12,16 +12,12 @@ import {
   itemIssues,
 } from "../services/placementFile.js";
 
-// One version of an item of the placement test's bank (docs/contracts/placement-items.md): a
-// question, a passage, or the reading prompt. Written and reviewed by the content team as content is
-// (docs/contracts/content-review.md). What children get is a release of the published versions
-// (PlacementBank.js).
+// One version of a placement item: a question, a passage or the reading prompt. Children get releases of them.
 
 /** The statuses of a version still being worked on: one per code at a time. */
 export const OPEN_STATUSES = ["draft", "in_review", "approved", "rejected"];
 
-// An approval given outside the app, recorded as it was given: by a person who has no account. It is
-// never a reviewedBy (decision of 2026-12-22, docs/contracts/placement-items.md).
+// An approval given outside the app, by a person who has no account. It is never a reviewedBy.
 export const signOffSchema = new mongoose.Schema(
   {
     by: { type: String, required: true, trim: true, maxlength: 100 },
@@ -55,8 +51,7 @@ const placementItemSchema = new mongoose.Schema(
 
     type: { type: String, enum: PLACEMENT_ITEM_TYPES, required: true, immutable: true },
 
-    // The item as placement_items.json writes it, without its code. Checked by the same zod schemas
-    // (features/placement/services/placementItems.js). An ayah is only its surah and number: its text is never here.
+    // The item without its code, checked by the zod schemas. An ayah is only its surah and number.
     body: { type: mongoose.Schema.Types.Mixed, required: true },
 
     // Read from the body on every save, for the lists and their filters only
@@ -77,8 +72,7 @@ const placementItemSchema = new mongoose.Schema(
 
     status: { type: String, enum: CONTENT_STATUSES, default: "draft" },
 
-    // A published version a reviewer turned off: it stays published, out of the bank children get,
-    // until it is turned on again (Mousa, 2026-12-27, as Taxonomy's switch)
+    // Published but turned off by a reviewer: out of the bank children get until it is on again
     inactive: { type: Boolean, default: undefined },
 
     // Set while the status is one of OPEN_STATUSES, for the index that allows one such version per code

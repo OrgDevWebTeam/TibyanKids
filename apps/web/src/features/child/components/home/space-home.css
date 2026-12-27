@@ -1,10 +1,4 @@
-/*
- * The Space home's journey map (Figma "Child World · 6–8", sections "9· Space home · Journey map"
- * and 9b): Phone landscape (844×390), Tablet (1024×768) and Desktop (1440×1024), English and
- * Arabic, dark only. The map's places come from journey.ts; the planets are drawn here at the
- * "Revised home" desktop size (a 156px box, the frames' 124.8px planet at 80%) and scaled by the
- * map (space-home.tsx).
- */
+/* The Space home's journey map. The places come from journey.ts; the planets are drawn at the desktop size. */
 
 /* "Journey scroller (horizontal scroll · clip)": the whole screen, sideways only, no bar. */
 .cw-journey {
@@ -69,9 +63,7 @@
   transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Selected (the rocket is here): a dashed ring in the planet's colour (4.32px, dashes 14.4 / 11.52
-   in the frame) and a glow behind it (126.72px, 45%, layer blur 40.32, half of it in CSS), a little
-   bigger for Arabic and Quran. The ring is drawn in a 156px box and scaled. */
+/* Selected (the rocket is here): a dashed ring in the planet's colour and a glow, bigger for Arabic and Quran. */
 .cw-journey-ring,
 .cw-journey-glow {
   position: absolute;
@@ -102,8 +94,7 @@
   height: 168px;
 }
 
-/* The progress of a resting planet: the arc on the glass track (world/glass/border), and the
-   percentage above it, 12px (10px on phones) on every screen, so the map's scale is taken out. */
+/* The progress of a resting planet. The percentage keeps its size, so the map's scale is taken out. */
 .cw-journey-progress {
   position: absolute;
   left: 0;
@@ -141,8 +132,7 @@
   }
 }
 
-/* The name tag: Glass/Child · Control under the planet (Not started: the planet's dot, the name
-   in text/primary), filled with the planet's colour when the rocket is here. */
+/* The name tag under the planet, filled with the planet's colour when the rocket is here. */
 .cw-journey-tag {
   position: absolute;
   left: 0;
@@ -219,8 +209,7 @@
   outline-offset: 4px;
 }
 
-/* The rocket (CW/Brand rocket, 39.38 × 76.8 on desktops), parked nose up on its planet's bottom
-   point; space-home.tsx moves it on a trip. */
+/* The rocket, parked nose up on its planet's bottom point; space-home.tsx moves it on a trip. */
 .cw-journey-rocket {
   position: absolute;
   left: 0;

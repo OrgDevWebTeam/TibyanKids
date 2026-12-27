@@ -3,9 +3,7 @@ import { z } from "zod";
 // The voice service makes takes with seeds 1 to 40 (services/voice, MAX_SEED)
 export const MAX_SEED = 40;
 
-// The content admin's Arabic items (features/arabic/models/ArabicItem.js). Their format here; that they fit the
-// app's content (its letters, the gap and its word, different codes) is checked with the whole
-// content (contentProblems, src/features/arabic/services/arabicItems.js).
+// The format of the content admin's Arabic items. contentProblems checks that they fit the app's content.
 const text = z
   .object({ ar: z.string().trim().min(1).max(200), en: z.string().trim().min(1).max(200) })
   .strict();

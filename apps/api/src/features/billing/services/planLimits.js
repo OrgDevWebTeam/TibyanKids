@@ -1,9 +1,4 @@
-// What a family's plan allows now (docs/contracts/admin-plans.md, "Limits"). A platform admin sets the
-// limits of each plan, and a change is for every family on it at once: nothing is kept with the
-// subscription. A family with more seats in group sessions than its plan allows keeps them and cannot
-// add more. One with more children keeps them all, but only the ones added first are open: the others
-// are locked until the plan has a place for them. Weekly lessons follow the plan the family has now
-// (features/teaching/services/planLessons.js).
+// What a family's plan allows now. Over a new limit, nothing is taken away; children past it are locked.
 import BillingAccount from "../models/BillingAccount.js";
 import Child from "../../children/models/Child.js";
 import Family from "../../accounts/models/Family.js";

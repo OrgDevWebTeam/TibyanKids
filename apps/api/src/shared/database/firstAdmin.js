@@ -1,5 +1,4 @@
-// The first platform admin of a new server. Every other one is made with an account that exists, so
-// this works only while there is none, whatever its state (docs/DEPLOYMENT.md, "Staging from a USB drive").
+// The first platform admin of a new server. It works only while there is none (docs/DEPLOYMENT.md).
 import bcrypt from "bcrypt";
 import User from "../../features/accounts/models/User.js";
 import { firstAdminSchema } from "../../features/accounts/validation/authValidation.js";

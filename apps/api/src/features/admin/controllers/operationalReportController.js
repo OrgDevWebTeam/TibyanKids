@@ -1,6 +1,4 @@
-// The Platform Admin's Reports page (docs/contracts/admin-reports.md). It lists
-// every report. Those about content are only read here: the Review Admin decides them, so the
-// routes that change a report do not find them.
+// The Platform Admin's Reports page. Those about content are only read here: the Review Admin decides them.
 import Content from "../../content/models/Content.js";
 import ContentReport from "../../content/models/ContentReport.js";
 import Family from "../../accounts/models/Family.js";

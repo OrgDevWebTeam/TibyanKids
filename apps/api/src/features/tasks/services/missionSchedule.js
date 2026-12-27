@@ -1,7 +1,4 @@
-// When a task shows (Add content · When): on each of the days the content admin picked, or once for a
-// child who just joined (a starter task). A task with neither is given by the rules after a lesson or
-// story, as before. A task from before several days could be picked has one taskDate, and `daily`
-// repeats it every day from then.
+// When a task shows: on its days, or once for a new child. An old `daily` task repeats from its taskDate.
 import { platformZone } from "../../../shared/settings/platformZone.js";
 import { dayOf } from "../../../shared/days.js";
 

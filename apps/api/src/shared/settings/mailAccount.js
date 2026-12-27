@@ -1,5 +1,4 @@
-// What the platform sends email with: the Resend account a platform admin saved, or else
-// RESEND_API_KEY and MAIL_FROM of the server. platformSettings.js keeps it up to date.
+// What the platform sends email with: the account an admin saved, or else the server's settings.
 import config from "./env.js";
 import { secretBox } from "../security/secretBox.js";
 

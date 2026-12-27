@@ -19,10 +19,7 @@ type TaskRowProps = ObserveProps & {
   headingLevel?: 3 | 4;
   /** Shown when the family has several children. */
   childName?: string;
-  /**
-   * Family Tasks' Pending observations: a clock by the title, then the observation, with no frame,
-   * status or tip.
-   */
+  /** Pending observations: a clock by the title, then the observation, with no frame. */
   plain?: boolean;
 };
 

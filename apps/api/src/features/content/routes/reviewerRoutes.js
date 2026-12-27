@@ -1,6 +1,4 @@
-// The reviewer's own Settings (Mohammad, 2026-12-26; docs/contracts/content-admin-profile.md): the
-// name, the site language and a new email, with the content admin's handlers. The password is
-// changed at /auth/password, as for every account, and the theme stays in the browser.
+// The reviewer's own Settings, with the content admin's handlers. The password is changed at /auth/password.
 import { Router } from "express";
 import authenticate from "../../../shared/middleware/authenticate.js";
 import authorize from "../../../shared/middleware/authorize.js";

@@ -71,10 +71,7 @@ export function SummaryRow({ label, children }: { label: string; children: React
 
 type PickProps = {
   teacher?: FamilyTeacher;
-  /**
-   * "free" (Book): only the teacher's free times, as chips. "any" (Pick another time): the parent
-   * chooses any hour of any day; the teacher accepts or declines it.
-   */
+  /** "free" (Book): only the teacher's free times. "any" (Pick another time): any hour of any day. */
   mode: "free" | "any";
   /** The time chosen first (Book: the soonest, or the filter's); else the teacher's soonest. */
   initial?: FreeTime;

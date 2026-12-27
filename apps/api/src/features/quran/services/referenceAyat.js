@@ -1,8 +1,4 @@
-// The ayat the app has a reference recitation for (AYAT): their text, word by word, and when each
-// word is said in the recitation. The 25 prototype ayat (FR-QUR-009) come with the app, read once
-// from packages/contracts/data, the same files the AI service uses. The content admin adds whole
-// surahs by uploading the reciter's files (src/features/quran/services/referenceUploads.js): their text comes from
-// the whole Quran's (quran_text.json, Tanzil), their timings from the upload's check.
+// The ayat the app has a recitation for: 25 from the shared files, and the surahs the content admin uploaded.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -110,8 +106,7 @@ export function uploadedAyat(recitations) {
 /** Sorts ayat as they are in the Quran. */
 const byOrder = (a, b) => a.surah - b.surah || a.ayah - b.ayah;
 
-// AYAT is replaced, never changed, when the uploaded surahs are read again (setUploadedAyat): an
-// importer always sees the list of now. BY_KEY and SIZES follow it.
+// AYAT is replaced, never changed, so an importer always sees the list of now. BY_KEY and SIZES follow it.
 export let AYAT = BUNDLED;
 let BY_KEY = new Map();
 let SIZES = new Map();

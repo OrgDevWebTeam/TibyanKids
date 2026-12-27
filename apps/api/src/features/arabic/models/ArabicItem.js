@@ -1,14 +1,6 @@
 import mongoose from "mongoose";
 
-// One Arabic item the content admin wrote (src/features/arabic/services/arabicContent.js), added to the app's own
-// (packages/contracts/data/arabic_items.json), which cannot be changed:
-// - letter: { letter, name: { ar, en } }, one the 28 do not have, such as ة;
-// - word: { word, meaning: { ar, en }, question?: { choices, answer } }, its meaning question;
-// - sentence: { sentence, gap, wordCode, en }, the gap filled by one of the words;
-// - letterQuestion: { letterCode, prompt, choices, answer, audioUrl? }, asked after the letter.
-// `content` is in the content file's format and checked with it (src/features/arabic/services/arabicItems.js). A word
-// or a sentence reaches children once the content admin approved the pet's voice saying it, a letter
-// once its name and its sound are recorded (features/arabic/models/LetterRecording.js).
+// One Arabic item the content admin wrote: a letter, word, sentence or letterQuestion, checked as the file's are.
 const voiceSchema = new mongoose.Schema(
   {
     file: { type: String, match: /^[A-Z0-9-]{3,50}\.wav$/, required: true },
@@ -19,8 +11,7 @@ const voiceSchema = new mongoose.Schema(
   { _id: false },
 );
 
-// A take of the voice, made for `takesText` (src/features/arabic/controllers/arabicVoiceController.js): its seed and
-// whether the AI's reading check heard the text in it (null: the check could not tell)
+// A take of the voice: its seed, and whether the AI heard the text in it (null: it could not tell)
 const takeSchema = new mongoose.Schema(
   {
     seed: { type: Number, min: 1, max: 40, required: true },

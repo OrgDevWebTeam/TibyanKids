@@ -5,9 +5,7 @@ import { clock, readWaveform } from "@/shared/utils/waveform";
 import { PauseIcon, PlayIcon } from "./dashboard-icons";
 import { FOCUS_RING } from "./frame-look";
 
-// A short recording in a card: a child's recitation, or what a teacher said about it. It is loaded
-// the first time it is played (listening to a child is written down, so never before), then shows
-// its waveform and its length, and the listener can move in it.
+// A short recording in a card. Loaded only when played, because listening to a child is written down.
 
 const BARS = 36;
 /** Drawn until the recording is loaded. */

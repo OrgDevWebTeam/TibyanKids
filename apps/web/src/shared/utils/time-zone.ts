@@ -1,5 +1,4 @@
-// Where this device is, as the browser knows it ("America/New_York"). It follows the device's
-// clock settings, so it needs no permission and no location.
+// Where this device is, as the browser knows it ("America/New_York").
 
 /** The platform's own time zone: used until somebody's is known. */
 export const PLATFORM_TIME_ZONE = "Asia/Amman";

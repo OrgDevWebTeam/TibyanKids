@@ -1,6 +1,5 @@
 export const DOMAINS = ["faith", "quran", "arabic", "character", "future_skills"];
-// The last band is 12 and over, up to MAX_CHILD_AGE (Osama, 17/12). Its stored name stays "12-14",
-// as content, competencies and sessions already hold it.
+// The last band is 12 and over (Osama, 17/12). Its stored name stays "12-14", as saved content has it.
 export const AGE_BANDS = ["6-8", "9-11", "12-14"];
 
 // The ages a parent can add a child at (Osama, 17/12: up to 18, the CRS said 14)
@@ -9,12 +8,10 @@ export const MAX_CHILD_AGE = 18;
 export const LANGUAGES = ["ar", "en"];
 export const ROLES = ["child", "parent", "teacher", "content_admin", "reviewer", "platform_admin"];
 
-// The longest name a user can have. The registration check and the User model both use it, so a
-// name that passes the check can always be saved.
+// The longest name a user can have, for the check and the model alike, so a checked name can be saved.
 export const USER_NAME_MAX_LENGTH = 80;
 
-// The longest name a child can have. The validation and the Child model both use it. It matches the
-// limit of the child form in the web app.
+// The longest name a child can have, the same as in the web app's form.
 export const CHILD_NAME_MAX_LENGTH = 50;
 
 // The longest nickname a child can have. The validation and the Child model both use it.

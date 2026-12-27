@@ -1,8 +1,4 @@
-/*
- * Sign-in and sign-up pages (G06, G03), from the designer's file "auth.html" (21/11). Colours come
- * from the @tibyan/ui tokens of the dark scene ([data-theme="dark"]); see-through layers mix them
- * with transparency. Sizes, timings and positions follow the file.
- */
+/* The sign-in and sign-up pages (G06, G03). Colours come from the dark scene's @tibyan/ui tokens. */
 
 .auth-page {
   --auth-dir: 1;
@@ -559,8 +555,7 @@
   height: 32px;
 }
 
-/* Tone=Success ("Account created" and "Password changed!"): a solid green circle. The design has no
-   icon in it; ours keeps one until Ola says (audit 14/12). */
+/* The success circle. The design has no icon in it; ours keeps one until Ola says (audit 14/12). */
 .auth-badge[data-tone="success"] {
   background: var(--tibyan-success-fill);
   color: var(--tibyan-on-fill);
@@ -619,8 +614,7 @@
   gap: 8px;
 }
 
-/* Text styles from the design system: Label (16/24 Bold) and Input (16/24 Medium), with the same
-   line height in Arabic and English. */
+/* Text styles from the design system: Label and Input, with the same line height in Arabic and English. */
 .auth-field > label {
   font-weight: 700;
   line-height: 24px;
@@ -945,8 +939,7 @@
 
 /* Sign up in two steps and the emailed code (Figma "tibyan v2", section "2 · Sign up"). */
 
-/* A label with a note at the end of its line: "Country ... Optional" (Figma "Login and sign up",
-   "signup · Step 1 · Your details"). */
+/* A label with a note at the end of its line: "Country ... */
 .auth-field > label:has(.auth-label-note) {
   display: flex;
   align-items: baseline;
@@ -1006,8 +999,7 @@
   direction: ltr;
 }
 
-/* The forgotten password's code has six digits (docs/contracts/forgot-password.md). The design has
-   no frame for it: the same boxes, six to a row, a little shorter. */
+/* The forgotten password's six digits: the same boxes, a little shorter (no frame for it in the design). */
 .auth-code-boxes[data-length="6"] {
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 6px;

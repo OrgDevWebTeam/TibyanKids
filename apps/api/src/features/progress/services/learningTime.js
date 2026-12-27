@@ -1,6 +1,4 @@
-// About how many minutes a child learned in a week, for the weekly report (FR-PAR-002). The app does
-// not follow the child with a timer: this is worked out from what is saved anyway, so it is an
-// estimate, and the screen says "about".
+// About how many minutes a child learned in a week. No timer: an estimate, and the screen says "about".
 import ArabicAttempt from "../../arabic/models/ArabicAttempt.js";
 import Assessment from "../../placement/models/Assessment.js";
 import Competency from "../models/Competency.js";

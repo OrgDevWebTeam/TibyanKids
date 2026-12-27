@@ -15,8 +15,7 @@ import {
   uploadError,
 } from "@/features/content/components/video-card";
 
-// The video of a planet lesson or a story (Add content, New and Edit planet content): the author's
-// own preview, the upload, and asking how an AVI or MKV is going until the server has made it ready.
+// The video of a lesson or story: the preview, the upload, and asking how an AVI or MKV is going.
 
 /** How long to wait for the preview to say the video's length before sending it without. */
 const LENGTH_WAIT_MS = 3000;

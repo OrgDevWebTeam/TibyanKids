@@ -6,6 +6,5 @@ export const EDITOR_LIMITS = Object.freeze({
   taskTextLength: 500,
 });
 
-// The challenge type is a code such as "honest_action". The app shows its name in each language.
-// The design has no list of the types yet, so only the shape is checked.
+// The challenge type is a code such as "honest_action". There is no list yet, so only its shape is checked.
 export const CHALLENGE_TYPE = /^[a-z][a-z0-9_]{0,39}$/;

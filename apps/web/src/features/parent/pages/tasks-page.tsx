@@ -27,14 +27,7 @@ import {
 } from "@/features/parent/components/task-week";
 import { PendingTasks, TodayTasks } from "@/features/parent/components/task-sections";
 
-// Family tasks (Figma "Parent Dashboard", section 2), with the parent's observation (P03,
-// FR-FAM-002): how a family task works, then today's timeline (today's progress, observations
-// still open from earlier days, today's tasks) with the rail beside it ("This week" and "How
-// observations help"). Missions are open all day, two a day (Ola). The week switcher goes back a
-// week at a time (#167); another week lists its own missions. This week's value (#178) heads the
-// rail on this week only (Osama, 14/12). Under the child's tasks is "Recommended actions": the
-// family tasks suggested to the parents that day (Mohammad, 25/12), which count in none of the
-// progress, and the last weekly report's ideas.
+// Family tasks (P03, FR-FAM-002): today's timeline, with "This week" and "How observations help" beside it.
 
 /** The tasks of the chosen child. */
 export function Component() {
@@ -53,8 +46,7 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
   const current = offset === 0;
   const now = new Date();
   const start = weekStart(now, offset);
-  // This week shows the latest missions, so one still open from last week waits under Pending
-  // observations; another week shows exactly its own.
+  // This week shows the latest missions, so an open one from last week waits here; another week only its own.
   const { state, announcement, reload, observe, finish, addNote } = useChildMissions(
     childId,
     t.saved,
@@ -66,8 +58,7 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
   const family = familyTasksOf(shown);
   const earlier = tasksOf(missions);
   const pending = current ? pendingFromEarlier(missions, now) : [];
-  // Pending observations: the latest earlier day's, the others behind "1 more from Saturday", as on
-  // the dashboard home (Ola, 14/12).
+  // Pending observations: the latest earlier day's, the others behind "1 more from Saturday" (Ola, 14/12).
   const { latest, rest, restDay } = splitPending(pending);
   const [first] = latest;
   const latestDay = first ? new Date(first.assignedAt) : undefined;
@@ -118,8 +109,7 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
         {announcement}
       </p>
 
-      {/* Content: today's timeline (16px between its blocks) and the 340px rail beside it from
-          1280px, under it on smaller screens; 24px between them. */}
+      {/* Today's timeline, and the 340px rail beside it from 1280px. */}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
         <div className="flex min-w-0 flex-col gap-4">
           {state.status === "loading" && (
@@ -151,8 +141,7 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
           )}
 
           {!current && earlier.length > 0 && (
-            // Another week: its missions, newest first, each with its answer or still open. The
-            // rail's card already carries the week's name as a region, so this one stays unnamed.
+            // Another week: its missions, newest first. Unnamed, as the rail's card already carries the week's name.
             <section className="flex flex-col gap-4">
               <h2 className="sr-only">{label}</h2>
               {earlier.map((mission) => (
@@ -170,8 +159,7 @@ function ChildTasks({ childId, childName }: { childId: string; childName: string
           )}
 
           {today.length > 0 && (
-            // Day progress: how many of today's missions are answered, with a success meter on a
-            // light track, straight on the page (no card in the design).
+            // Day progress: how many of today's missions are answered.
             <div className="flex flex-col gap-3">
               <p className="text-lg leading-6 font-bold text-ink">{progressText}</p>
               <div

@@ -1,7 +1,4 @@
-// What each level of the Arabic planet teaches, in order (beginner: letters, intermediate: words,
-// advanced: sentences): every item of the level's stage, in sets of a few (PER_DAY). The content admin
-// changes the order on Planets Content; the days are not planned (Mohammad, 2026-12-25). An item that
-// is not in the saved order, such as a new letter, comes after the others.
+// What each Arabic level teaches, in order. An item not in the saved order comes after the others.
 import ArabicPlan from "../models/ArabicPlan.js";
 import { PER_DAY } from "./arabicDay.js";
 import { ARABIC } from "./arabicItems.js";

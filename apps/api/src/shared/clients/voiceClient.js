@@ -1,7 +1,4 @@
-// HTTP client for the internal voice service (services/voice). Owner: Qussai.
-// It sends a child's name and a language, and gets back the pet's welcome with that name as a WAV
-// clip. Only the name crosses this boundary: no child id or family id. It also asks for takes of
-// the content admin's Arabic words and sentences.
+// The voice service. Only the name crosses this boundary: no child id or family id.
 
 /** Asks the voice service; tests give their own fetch. */
 export function createVoiceClient({ baseUrl, timeoutMs, fetchFn = fetch }) {
@@ -9,10 +6,7 @@ export function createVoiceClient({ baseUrl, timeoutMs, fetchFn = fetch }) {
   const takeUrl = new URL("/v1/take", baseUrl).toString();
 
   return {
-    /**
-     * One take (WAV) of an Arabic word or sentence the content admin wrote, with this seed (1–40),
-     * or null when the service is down, slow or wrong.
-     */
+    /** One take (WAV) of an Arabic text with this seed (1–40), or null when the service failed. */
     async take(text, seed) {
       const form = new FormData();
       form.set("text", text);

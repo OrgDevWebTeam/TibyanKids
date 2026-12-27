@@ -8,11 +8,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 import { type ApiResult } from "@/shared/api/client";
 import { clearActiveChild, getSession, setActiveChild } from "@/shared/session/session-store";
 
-// The child's PIN screen (FR-AUTH-002, FE-06, Figma "Child World · 6–8", section 1) on its own
-// page. "Enter child interface" on the dashboard opens it, and so does the child's Log Out. The
-// child comes in the history entry (`{ childId }`), not in the address; without one (an address
-// typed or bookmarked) the parent's dashboard opens instead. There is no profile picker: tibyan v2
-// has none.
+// The child's PIN screen (FR-AUTH-002, FE-06). The child comes in the history entry, not in the address.
 
 type ChildPinData = { children: ApiResult<ChildDetails[]>; plan?: FamilyPlan } | null;
 

@@ -1,6 +1,4 @@
-// What one lesson is about, such as "Surah Al-Ikhlas, ayat 1 to 3" (FE-08, docs/contracts/lessons.md).
-// The teacher writes it for each date, and the child's family reads it. Without one, the lesson has
-// the topic the parent wrote when booking (bookingController.js).
+// What one lesson is about. The teacher writes it for each date; without one, the parent's topic is used.
 import mongoose from "mongoose";
 import AppError from "../../../shared/AppError.js";
 import Booking from "../models/Booking.js";

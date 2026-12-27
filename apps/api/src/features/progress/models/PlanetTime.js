@@ -1,6 +1,4 @@
-// How long a child was on a planet on one day: for the minutes a day of the family's plan
-// (src/features/progress/services/planetTime.js) and for Child growth (src/features/progress/services/planetMinutes.js), which shows it from
-// the child's first day. It is kept until the child or the family is deleted.
+// How long a child was on a planet on one day: for the plan's minutes a day and for Child growth.
 import mongoose from "mongoose";
 import { PLANETS } from "../../billing/services/planLines.js";
 

@@ -1,5 +1,4 @@
-// Keeps a secret an admin entered (a PayPal secret, an email key) encrypted in the database. The key
-// comes from JWT_SECRET, so after a new JWT_SECRET each secret has to be entered again.
+// Keeps an admin's secret encrypted. The key comes from JWT_SECRET: after a new one, enter each secret again.
 import { hkdfSync } from "node:crypto";
 import config from "../settings/env.js";
 import { createAudioCipher } from "../storage/audioCipher.js";

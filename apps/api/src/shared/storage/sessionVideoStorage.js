@@ -83,10 +83,7 @@ export function createSessionVideoStorage({ directory, hexKey }) {
       return key;
     },
 
-    /**
-     * The bytes from `start` to `end` (both included) of the video, piece by piece. Throws when a
-     * piece was changed, or the key is wrong. Null when the file is not there.
-     */
+    /** The bytes from `start` to `end` (both included), piece by piece. Throws when a piece was changed. */
     async open(key) {
       assertKey(key);
       let file;

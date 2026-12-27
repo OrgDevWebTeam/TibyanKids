@@ -1,8 +1,6 @@
 import mongoose from "mongoose";
 
-// The video of one lesson of a weekly booking, uploaded by its teacher after the lesson. Only the
-// child's parent and the platform admins can watch it (src/features/teaching/controllers/sessionRecordingController.js). The file is kept
-// encrypted (src/shared/storage/sessionVideoStorage.js) until `expiresAt`, then deleted.
+// The video of one lesson, for the child's parent and the platform admins. Encrypted until `expiresAt`.
 const sessionRecordingSchema = new mongoose.Schema(
   {
     bookingId: { type: mongoose.Schema.Types.ObjectId, ref: "Booking", required: true },
@@ -16,8 +14,7 @@ const sessionRecordingSchema = new mongoose.Schema(
     contentType: { type: String, required: true },
     bytes: { type: Number, required: true, min: 1 },
     expiresAt: { type: Date, required: true },
-    // Only the teacher sees it, and can still change it, until they submit it to the parent
-    // (src/features/teaching/services/sessionDrafts.js). Not set on what was sent before there were drafts.
+    // Only the teacher sees it, until they submit it. Not set on what was sent before there were drafts.
     draft: { type: Boolean },
   },
   { timestamps: true },

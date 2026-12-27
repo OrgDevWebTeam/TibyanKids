@@ -1,6 +1,4 @@
-// The pet's meals of a day: one for each task given to the child that day, so the content admin's
-// tasks decide how many there are. Nobody presses "Done": a parent confirms a home task, and a linked
-// task is done with its content.
+// The pet's meals of a day: one for each task given to the child that day.
 import { platformZone } from "../../../shared/settings/platformZone.js";
 import Child from "../../children/models/Child.js";
 import Content from "../../content/models/Content.js";

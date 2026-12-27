@@ -1,7 +1,6 @@
 import { type ReactNode } from "react";
 
 // Line icons of the Parent Dashboard design (Lucide paths, 24×24, stroke = current colour).
-// Decorative only: every control that shows one also has a text label or an aria-label.
 
 /** One icon, drawn from its lines. */
 function Icon({

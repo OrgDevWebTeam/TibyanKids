@@ -1,8 +1,7 @@
 import { useI18n } from "@/shared/i18n/locale-data";
 import { type Subject } from "@/shared/api/teacher-profile";
 
-// PD/Subject tag: color/domain/<subject>/tint behind color/domain/<subject>/text (the dark values
-// are the growth cards' Arabic pair and the green of the dark theme).
+// A subject's tag, in its domain's colours.
 const SUBJECT_TAG: Record<Subject, string> = {
   quran:
     "bg-[#d4f7e6] text-[#0f7a52] in-data-[theme=dark]:bg-[#0a5238] in-data-[theme=dark]:text-[#96eabe]",

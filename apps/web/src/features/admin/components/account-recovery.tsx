@@ -16,8 +16,7 @@ import { Identity, NewEmail } from "@/features/admin/components/recovery/recover
 import { Review, Completed, Details } from "@/features/admin/components/recovery/recovery-review";
 import { RecoveryHeader, StopDialog } from "@/features/admin/components/recovery/recovery-header";
 
-// Account recovery for a parent (docs/contracts/admin-account-recovery.md). The API decides every
-// step; this only shows the case it sends back.
+// Account recovery for a parent (docs/contracts/admin-account-recovery.md).
 
 /** Helps a parent who lost their email, step by step. */
 export function AccountRecovery({

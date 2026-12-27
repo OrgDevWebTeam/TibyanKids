@@ -3,9 +3,7 @@ import { type ArabicDayLevel, type DailyPlan, type PlanRule } from "@/features/c
 /** What a row needs from the 25 ayat of the prototype (GET /quran/ayat): the surah's names. */
 type SurahNames = { surah: number; surahNameAr: string; surahNameEn: string };
 
-// The rows of "Today's missions" (FE-02, Figma "Child World · 6–8", section 12: Missions · Today's
-// missions side sheet). Each item of the day's plan (BE-04) is one mission. Pure, so it is easy to
-// test.
+// The rows of "Today's missions".
 
 export type PlanRow = {
   /** Finished today; missing when the API does not say. */

@@ -31,8 +31,7 @@ import audited, { ownAccount, ownSwitches } from "../../../shared/middleware/aud
 const router = Router();
 router.use(apiLimiter);
 
-// The content admin's own Admin profile (docs/contracts/content-admin-profile.md). "me" is always
-// the signed-in account: no route takes a user id.
+// The content admin's own Admin profile (docs/contracts/content-admin-profile.md).
 router.use(authenticate, authorize("content_admin"));
 
 router.get("/me", getMyAccount);
@@ -49,8 +48,7 @@ router.patch(
   saveMyNotifications,
 );
 
-// A new email, as the parent's: it changes only once the code sent to the new address is typed.
-// The password is asked first; loginLimiter counts wrong passwords and codes.
+// A new email: the password first, then the code. loginLimiter counts wrong passwords and codes.
 router.post(
   "/me/email",
   loginLimiter,

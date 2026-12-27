@@ -29,8 +29,7 @@ const view = (n, notes = new Map()) => ({
   contentId: n.contentId,
   noteId: n.noteId,
   subject: n.subject,
-  // The reviewer's first note, for the author of rejected content ("The question gives the answer
-  // away. Edit it, then resend it to review."). Read from the content, never kept in the inbox.
+  // The reviewer's first note, for the author of rejected content. Read from the content, never kept in the inbox.
   note: n.type === "content_rejected" ? (notes.get(String(n.contentId)) ?? undefined) : undefined,
   read: Boolean(n.readAt),
   createdAt: n.createdAt,

@@ -1,6 +1,4 @@
-// The sentence about the child on "Status at a glance" (Figma "Parent Dashboard", section 1:
-// "Layla is growing steadily. Kindness is shining; Arabic letters need a little practice."), from the
-// XP of each planet. The Arabic takes no verb with the child's name, so it suits a girl and a boy.
+// The sentence about the child on "Status at a glance". No Arabic verb with the name, so it suits all.
 const NAMES = {
   character: { en: "Manners", ar: "الأخلاق" },
   arabic: { en: "Arabic", ar: "العربية" },

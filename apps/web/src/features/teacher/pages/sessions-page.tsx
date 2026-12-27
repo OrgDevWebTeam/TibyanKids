@@ -41,12 +41,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 import { type ApiResult } from "@/shared/api/client";
 import { getSession } from "@/shared/session/session-store";
 
-// Reserved sessions (Figma "tibyan v2", Teacher section 3: Upcoming, Empty; section 5: Error). First
-// the parents' requests waiting for an answer (session-requests.tsx), then the weekly lessons the
-// teacher accepted, each on the next day it falls on, grouped by day, with the next one beside the
-// list. Past is its own page (past-sessions-page.tsx). Group sessions are not in the design: the
-// teacher creates one from the header, they come before the weekly lessons, and those that are over
-// stay on top until their recording is uploaded (group-sessions.tsx).
+// Reserved sessions: the parents' requests, the group sessions, then the weekly lessons by day.
 
 export type Data = {
   bookings: ApiResult<TeacherBooking[]>;

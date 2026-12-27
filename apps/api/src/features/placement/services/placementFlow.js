@@ -14,20 +14,10 @@ const PLACED = Object.freeze({ beginner: 0, intermediate: 2, advanced: 4 });
 /** One item is read aloud this many times at most, counting only the readings that were heard. */
 export const MAX_READS = 2;
 
-/**
- * How long one reading may take. When it runs out the app sends what it recorded; the ayah's time
- * stays under the AI service's 60 seconds for one recording (MAX_RECORDING_SECONDS), so a full
- * recording is still checked.
- */
+/** How long one reading may take: under the AI's 60 seconds, so a full recording is still checked. */
 export const READ_SECONDS = Object.freeze({ read_word: 30, read_ayah: 55 });
 
-/**
- * Why a recording was not a reading (docs/contracts/child-dashboard.md). It is not counted, and
- * the same item stays open. silent, too_short, too_noisy and too_long come from the AI service's
- * quality gate; empty and unreadable from audio it could not read; timed_out is a time that ran out
- * with nothing recorded; ai_unavailable is the AI service down, slow or wrong; no_microphone closes
- * an item the child went on from without the microphone.
- */
+/** Why a recording was not a reading (docs/contracts/child-dashboard.md). It is not counted. */
 export const UNCLEAR_REASONS = Object.freeze([
   "silent",
   "too_short",
@@ -62,8 +52,7 @@ const BEGINNER_ERRORS = 1 / 4;
 /** A haraka finding this sure is a mistake (the AI service's HARAKA_STOP, policy v4). */
 export const SURE_HARAKA = 0.98;
 
-// The words of an ayah the checker heard missing or different. An added word stays out, because
-// the policy has not approved it (services/ai/app/policy.py, NOT_YET_APPROVED).
+// The words the checker heard missing or different. An added word is not approved by the policy yet.
 const WORD_ERRORS = new Set(["ERR_MEM_OMISSION", "ERR_MEM_SUBSTITUTION"]);
 
 /** The circle points of each question answered right. */

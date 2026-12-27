@@ -8,10 +8,7 @@ import {
   type Subject,
 } from "@/shared/api/teacher-profile";
 
-// Editing the teacher's own profile (FE-08, Figma "tibyan v2", 1 · Profile): the details, the
-// experience and qualification forms, checked by the same rules as the API (Mousa's
-// `teacherProfileSchema`), so the teacher sees a problem before saving. The lists change in place
-// and Save changes sends the whole profile (PUT /teacher/profile).
+// Editing the teacher's profile, checked by the same rules as the API's `teacherProfileSchema`.
 
 export type { Subject };
 export { postLength } from "@/shared/i18n/profile-format";

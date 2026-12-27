@@ -10,8 +10,7 @@ import { useI18n } from "@/shared/i18n/locale-data";
 import { ReceiptDialog } from "./receipt-dialog";
 import { TEXT_LINK, couponText, paidWithText } from "./parts";
 
-// The payments, newest first (Figma "Parent Dashboard", section 12A, Billing history and Receipts).
-// A table from 640px; on phones each payment is a small card with the same five facts.
+// The payments, newest first: a table from 640px, small cards on phones.
 
 const NOTHING = "—";
 const TONES: Record<Payment["status"], StatusTone> = {

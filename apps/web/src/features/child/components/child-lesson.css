@@ -1,6 +1,4 @@
-/* "Live session reminder" (section 9c, CW/Session reminder): the pet's white bubble over its ship.
-   214px on a phone (16px radius, 8 by 12px padding), 380 on a tablet, 400 on a desktop (24px, 20 by
-   24px). Its tail ends 6px into the pet's box. */
+/* "Live session reminder": the pet's white bubble over its ship. Its tail ends 6px into the pet's box. */
 .cw-lesson {
   position: absolute;
   inset-inline-start: -20px;
@@ -166,8 +164,7 @@
   margin-inline: auto calc(var(--mp-pet-end) + var(--mp-pet) / 2 - var(--cw-lesson-end) - 10px);
 }
 
-/* A child's page with no pet on it (a story, a placement test): the pet comes with its bubble, at
-   the Space home's place and size. */
+/* A child's page with no pet on it: the pet comes with its bubble, at the Space home's place and size. */
 .cw-lesson-dock {
   position: fixed;
   inset-inline-start: 48px;

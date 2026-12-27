@@ -1,7 +1,4 @@
-// The video of a planet lesson or a story (Add content · "Video · optional" and "Story video ·
-// optional"): PUT /content/:id/video. MP4, MOV and WebM are kept as they are. AVI and MKV are
-// answered at once as "processing", turned into MP4 in the background, then become "ready" (or
-// "failed", to upload again).
+// The video of a lesson or story. AVI and MKV are answered as "processing" and turned into MP4 afterwards.
 import { randomUUID } from "node:crypto";
 import { open, rm, stat } from "node:fs/promises";
 import path from "node:path";

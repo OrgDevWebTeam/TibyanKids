@@ -1,6 +1,4 @@
-// The family loop (FR-FAM-001 to FR-FAM-003): a task is assigned to a child, a parent observes it,
-// the child reflects on it. The rules are in familyLoopRules.js, the choice of task is in
-// selectTask.js (ADR-0008). This file is the only place that touches the database for it.
+// The family loop (FR-FAM-001 to FR-FAM-003). The only place that touches the database for it.
 
 import AppError from "../../../shared/AppError.js";
 import { inTransaction } from "../../../shared/database/inTransaction.js";

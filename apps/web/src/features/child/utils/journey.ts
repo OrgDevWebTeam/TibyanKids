@@ -1,10 +1,6 @@
 import { HOME_PLANETS, type HomePlanet } from "./home-world";
 
-// The Space home's journey map (Figma "Child World · 6–8", sections "9· Space home · Journey map"
-// and "9b· … tap a planet → rocket travels on the main line, orbits once, parks"): the five
-// planets in a zigzag on a track that scrolls sideways, a dashed orbit line round each, and the
-// main journey line through the orbits' bottom points. The rocket parks on the bottom point of
-// its planet's orbit and travels only on the main line. Pure, so it is easy to test.
+// The journey map: the planets in a zigzag, an orbit line round each, and the main line the rocket travels on.
 
 export type MapSize = "phone" | "tablet" | "desktop";
 
@@ -29,10 +25,7 @@ export type JourneyMap = {
   dash: readonly [number, number];
 };
 
-/**
- * Each size's frame: Desktop (1440×1024, track 1660 wide, "~4.5 planets visible"), Tablet
- * (1024×768, track 1328, the desktop at 80%) and Phone landscape (844×390, track 968).
- */
+/** Each size's frame, and how wide its track is. */
 export const MAPS: Record<MapSize, JourneyMap> = {
   desktop: {
     width: 1660,
@@ -95,10 +88,7 @@ export function fitMap(map: JourneyMap, fit: number): JourneyMap {
   };
 }
 
-/**
- * The orbit line round a planet (248 × 257.28 on desktops), its centre 10.8px under the planet's,
- * so its bottom point is 139.44px under the planet.
- */
+/** The orbit line round a planet. Its bottom point, where the rocket parks, is 139.44px under the planet. */
 const ORBIT = { rx: 124, ry: 128.64, dy: 10.8 };
 
 type Point = { x: number; y: number };
@@ -199,9 +189,5 @@ export function cubicBezier(x1: number, y1: number, x2: number, y2: number) {
 /** easing/standard: cubic-bezier(0.4, 0, 0.2, 1). */
 export const standardEasing = cubicBezier(0.4, 0, 0.2, 1);
 
-/**
- * How far along its trip the rocket is: slow to leave, then at a steady speed. Fitted to 11 moments
- * of the 9b timelines (Arabic → Quran `1537:103127` and Arabic → Faith `1537:104130`), which all
- * lie within 4% of the way.
- */
+/** How far along its trip the rocket is: slow to leave, then steady. Fitted to the design's timelines. */
 export const tripEasing = cubicBezier(0.25, 0, 0.5, 0.6);

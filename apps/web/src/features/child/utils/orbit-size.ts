@@ -20,11 +20,7 @@ export function onScreenChange(onChange: () => void) {
   return () => window.removeEventListener("resize", onChange);
 }
 
-/**
- * The planets' largest scale (at 1 a planet is 156px at the front of the orbit). Desktop and Tablet
- * are 1.4 times the design's frames, as asked in the review; on a phone the frame's size is already
- * the largest its low screen holds.
- */
+/** The planets' largest scale: 1.4 times the frames on desktops and tablets, as asked in the review. */
 const LARGEST: Record<Size, number> = { desktop: 1.4, tablet: 1.2, phone: 0.6667 };
 
 /** Two planets pass one above the other at each end of the orbit, clear up to height / this. */
@@ -33,10 +29,7 @@ const PASS: Record<Size, number> = { desktop: 605, tablet: 620, phone: 650 };
 /** On an upright screen: up to width / this, no planet leaves the screen or touches its neighbour. */
 const NARROW = 700;
 
-/**
- * The bottom bar keeps its height on a low screen, so there the planets shrink faster:
- * (height - from) / per. Measured on the narrowest screen of each size, where the bar is closest.
- */
+/** The bottom bar keeps its height on a low screen, so there the planets shrink faster: (height - from) / per. */
 const BAR: Record<Size, { from: number; per: number }> = {
   desktop: { from: 382, per: 250 },
   tablet: { from: 380, per: 280 },

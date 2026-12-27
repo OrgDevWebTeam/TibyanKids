@@ -43,8 +43,7 @@ function readContent(user, keyParts, load) {
   return publishedContentCache.getOrLoad(JSON.stringify(keyParts), load);
 }
 
-// Families and teachers read published content, but never who on the team worked on it. The task has
-// a day, and nothing holds it back until that day yet, so it is hidden too.
+// Families and teachers never read who worked on it, nor its day, which nothing holds it to yet.
 const HIDDEN_FROM_READERS =
   "-material.questions.answer -updatedBy -assignedReviewer -rejection -taskText -mission -taskDate -taskDates -starter -link -daily -arabic.taskText -video.storageKey -publishDate -publishedBy -publishedAt";
 
@@ -274,8 +273,7 @@ export async function updateContent(req, res) {
       throw new AppError(409, "Only draft or rejected content can be updated");
     }
 
-    // The main domain is always one of the pillars. Changing only the domain replaces it there.
-    // null puts a task on no planet: a family task
+    // The main domain is always one of the pillars. null puts a task on no planet: a family task
     if (req.body.domain === null && found.type !== "task") {
       throw new AppError(400, "Only a task can be on no planet");
     }

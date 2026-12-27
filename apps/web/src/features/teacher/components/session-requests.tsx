@@ -19,9 +19,7 @@ import { plural } from "@/shared/i18n/format";
 import { type Dictionary, useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 
-// Requests (Reserved sessions): what parents booked and the teacher has not answered yet. Accept
-// asks for the session's title and its Google Meet link, and a note for the parent if the teacher
-// wants one; Decline frees the time. The parent is told either way.
+// Requests: what parents booked and the teacher has not answered yet. The parent is told either way.
 
 const MEET_LINK = /^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
 const TITLE_MAX = 100;

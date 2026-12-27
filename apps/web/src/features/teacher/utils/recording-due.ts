@@ -2,8 +2,7 @@ import { JOIN_OPENS_MINUTES } from "@/shared/utils/family-sessions";
 import { type PastGroupSession, type TeacherGroupSession } from "@/features/teacher/api/group-api";
 import { type TeacherBooking } from "@/features/teacher/api/bookings-api";
 
-// When the teacher is sent to upload the recording of a group session that is over. A lesson comes
-// first: from 15 minutes before one starts until it ends, the teacher is left alone to teach it.
+// When the teacher is sent to upload a recording. Never from 15 minutes before a lesson until it ends.
 
 export const UPLOAD_PAGE = "/teacher/sessions/group";
 

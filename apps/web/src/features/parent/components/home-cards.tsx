@@ -27,9 +27,7 @@ import { HOME_CARD, HOME_LINK, HomeCardHeader } from "./home-card";
 import { ReplyComposer, SentReply } from "./message-composer";
 import { VoicePlayer } from "./voice-player";
 
-// The dashboard home's cards beside the week (Figma "Parent Dashboard", section 1): the teacher's
-// latest message, Quran progress and "From the growth map". Each shows only when its API has
-// something to say, so the home never waits on them or shows their errors: their own tabs do.
+// The home's cards beside the week. Each shows only when its API has something, so the home never waits.
 
 const CHIP =
   "inline-flex items-center gap-1.5 self-start rounded-full px-3 py-1 text-caption leading-none font-extrabold";

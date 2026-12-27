@@ -1,9 +1,7 @@
 import { type CSSProperties } from "react";
 import { type GrowthDomain, type NextGoal } from "@/features/parent/api/growth-api";
 
-// The domain cards of Child Growth (FE-10, Figma "Parent Dashboard", section 3), in the design's
-// order. Quran has its own tab (Quran progress), so it is not one of them. Pure, so it is easy to
-// test.
+// The domain cards of Child Growth (FE-10, Figma "Parent Dashboard", section 3), in the design's order.
 
 export const GROWTH_CARDS = ["character", "arabic", "future_skills", "faith"] as const;
 export type GrowthCard = (typeof GROWTH_CARDS)[number];
@@ -12,11 +10,7 @@ export type GrowthCard = (typeof GROWTH_CARDS)[number];
 export const PLANET_BARS = [...GROWTH_CARDS, "quran"] as const;
 export type PlanetBar = (typeof PLANET_BARS)[number];
 
-/**
- * color/domain/*: each domain's text and tint, as on the design's chips and icon tiles, and its
- * fill (color/domain/<name>/fill), for the history lines, the legend and the weekly bars. Each has
- * the design's light and dark value. Quran has its planet's violet.
- */
+/** Each domain's text, tint and fill, light and dark. Quran has its planet's violet. */
 type Colours = { text: string; tint: string; fill: string };
 export const GROWTH_COLOURS: Record<PlanetBar, { light: Colours; dark: Colours }> = {
   character: {
@@ -41,8 +35,7 @@ export const GROWTH_COLOURS: Record<PlanetBar, { light: Colours; dark: Colours }
   },
 };
 
-// A domain's colours follow the page's theme: domainColours() gives an element both sets, and
-// DOMAIN picks the theme's set as --growth-fill, --growth-text and --growth-tint.
+// Gives an element both themes' colours, and DOMAIN picks the theme's set.
 const DOMAIN_LIGHT =
   "[--growth-fill:var(--growth-fill-light)] [--growth-text:var(--growth-text-light)] [--growth-tint:var(--growth-tint-light)]";
 const DOMAIN_DARK =

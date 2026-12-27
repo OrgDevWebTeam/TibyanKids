@@ -1,8 +1,4 @@
-/*
- * The planet of the assessment's header (Figma "Child World · 6–8", section 3). --w and --h are the
- * art's box at 100% and --x and --y its planet's centre (planet-art.tsx). The scale is the frame's
- * planet over that box: 60×44, 73×54 and 99×72 for Quran, 39×44, 47×53 and 48×54 for Arabic.
- */
+/* The planet of the assessment's header: --w and --h are its art's box, --x and --y the planet's centre. */
 .cw-quest-planet {
   position: relative;
   flex-shrink: 0;

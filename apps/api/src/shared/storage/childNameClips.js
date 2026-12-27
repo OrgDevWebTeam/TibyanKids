@@ -1,6 +1,4 @@
-// The pet's welcome with the child's name, one clip per language. The voice service makes them in
-// the background when a child is added or renamed, and again when the Quran planet asks for one that
-// is missing. They are kept encrypted in the photo store, and deleted with the child's picture.
+// The pet's welcome with the child's name, made in the background and kept encrypted.
 import Child from "../../features/children/models/Child.js";
 import config from "../settings/env.js";
 import { canSay } from "../clients/nameLetters.js";

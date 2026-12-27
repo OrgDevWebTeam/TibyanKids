@@ -11,10 +11,7 @@ import { HandIcon } from "@/shared/components/sign-in-icons";
 /** What the character is doing: standing, covering her eyes, or waving with one hand. */
 export type GuidePose = "standing" | "covering" | "wave-right" | "wave-left";
 
-/**
- * A short line in the speech bubble. A new `id` shows the bubble again, even with the same text.
- * `wave` adds the waving-hand icon, for the celebration lines after logging in or signing up.
- */
+/** A line in the speech bubble. A new `id` shows it again, even with the same text; `wave` adds the hand. */
 export type GuideLine = { id: number; text: string; wave?: boolean };
 
 type GuideSceneProps = { pose: GuidePose; line?: GuideLine };
@@ -51,8 +48,7 @@ export function GuideScene({ pose, line }: GuideSceneProps) {
   const sceneRef = useRef<HTMLDivElement>(null);
   const guideRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
-  // From the language, not from the page: on a language switch this runs before the page turns,
-  // and her bubble moves to the new reading side with it (as in the design).
+  // From the language, not from the page: this runs before the page turns, so her bubble moves with it.
   const rtl = textDirection(useI18n().locale) === "rtl";
 
   useLayoutEffect(() => {

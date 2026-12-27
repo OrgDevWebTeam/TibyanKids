@@ -19,8 +19,7 @@ export function AyahText({ text, practise, lit, onPractise }: AyahTextProps) {
   const { dict } = useI18n();
   const words = ayahWords(text, practise);
   return (
-    // The text the API serves (docs/data), never typed here. Amiri Quran is the design's font;
-    // it is not in the app, so the browser's Arabic font shows until it is added.
+    // The ayah's text comes from the API, never typed here. Amiri Quran is not in the app yet.
     <p lang="ar" dir="rtl" className={lit >= 0 ? "qp-ayah is-playing" : "qp-ayah"}>
       {words.map(({ word, practise: mark }, index) => (
         <span key={index}>

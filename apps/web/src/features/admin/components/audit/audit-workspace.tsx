@@ -131,8 +131,7 @@ export function AuditWorkspace() {
   const [exporting, setExporting] = useState(false);
 
   function open(next: Partial<Params>) {
-    // From the address and not the last render: the router changes it first, so a filter chosen right
-    // after another one would otherwise undo it
+    // From the address and not the last render, so a filter chosen right after another does not undo it
     const merged = { ...readParams(window.location.search), page: 1, ...next };
     const search = new URLSearchParams();
     if (merged.tab !== "all") search.set("tab", merged.tab);

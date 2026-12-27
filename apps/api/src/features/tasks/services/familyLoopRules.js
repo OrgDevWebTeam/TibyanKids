@@ -1,6 +1,4 @@
-// The family loop: a home task, a parent's observation, a child's reflection (FR-FAM-001 to FR-FAM-004).
-// Pure values and functions with no database: easy to read and to test. Every number is in
-// FAMILY_LOOP_RULES. The CRS gives no numbers, so these are the project's chosen starting rules.
+// The rules of the family loop (FR-FAM-001 to FR-FAM-004). The numbers are the project's own.
 
 export const FAMILY_LOOP_RULES = Object.freeze({
   // A task expires this many days after it was assigned
@@ -15,14 +13,12 @@ export const FAMILY_LOOP_RULES = Object.freeze({
   // Completing one of these kinds of content can trigger a task
   SOURCE_CONTENT_TYPES: Object.freeze(["lesson", "story"]),
 
-  // Growth level (0 to 5) at which a competency counts as "achieved" or "practising" for task
-  // selection. Below the practising level it "needs practice".
+  // Growth level (0 to 5) at which a competency counts as "achieved" or "practising" for task selection.
   ACHIEVED_LEVEL: 4,
   PRACTISING_LEVEL: 3,
 });
 
-// What a task can be linked to: one lesson or story, or the day's Quran or Arabic lesson, which the
-// app chooses for each child
+// What a task can be linked to: one lesson or story, or the day's Quran or Arabic lesson
 export const LINK_KINDS = Object.freeze(["content", "quran", "arabic"]);
 
 // The most days one task can be planned on
@@ -34,8 +30,7 @@ export const PLANET_TASK_DOMAINS = Object.freeze(["arabic", "quran", "faith", "c
 // What a parent saw their child do
 export const OBSERVATION_STATUSES = Object.freeze(["independent", "reminder", "not_observed"]);
 
-// The evidence result of each observation status. "not_observed" is deliberately missing:
-// not seeing the child do something is no evidence at all, and must never count as "not met".
+// The evidence of each observation. "not_observed" is missing on purpose: not seeing it is no evidence.
 export const OBSERVATION_RESULT = Object.freeze({
   independent: "met",
   reminder: "partly_met",

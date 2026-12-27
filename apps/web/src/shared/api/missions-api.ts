@@ -1,7 +1,6 @@
 import { type ApiResult, apiRequest } from "./client";
 
-// The family loop (FR-FAM-001 to FR-FAM-003, API-005): after a lesson, the child gets a home
-// mission; the parent says how it went (an observation). Only the fields the screens use.
+// The family loop (API-005): after a lesson a home mission, then the parent says how it went.
 
 /** What a parent saw: on their own, after a reminder, or not yet. The API's own values. */
 export const OBSERVATIONS = ["independent", "reminder", "not_observed"] as const;

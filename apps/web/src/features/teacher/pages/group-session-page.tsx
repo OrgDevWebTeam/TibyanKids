@@ -24,9 +24,7 @@ import { Detail, StatusChip } from "@/features/teacher/components/session-parts"
 import { RecordingCard } from "@/features/teacher/components/session-recording-card";
 import { SubmitCard } from "@/features/teacher/components/submit-card";
 
-// A group session that is over: when it was, who was in it, and its recording, which the teacher
-// uploads here and submits to the parents of the children who were in it. Until then the teacher
-// cannot leave this page, except for a lesson that is on or about to start.
+// A group session that is over. The teacher must submit its recording before leaving, unless a lesson is near.
 
 /** Reads the group sessions that are over. */
 export async function loader(): Promise<ApiResult<PastGroupSession[]>> {

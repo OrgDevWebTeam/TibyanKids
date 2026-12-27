@@ -64,8 +64,7 @@ function ListPage({ scope }: { scope: Scope }) {
   const filtered = filterCount(filters) > 0 || Boolean(filters.search);
   const total = state.status === "ready" ? state.list.total : undefined;
   const counts = useCounts(state);
-  // Drafts with nothing saved greys its filters out (434-166591), and so does In review with
-  // nothing sent (434-168030)
+  // Drafts with nothing saved, and In review with nothing sent, grey their filters out
   const nothing =
     (words.drafts && state.status === "ready" && total === 0 && !filtered) ||
     (words.review && counts?.all === 0 && !filtered);

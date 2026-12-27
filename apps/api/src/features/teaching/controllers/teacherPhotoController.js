@@ -1,5 +1,4 @@
-// A teacher's profile picture (FE-08): the teacher saves and deletes it, and the parent of a child
-// they teach sees it. Pictures are prepared and stored in the same way as the children's.
+// A teacher's profile picture (FE-08), prepared and stored as the children's are.
 import TeacherProfile from "../models/TeacherProfile.js";
 import AppError from "../../../shared/AppError.js";
 import { processPhoto } from "../../../shared/storage/processPhoto.js";
@@ -29,8 +28,7 @@ export async function saveMyPhoto(req, res) {
 
   let before;
   try {
-    // Gives back the profile as it was BEFORE the change, with the old file name. No timestamps:
-    // `updatedAt` stays the last save of the profile itself, and null before the first one.
+    // The profile as it was BEFORE the change. No timestamps: `updatedAt` is the last save of the profile itself.
     before = await TeacherProfile.findOneAndUpdate(
       { teacherId: req.user._id },
       { $set: { photoKey: key } },

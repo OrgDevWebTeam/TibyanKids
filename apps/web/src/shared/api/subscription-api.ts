@@ -2,9 +2,7 @@ import { type Locale } from "@/shared/i18n/config";
 import { type ApiResult, apiRequest } from "./client";
 import { getSession } from "@/shared/session/session-store";
 
-// The family's plan and its payments (docs/contracts/subscription.md). Every price comes from the
-// API: the page never has one of its own. PayPal keeps the account and the card; the app only gets
-// the account's shortened email, or the card's brand and last digits.
+// The family's plan and its payments. Every price comes from the API: the page never has one of its own.
 
 export const PLANETS = ["quran", "arabic", "faith", "character", "story"] as const;
 export type Planet = (typeof PLANETS)[number];

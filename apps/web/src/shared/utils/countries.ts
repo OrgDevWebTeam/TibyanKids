@@ -1,7 +1,4 @@
-/**
- * Every country and territory in the international list (ISO 3166-1 alpha-2). Sign-up sends the
- * two-letter code, so the saved value is the same whichever language the parent uses.
- */
+/** Every country and territory in the international list (ISO 3166-1 alpha-2). */
 // prettier-ignore
 export const COUNTRY_CODES = [
   "AD", "AE", "AF", "AG", "AI", "AL", "AM", "AO", "AQ", "AR", "AS", "AT", "AU", "AW", "AX", "AZ",

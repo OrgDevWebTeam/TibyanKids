@@ -4,9 +4,7 @@ import { useBilling, useSubscriptionHome } from "@/features/parent/components/su
 import { WhatEnds, Done } from "@/features/parent/components/subscription/cancel-steps";
 import { Why } from "@/features/parent/components/subscription/cancel-why";
 
-// Cancelling (Figma "Parent Dashboard", section 12A, steps 1 to 4): what ends and when, with a
-// pause or a smaller plan instead; why, which is optional; the pop-up that asks once more; and the
-// confirmation. "Keep my plan" is on every step.
+// Cancelling, in four steps: what ends, why, asked once more, and done. "Keep my plan" is on every step.
 
 /** Cancels the plan, step by step. */
 export function Component() {

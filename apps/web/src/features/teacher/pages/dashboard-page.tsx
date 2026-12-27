@@ -41,9 +41,7 @@ import { type ApiResult } from "@/shared/api/client";
 import { getSession } from "@/shared/session/session-store";
 import { noteLine } from "@/features/teacher/utils/note-line";
 
-// The teacher's home (Figma "tibyan v2", Teacher dashboard, 13 · Dashboard). Today or this week:
-// five tiles, the lessons, the recitations waiting and the newest parent replies, all from
-// GET /teacher/dashboard. Each card leads to its full page.
+// The teacher's home: five tiles, the lessons, the recitations waiting and the newest replies.
 
 type Data = { dashboard: ApiResult<TeacherDashboard>; ayat: Ayah[] };
 
@@ -142,8 +140,7 @@ export function Component() {
         {tiles.map((tile) => (
           <li
             key={tile.label}
-            // Desktop: 24px inside, a 48px planet, 16px, the 40px number and its label 8px below.
-            // Phone: 20px inside, a 32px planet, 8px, the number and its label right under it.
+            // A tile: the planet, the number and its label, tighter on phones.
             className={`flex flex-col gap-2 rounded-card border border-line bg-surface p-5 lg:gap-4 lg:p-6 ${SHADOW}`}
           >
             <img

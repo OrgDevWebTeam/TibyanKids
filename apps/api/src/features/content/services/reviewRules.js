@@ -1,8 +1,6 @@
-// The rules of the content review, in one place: the statuses, who reviews, and what always needs
-// a review. No database here, so the model, the validation and the routes can all use it.
+// The rules of the content review. No database, so the model, the validation and the routes can use it.
 
-// The life of a piece of content. A reviewer approves or rejects what is in review. Rejected content
-// is fixed and sent again. Approved content waits to be published.
+// The life of a piece of content. A reviewer approves or rejects what is in review.
 export const CONTENT_STATUSES = [
   "draft",
   "in_review",

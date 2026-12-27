@@ -12,10 +12,7 @@ import { getSession } from "@/shared/session/session-store";
 import { Celebration } from "./manners-planet";
 import "./planet-task.css";
 
-// The end of a lesson on four planets (Figma "Child World · 6–8", section "17· Mission after a
-// planet (Arabic · Quran · Faith · Manners → XP celebration)"): a real-life task of that planet,
-// then the planet's celebration. Continue opens the celebration, and so does a minute's wait. With
-// no task to show, the celebration opens at once. The Content Admin writes the tasks.
+// The end of a lesson: a real-life task of that planet, then the celebration, at once when there is no task.
 
 export type TaskPlanet = "arabic" | "quran" | "faith" | "manners";
 

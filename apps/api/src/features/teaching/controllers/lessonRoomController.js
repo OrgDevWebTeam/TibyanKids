@@ -1,7 +1,4 @@
-// The Google Meet link of a lesson, given out only around its time: POST
-// /children/:id/bookings/:bookingId/room for the family's side and
-// POST /teacher/bookings/:bookingId/room for the teacher. Families get the link nowhere else: not in
-// a list, a notification or an email.
+// The Google Meet link of a lesson, given only around its time. Families get it nowhere else.
 import mongoose from "mongoose";
 import AppError from "../../../shared/AppError.js";
 import Booking from "../models/Booking.js";
@@ -89,8 +86,7 @@ export async function teacherRoom(req, res) {
     status: "active",
     approval: { $ne: "pending" },
   }).lean();
-  // Security gate 2: the teacher's own booking, the child's consent and family still active, and
-  // the assignment behind it still active once the child has been assigned
+  // Security gate 2: the teacher's own booking, with the consent, the family and the assignment still active
   const found = booking && (await findBookedChild(req, booking));
   if (
     !found ||

@@ -18,10 +18,7 @@ import { ToggleChips } from "./form-choices";
 import { CARD, CardHeading, SUBTITLE } from "./planet-form-look";
 import { PANEL } from "./story-form";
 
-// Building a Story's step 2 · Challenge (tibyan v2, "content admin", 233-243934): one optional
-// question in English and Arabic with two or three choices and the correct one, and step 4 ·
-// Outcomes (233-243885): what the parents should know about the story, each with the competencies it
-// counts toward. They read it under the story's task, so a story with no task has none.
+// Step 2 · Challenge (one optional question) and step 4 · Outcomes, which parents read under the story's task.
 
 type Props = {
   form: StoryForm;

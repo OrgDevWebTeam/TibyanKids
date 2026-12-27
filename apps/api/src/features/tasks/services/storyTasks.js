@@ -1,6 +1,4 @@
-// The task that comes with a story (Building a Story · Task). A child gets it by finishing the story,
-// and it stays in the tasks for as long as the story is live on the Story planet: it has no last day,
-// and goes when the story is taken down or deactivated. What the child already did stays.
+// The task that comes with a story. It stays while the story is live; what the child did stays anyway.
 import Content from "../../content/models/Content.js";
 import { rootOf } from "../../content/services/finishedContent.js";
 

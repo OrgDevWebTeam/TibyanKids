@@ -1,5 +1,4 @@
-// A forgotten password (FR-AUTH-002): ask for a code by email, then use it to set a new password.
-// Both routes are open to anyone, so neither may tell whether an email has an account here.
+// A forgotten password (FR-AUTH-002). Open to anyone, so no answer may tell whether an email has an account.
 import bcrypt from "bcrypt";
 import User from "../models/User.js";
 import { noteAudit, recordAudit } from "../../../shared/security/audit.js";
@@ -16,8 +15,7 @@ import {
 
 const MINUTE_MS = 60 * 1000;
 
-// Staff accounts are not reset by email alone: whoever runs the platform does that (SEC-012). Only
-// their first password is set this way, after an admin made the account (adminUserController).
+// Staff are not reset by email alone (SEC-012): only their first password is set this way.
 const RESETTABLE_ROLES = ["parent", "teacher"];
 
 /** The filter for an account whose password can be reset by email. */
@@ -37,8 +35,7 @@ export async function sendResetCode(email, { recovered = false } = {}) {
   const minutes = invitedAt ? INVITE_CODE_HOURS * 60 : RESET_CODE_MINUTES;
   const { code, hash } = createResetCode(account._id);
   const now = new Date();
-  // The limit is part of the same step that saves the code, so requests sent at the same moment
-  // cannot pass it together. The list keeps the last 5 times: the first one must be an hour old.
+  // The limit is part of the step that saves the code, so requests sent together cannot pass it.
   const user = await User.findOneAndUpdate(
     {
       ...accountOf(email),
@@ -123,8 +120,7 @@ export async function resetPassword(req, res) {
   const passwordHash = await bcrypt.hash(newPassword, 10);
   const changed = await inTransaction(async (session) => {
     const now = new Date();
-    // Only the code that was checked: a used or replaced one finds nothing. The same role too: a
-    // teacher who was just made an admin must not be reset by email.
+    // Only the code that was checked, and the same role: a teacher just made an admin must not be reset by email.
     const updated = await User.findOneAndUpdate(
       {
         _id: user._id,

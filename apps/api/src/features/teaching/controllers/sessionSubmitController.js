@@ -1,5 +1,4 @@
-// "Submit to the parent" (docs/contracts/lessons.md): the note and the video of a session that is
-// over go to the parent together, and the teacher cannot change them after that.
+// "Submit to the parent": the note and the video go together, and nothing changes them after that.
 import Child from "../../children/models/Child.js";
 import GroupRecording from "../models/GroupRecording.js";
 import SessionNote from "../models/SessionNote.js";

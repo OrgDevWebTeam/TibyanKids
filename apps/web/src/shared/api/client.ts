@@ -26,10 +26,7 @@ export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ApiError 
 /** What `apiRequest` sends besides the path. */
 export type ApiRequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-  /**
-   * The signed-in account's bearer token. Every API route needs one (ADR-0006), except health,
-   * register and login.
-   */
+  /** The signed-in account's bearer token. */
   token?: string;
   /** Sent as JSON, or as it is when it is a form (a file upload sets its own content type). */
   body?: unknown;
