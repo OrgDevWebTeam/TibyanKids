@@ -2,7 +2,7 @@
 
 - Owner: Osama (the API and the screens), Ola (the design: Tibyan kids, "Parent Dashboard", sections 12 and 12A).
 - Status: proposed on 2026-12-16. **The prices are the design's own and not approved yet.** They start in one place, `apps/api/src/features/billing/services/plans.js`, and a platform admin can change them ([admin-plans.md](admin-plans.md)).
-- Code: `apps/api/src/features/billing/services`, `subscriptionController.js`, and `apps/web/src/pages/dashboard/subscription`.
+- Code: `apps/api/src/features/billing`, and `subscription` in `apps/web/src/features/parent/components`.
 
 All routes are under `/api/v1/families/me/subscription`, for the signed-in parent only. Money is in US cents.
 
