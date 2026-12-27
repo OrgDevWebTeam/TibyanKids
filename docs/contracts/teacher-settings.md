@@ -42,7 +42,7 @@ All under `/api/v1`, for teachers only.
 1. **`PATCH`, not `PUT`.** It saves only what is sent, so a setting added later is never reset by a
    screen that does not know it.
 2. **The theme is not saved on the server** (Osama, 2026-12-12). It is a choice for one screen, and
-   the web app already keeps it in the browser (`apps/web/src/lib/theme.ts`). Sending it is a 400.
+   the web app already keeps it in the browser (`apps/web/src/shared/utils/theme.ts`). Sending it is a 400.
 3. **The time zone follows the teacher's device** (Mohammad, 2026-12-19). The web app saves it; the
    screens only show it. Changing it moves the weekly hours' clock times, never the moments: see
    "Times and time zones" in `lessons.md`.

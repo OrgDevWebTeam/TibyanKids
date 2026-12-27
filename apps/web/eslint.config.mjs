@@ -2,10 +2,10 @@ import { baseConfig } from "@tibyan/ui/eslint/base-config";
 import { defineConfig, globalIgnores } from "eslint/config";
 import react from "eslint-plugin-react";
 
-const noCrossLayerImports = (message) => [
-  "error",
-  { patterns: [{ group: ["@/features/**", "@/pages/**"], message }] },
-];
+// The website's features. A file that several of them use lives in src/shared.
+const FEATURES = ["admin", "child", "content", "landing", "parent", "review", "sign-in", "teacher"];
+
+const noImports = (group, message) => ["error", { patterns: [{ group, message }] }];
 
 export default defineConfig([
   globalIgnores(["dist/**"]),
@@ -21,22 +21,25 @@ export default defineConfig([
   },
   {
     // Development-only pages use sample text directly. Production builds do not contain them.
-    files: ["src/pages/dev/**"],
+    files: ["src/app/dev/**"],
     rules: { "react/jsx-no-literals": "off" },
   },
-  {
-    files: ["src/features/**"],
+  // A feature's own rules and API calls never depend on another feature; only its screens may.
+  ...FEATURES.map((name) => ({
+    files: [`src/features/${name}/{api,hooks,utils}/**`],
     rules: {
-      "no-restricted-imports": noCrossLayerImports(
-        "A feature must not import another feature or a page. Compose them in a page.",
+      "no-restricted-imports": noImports(
+        ["@/app/**", "@/features/*/**", `!@/features/${name}/**`],
+        "This belongs to one feature. Move what two features need to src/shared.",
       ),
     },
-  },
+  })),
   {
-    files: ["src/components/**", "src/lib/**", "src/i18n/**"],
+    files: ["src/shared/**"],
     rules: {
-      "no-restricted-imports": noCrossLayerImports(
-        "Shared code must not depend on features or pages.",
+      "no-restricted-imports": noImports(
+        ["@/app/**", "@/features/**"],
+        "Shared code must not depend on a feature.",
       ),
     },
   },

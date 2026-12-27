@@ -11,7 +11,7 @@ All routes below use /api/v1/admin/audit-events. An authenticated Platform Admin
 - `medium`: an account's safety, a child's data, consent, a failed payment, or what children see.
 - `low`: everyday use, such as signing in, booking and payments received.
 
-The web keeps a copy in `apps/web/src/features/admin/audit-catalog.ts`. An API test fails when they differ.
+The web keeps a copy in `apps/web/src/features/admin/utils/audit-catalog.ts`. An API test fails when they differ.
 
 Not recorded, on purpose: a child's answers, reading, time and rewards (learning data, deleted with the child), drafts nobody was sent, opening a list or page that holds no child's data, and a visitor's IP address or device. No event has a child's name, an email address, a password, a code or the text of a message. For a change of details it has the names of the fields, not their values.
 

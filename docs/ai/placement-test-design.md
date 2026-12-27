@@ -217,7 +217,7 @@ row of the tables above. The requests and answers are in `docs/contracts/child-d
 (play button), read a word (the Quran planet's recorder), and the passage read ayah by ayah. Both
 languages from the item's `ar` and `en` fields, right to left for Arabic. The AI notice comes before the
 child's first recited ayah, as on the Quran planet (`SECURITY-GATES.md`, manual check C). The microphone
-check (`placement-mic-check.tsx`, `features/placement/mic-level.ts`) comes before each part's first
+check (`placement-mic-check.tsx`, `features/child/utils/mic-level.ts`) comes before each part's first
 reading; it keeps only frame levels, and records and sends nothing. The reading view says why a
 recording was unclear (§3). A child who goes on without the microphone sends `withoutMicrophone` for
 each reading item left: what is left to read counts as not heard.

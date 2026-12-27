@@ -12,7 +12,7 @@ const SRC = new URL("../../src/", import.meta.url);
 
 describe("the audit catalog", () => {
   it("is the same in the web app", async () => {
-    const web = await import("../../../web/src/features/admin/audit-catalog.ts");
+    const web = await import("../../../web/src/features/admin/utils/audit-catalog.ts");
     assert.deepEqual(web.AUDIT_CATALOG, AUDIT_CATALOG);
   });
 

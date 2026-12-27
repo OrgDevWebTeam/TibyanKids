@@ -2,7 +2,7 @@
 
 - Code: `apps/api/src/features/admin/controllers/adminEmailsController.js`, `apps/api/src/features/admin/services/`,
   `apps/api/src/shared/email/accountEmails.js`, `apps/api/src/shared/email/newsEmails.js`,
-  `apps/web/src/pages/admin/emails-page.tsx`, `apps/web/src/pages/stop-news-page.tsx`.
+  `apps/web/src/features/admin/pages/emails-page.tsx`, `apps/web/src/app/pages/stop-news-page.tsx`.
 
 All of them are sent as every other email of the platform: with Resend, from `MAIL_FROM`, in English only
 (`MAIL_LANGUAGES` in `apps/api/src/shared/email/layout.js`).

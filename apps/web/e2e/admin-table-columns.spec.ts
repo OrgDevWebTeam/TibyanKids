@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "./test";
 import { openSignedIn } from "./admin-session";
 
-// Every table's columns can be resized (src/components/resizable-table.tsx), shown on Customers.
+// Every table's columns can be resized (src/shared/components/resizable-table.tsx), shown on Customers.
 
 const users = ["Amina", "Huda"].map((name, i) => ({
   id: String(i + 1).repeat(24),

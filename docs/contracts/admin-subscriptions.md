@@ -2,7 +2,7 @@
 
 - Code: `apps/api/src/features/billing/services/accountTypes.js` (the definitions, which Revenue will use too),
   `apps/api/src/features/admin/controllers/adminSubscriptionsController.js`,
-  `apps/web/src/pages/admin/subscriptions-page.tsx`.
+  `apps/web/src/features/admin/pages/subscriptions-page.tsx`.
 
 Who is on which plan, and changing or cancelling one parent's plan. It uses the plans and payments of
 [subscription.md](subscription.md). It never takes a payment or gives one back. What the plans cost is in

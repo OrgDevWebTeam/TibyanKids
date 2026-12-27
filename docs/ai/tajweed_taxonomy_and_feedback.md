@@ -188,7 +188,7 @@ Writing rules:
    second-person forms show gender when spoken, so the messages use "we". **Exception (2026-12-15,
    waiting for Ismail's agreement):** the Quran planet pet speaks with pre-made AI voice clips in a
    boy's and a girl's version, chosen by the child's gender, so its lines speak to the child
-   directly (`apps/web/src/features/quran/pet-lines.json`).
+   directly (`apps/web/src/features/child/utils/pet-lines.json`).
 2. No claim of mastery or closeness ("mastered", "very close"): the model's result is preliminary
    only (AP-04).
 3. Short sentences, one idea each, no terms except the name of the rule the child is learning.

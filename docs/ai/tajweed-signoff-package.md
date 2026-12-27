@@ -213,7 +213,7 @@ Who sees it (lines 196–198): "Every user who records, the child included, befo
 recitation check; and everyone can reach it later from the main menu or Help. A parent seeing it
 does not cover the child."
 
-In the app: `apps/web/src/pages/quran-page.tsx` line 680 holds the same Arabic text, character for
+In the app: `apps/web/src/features/child/pages/quran-page.tsx` line 680 holds the same Arabic text, character for
 character (checked for this package). That the screen shows it before the first recording and keeps
 it reachable is gate 14 (manual check C), not part of this sign-off.
 
@@ -237,10 +237,10 @@ Related rules in the project, for the reviewer's information:
 
 ### 6.1 The child's Quran screen does not use these tips yet
 
-The web app's Quran session screen (`apps/web/src/pages/quran-page.tsx`, lines 379–398) shows its
-own result texts from `apps/web/src/i18n/dictionaries/ar.json` (`quran` section), not the texts of
+The web app's Quran session screen (`apps/web/src/features/child/pages/quran-page.tsx`, lines 379–398) shows its
+own result texts from `apps/web/src/shared/i18n/dictionaries/ar.json` (`quran` section), not the texts of
 `safe_messages_v1_1.json`. No file in `apps/web/src` reads a `FEEDBACK_*` key except a test
-(`apps/web/src/features/quran/session-state.test.ts`, line 33). So what a child sees today differs
+(`apps/web/src/features/child/utils/session-state.test.ts`, line 33). So what a child sees today differs
 from §2 above:
 
 | Key in `ar.json`          | Shown today (verbatim)                                     | `ar.json` line | Closest key in §2 (verbatim)                                                             |
@@ -305,33 +305,33 @@ the evaluation." Since policy v1 (#150), `check_pronunciation()` (`services/ai/a
 
 ## 7. Checklist for the reviewer
 
-| #   | Item                                                                       | Source                                                                | Decision (Approved / Change needed / Rejected) | Reviewer notes |
-| --- | -------------------------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------- | -------------- |
-| 1   | `FEEDBACK_CORRECT_EXCELLENT`                                               | `safe_messages_v1_1.json` lines 13–17                                 |                                                |                |
-| 2   | `FEEDBACK_LISTEN_AND_REPEAT_WORD`                                          | `safe_messages_v1_1.json` lines 18–22                                 |                                                |                |
-| 3   | `FEEDBACK_CHECK_HARAKA`                                                    | `safe_messages_v1_1.json` lines 23–27                                 |                                                |                |
-| 4   | `FEEDBACK_WORD_MISSED`                                                     | `safe_messages_v1_1.json` lines 28–32                                 |                                                |                |
-| 5   | `FEEDBACK_WORD_DIFFERENT`                                                  | `safe_messages_v1_1.json` lines 33–37                                 |                                                |                |
-| 6   | `FEEDBACK_MADD_REMINDER`                                                   | `safe_messages_v1_1.json` lines 38–42                                 |                                                |                |
-| 7   | `FEEDBACK_GHUNNA_REMINDER`                                                 | `safe_messages_v1_1.json` lines 43–47                                 |                                                |                |
-| 8   | `FEEDBACK_QALQALA_REMINDER`                                                | `safe_messages_v1_1.json` lines 48–52                                 |                                                |                |
-| 9   | `FEEDBACK_AUDIO_UNCLEAR`                                                   | `safe_messages_v1_1.json` lines 53–57                                 |                                                |                |
-| 10  | `FEEDBACK_AUDIO_TOO_LONG`                                                  | `safe_messages_v1_1.json` lines 58–62                                 |                                                |                |
-| 11  | `FEEDBACK_TEACHER_REVIEW`                                                  | `safe_messages_v1_1.json` lines 63–67                                 |                                                |                |
-| 12  | `FEEDBACK_RETRY_LIMIT_MOVE_ON`                                             | `safe_messages_v1_1.json` lines 68–72                                 |                                                |                |
-| 13  | `FEEDBACK_ANALYSIS_DELAYED`                                                | `safe_messages_v1_1.json` lines 73–77                                 |                                                |                |
-| 14  | `FEEDBACK_SESSION_TIMEOUT`                                                 | `safe_messages_v1_1.json` lines 78–82                                 |                                                |                |
-| 15  | Level table: what stops the child at each level                            | taxonomy §2 lines 100–119; `policy.py` `STOPS` lines 28–32            |                                                |                |
-| 16  | Reminder-only codes (`NOT_YET_APPROVED`)                                   | `policy.py` line 26; taxonomy §1.4 rules 4–5 lines 89–96              |                                                |                |
-| 17  | Always-uncertain codes (`ALWAYS_UNCERTAIN`)                                | `policy.py` line 25; taxonomy §1.4 line 76, §4 lines 191–192          |                                                |                |
-| 18  | The error codes and their descriptions                                     | taxonomy §1 lines 24–34; `packages/contracts/src/ai.ts` lines 19–31   |                                                |                |
-| 19  | The mapping of the model's output to the codes                             | taxonomy §1.4 lines 70–96                                             |                                                |                |
-| 20  | Open item 5.2: `ERR_PRON_MADD_ASLI_SHORT` and the example مَٰلِكِ → مَلِكِ | taxonomy §5 line 234                                                  |                                                |                |
-| 21  | Open item 5.3: the expected madd lengths                                   | taxonomy §5 line 235                                                  |                                                |                |
-| 22  | The AI notice text (Arabic)                                                | `genai_and_safety_boundaries.md` §3.3 lines 185–186                   |                                                |                |
-| 23  | The rule: never a substitute for a teacher (QML §2.1(f))                   | `genai_and_safety_boundaries.md` §3.2 line 172                        |                                                |                |
-| 24  | The texts the child's Quran screen shows today (§6.1)                      | `apps/web/src/i18n/dictionaries/ar.json` lines 854, 857, 859, 861     |                                                |                |
-| 25  | Policy v1: muaalem sends an accepted ayah to the teacher (§3.1, §6.4)      | `policy.py` `check_pronunciation()` lines 79–96; ADR-0011 lines 64–67 |                                                |                |
+| #   | Item                                                                       | Source                                                                   | Decision (Approved / Change needed / Rejected) | Reviewer notes |
+| --- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------- | -------------- |
+| 1   | `FEEDBACK_CORRECT_EXCELLENT`                                               | `safe_messages_v1_1.json` lines 13–17                                    |                                                |                |
+| 2   | `FEEDBACK_LISTEN_AND_REPEAT_WORD`                                          | `safe_messages_v1_1.json` lines 18–22                                    |                                                |                |
+| 3   | `FEEDBACK_CHECK_HARAKA`                                                    | `safe_messages_v1_1.json` lines 23–27                                    |                                                |                |
+| 4   | `FEEDBACK_WORD_MISSED`                                                     | `safe_messages_v1_1.json` lines 28–32                                    |                                                |                |
+| 5   | `FEEDBACK_WORD_DIFFERENT`                                                  | `safe_messages_v1_1.json` lines 33–37                                    |                                                |                |
+| 6   | `FEEDBACK_MADD_REMINDER`                                                   | `safe_messages_v1_1.json` lines 38–42                                    |                                                |                |
+| 7   | `FEEDBACK_GHUNNA_REMINDER`                                                 | `safe_messages_v1_1.json` lines 43–47                                    |                                                |                |
+| 8   | `FEEDBACK_QALQALA_REMINDER`                                                | `safe_messages_v1_1.json` lines 48–52                                    |                                                |                |
+| 9   | `FEEDBACK_AUDIO_UNCLEAR`                                                   | `safe_messages_v1_1.json` lines 53–57                                    |                                                |                |
+| 10  | `FEEDBACK_AUDIO_TOO_LONG`                                                  | `safe_messages_v1_1.json` lines 58–62                                    |                                                |                |
+| 11  | `FEEDBACK_TEACHER_REVIEW`                                                  | `safe_messages_v1_1.json` lines 63–67                                    |                                                |                |
+| 12  | `FEEDBACK_RETRY_LIMIT_MOVE_ON`                                             | `safe_messages_v1_1.json` lines 68–72                                    |                                                |                |
+| 13  | `FEEDBACK_ANALYSIS_DELAYED`                                                | `safe_messages_v1_1.json` lines 73–77                                    |                                                |                |
+| 14  | `FEEDBACK_SESSION_TIMEOUT`                                                 | `safe_messages_v1_1.json` lines 78–82                                    |                                                |                |
+| 15  | Level table: what stops the child at each level                            | taxonomy §2 lines 100–119; `policy.py` `STOPS` lines 28–32               |                                                |                |
+| 16  | Reminder-only codes (`NOT_YET_APPROVED`)                                   | `policy.py` line 26; taxonomy §1.4 rules 4–5 lines 89–96                 |                                                |                |
+| 17  | Always-uncertain codes (`ALWAYS_UNCERTAIN`)                                | `policy.py` line 25; taxonomy §1.4 line 76, §4 lines 191–192             |                                                |                |
+| 18  | The error codes and their descriptions                                     | taxonomy §1 lines 24–34; `packages/contracts/src/ai.ts` lines 19–31      |                                                |                |
+| 19  | The mapping of the model's output to the codes                             | taxonomy §1.4 lines 70–96                                                |                                                |                |
+| 20  | Open item 5.2: `ERR_PRON_MADD_ASLI_SHORT` and the example مَٰلِكِ → مَلِكِ | taxonomy §5 line 234                                                     |                                                |                |
+| 21  | Open item 5.3: the expected madd lengths                                   | taxonomy §5 line 235                                                     |                                                |                |
+| 22  | The AI notice text (Arabic)                                                | `genai_and_safety_boundaries.md` §3.3 lines 185–186                      |                                                |                |
+| 23  | The rule: never a substitute for a teacher (QML §2.1(f))                   | `genai_and_safety_boundaries.md` §3.2 line 172                           |                                                |                |
+| 24  | The texts the child's Quran screen shows today (§6.1)                      | `apps/web/src/shared/i18n/dictionaries/ar.json` lines 854, 857, 859, 861 |                                                |                |
+| 25  | Policy v1: muaalem sends an accepted ayah to the teacher (§3.1, §6.4)      | `policy.py` `check_pronunciation()` lines 79–96; ADR-0011 lines 64–67    |                                                |                |
 
 Open item 5.4 (per-lesson targets) is not in this checklist: see §1.
 

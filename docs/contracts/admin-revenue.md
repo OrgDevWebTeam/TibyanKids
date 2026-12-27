@@ -2,7 +2,7 @@
 
 - Code: `apps/api/src/features/billing/services/revenue.js` (the numbers), `apps/api/src/features/billing/services/revenuePeriods.js` (the
   dates), `apps/api/src/features/admin/controllers/adminRevenueController.js`,
-  `apps/web/src/pages/admin/revenue-page.tsx` and `revenue-chart.tsx`.
+  `apps/web/src/features/admin/pages/revenue-page.tsx` and `revenue-chart.tsx`.
 
 What the platform received, from its own payment records ([subscription.md](subscription.md)). Nothing is estimated from prices or plans.
 

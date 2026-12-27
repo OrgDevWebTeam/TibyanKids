@@ -1,8 +1,8 @@
 # 2-step verification for admins
 
 - Code: `apps/api/src/features/admin/controllers/adminTwoStepController.js`, `apps/api/src/shared/security/adminCode.js`,
-  `apps/api/src/features/admin/models/AdminCode.js`, `apps/web/src/pages/admin/two-step.tsx`, `AdminCodeForm` in
-  `apps/web/src/pages/auth-page.tsx`.
+  `apps/api/src/features/admin/models/AdminCode.js`, `apps/web/src/features/admin/components/two-step.tsx`, `AdminCodeForm` in
+  `apps/web/src/features/sign-in/pages/auth-page.tsx`.
 
 While the setting `adminTwoStep` is on ([admin-settings.md](admin-settings.md)), a Content Admin, Review Admin or
 Platform Admin signs in with the password **and** a 6-digit code sent to their email. Parents, teachers and

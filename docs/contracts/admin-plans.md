@@ -2,7 +2,7 @@
 
 - Code: `apps/api/src/features/billing/services/plans.js` (the plans, and the values they start with),
   `apps/api/src/features/billing/services/planSettings.js`, `apps/api/src/features/admin/controllers/adminPlansController.js`,
-  `apps/web/src/pages/admin/plans-page.tsx`.
+  `apps/web/src/features/admin/pages/plans-page.tsx`.
 
 What each plan is called, costs and includes. An admin can rename a plan, change its price, rename, add and
 delete the lines of what it includes, and add and delete whole plans. The custom plan, which parents

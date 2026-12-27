@@ -7,7 +7,7 @@ needs no code change; while a clip is missing, the pet's bubble shows the line w
 Name: `<version>-<key>.mp3`
 
 - `<version>`: `en`, `ar-m` (Arabic to a boy) or `ar-f` (Arabic to a girl).
-- `<key>`: a line's key in `src/features/quran/pet-lines.json`, for example `en-almost-there.mp3`
+- `<key>`: a line's key in `src/features/child/utils/pet-lines.json`, for example `en-almost-there.mp3`
   or `ar-f-word-1.mp3`.
 
 No clip is needed for `listening` and `recording`, where the pet is quiet, or for `welcome-name`,

@@ -3,7 +3,7 @@
 - Status: built. The new email is taken as soon as the administrator confirms, without a code to it or
   to a phone first (product decision, December 2026).
 - Code: `apps/api/src/features/admin/controllers/recoveryController.js`, `apps/api/src/features/admin/models/RecoveryCase.js`,
-  `apps/web/src/pages/admin/account-recovery.tsx`.
+  `apps/web/src/features/admin/components/account-recovery.tsx`.
 
 A Platform Admin helps a parent who lost their registered email: it was hacked, or they cannot open it
 any more. A forgotten password is not a reason; the parent uses "Forgot password" for that. It opens from a parent's

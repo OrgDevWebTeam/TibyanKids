@@ -6,7 +6,7 @@
 
 ## 1. Broken now (web)
 
-**The teacher cannot save their profile.** `apps/web/src/lib/api/teacher-profile.ts` still uses v1.0 of
+**The teacher cannot save their profile.** `apps/web/src/shared/api/teacher-profile.ts` still uses v1.0 of
 the contract, and the API refuses unknown fields (400). The fields today are in
 `docs/contracts/teacher-profile.md`:
 

@@ -4,7 +4,7 @@ from pathlib import Path
 
 from ichkil import Diacritizer
 
-# The same lines as "welcome-name" in apps/web/src/features/quran/pet-lines.json (a test checks this)
+# The same lines as "welcome-name" in apps/web/src/features/child/utils/pet-lines.json (a test checks this)
 WELCOME = {"ar": "أَهْلًا يَا {name}!", "en": "Welcome, {name}!"}
 
 loaded = {}
