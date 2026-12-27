@@ -89,6 +89,7 @@ it("is read and changed by platform admins only", async () => {
   assert.deepEqual(Object.keys((await api("/platform")).json), [
     "defaultLanguage",
     "googleClientId",
+    "supportEmail",
   ]);
 });
 
@@ -143,6 +144,8 @@ it("saves low-risk changes without a password, one audit event each", async () =
   assert.equal(status, 200);
   assert.equal(json.version, 1);
   assert.equal(json.settings.supportEmail.value, "help@school.org");
+  // For the landing page's footer
+  assert.equal((await api("/platform")).json.supportEmail, "help@school.org");
   const events = await updates();
   assert.deepEqual(
     events.map(({ meta }) => [meta.field, meta.oldValue, meta.newValue, meta.method]),

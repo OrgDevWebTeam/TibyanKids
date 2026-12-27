@@ -1,4 +1,4 @@
-import { type ComponentType, type ReactNode } from "react";
+import { type ComponentType, type ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router";
 import {
   FacebookIcon,
@@ -7,9 +7,12 @@ import {
   YoutubeIcon,
 } from "@/features/landing/landing-art";
 import { useI18n } from "@/i18n/locale-data";
+import { apiRequest } from "@/lib/api/client";
+import { useMediaQuery } from "@/lib/use-media-query";
 
 /**
- * Where the footer's links go: a page of ours ("/terms") or a full address ("https://...").
+ * Where the footer's links go: a section of this page ("#lp-safety"), a page of ours ("/terms") or
+ * a full address ("https://...").
  * An empty one is not ready yet: its link shows, as in the design, but opens nothing.
  */
 const ADDRESSES = {
@@ -17,21 +20,17 @@ const ADDRESSES = {
   teachers: "",
   careers: "",
   help: "",
-  // The privacy policy is a part of the terms page
-  privacy: "/terms",
-  safety: "",
+  safety: "#lp-safety",
+  // One page for both
   terms: "/terms",
   instagram: "",
   youtube: "",
   facebook: "",
   whatsapp: "",
 };
-const EMAIL = "";
-/** The design's example, shown until there is a real one. */
-const EXAMPLE_EMAIL = "hello@example.com";
 
 const COMPANY = ["about", "teachers", "careers"] as const;
-const HELP = ["help", "privacy", "safety", "terms"] as const;
+const HELP = ["help", "safety", "terms"] as const;
 const SOCIALS: ["instagram" | "youtube" | "facebook" | "whatsapp", ComponentType][] = [
   ["instagram", InstagramIcon],
   ["youtube", YoutubeIcon],
@@ -53,6 +52,12 @@ function FooterLink({ to, label, children }: { to: string; label?: string; child
         {children}
       </Link>
     );
+  if (to.startsWith("#") || to.startsWith("mailto:"))
+    return (
+      <a href={to} aria-label={label}>
+        {children}
+      </a>
+    );
   return (
     <a href={to} target="_blank" rel="noreferrer" aria-label={label}>
       {children}
@@ -60,9 +65,39 @@ function FooterLink({ to, label, children }: { to: string; label?: string; child
   );
 }
 
+/** The support email that a platform admin saved in Settings, if any. The emails show it too. */
+function useSupportEmail() {
+  const [email, setEmail] = useState<string>();
+  useEffect(() => {
+    let current = true;
+    void apiRequest<{ supportEmail?: string | null }>("/api/v1/platform", {}).then((result) => {
+      if (current && result.ok && result.data.supportEmail) setEmail(result.data.supportEmail);
+    });
+    return () => {
+      current = false;
+    };
+  }, []);
+  return email;
+}
+
+/**
+ * Starts an email to us. A phone opens its email app. Many computers have none, and there a
+ * "mailto:" link does nothing, so Gmail opens in a new tab.
+ */
+function EmailLink({ email }: { email: string }) {
+  const phone = useMediaQuery("(pointer: coarse)");
+  const gmail = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}`;
+  return (
+    <FooterLink to={phone ? `mailto:${email}` : gmail}>
+      <bdi>{email}</bdi>
+    </FooterLink>
+  );
+}
+
 /** The footer's Company, Help and Contact columns. */
 export function FooterLinks() {
   const t = useI18n().dict.landing.footer;
+  const email = useSupportEmail();
   return (
     <>
       {(
@@ -84,9 +119,7 @@ export function FooterLinks() {
       ))}
       <div>
         <h3>{t.contact}</h3>
-        <FooterLink to={EMAIL && `mailto:${EMAIL}`}>
-          <bdi>{EMAIL || EXAMPLE_EMAIL}</bdi>
-        </FooterLink>
+        {email && <EmailLink email={email} />}
         <div className="lp-socials">
           {SOCIALS.map(([name, Icon]) => (
             <FooterLink key={name} to={ADDRESSES[name]} label={t.links[name]}>

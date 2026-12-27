@@ -908,6 +908,11 @@
   text-decoration: none;
 }
 
+/* A long email address breaks instead of widening a phone's page */
+.lp-footer bdi {
+  overflow-wrap: anywhere;
+}
+
 .lp-socials {
   display: flex;
   flex-wrap: wrap;

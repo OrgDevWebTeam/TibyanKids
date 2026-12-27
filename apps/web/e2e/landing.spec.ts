@@ -131,14 +131,76 @@ test("when the plans do not load, the visitor can try again", async ({ page }) =
   await expect(page.getByRole("link", { name: "Choose Family" })).toBeVisible();
 });
 
-test("the footer opens the pages there are, and the other links wait", async ({ page }) => {
+test("the footer opens what there is, and the other links wait", async ({ page }) => {
   await open(page);
   const footer = page.getByRole("contentinfo");
-  for (const name of ["About us", "Our teachers", "Help centre", "Child safety", "Instagram"])
+  for (const name of ["About us", "Our teachers", "Help centre", "Instagram"])
     await expect(footer.getByRole("link", { name })).toBeDisabled();
-  await footer.getByRole("link", { name: "Privacy policy" }).click();
+  // Child safety is a section of this page
+  await footer.getByRole("link", { name: "Child safety" }).click();
+  await expect(page.locator("#lp-safety")).toBeFocused();
+  await expect(page.locator("#lp-safety")).toBeInViewport();
+  await expect(page).toHaveURL(/\/en$/);
+  // The privacy policy and the terms are one link to one page
+  await expect(footer.getByRole("link", { name: /Privacy|Terms/i })).toHaveCount(1);
+  await footer.getByRole("link", { name: "Privacy policy and terms" }).click();
   await expect(page).toHaveURL(/\/en\/terms$/);
 });
+
+test("the footer shows the support email, or none", async ({ page }) => {
+  await page.route("**/api/v1/platform", (route) =>
+    route.fulfill({ json: { supportEmail: "hello@tibyan.test" } }),
+  );
+  await open(page);
+  const footer = page.getByRole("contentinfo");
+  const email = footer.getByRole("link", { name: "hello@tibyan.test" });
+  // Many computers have no email app
+  await expect(email).toHaveAttribute(
+    "href",
+    "https://mail.google.com/mail/?view=cm&fs=1&to=hello%40tibyan.test",
+  );
+  await expect(email).toHaveAttribute("target", "_blank");
+
+  // None saved in Settings
+  const answered = page.waitForResponse("**/api/v1/platform");
+  await page.route("**/api/v1/platform", (route) =>
+    route.fulfill({ json: { supportEmail: null } }),
+  );
+  await page.reload();
+  await answered;
+  await expect(footer.getByText("@")).toHaveCount(0);
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
+
+  test("the footer's email opens the phone's email app", async ({ page }) => {
+    await page.route("**/api/v1/platform", (route) =>
+      route.fulfill({ json: { supportEmail: "hello@tibyan.test" } }),
+    );
+    await open(page);
+    await expect(page.getByRole("link", { name: "hello@tibyan.test" })).toHaveAttribute(
+      "href",
+      "mailto:hello@tibyan.test",
+    );
+  });
+});
+
+for (const width of [390, 1280])
+  test(`the terms page switches between light and dark at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/en/terms");
+    const root = page.locator("html");
+    const dark = page.getByRole("button", { name: "Dark mode" });
+    await expect(dark).toHaveAttribute("aria-pressed", "false");
+    await dark.click();
+    await expect(root).toHaveAttribute("data-theme", "dark");
+    await page.reload();
+    await expect(dark).toHaveAttribute("aria-pressed", "true");
+    await dark.click();
+    await expect(root).not.toHaveAttribute("data-theme", "dark");
+  });
 
 for (const [path, width] of [
   ["/en", 360],

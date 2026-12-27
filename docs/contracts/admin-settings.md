@@ -42,9 +42,10 @@ it can be changed but not cleared.
   the new zone from then on, so an activity close to midnight can count for another day.
 - **Default language.** New accounts start with it, and it opens an address that names no language
   when neither a saved choice nor the browser's language is Arabic or English. Nobody's own choice
-  changes. The web app reads it from `GET /api/v1/platform`, which answers it and `googleClientId`. No
-  other setting is public.
-- **Support email.** No page or email shows a support contact yet. The page says so.
+  changes. The web app reads it from `GET /api/v1/platform`, which answers it, `googleClientId` and
+  `supportEmail`. No other setting is public.
+- **Support email.** In the emails ([admin-emails.md](admin-emails.md)) and in the landing page's footer.
+  Without one, neither shows an address.
 - **Parent consent.** Always on, in the routes that already check it. The API refuses any change.
 - **Reason for child data.** See below.
 - **Retention and inactive accounts.** Kept only. No job reads them and nothing is deleted.

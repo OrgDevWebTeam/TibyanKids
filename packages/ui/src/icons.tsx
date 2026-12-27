@@ -71,6 +71,19 @@ export const MenuIcon = ({ className }: IconProps) => (
 );
 
 /** The languages icon, next to the language switch. */
+export const MoonIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+  </Icon>
+);
+
+export const SunIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+  </Icon>
+);
+
 export const LanguagesIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="m5 8 6 6" />
