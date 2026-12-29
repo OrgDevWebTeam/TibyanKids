@@ -114,8 +114,8 @@ importers:
   apps/web:
     dependencies:
       '@fontsource-variable/baloo-bhaijaan-2':
-        specifier: ^5.3.0
-        version: 5.3.0
+        specifier: ^6.0.0
+        version: 6.0.0
       '@tibyan/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -694,8 +694,8 @@ packages:
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
-  '@fontsource-variable/baloo-bhaijaan-2@5.3.0':
-    resolution: {integrity: sha512-StJtquhPlMmOyv/wUN7lATgXSG56gJfG3YQ5fltULrgydL4DqgW5/3vJX9ArWyanjN/V6ShoGKwjjlP+fSTIOQ==}
+  '@fontsource-variable/baloo-bhaijaan-2@6.0.0':
+    resolution: {integrity: sha512-/Oa4aiPLiPZjJlZwzfzMufAxHyZZoPoSeOEBdLcti2EyYAZoO5GKENVyihbBnv4kHqtVHmqwWVDMqkphAk7NHQ==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -4057,7 +4057,7 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
-  '@fontsource-variable/baloo-bhaijaan-2@5.3.0': {}
+  '@fontsource-variable/baloo-bhaijaan-2@6.0.0': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

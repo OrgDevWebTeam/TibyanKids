@@ -14,7 +14,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@fontsource-variable/baloo-bhaijaan-2": "^5.3.0",
+    "@fontsource-variable/baloo-bhaijaan-2": "^6.0.0",
     "@tibyan/contracts": "workspace:*",
     "@tibyan/ui": "workspace:*",
     "react": "^19.3.1",
