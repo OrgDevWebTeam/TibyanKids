@@ -1,4 +1,5 @@
 import { holdFamily, limitsOfFamily, overLimit } from "../../billing/services/planLimits.js";
+import { storedPin } from "../../../shared/security/childPin.js";
 import { assignedLevel } from "../../progress/services/childLevel.js";
 import { tracksOf } from "../../progress/services/tracks.js";
 import { journeyWeeks } from "../../progress/services/journeyWeek.js";
@@ -25,7 +26,11 @@ export async function createChild(req, res) {
       );
       if (now >= most) throw overLimit("The plan has no place for another child");
     }
-    const [made] = await Child.create([{ ...req.body, familyId }], { session });
+    const { pin, ...fields } = req.body;
+    const [made] = await Child.create(
+      [{ ...fields, ...(await storedPin(pin)), pinSetAt: new Date(), familyId }],
+      { session },
+    );
     return made;
   });
   // In the background: saving never waits for the voice

@@ -87,7 +87,8 @@ export function validateChildForm(values: ChildFormValues, today: Date): ChildFo
 }
 
 /** What Add Child sends (POST /api/v1/children); the API sets the home language itself. */
-export function toNewChild(values: ChildFormValues): NewChild {
+/** The details of a new child; the PIN is its own step. */
+export function toNewChild(values: ChildFormValues): Omit<NewChild, "pin"> {
   const nickname = values.nickname.trim();
   return {
     name: values.name.trim(),

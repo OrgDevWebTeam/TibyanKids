@@ -2,6 +2,8 @@ import { type PinKey, pressPinKey } from "@tibyan/ui";
 import { useEffect, useRef, useState } from "react";
 import { EntryPlanets } from "@/shared/components/child-entry-scene";
 import { ParentGateBar } from "./parent-gate-bar";
+import { ParentGateDialog } from "./parent-gate-dialog";
+import { NewPinDialog } from "./new-pin-dialog";
 import rocketUrl from "@/assets/home/rocket.webp";
 import { childPicture } from "@/shared/utils/avatars";
 import { CHILD_PIN_LENGTH } from "@/shared/utils/child-form";
@@ -46,6 +48,9 @@ export function ChildPinScreen({ child, onAccepted }: ChildPinScreenProps) {
   const [status, setStatus] = useState<Status>(child.hasPin ? "typing" : "no-pin");
   const [shake, setShake] = useState(0);
   const [gate, setGate] = useState(false);
+  // "Forgot your PIN?": the parent gate, then a new PIN (2026-12-30)
+  const [forgot, setForgot] = useState<"gate" | "new" | null>(null);
+  const f = dict.forgotPin;
   const heading = useRef<HTMLHeadingElement>(null);
   const blocked =
     status === "checking" || status === "success" || status === "locked" || status === "no-pin";
@@ -99,7 +104,7 @@ export function ChildPinScreen({ child, onAccepted }: ChildPinScreenProps) {
   const pressRef = useRef(press);
   pressRef.current = press;
   useEffect(() => {
-    if (gate) return;
+    if (gate || forgot) return;
     function onKeyDown(event: KeyboardEvent) {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
       if (/^[0-9]$/.test(event.key)) pressRef.current(event.key as PinKey);
@@ -109,7 +114,7 @@ export function ChildPinScreen({ child, onAccepted }: ChildPinScreenProps) {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [gate]);
+  }, [gate, forgot]);
 
   const dotState = (index: number) => {
     if (status === "success") return "success";
@@ -125,6 +130,31 @@ export function ChildPinScreen({ child, onAccepted }: ChildPinScreenProps) {
       <EntryPlanets />
 
       <ParentGateBar childId={child.id} ageBand={child.ageBand} open={gate} onOpen={setGate} />
+      {forgot === "gate" && (
+        <ParentGateDialog
+          childId={child.id}
+          ageBand={child.ageBand}
+          onClose={() => setForgot(null)}
+          onPassed={() => setForgot("new")}
+          words={{
+            title: f.gateTitle,
+            body: f.gateBody,
+            googleBody: f.gateGoogleBody,
+            opened: dict.parentGate.opening,
+          }}
+        />
+      )}
+      {forgot === "new" && (
+        <NewPinDialog
+          childId={child.id}
+          name={name}
+          onClose={() => setForgot(null)}
+          onSaved={() => {
+            setForgot(null);
+            onAccepted();
+          }}
+        />
+      )}
 
       {/* The frame's Content starts 112px down (88px on phones). Relative, so it stays over the planets. */}
       <main
@@ -175,6 +205,16 @@ export function ChildPinScreen({ child, onAccepted }: ChildPinScreenProps) {
             <PinPad blocked={blocked} press={press} digits={digits} status={status} />
           )}
         </div>
+        {!success && (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => setForgot("gate")}
+            className="min-h-11 rounded-control px-3 font-bold text-white underline decoration-2 underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          >
+            {status === "no-pin" ? dict.dashboard.childPin.set : f.link}
+          </button>
+        )}
       </main>
     </div>
   );

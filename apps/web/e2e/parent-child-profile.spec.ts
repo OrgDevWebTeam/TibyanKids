@@ -95,11 +95,13 @@ async function mockParent(
     if (path === "/api/v1/children" && method === "POST") {
       const body = request.postDataJSON() as { name: string; avatarId?: string };
       calls.added.push(body);
+      const { pin: firstPin } = body as { pin?: string };
+      if (firstPin) pins["c00000000000000000000003"] = firstPin;
       const added = {
         ...child("c00000000000000000000003", body.name, "2019-03-01"),
         gender: undefined,
         avatarId: body.avatarId ?? null,
-        hasPin: false,
+        hasPin: true,
         status,
       };
       kids = [...kids, added];
@@ -319,6 +321,14 @@ test("removing the picture also clears the avatar", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Add photo" })).toHaveCount(1);
 });
 
+/** Add Child's second step: the PIN, typed twice, then Add child (2026-12-30). */
+async function finishWithPin(page: Page, pin = "1111") {
+  await page.getByRole("button", { name: "Next: create a PIN" }).click();
+  await page.getByLabel("4-digit PIN").fill(pin);
+  await page.getByLabel("Type the PIN again").fill(pin);
+  await page.getByRole("button", { name: "Add child" }).click();
+}
+
 test("Add Child offers every avatar and sends the one chosen", async ({ page }) => {
   const calls = await mockParent(page);
   await openDashboard(page);
@@ -332,33 +342,29 @@ test("Add Child offers every avatar and sends the one chosen", async ({ page }) 
   await field.getByRole("radio", { name: "Boy avatar 1" }).check();
   await page.locator("#child-name").fill("Omar");
   await page.locator("#child-birth").fill("2019-03-01");
-  await page.getByRole("button", { name: "Add child" }).click();
+  await finishWithPin(page);
   await expect(page).toHaveURL(/\/en\/dashboard\/profile\?child=c00000000000000000000003$/);
   expect(calls.added).toEqual([expect.objectContaining({ name: "Omar", avatarId: "boy-11" })]);
   await expect(page.locator("aside img[src*='boy-11']")).toHaveCount(1);
 });
 
-test("a child just added opens on their profile, ready for a PIN", async ({ page }) => {
+test("a child just added opens on their profile with the PIN from Add child", async ({ page }) => {
   const calls = await mockParent(page);
   await openDashboard(page);
   await page.locator("aside").getByRole("link", { name: "Add child" }).click();
   await page.locator("#child-name").fill("Omar");
   await page.locator("#child-birth").fill("2019-03-01");
-  await page.getByRole("button", { name: "Add child" }).click();
+  await finishWithPin(page);
 
   await expect(page.getByRole("heading", { level: 1, name: "Omar" })).toBeVisible();
-  const pin = page.getByRole("textbox", { name: "New 4-digit PIN" });
-  await expect(pin).toBeFocused();
-  await expect(pin).toBeInViewport();
-  await pin.fill("1111");
-  await page.getByRole("button", { name: "Save PIN" }).click();
-  await expect(page.getByText("PIN updated.")).toBeVisible();
-  expect(calls.pins).toEqual([{ id: "c00000000000000000000003", body: { pin: "1111" } }]);
-  // The parent sees the PIN itself
+  expect(calls.added).toEqual([expect.objectContaining({ name: "Omar", pin: "1111" })]);
+  // Saved with the child: no second call, and the parent sees the PIN itself
+  expect(calls.pins).toEqual([]);
   const pinCard = page.getByRole("region", { name: "Child PIN" });
   await expect(pinCard.getByText("1111", { exact: true })).toBeVisible();
+  await expect(pinCard.getByRole("button", { name: "Change PIN" })).toBeVisible();
 
-  // Another child's profile does not open on the PIN.
+  // Another child's PIN is their own.
   await page.getByRole("complementary").getByRole("button", { name: /Yusuf/ }).click();
   await expect(page.getByRole("button", { name: "Change PIN" })).toBeVisible();
   await expect(pinCard.getByText("2580", { exact: true })).toBeVisible();
@@ -464,7 +470,7 @@ test("Add Child offers only the avatars of the chosen gender", async ({ page }) 
 
   await page.locator("#child-name").fill("Omar");
   await page.locator("#child-birth").fill("2019-03-01");
-  await page.getByRole("button", { name: "Add child" }).click();
+  await finishWithPin(page);
   await expect(page).toHaveURL(/\/en\/dashboard\/profile\?child=c00000000000000000000003$/);
   expect(calls.added).toEqual([
     expect.objectContaining({ name: "Omar", gender: "male", avatarId: "boy-18" }),

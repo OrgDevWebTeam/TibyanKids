@@ -158,7 +158,6 @@ describe("audit coverage (SEC-007)", () => {
     await send("PATCH", "/families/me/notifications", { productNews: true });
     await send("PATCH", `/children/${child._id}`, { name: "Renamed Child" });
     await send("PUT", `/children/${child._id}/pin`, { pin: "4826" });
-    await send("DELETE", `/children/${child._id}/pin`, undefined, 204);
     // Refused, so nothing happened
     await send("PATCH", "/families/me", { name: "" }, 400);
     await send("PATCH", `/children/${child._id}/archive`);
@@ -167,7 +166,6 @@ describe("audit coverage (SEC-007)", () => {
       "account.notifications_updated",
       "child.updated",
       "child.pin_changed",
-      "child.pin_removed",
       "child.archived",
     ]);
     const events = await AuditEvent.find({ actorId: parent.userId }).sort({ _id: 1 }).lean();

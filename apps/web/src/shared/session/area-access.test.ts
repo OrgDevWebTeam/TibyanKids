@@ -54,6 +54,10 @@ describe("areaRedirect", () => {
     expect(areaRedirect("child-pin", admin)).toBe("admin");
   });
 
+  it("keeps the family's pages behind the parent gate in child mode, also by Back", () => {
+    expect(areaRedirect("family", childMode)).toBe("today");
+  });
+
   it("keeps the teacher's pages for teachers", () => {
     expect(areaRedirect("teacher", signedOut)).toBe("sign-in");
     expect(areaRedirect("teacher", parent)).toBe("dashboard");

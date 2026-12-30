@@ -147,7 +147,7 @@ export async function createChild(token, overrides = {}) {
   const res = await api("/children", {
     method: "POST",
     token,
-    body: { name: "Sara", dateOfBirth: `${year}-03-15`, ...overrides },
+    body: { name: "Sara", dateOfBirth: `${year}-03-15`, pin: "1234", ...overrides },
   });
   return res.json.child;
 }

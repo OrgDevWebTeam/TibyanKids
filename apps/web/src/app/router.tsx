@@ -84,10 +84,12 @@ export const routes: RouteObject[] = [
               // G06 and G03: log in and sign up are one page, so switching slides its card.
               {
                 loader: ({ params, request }) => {
-                  if (!isEntering() || getSession().status !== "signed-in") return null;
-                  // An emailed code is for its own account, whoever is signed in on this device
-                  if (/\/(set-password|recover-account)$/.test(new URL(request.url).pathname))
-                    return null;
+                  // Signed in, on the first page or by Back: their own home, never the form again
+                  // (2026-12-30)
+                  if (getSession().status !== "signed-in") return null;
+                  // An emailed code is for its own account, whoever is signed in on this device, and a
+                  // parent with Google only sets a password through Forgot password
+                  if (!/\/(sign-in|sign-up)$/.test(new URL(request.url).pathname)) return null;
                   return redirect(`/${params.locale}/${entryPage()}`);
                 },
                 lazy: () => import("@/features/sign-in/pages/auth-page"),

@@ -10,12 +10,22 @@ type GateTitleProps = {
   success: boolean;
   ids: { title: string; body: string; field: string; note: string };
   byGoogle: boolean;
+  /** Other words for another use of the gate: "Forgot your PIN?" (2026-12-30). */
+  words?: GateWords;
 };
 
+export type GateWords = { title: string; body: string; googleBody: string; opened: string };
+
 /** What the gate is for, or that it opened. */
-export function GateTitle({ lockShown, badge, success, ids, byGoogle }: GateTitleProps) {
+export function GateTitle({ lockShown, badge, success, ids, byGoogle, words }: GateTitleProps) {
   const { dict } = useI18n();
   const t = dict.parentGate;
+  const said = words ?? {
+    title: t.title,
+    body: t.body,
+    googleBody: t.google.body,
+    opened: t.taking,
+  };
   return (
     <div
       className={`flex gap-3 pe-14 tablet:flex-col tablet:items-start tablet:gap-4 tablet:pe-0 ${
@@ -36,7 +46,7 @@ export function GateTitle({ lockShown, badge, success, ids, byGoogle }: GateTitl
           id={ids.title}
           className="text-lg leading-6 font-bold rtl:leading-7 tablet:text-xl tablet:leading-7 tablet:rtl:leading-8"
         >
-          {success ? t.unlocked : t.title}
+          {success ? t.unlocked : said.title}
         </h2>
         <p
           id={ids.body}
@@ -44,7 +54,7 @@ export function GateTitle({ lockShown, badge, success, ids, byGoogle }: GateTitl
             lockShown ? "hidden tablet:block" : ""
           }`}
         >
-          {success ? t.taking : byGoogle ? t.google.body : t.body}
+          {success ? said.opened : byGoogle ? said.googleBody : said.body}
         </p>
       </div>
     </div>

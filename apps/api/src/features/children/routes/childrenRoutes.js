@@ -84,12 +84,7 @@ import {
 } from "../../quran/controllers/recordingController.js";
 import { getNameClip } from "../controllers/childNameClipController.js";
 import { createChildLogin, endChildLogins } from "../controllers/childLoginController.js";
-import {
-  getChildPin,
-  setChildPin,
-  removeChildPin,
-  verifyChildPin,
-} from "../controllers/childPinController.js";
+import { getChildPin, setChildPin, verifyChildPin } from "../controllers/childPinController.js";
 import {
   getPlacements,
   startPlacement,
@@ -278,7 +273,6 @@ router.put(
   audited("child.pin_changed", param("Child", "id")),
   setChildPin,
 );
-router.delete("/:id/pin", audited("child.pin_removed", param("Child", "id")), removeChildPin);
 router.post("/:id/pin/verify", validate(childPinSchema), verifyChildPin);
 // The QR that signs the child in on their own device, and signing them out everywhere
 router.post("/:id/child-login", createChildLogin);
