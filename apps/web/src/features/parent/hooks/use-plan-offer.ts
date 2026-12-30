@@ -3,13 +3,13 @@ import { getBilling, getCatalog } from "@/shared/api/subscription-api";
 import { type FamilyPlan, isFree } from "@/shared/utils/family-plan";
 import { bestSaving, upgradeSaving } from "@/shared/utils/plans";
 
-const CLOSED_KEY = "tibyan.planOffer.v1";
+const STORAGE_NAME = "tibyan.planOffer.v1";
 const CLOSED_FOR_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Whether the parent closed the offer on this device in the last week. */
 function wasClosed(): boolean {
   try {
-    return Date.now() - Number(localStorage.getItem(CLOSED_KEY)) < CLOSED_FOR_MS;
+    return Date.now() - Number(localStorage.getItem(STORAGE_NAME)) < CLOSED_FOR_MS;
   } catch {
     return false;
   }
@@ -48,7 +48,7 @@ export function usePlanOffer(plan: FamilyPlan | undefined, shown: boolean) {
   function close() {
     setClosed(true);
     try {
-      localStorage.setItem(CLOSED_KEY, String(Date.now()));
+      localStorage.setItem(STORAGE_NAME, String(Date.now()));
     } catch {
       // Closed on this page only
     }

@@ -45,3 +45,8 @@ ec6e91f410b78a8eae2ae07e6fa11e6697878ae4:docs/contracts/content-translation.md:g
 # The made-up id of a plan ("plan_" and 8 characters) in a test of feat/admin-billing (#274), not a
 # credential. It is renamed in a later commit, so the squashed commit on main does not match the rule.
 e810317fdb07ada9a4c8e4ff5e3fddb3c2032475:apps/web/src/features/subscription/plans.test.ts:generic-api-key:118
+
+# The localStorage name for the closed plan offer ("tibyan.planOffer.v1") in the first commit of
+# feat/web-plan-offer (#301), not a credential. The constant is renamed in a later commit, so the
+# squashed commit on main does not match the rule.
+3d0cb255f45e462ddeba0dba97e0fd94c7bf8988:apps/web/src/features/parent/hooks/use-plan-offer.ts:generic-api-key:6
