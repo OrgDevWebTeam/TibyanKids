@@ -23,8 +23,14 @@ import {
 } from "@/shared/components/dashboard-icons";
 import { plural } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
-import { clearActiveChild, getSession } from "@/shared/session/session-store";
-import { GateTitle, GatePassword, GateButtons, type Status } from "./parent-gate-parts";
+import { getSession, takeBack } from "@/shared/session/session-store";
+import {
+  GateTitle,
+  GatePassword,
+  GateButtons,
+  type Status,
+  type GateWords,
+} from "./parent-gate-parts";
 
 /** How long "Unlocked!" shows before the parent's dashboard opens. */
 const OPENING_MS = 1000;
@@ -46,10 +52,22 @@ type ParentGateDialogProps = {
   ageBand?: AgeBand;
   /** The pop-up closed and the child stays: the page takes it off, with what was typed. */
   onClose: () => void;
+  /**
+   * Another use of the gate: once the parent is checked, this runs in place of leaving for the
+   * dashboard ("Forgot your PIN?", 2026-12-30).
+   */
+  onPassed?: () => void;
+  words?: GateWords;
 };
 
 /** Asks for the parent's password before leaving the child's pages. */
-export function ParentGateDialog({ childId, ageBand, onClose }: ParentGateDialogProps) {
+export function ParentGateDialog({
+  childId,
+  ageBand,
+  onClose,
+  onPassed,
+  words,
+}: ParentGateDialogProps) {
   // Google's button only for a parent without a password: on a shared device it is a weaker gate
   const { dict, locale } = useI18n();
   const t = dict.parentGate;
@@ -91,11 +109,12 @@ export function ParentGateDialog({ childId, ageBand, onClose }: ParentGateDialog
   useEffect(() => {
     if (!success) return;
     const timer = window.setTimeout(() => {
-      clearActiveChild();
+      if (onPassed) return onPassed();
+      takeBack();
       void navigate(childPage(locale, "", childId), { replace: true });
     }, OPENING_MS);
     return () => window.clearTimeout(timer);
-  }, [success, childId, locale, navigate]);
+  }, [success, childId, locale, navigate, onPassed]);
 
   useEffect(() => {
     const session = getSession();
@@ -179,6 +198,7 @@ export function ParentGateDialog({ childId, ageBand, onClose }: ParentGateDialog
           success={success}
           ids={ids}
           byGoogle={byGoogle}
+          words={words}
         />
 
         {lockShown && (

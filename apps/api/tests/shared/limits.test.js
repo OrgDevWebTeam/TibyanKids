@@ -19,7 +19,12 @@ const parent = (overrides = {}) => ({
   policyVersion: "v1",
   ...overrides,
 });
-const child = (overrides = {}) => ({ name: "Yusuf", dateOfBirth: "2017-03-15", ...overrides });
+const child = (overrides = {}) => ({
+  name: "Yusuf",
+  dateOfBirth: "2017-03-15",
+  pin: "1234",
+  ...overrides,
+});
 const fieldsOf = (result) => result.error.issues.map((issue) => issue.path.join("."));
 
 describe("the validation and the models use the same limits", () => {

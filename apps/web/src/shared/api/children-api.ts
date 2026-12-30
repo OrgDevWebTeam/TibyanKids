@@ -12,6 +12,8 @@ type ChildProfile = {
 export type NewChild = {
   name: string;
   dateOfBirth: string;
+  /** Required since 2026-12-30: 4 digits */
+  pin: string;
   nickname?: string;
   gender?: Gender;
   avatarId?: AvatarId;
@@ -300,11 +302,5 @@ export async function setChildPin(
     token,
     body: { pin },
   });
-  return result.ok ? { ok: true, data: undefined } : result;
-}
-
-/** Removes the child's PIN (DELETE /children/:id/pin): the profile then opens without one. */
-export async function removeChildPin(token: string, childId: string): Promise<ApiResult<void>> {
-  const result = await apiRequest<unknown>(pinPath(childId), { method: "DELETE", token });
   return result.ok ? { ok: true, data: undefined } : result;
 }

@@ -449,6 +449,8 @@ export function Component() {
     // The account's own pages, or the checkout of a plan chosen on the landing page.
     const page = homeOf(getSession());
     const checkout = page === "dashboard" && planSearch ? `/subscription/review${planSearch}` : "";
+    // A new entry, so the first Back stays in the app: the sign-in page's loader sends someone
+    // signed in home again, never to the form nor to the site before it (2026-12-30)
     void navigate(`/${locale}/${page}${checkout}`);
   }
   // The language may be switched while she speaks, so the timer reads the latest one.

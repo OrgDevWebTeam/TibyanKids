@@ -19,18 +19,16 @@ type CardState = "view" | "edit" | "saved";
 type ChildPinCardProps = {
   childId: string;
   hasPin: boolean;
-  /** Opens on the PIN field when there is no PIN yet (a child just added). */
-  startEditing?: boolean;
   /** After a new PIN is saved, so the profile reads `hasPin` again. */
   onSaved: () => void;
 };
 
 /** Sets or changes the child's PIN. */
-export function ChildPinCard({ childId, hasPin, startEditing, onSaved }: ChildPinCardProps) {
+export function ChildPinCard({ childId, hasPin, onSaved }: ChildPinCardProps) {
   const { dict } = useI18n();
   const t = dict.dashboard.childPin;
   const titleId = useId();
-  const [state, setState] = useState<CardState>(startEditing && !hasPin ? "edit" : "view");
+  const [state, setState] = useState<CardState>("view");
   const card = useRef<HTMLElement>(null);
   /** undefined: not read yet. */
   const [pin, setPin] = useState<string | null>();

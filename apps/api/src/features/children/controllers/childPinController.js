@@ -37,20 +37,6 @@ export async function setChildPin(req, res) {
   res.status(200).json({ status: "success", hasPin: true });
 }
 
-/** Removes the child's PIN. */
-export async function removeChildPin(req, res) {
-  const child = await myChild(req);
-
-  await Child.updateOne(
-    { _id: child._id },
-    {
-      $set: { pinSetAt: null },
-      $unset: { pinHash: "", pinSealed: "", pinFailedAttempts: "", pinLockedUntil: "" },
-    },
-  );
-  res.status(204).end();
-}
-
 /** Checks the child's PIN, and locks it after too many wrong tries. */
 export async function verifyChildPin(req, res) {
   const child = await myChild(req);

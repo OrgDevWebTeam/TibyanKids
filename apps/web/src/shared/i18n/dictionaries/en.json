@@ -744,7 +744,14 @@
       "tooLong": "Use 50 characters or fewer.",
       "ageRange": "Tibyan Kids is for children aged 6 and over."
     },
-    "saveFailed": "We could not save. What you typed is still here; please try again."
+    "saveFailed": "We could not save. What you typed is still here; please try again.",
+    "pinStep": {
+      "title": "Create a PIN for {name}",
+      "intro": "Your child types this PIN to open their world on a shared device. You can see or change it later in their profile.",
+      "next": "Next: create a PIN",
+      "back": "Back"
+    },
+    "stepOf": "Step {step} of 2"
   },
   "today": {
     "emptyTitle": "Nothing is planned for today",
@@ -7862,5 +7869,23 @@
       "done": "Offers are off",
       "badBody": "Open the link from the email again."
     }
+  },
+  "newPin": {
+    "label": "4-digit PIN",
+    "hint": "Any 4 digits your child can remember",
+    "again": "Type the PIN again",
+    "short": "Type 4 digits.",
+    "mismatch": "The two PINs are not the same."
+  },
+  "forgotPin": {
+    "link": "Forgot your PIN?",
+    "gateTitle": "Forgot the PIN?",
+    "gateBody": "Grown-ups only. Enter the parent dashboard password to set a new PIN.",
+    "gateGoogleBody": "Grown-ups only. Confirm with your Google account to set a new PIN.",
+    "title": "A new PIN for {name}",
+    "intro": "Choose 4 digits your child can remember. The old PIN stops working.",
+    "save": "Save and open",
+    "cancel": "Cancel",
+    "failed": "We could not save the PIN. Please try again."
   }
 }

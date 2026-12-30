@@ -1,16 +1,28 @@
+import { useEffect } from "react";
 import { Navigate, useLoaderData, useLocation, useNavigate } from "react-router";
 import { LoadFailed } from "@/shared/components/load-failed";
 import { PageTitle } from "@/shared/components/page-title";
 import { ChildPinScreen } from "@/features/child/components/child-pin-screen";
+import { ParentGateScreen } from "@/features/child/components/parent-gate-screen";
 import { listChildDetails, type ChildDetails } from "@/shared/api/children-api";
 import { type FamilyPlan, getFamilyPlan, openChildren } from "@/shared/utils/family-plan";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { type ApiResult } from "@/shared/api/client";
-import { clearActiveChild, getSession, setActiveChild } from "@/shared/session/session-store";
+import {
+  clearActiveChild,
+  getSession,
+  handTo,
+  setActiveChild,
+} from "@/shared/session/session-store";
 
 // The child's PIN screen (FR-AUTH-002, FE-06). The child comes in the history entry, not in the address.
 
-type ChildPinData = { children: ApiResult<ChildDetails[]>; plan?: FamilyPlan } | null;
+type ChildPinData = {
+  children: ApiResult<ChildDetails[]>;
+  plan?: FamilyPlan;
+  /** The child who already has the device: a typed address names no child. */
+  handedTo?: string;
+} | null;
 
 /** The history state that opens a child's PIN screen. */
 export type ChildPinState = { childId?: string } | null;
@@ -20,13 +32,14 @@ export async function loader(): Promise<ChildPinData> {
   const session = getSession();
   // Signed out: the area loader sends the visitor away.
   if (session.status !== "signed-in") return null;
+  const handedTo = session.activeChild?.id ?? session.handedTo;
   // Opening the PIN screen ends child mode, so nothing of the previous child stays in memory.
   clearActiveChild();
   const [children, plan] = await Promise.all([
     listChildDetails(session.token),
     getFamilyPlan(session.token),
   ]);
-  return { children, ...(plan.ok ? { plan: plan.data } : {}) };
+  return { children, handedTo, ...(plan.ok ? { plan: plan.data } : {}) };
 }
 
 /** The PIN page before the child's pages. */
@@ -35,7 +48,16 @@ export function Component() {
   const { locale, dict } = useI18n();
   const navigate = useNavigate();
   const asked = (useLocation().state as ChildPinState)?.childId;
-  const dashboard = `/${locale}/dashboard`;
+  // A child the plan has no place for is locked, so they have no PIN screen
+  const kids = data?.children.ok ? openChildren(data.children.data, data.plan) : [];
+  const child =
+    kids.find((each) => each.id === asked) ?? kids.find((each) => each.id === data?.handedTo);
+  const childId = child?.id;
+
+  // From here on the parent's pages open only through the parent gate
+  useEffect(() => {
+    if (childId) handTo(childId);
+  }, [childId]);
 
   if (!data) return null;
   if (!data.children.ok) {
@@ -45,9 +67,14 @@ export function Component() {
       </main>
     );
   }
-  // A child the plan has no place for is locked: the dashboard opens instead
-  const child = openChildren(data.children.data, data.plan).find((each) => each.id === asked);
-  if (!child) return <Navigate to={dashboard} replace />;
+  if (!child) {
+    // The dashboard, but not past the gate for a child who was locked or removed meanwhile
+    return data.handedTo ? (
+      <ParentGateScreen childId={data.handedTo} />
+    ) : (
+      <Navigate to={`/${locale}/dashboard`} replace />
+    );
+  }
 
   function open(chosen: ChildDetails) {
     setActiveChild({ id: chosen.id, displayName: chosen.name });

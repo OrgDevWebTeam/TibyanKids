@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { entryPage, homePage } from "./entry";
-import { getSession, setActiveChild, signIn, signOut } from "./session-store";
+import {
+  clearActiveChild,
+  getSession,
+  handTo,
+  setActiveChild,
+  signIn,
+  signOut,
+  takeBack,
+} from "./session-store";
 
 const parent = { userId: "u1", roles: ["parent" as const], familyId: "f1" };
 const teacher = { userId: "u2", roles: ["teacher" as const], familyId: null };
@@ -36,6 +44,17 @@ describe("entryPage", () => {
     expect(entryPage()).toBe("today");
     signIn("t", teacher);
     expect(entryPage()).toBe("teacher");
+  });
+
+  it("opens the child's PIN page until the parent gate accepts", () => {
+    signIn("t", parent);
+    handTo("c1");
+    expect(entryPage()).toBe("child-pin");
+    setActiveChild({ id: "c1", displayName: "Child One" });
+    clearActiveChild();
+    expect(entryPage()).toBe("child-pin");
+    takeBack();
+    expect(entryPage()).toBe("dashboard");
   });
 
   it("opens the sign-in page after signing out on this device", () => {

@@ -18,7 +18,7 @@ export function isEntering(): boolean {
 /** The home of whoever is signed in; the landing page without a session. */
 export function homePage(session: Session): string {
   if (session.status !== "signed-in") return "";
-  return session.activeChild ? "today" : homeOf(session);
+  return homeOf(session);
 }
 
 /** The page under a language that someone coming to the site opens: "" is the landing page. */

@@ -14,6 +14,7 @@ import {
 const childBody = () => ({
   name: "Sara",
   dateOfBirth: `${new Date().getFullYear() - 9}-03-15`,
+  pin: "1234",
 });
 
 describe("verified email gate (FR-AUTH-001)", () => {

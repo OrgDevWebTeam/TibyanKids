@@ -88,6 +88,8 @@ export const createChildSchema = z
   .extend({
     name: childFields.name,
     dateOfBirth: childFields.dateOfBirth,
+    // Every child has a PIN from the start: the parent sets it on Add child (2026-12-30)
+    pin: childPinSchema.shape.pin,
   })
   .strict();
 

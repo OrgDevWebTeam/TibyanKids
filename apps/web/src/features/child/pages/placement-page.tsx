@@ -1,4 +1,5 @@
 import { Button } from "@tibyan/ui";
+import { ParentGateDialog } from "@/features/child/components/parent-gate-dialog";
 import { useEffect, useRef, useState } from "react";
 import { redirect, useLoaderData, useNavigate, type LoaderFunctionArgs } from "react-router";
 import { LoadFailed } from "@/shared/components/load-failed";
@@ -79,6 +80,7 @@ export function Component() {
   const data = useLoaderData<PlacementData>();
   const { dict } = useI18n();
   const [started, setStarted] = useState(false);
+  const [gate, setGate] = useState(false);
 
   return (
     <div className="child-world" data-theme="dark">
@@ -86,7 +88,7 @@ export function Component() {
       <PageTitle title={dict.placement.title} />
       {data?.placement.ok ? (
         data.welcome && !started ? (
-          <PlacementWelcome onStart={() => setStarted(true)} />
+          <PlacementWelcome onStart={() => setStarted(true)} onBack={() => setGate(true)} />
         ) : (
           // Another test, or another item of it opened by the loader, starts afresh.
           <Quest
@@ -101,6 +103,7 @@ export function Component() {
         </main>
       )}
       {data && <ChildLessonDock pet={chosenPet(data.childId) ?? "cat"} />}
+      {gate && data && <ParentGateDialog childId={data.childId} onClose={() => setGate(false)} />}
     </div>
   );
 }

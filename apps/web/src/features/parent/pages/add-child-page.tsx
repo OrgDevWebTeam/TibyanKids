@@ -22,8 +22,17 @@ import { isFree } from "@/shared/utils/family-plan";
 import { useI18n } from "@/shared/i18n/locale-data";
 import { getSession } from "@/shared/session/session-store";
 import { useDashboard } from "@/features/parent/utils/dashboard-context";
+import {
+  EMPTY_PIN_PAIR,
+  NewPinFields,
+  type PinPair,
+  pinOf,
+  pinPairProblem,
+} from "@/shared/components/new-pin-fields";
 
 // Add Child (O01). The photo follows only once the consent is recorded: without it there are only avatars.
+// Then the child's PIN, which is required (2026-12-30; Ola drew no step for it): the child is saved
+// with it, so no child is ever without one.
 
 const FOCUS_RING =
   "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
@@ -43,6 +52,9 @@ export function Component() {
   const [values, setValues] = useState<ChildFormValues>(EMPTY_CHILD_FORM);
   const [errors, setErrors] = useState<ChildFormErrors>({});
   const [state, setState] = useState<"idle" | "saving" | "failed" | "limit">("idle");
+  const [step, setStep] = useState<"details" | "pin">("details");
+  const [pins, setPins] = useState<PinPair>(EMPTY_PIN_PAIR);
+  const [pinChecked, setPinChecked] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const range = dateOfBirthRange(new Date());
   const offered = avatarsFor(values.gender || undefined);
@@ -61,12 +73,29 @@ export function Component() {
     setErrors((current) => ({ ...current, [field]: undefined }));
   }
 
-  async function submit(event: FormEvent) {
+  /** The details are checked, then the PIN step opens. */
+  function next(event: FormEvent) {
     event.preventDefault();
     const found = validateChildForm(values, new Date());
     // Drawn at once, so the first field with a problem can take focus and its message is read out.
     flushSync(() => setErrors(found));
     if (Object.keys(found).length > 0) {
+      form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
+      return;
+    }
+    flushSync(() => setStep("pin"));
+    document.getElementById("new-child-pin")?.focus();
+  }
+
+  function back() {
+    flushSync(() => setStep("details"));
+    document.getElementById("child-name")?.focus();
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    flushSync(() => setPinChecked(true));
+    if (pinPairProblem(pins)) {
       form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
       return;
     }
@@ -77,15 +106,14 @@ export function Component() {
     const result = await createChild(session.token, {
       ...toNewChild(values),
       ...(avatar ? { avatarId: avatar } : {}),
+      pin: pinOf(pins),
     });
     if (!result.ok) return setState(isPlanLimit(result.error) ? "limit" : "failed");
 
     if (photo && canAddPhoto) photos.saveWhenActive(result.data.id, photo);
-    // The new child joins the sidebar, chosen, and their profile opens to set the PIN.
+    // The new child joins the sidebar, chosen, and their profile opens, PIN and all.
     await revalidator.revalidate();
-    void navigate(childPage(locale, "profile", result.data.id), {
-      state: { setPinFor: result.data.id },
-    });
+    void navigate(childPage(locale, "profile", result.data.id));
   }
 
   return (
@@ -115,13 +143,25 @@ export function Component() {
         <form
           ref={form}
           noValidate
-          aria-labelledby="child-details"
-          onSubmit={(event) => void submit(event)}
+          aria-labelledby={step === "pin" ? "child-pin-step" : "child-details"}
+          onSubmit={(event) => (step === "pin" ? void submit(event) : next(event))}
           className="flex flex-col gap-6 rounded-button border border-line bg-surface p-6"
         >
-          <h2 id="child-details" className="text-xl leading-7 font-bold text-ink">
-            {t.details}
-          </h2>
+          <p className="text-sm leading-[22px] font-bold text-ink-muted">
+            {t.stepOf.replace("{step}", step === "pin" ? "2" : "1")}
+          </p>
+          {step === "pin" ? (
+            <div className="flex flex-col gap-1">
+              <h2 id="child-pin-step" className="text-xl leading-7 font-bold text-ink">
+                {t.pinStep.title.replace("{name}", values.name.trim())}
+              </h2>
+              <p className="leading-6 font-medium text-ink-muted">{t.pinStep.intro}</p>
+            </div>
+          ) : (
+            <h2 id="child-details" className="text-xl leading-7 font-bold text-ink">
+              {t.details}
+            </h2>
+          )}
           {state === "failed" && <AlertBanner tone="danger">{t.saveFailed}</AlertBanner>}
           {state === "limit" && (
             <AlertBanner tone="danger">
@@ -129,76 +169,88 @@ export function Component() {
             </AlertBanner>
           )}
 
-          {consentKnown && (
-            <>
-              <ChildPhotoField
-                text={t.photo}
-                mode="add"
-                canUpload={canAddPhoto}
-                onChoose={(file) => {
-                  setPhoto(file);
-                  setAvatar(null);
-                }}
-                avatars={avatarChoices(offered, t.photo)}
-                avatar={avatar}
-                onAvatar={(choice) => {
-                  setAvatar(choice);
-                  setPhoto(undefined);
-                }}
-              />
-              <hr className="border-line" />
-            </>
+          {step === "pin" && (
+            <NewPinFields id="new-child" pair={pins} onChange={setPins} checked={pinChecked} />
           )}
 
-          {/* One field a row. The design marks no field required, so only assistive tech is told. */}
-          <div className="flex flex-col gap-4">
-            <TextField
-              id="child-name"
-              label={t.nameLabel}
-              error={errorText("name")}
-              aria-required="true"
-              autoComplete="off"
-              value={values.name}
-              onChange={(event) => change("name", event.target.value)}
-            />
-            <TextField
-              id="child-nickname"
-              label={t.nicknameLabel}
-              note={t.photo.optional}
-              hint={t.nicknameHint}
-              error={errorText("nickname")}
-              autoComplete="off"
-              value={values.nickname}
-              onChange={(event) => change("nickname", event.target.value)}
-            />
-            <TextField
-              id="child-birth"
-              type="date"
-              dir="ltr"
-              label={t.dateOfBirthLabel}
-              error={errorText("dateOfBirth")}
-              aria-required="true"
-              min={range.min}
-              max={range.max}
-              value={values.dateOfBirth}
-              onChange={(event) => change("dateOfBirth", event.target.value)}
-            />
-            <GenderField
-              label={t.genderLabel}
-              names={t.genders}
-              value={values.gender}
-              onChange={(gender) => {
-                change("gender", gender);
-                // An avatar of the other gender is no longer offered, so it is no longer chosen.
-                if (avatar && !avatarsFor(gender).includes(avatar)) setAvatar(null);
-              }}
-            />
+          {/* Kept, not only hidden, so Back finds them as they were */}
+          <div hidden={step === "pin"} className="flex flex-col gap-6">
+            {consentKnown && (
+              <>
+                <ChildPhotoField
+                  text={t.photo}
+                  mode="add"
+                  canUpload={canAddPhoto}
+                  onChoose={(file) => {
+                    setPhoto(file);
+                    setAvatar(null);
+                  }}
+                  avatars={avatarChoices(offered, t.photo)}
+                  avatar={avatar}
+                  onAvatar={(choice) => {
+                    setAvatar(choice);
+                    setPhoto(undefined);
+                  }}
+                />
+                <hr className="border-line" />
+              </>
+            )}
+
+            {/* One field a row. The design marks no field required, so only assistive tech is told. */}
+            <div className="flex flex-col gap-4">
+              <TextField
+                id="child-name"
+                label={t.nameLabel}
+                error={errorText("name")}
+                aria-required="true"
+                autoComplete="off"
+                value={values.name}
+                onChange={(event) => change("name", event.target.value)}
+              />
+              <TextField
+                id="child-nickname"
+                label={t.nicknameLabel}
+                note={t.photo.optional}
+                hint={t.nicknameHint}
+                error={errorText("nickname")}
+                autoComplete="off"
+                value={values.nickname}
+                onChange={(event) => change("nickname", event.target.value)}
+              />
+              <TextField
+                id="child-birth"
+                type="date"
+                dir="ltr"
+                label={t.dateOfBirthLabel}
+                error={errorText("dateOfBirth")}
+                aria-required="true"
+                min={range.min}
+                max={range.max}
+                value={values.dateOfBirth}
+                onChange={(event) => change("dateOfBirth", event.target.value)}
+              />
+              <GenderField
+                label={t.genderLabel}
+                names={t.genders}
+                value={values.gender}
+                onChange={(gender) => {
+                  change("gender", gender);
+                  // An avatar of the other gender is no longer offered, so it is no longer chosen.
+                  if (avatar && !avatarsFor(gender).includes(avatar)) setAvatar(null);
+                }}
+              />
+            </div>
           </div>
 
           {/* The width of the card on phones; at the end of the row on wider screens. */}
-          <div className="flex flex-col lg:items-end">
+          <div className="flex flex-col-reverse gap-3 lg:flex-row lg:justify-end">
+            {step === "pin" && (
+              <Button variant="ghost" disabled={state === "saving"} onClick={back}>
+                {t.pinStep.back}
+              </Button>
+            )}
             <Button type="submit" loading={state === "saving"}>
-              {t.submit}
+              {step === "pin" ? t.submit : t.pinStep.next}
             </Button>
           </div>
         </form>

@@ -27,15 +27,32 @@ describe("a child's PIN (FR-AUTH-002)", () => {
     api(`/children/${id}/pin`, { method: "PUT", token, body: { pin } });
   const verify = (id, pin, token = parent.token) =>
     api(`/children/${id}/pin/verify`, { method: "POST", token, body: { pin } });
-  const removePin = (id, token = parent.token) =>
-    api(`/children/${id}/pin`, { method: "DELETE", token });
   const stored = (id) =>
     Child.findById(id).select("+pinHash +pinFailedAttempts +pinLockedUntil").lean();
 
-  it("a new child has no PIN, and checking says so", async () => {
-    const child = await createChild(parent.token);
-    assert.equal(child.hasPin, false);
+  it("is set when the child is added, and a child cannot be added without one", async () => {
+    // Required on Add child since 2026-12-30
+    for (const pin of [undefined, "", "123", "abcd", 1234, { $ne: "" }]) {
+      const res = await api("/children", {
+        method: "POST",
+        token: parent.token,
+        body: { name: "Sara", dateOfBirth: "2017-03-15", ...(pin === undefined ? {} : { pin }) },
+      });
+      assert.equal(res.status, 400, JSON.stringify(pin));
+    }
+    const child = await createChild(parent.token, { pin: "0427" });
+    assert.equal(child.hasPin, true);
+    assert.equal(JSON.stringify(child).includes("0427"), false);
+    assert.equal((await verify(child.id, "0427")).status, 200);
+    assert.equal((await verify(child.id, "1234")).status, 400);
+  });
 
+  it("says so for a child added before the PIN was required", async () => {
+    const child = await createChild(parent.token);
+    await Child.updateOne(
+      { _id: child.id },
+      { $set: { pinSetAt: null }, $unset: { pinHash: "", pinSealed: "" } },
+    );
     const res = await verify(child.id, "1234");
     assert.equal(res.status, 409);
     assert.equal(res.json.error, "pin_not_set");
@@ -86,8 +103,8 @@ describe("a child's PIN (FR-AUTH-002)", () => {
 
   it("is shown to the child's own parent only, also an easy one", async () => {
     const read = (id, token = parent.token) => api(`/children/${id}/pin`, { token });
-    const child = await createChild(parent.token);
-    assert.deepEqual((await read(child.id)).json, { status: "success", hasPin: false, pin: null });
+    const child = await createChild(parent.token, { pin: "0427" });
+    assert.deepEqual((await read(child.id)).json, { status: "success", hasPin: true, pin: "0427" });
 
     for (const pin of ["1111", "1234", "0427"]) {
       assert.equal((await setPin(child.id, pin)).status, 200);
@@ -105,11 +122,6 @@ describe("a child's PIN (FR-AUTH-002)", () => {
     assert.equal((await read(child.id)).json.pin, null);
     await verify(child.id, "0427");
     assert.equal((await read(child.id)).json.pin, "0427");
-
-    await removePin(child.id);
-    assert.equal((await read(child.id)).json.pin, null);
-    const { pinSealed } = await Child.findById(child.id).select("+pinSealed").lean();
-    assert.equal(pinSealed, undefined);
   });
 
   it("locks after 5 wrong PINs, refuses even the right one, and audits the lock once", async () => {
@@ -177,19 +189,18 @@ describe("a child's PIN (FR-AUTH-002)", () => {
     assert.equal((await verify(child.id, "9876")).status, 200);
   });
 
-  it("can be removed", async () => {
+  it("cannot be removed, only changed", async () => {
     const child = await createChild(parent.token);
     await setPin(child.id, "0427");
 
-    assert.equal((await removePin(child.id)).status, 204);
-    assert.equal((await verify(child.id, "0427")).json.error, "pin_not_set");
-    const res = await api(`/children/${child.id}`, { token: parent.token });
-    assert.equal(res.json.child.hasPin, false);
-    assert.equal((await stored(child.id)).pinHash, undefined);
+    const res = await api(`/children/${child.id}/pin`, { method: "DELETE", token: parent.token });
+    assert.equal(res.status, 404);
+    assert.equal((await verify(child.id, "0427")).status, 200);
   });
 
   it("refuses anything but 4 digits", async () => {
     const child = await createChild(parent.token);
+    const before = (await stored(child.id)).pinHash;
     for (const pin of ["123", "12345", "abcd", " 1234", "", 1234, null, { $ne: "" }]) {
       assert.equal((await setPin(child.id, pin)).status, 400, JSON.stringify(pin));
       assert.equal((await verify(child.id, pin)).status, 400, JSON.stringify(pin));
@@ -200,7 +211,7 @@ describe("a child's PIN (FR-AUTH-002)", () => {
       body: { pin: "1234", hint: "birthday" },
     });
     assert.equal(extra.status, 400);
-    assert.equal((await stored(child.id)).pinHash, undefined);
+    assert.equal((await stored(child.id)).pinHash, before);
   });
 
   it("cannot be set through the normal child update", async () => {
@@ -219,13 +230,12 @@ describe("a child's PIN (FR-AUTH-002)", () => {
     }
   });
 
-  it("another family cannot set, check or remove it", async () => {
+  it("another family cannot set or check it", async () => {
     const child = await createChild(parent.token);
     await setPin(child.id, "0427");
 
     assert.equal((await setPin(child.id, "1111", other.token)).status, 404);
     assert.equal((await verify(child.id, "0427", other.token)).status, 404);
-    assert.equal((await removePin(child.id, other.token)).status, 404);
 
     // Their tries do not count against the child either
     assert.ok(!(await stored(child.id)).pinFailedAttempts);

@@ -50,13 +50,19 @@ describe("a child's nickname", () => {
 
   it(`allows ${CHILD_NICKNAME_MAX_LENGTH} characters and refuses one more`, async () => {
     const longest = "a".repeat(CHILD_NICKNAME_MAX_LENGTH);
-    const ok = await create({ name: "Sara", dateOfBirth: `${year}-03-15`, nickname: longest });
+    const ok = await create({
+      name: "Sara",
+      dateOfBirth: `${year}-03-15`,
+      pin: "1234",
+      nickname: longest,
+    });
     assert.equal(ok.status, 201);
     assert.equal(ok.json.child.nickname, longest);
 
     const tooLong = await create({
       name: "Sara",
       dateOfBirth: `${year}-03-15`,
+      pin: "1234",
       nickname: `${longest}a`,
     });
     assert.equal(tooLong.status, 400);

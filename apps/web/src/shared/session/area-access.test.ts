@@ -47,6 +47,17 @@ describe("areaRedirect", () => {
     expect(areaRedirect("child", childMode)).toBeNull();
   });
 
+  it("opens the PIN page for a parent only", () => {
+    expect(areaRedirect("child-pin", signedOut)).toBe("sign-in");
+    expect(areaRedirect("child-pin", parent)).toBeNull();
+    expect(areaRedirect("child-pin", teacher)).toBe("teacher");
+    expect(areaRedirect("child-pin", admin)).toBe("admin");
+  });
+
+  it("keeps the family's pages behind the parent gate in child mode, also by Back", () => {
+    expect(areaRedirect("family", childMode)).toBe("today");
+  });
+
   it("keeps the teacher's pages for teachers", () => {
     expect(areaRedirect("teacher", signedOut)).toBe("sign-in");
     expect(areaRedirect("teacher", parent)).toBe("dashboard");
@@ -66,6 +77,38 @@ describe("areaRedirect", () => {
 
   it.each<Area>(["family", "child", "teacher"])("sends an admin from %s to the console", (area) => {
     expect(areaRedirect(area, admin)).toBe("admin");
+  });
+});
+
+describe("a device in a child's hands", () => {
+  const atPin: Session = { ...parent, handedTo: "c1" };
+  const inWorld: Session = { ...childMode, handedTo: "c1" };
+  const others = ["family", "teacher", "admin", "content", "review"] as const;
+
+  it("opens the child's PIN page, and nothing else before the PIN", () => {
+    expect(homeOf(atPin)).toBe("child-pin");
+    expect(areaRedirect("child-pin", atPin)).toBeNull();
+    for (const area of [...others, "child"] as const)
+      expect(areaRedirect(area, atPin)).toBe("child-pin");
+  });
+
+  it("opens the child's world and their PIN page after the PIN", () => {
+    expect(homeOf(inWorld)).toBe("today");
+    expect(areaRedirect("child", inWorld)).toBeNull();
+    expect(areaRedirect("child-pin", inWorld)).toBeNull();
+    for (const area of others) expect(areaRedirect(area, inWorld)).toBe("today");
+  });
+
+  it("closes the parent's pages for a child mode kept from before the mark", () => {
+    expect(areaRedirect("family", childMode)).toBe("today");
+  });
+
+  it("stays closed for an account that is also a teacher's", () => {
+    const both: Session = {
+      ...atPin,
+      account: { userId: "u5", roles: ["parent", "teacher"], familyId: "f1" },
+    };
+    expect(areaRedirect("teacher", both)).toBe("child-pin");
   });
 });
 
@@ -118,7 +161,10 @@ describe("a child signed in with the parent's QR", () => {
     expect(areaRedirect("child", qrChild)).toBeNull();
   });
 
-  it.each<Area>(["family", "teacher", "admin"])("is sent from %s to their day", (area) => {
-    expect(areaRedirect(area, qrChild)).toBe("today");
-  });
+  it.each<Area>(["family", "child-pin", "teacher", "admin"])(
+    "is sent from %s to their day",
+    (area) => {
+      expect(areaRedirect(area, qrChild)).toBe("today");
+    },
+  );
 });

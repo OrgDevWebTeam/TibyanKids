@@ -1,7 +1,7 @@
 import { AlertBanner, Button, buttonClasses, TextField } from "@tibyan/ui";
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Link, useLocation, useRevalidator } from "react-router";
+import { Link, useRevalidator } from "react-router";
 import { PageTitle } from "@/shared/components/page-title";
 import { childPicture } from "@/shared/utils/avatars";
 import { dateOfBirthRange, parseDate } from "@/shared/utils/child-form";
@@ -49,8 +49,6 @@ function Profile({ child }: { child: ChildDetails }) {
   const revalidator = useRevalidator();
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
-  const { state } = useLocation();
-  const setPinFor = (state as { setPinFor?: string } | null)?.setPinFor;
   const heading = useRef<HTMLHeadingElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
 
@@ -147,7 +145,6 @@ function Profile({ child }: { child: ChildDetails }) {
           <ChildPinCard
             childId={child.id}
             hasPin={child.hasPin}
-            startEditing={setPinFor === child.id}
             onSaved={() => void revalidator.revalidate()}
           />
           <DeleteProfile child={child} />
