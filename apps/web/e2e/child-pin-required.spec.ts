@@ -23,6 +23,9 @@ const layla = {
  * The family's API: Layla and an empty day. `sent` keeps what was sent. Any password signs in until
  * `only.password` is set, as for the parent gate.
  */
+/** The made-up parent password of these tests, not a credential. */
+const PARENT_WORD = "synthetic-right-1";
+
 async function mockFamily(page: Page, sent: Sent[], only: { password?: string } = {}) {
   const answers: Record<string, object> = {
     "/api/v1/children": { children: [layla] },
@@ -142,7 +145,7 @@ test("Forgot your PIN: a grown-up sets a new one, and the child's world opens", 
   const only: { password?: string } = {};
   await mockFamily(page, sent, only);
   await startSession(page);
-  only.password = "synthetic-right-1";
+  only.password = PARENT_WORD;
   await page
     .getByRole("link", { name: /Enter child interface/ })
     .first()
@@ -155,7 +158,7 @@ test("Forgot your PIN: a grown-up sets a new one, and the child's world opens", 
   await gate.getByLabel("Parent password", { exact: true }).fill("synthetic-wrong");
   await page.keyboard.press("Enter");
   await expect(gate.getByText("That password isn’t right. 4 tries left.")).toBeVisible();
-  await gate.getByLabel("Parent password", { exact: true }).fill("synthetic-right-1");
+  await gate.getByLabel("Parent password", { exact: true }).fill(PARENT_WORD);
   await gate.getByRole("button", { name: "Confirm" }).click();
 
   const fresh = page.getByRole("dialog", { name: "A new PIN for Layla" });
@@ -187,7 +190,7 @@ test("after signing in, Back shows neither the sign-in page nor the site before"
   await page.goto("about:blank");
   await page.goto("/en/sign-in");
   await page.getByLabel("Email").fill("amina@example.test");
-  await page.getByLabel("Password", { exact: true }).fill("synthetic-right-1");
+  await page.getByLabel("Password", { exact: true }).fill(PARENT_WORD);
   await page.getByRole("button", { name: /^Log in$/ }).click();
   await expect(page).toHaveURL(/\/en\/dashboard/, { timeout: 20000 });
 
