@@ -43,6 +43,8 @@ type TopBarProps = ThemeProps & {
   areaLabelShort?: string;
   /** The staff role's chip before the profile (Platform Admin: "Role: Platform Admin"). */
   roleLabel?: string;
+  /** Before the language and the bell: the family's way to the plans. */
+  offer?: ReactNode;
   /** The family's phone top bar (Dashboard · Mobile): the globe in a light circle, and the menu bare. */
   familyPhone?: boolean;
 };
@@ -60,6 +62,7 @@ export function ParentTopBar({
   areaLabel,
   areaLabelShort,
   roleLabel,
+  offer,
   familyPhone,
 }: TopBarProps) {
   const { dict, locale } = useI18n();
@@ -103,6 +106,7 @@ export function ParentTopBar({
           </span>
         )}
         <span className="flex-1" />
+        {offer}
         <div
           className={
             homePath === "admin"

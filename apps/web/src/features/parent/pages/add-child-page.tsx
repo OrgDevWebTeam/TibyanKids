@@ -1,9 +1,9 @@
 import { AlertBanner, Button, TextField } from "@tibyan/ui";
 import { type FormEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Link, useNavigate, useRevalidator } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { PageTitle } from "@/shared/components/page-title";
-import { PlanButton, PlanLimit, isPlanLimit } from "@/shared/components/plan-limit";
+import { PlanLimit, isPlanLimit } from "@/shared/components/plan-limit";
 import { dateOfBirthRange } from "@/shared/utils/child-form";
 import {
   type ChildFormErrors,
@@ -39,16 +39,12 @@ export function Component() {
   const consentKnown = consent.state.status === "ready";
   const canAddPhoto = consent.state.status === "ready" && consent.state.choice.state === "accepted";
   const navigate = useNavigate();
-  const revalidator = useRevalidator();
   const [values, setValues] = useState<ChildFormValues>(EMPTY_CHILD_FORM);
   const [errors, setErrors] = useState<ChildFormErrors>({});
   const [state, setState] = useState<"idle" | "saving" | "failed" | "limit">("idle");
   const form = useRef<HTMLFormElement>(null);
   const range = dateOfBirthRange(new Date());
   const offered = avatarsFor(values.gender || undefined);
-
-  // Not while this form is being saved: the new child can be the plan's last
-  const noPlace = plan?.canAddChild === false && state === "idle";
 
   const errorText = (field: keyof ChildFormValues) => {
     const error = errors[field];
@@ -81,11 +77,11 @@ export function Component() {
     if (!result.ok) return setState(isPlanLimit(result.error) ? "limit" : "failed");
 
     if (photo && canAddPhoto) photos.saveWhenActive(result.data.id, photo);
-    // The new child joins the sidebar, chosen, and their profile opens to set the PIN.
-    await revalidator.revalidate();
-    void navigate(childPage(locale, "profile", result.data.id), {
-      state: { setPinFor: result.data.id },
-    });
+    // Leaving this page reads the family again, so the new child is in the sidebar, chosen. On the free
+    // plan the dashboard opens (Osama, 30/12); on a paid one the child's profile, to set the PIN.
+    const { id } = result.data;
+    if (isFree(plan)) void navigate(childPage(locale, "", id), { replace: true });
+    else void navigate(childPage(locale, "profile", id), { state: { setPinFor: id } });
   }
 
   return (
@@ -103,106 +99,99 @@ export function Component() {
       )}
       <header className="flex flex-col gap-1">
         <h1 className="text-3xl leading-10 font-bold text-ink">{dict.screens.addChild}</h1>
-        {!noPlace && <p className="text-ink-muted">{t.intro}</p>}
+        <p className="text-ink-muted">{t.intro}</p>
       </header>
 
-      {noPlace ? (
-        <section className="flex flex-col items-start gap-4 rounded-button border border-line bg-surface p-6">
-          <p className="leading-6 font-medium text-ink">{dict.planLimit.children}</p>
-          <PlanButton free={isFree(plan)} />
-        </section>
-      ) : (
-        <form
-          ref={form}
-          noValidate
-          aria-labelledby="child-details"
-          onSubmit={(event) => void submit(event)}
-          className="flex flex-col gap-6 rounded-button border border-line bg-surface p-6"
-        >
-          <h2 id="child-details" className="text-xl leading-7 font-bold text-ink">
-            {t.details}
-          </h2>
-          {state === "failed" && <AlertBanner tone="danger">{t.saveFailed}</AlertBanner>}
-          {state === "limit" && (
-            <AlertBanner tone="danger">
-              <PlanLimit of="children" />
-            </AlertBanner>
-          )}
+      <form
+        ref={form}
+        noValidate
+        aria-labelledby="child-details"
+        onSubmit={(event) => void submit(event)}
+        className="flex flex-col gap-6 rounded-button border border-line bg-surface p-6"
+      >
+        <h2 id="child-details" className="text-xl leading-7 font-bold text-ink">
+          {t.details}
+        </h2>
+        {state === "failed" && <AlertBanner tone="danger">{t.saveFailed}</AlertBanner>}
+        {state === "limit" && (
+          <AlertBanner tone="danger">
+            <PlanLimit of="children" />
+          </AlertBanner>
+        )}
 
-          {consentKnown && (
-            <>
-              <ChildPhotoField
-                text={t.photo}
-                mode="add"
-                canUpload={canAddPhoto}
-                onChoose={(file) => {
-                  setPhoto(file);
-                  setAvatar(null);
-                }}
-                avatars={avatarChoices(offered, t.photo)}
-                avatar={avatar}
-                onAvatar={(choice) => {
-                  setAvatar(choice);
-                  setPhoto(undefined);
-                }}
-              />
-              <hr className="border-line" />
-            </>
-          )}
-
-          {/* One field a row. The design marks no field required, so only assistive tech is told. */}
-          <div className="flex flex-col gap-4">
-            <TextField
-              id="child-name"
-              label={t.nameLabel}
-              error={errorText("name")}
-              aria-required="true"
-              autoComplete="off"
-              value={values.name}
-              onChange={(event) => change("name", event.target.value)}
-            />
-            <TextField
-              id="child-nickname"
-              label={t.nicknameLabel}
-              note={t.photo.optional}
-              hint={t.nicknameHint}
-              error={errorText("nickname")}
-              autoComplete="off"
-              value={values.nickname}
-              onChange={(event) => change("nickname", event.target.value)}
-            />
-            <TextField
-              id="child-birth"
-              type="date"
-              dir="ltr"
-              label={t.dateOfBirthLabel}
-              error={errorText("dateOfBirth")}
-              aria-required="true"
-              min={range.min}
-              max={range.max}
-              value={values.dateOfBirth}
-              onChange={(event) => change("dateOfBirth", event.target.value)}
-            />
-            <GenderField
-              label={t.genderLabel}
-              names={t.genders}
-              value={values.gender}
-              onChange={(gender) => {
-                change("gender", gender);
-                // An avatar of the other gender is no longer offered, so it is no longer chosen.
-                if (avatar && !avatarsFor(gender).includes(avatar)) setAvatar(null);
+        {consentKnown && (
+          <>
+            <ChildPhotoField
+              text={t.photo}
+              mode="add"
+              canUpload={canAddPhoto}
+              onChoose={(file) => {
+                setPhoto(file);
+                setAvatar(null);
+              }}
+              avatars={avatarChoices(offered, t.photo)}
+              avatar={avatar}
+              onAvatar={(choice) => {
+                setAvatar(choice);
+                setPhoto(undefined);
               }}
             />
-          </div>
+            <hr className="border-line" />
+          </>
+        )}
 
-          {/* The width of the card on phones; at the end of the row on wider screens. */}
-          <div className="flex flex-col lg:items-end">
-            <Button type="submit" loading={state === "saving"}>
-              {t.submit}
-            </Button>
-          </div>
-        </form>
-      )}
+        {/* One field a row. The design marks no field required, so only assistive tech is told. */}
+        <div className="flex flex-col gap-4">
+          <TextField
+            id="child-name"
+            label={t.nameLabel}
+            error={errorText("name")}
+            aria-required="true"
+            autoComplete="off"
+            value={values.name}
+            onChange={(event) => change("name", event.target.value)}
+          />
+          <TextField
+            id="child-nickname"
+            label={t.nicknameLabel}
+            note={t.photo.optional}
+            hint={t.nicknameHint}
+            error={errorText("nickname")}
+            autoComplete="off"
+            value={values.nickname}
+            onChange={(event) => change("nickname", event.target.value)}
+          />
+          <TextField
+            id="child-birth"
+            type="date"
+            dir="ltr"
+            label={t.dateOfBirthLabel}
+            error={errorText("dateOfBirth")}
+            aria-required="true"
+            min={range.min}
+            max={range.max}
+            value={values.dateOfBirth}
+            onChange={(event) => change("dateOfBirth", event.target.value)}
+          />
+          <GenderField
+            label={t.genderLabel}
+            names={t.genders}
+            value={values.gender}
+            onChange={(gender) => {
+              change("gender", gender);
+              // An avatar of the other gender is no longer offered, so it is no longer chosen.
+              if (avatar && !avatarsFor(gender).includes(avatar)) setAvatar(null);
+            }}
+          />
+        </div>
+
+        {/* The width of the card on phones; at the end of the row on wider screens. */}
+        <div className="flex flex-col lg:items-end">
+          <Button type="submit" loading={state === "saving"}>
+            {t.submit}
+          </Button>
+        </div>
+      </form>
     </>
   );
 }

@@ -3,6 +3,7 @@ import ar from "@/shared/i18n/dictionaries/ar.json";
 import en from "@/shared/i18n/dictionaries/en.json";
 import { formatDiscount, formatMoney } from "./money";
 import {
+  bestSaving,
   choiceOf,
   customFrom,
   customPrice,
@@ -15,12 +16,14 @@ import {
   includedIn,
   isRecommended,
   picksOf,
+  upgradeSaving,
 } from "./plans";
 import {
   type CustomRates,
   type Picked,
   type Plan,
   type PlanItem,
+  type Subscription,
 } from "@/shared/api/subscription-api";
 
 const plan = (changes: Partial<Plan>): Plan => ({
@@ -310,5 +313,85 @@ describe("the plan a family has", () => {
     expect(isRecommended(family, plan({ key: "starter", monthlyCents: 900 }))).toBe(true);
     expect(isRecommended(family, family)).toBe(false);
     expect(isRecommended(family, plan({ key: "family_plus", monthlyCents: 2900 }))).toBe(false);
+  });
+});
+
+describe("bestSaving", () => {
+  const year = (monthlyCents: number, yearlyCents: number, fullMonthlyCents?: number) => ({
+    monthlyCents,
+    yearlyCents,
+    ...(fullMonthlyCents === undefined ? {} : { fullMonthlyCents }),
+  });
+
+  it("is the most a year saves on any plan", () => {
+    expect(bestSaving([year(900, 9720), year(1900, 17100)])).toBe(25);
+  });
+
+  it("counts a plan's own discount too, from its full price", () => {
+    expect(bestSaving([year(800, 7200, 1000)])).toBe(40);
+  });
+
+  it("is nothing without a saving, without plans and for a plan without a price", () => {
+    expect(bestSaving([year(900, 10800), year(900, 12000)])).toBe(0);
+    expect(bestSaving([])).toBe(0);
+    expect(bestSaving([year(0, 0)])).toBe(0);
+  });
+});
+
+describe("upgradeSaving", () => {
+  const sold = [
+    { ...starter, monthlyCents: 900, yearlyCents: 8100 },
+    { ...family, yearlyCents: 18240 },
+  ];
+  const having = (current: Plan, changes: Partial<Subscription> = {}): Subscription => ({
+    status: "active",
+    plan: current,
+    pendingPlan: null,
+    periodStart: "2026-12-01T00:00:00.000Z",
+    periodEnd: "2027-01-01T00:00:00.000Z",
+    trial: false,
+    pausesAt: null,
+    pausedFrom: null,
+    resumesAt: null,
+    nextPaymentAt: null,
+    nextPaymentCents: null,
+    ...changes,
+  });
+  const small = plan({ key: "starter", monthlyCents: 900 });
+
+  it("is what a year saves on the bigger plans only", () => {
+    expect(upgradeSaving(sold, having(small))).toBe(20);
+  });
+
+  it("is 0 for a family that pays for a year already", () => {
+    expect(upgradeSaving(sold, having({ ...small, cycle: "yearly" }))).toBe(0);
+  });
+
+  it("compares a custom plan by its price", () => {
+    expect(upgradeSaving(sold, having(plan({ key: "custom", monthlyCents: 1500 })))).toBe(20);
+    expect(
+      upgradeSaving(sold, having(plan({ key: "custom", monthlyCents: 2500 }))),
+    ).toBeUndefined();
+  });
+
+  it("offers nothing on the biggest plan, also when its own price went up", () => {
+    expect(upgradeSaving(sold, having(family))).toBeUndefined();
+    expect(upgradeSaving(sold, having(plan({ monthlyCents: 1700 })))).toBeUndefined();
+  });
+
+  it("still knows the bigger plan during a sale", () => {
+    const [first, big] = sold;
+    const onSale = { ...big!, monthlyCents: 760, fullMonthlyCents: 1900, yearlyCents: 7296 };
+    expect(upgradeSaving([first!, onSale], having(small))).toBe(68);
+    // Bought in a sale: the plan is as big as before
+    const cheap = having(plan({ monthlyCents: 760 }));
+    expect(upgradeSaving(sold, cheap)).toBeUndefined();
+  });
+
+  it("offers nothing without a plan, or while it is about to stop", () => {
+    expect(upgradeSaving(sold, null)).toBeUndefined();
+    expect(upgradeSaving(sold, having(small, { status: "cancelled" }))).toBeUndefined();
+    const pausing = having(small, { pausesAt: "2027-01-01T00:00:00.000Z" });
+    expect(upgradeSaving(sold, pausing)).toBeUndefined();
   });
 });
