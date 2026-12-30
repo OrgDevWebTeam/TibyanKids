@@ -35,7 +35,12 @@ import { burstAround } from "@/features/sign-in/utils/star-burst";
 import { planFromSearch, planToSearch } from "@/shared/utils/plans";
 import { LOCALES } from "@/shared/i18n/config";
 import { useI18n } from "@/shared/i18n/locale-data";
-import { RESET_CODE_LENGTH, type SignedInAccount, type TwoStep } from "@/shared/session/account";
+import {
+  type EmailCodeResend,
+  RESET_CODE_LENGTH,
+  type SignedInAccount,
+  type TwoStep,
+} from "@/shared/session/account";
 import {
   type GoogleLogin,
   type GoogleProblem,
@@ -153,8 +158,8 @@ export function Component() {
   const [twoStep, setTwoStep] = useState<{ step: TwoStep; email: string }>();
   // The new account waiting for its emailed code.
   const [pending, setPending] = useState<PendingAccount>();
-  // The pending account's code could not be emailed: the code screen offers a new one at once.
-  const [codeUnsent, setCodeUnsent] = useState(false);
+  // What came of the pending account's last code: the code screen says why none was sent.
+  const [lastCode, setLastCode] = useState<EmailCodeResend>("sent");
   const [success, setSuccess] = useState<Success>();
   // A Google account without one here yet: its token, kept until the parent accepts the policies.
   const [googleNew, setGoogleNew] = useState<{ credential: string; profile: GoogleProfile }>();
@@ -364,11 +369,11 @@ export function Component() {
   }
 
   /** Asks for the emailed code. Nobody is signed in until it is checked. */
-  function waitForCode(signedIn: SignedInAccount, email: string, sent: boolean) {
+  function waitForCode(signedIn: SignedInAccount, email: string, code: EmailCodeResend) {
     const name = signedIn.name?.trim() || nameFromEmail(email);
     changeDraft({ email });
     setPending({ token: signedIn.token, email, name, signedIn });
-    setCodeUnsent(!sent);
+    setLastCode(code);
     setView("signup-code");
   }
 
@@ -423,7 +428,7 @@ export function Component() {
       setAccounts(savedAccounts());
       setPending({ ...pending, email });
     }
-    setCodeUnsent(!sent);
+    setLastCode(sent ? "sent" : "unsent");
     setView("signup-code");
   }
 
@@ -538,7 +543,6 @@ export function Component() {
         onEdit={() => setResetRefused(false)}
         onContinue={() => setView("forgot-new")}
         onChangeEmail={() => setView("forgot-email")}
-        onAnnounce={setAnnouncement}
       />
     );
   } else if (view === "forgot-new") {
@@ -630,7 +634,7 @@ export function Component() {
           draft={draft}
           onDraft={changeDraft}
           account={pending}
-          onRegistered={(signedIn, email) => waitForCode(signedIn, email, true)}
+          onRegistered={(signedIn, email) => waitForCode(signedIn, email, "sent")}
           onEmailChanged={handleEmailChanged}
           onBusy={setSignupBusy}
           {...passwordHandlers}
@@ -643,7 +647,8 @@ export function Component() {
         t={t}
         email={pending.email}
         token={pending.token}
-        resendNow={codeUnsent}
+        lastCode={lastCode}
+        onResent={() => setLastCode("sent")}
         onVerified={handleVerified}
         onChangeEmail={() => setView("signup-account")}
         onAnnounce={setAnnouncement}
@@ -660,7 +665,6 @@ export function Component() {
           setSelected(undefined);
           setView(startView(group, accounts.length > 0));
         }}
-        onAnnounce={setAnnouncement}
       />
     );
   } else if (view === "accounts" && accounts.length > 0) {

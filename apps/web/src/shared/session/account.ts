@@ -114,13 +114,14 @@ type NewParent = {
 export const EMAIL_CODE_LENGTH = 4;
 
 /** What checking the emailed code did. It has 5 tries and lasts 10 minutes. */
-type EmailCodeCheck = "verified" | "wrong" | "locked" | "expired" | "failed";
+type EmailCodeCheck = "verified" | "wrong" | "locked" | "expired" | "rate-limited" | "failed";
 
 /** What came of the emailed code. */
 export function toEmailCodeCheck(result: ApiResult<unknown>): EmailCodeCheck {
   if (result.ok) return "verified";
-  const { status, body } = result.error;
+  const { kind, status, body } = result.error;
   if (status === 409) return "verified";
+  if (kind === "rate-limited") return "rate-limited";
   if (status !== 400) return "failed";
   // A wrong code says how many tries are left; a refused one (expired, none, too many) does not.
   const left = body?.attemptsLeft;
@@ -138,13 +139,18 @@ export async function verifyEmailCode(token: string, code: string): Promise<Emai
   return toEmailCodeCheck(result);
 }
 
+/** Why no new code came: too many requests, the email could not be sent, or no answer. */
+export type EmailCodeProblem = "rate-limited" | "unsent" | "failed";
+
 /** What asking for a new code did: sent, or the email was verified already. */
-type EmailCodeResend = "sent" | "verified" | "failed";
+export type EmailCodeResend = "sent" | "verified" | EmailCodeProblem;
 
 /** What came of asking for a new code. */
 export function toEmailCodeResend(result: ApiResult<unknown>): EmailCodeResend {
   if (result.ok) return "sent";
-  return result.error.status === 409 ? "verified" : "failed";
+  if (result.error.status === 409) return "verified";
+  if (result.error.status === 503) return "unsent";
+  return result.error.kind === "rate-limited" ? "rate-limited" : "failed";
 }
 
 /** Emails the unverified account a new code; the old one stops working (POST /auth/resend-verification). */

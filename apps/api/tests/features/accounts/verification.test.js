@@ -170,6 +170,23 @@ describe("email verification by code (FR-AUTH-001)", () => {
       assert.equal((await verify(p.jwt, fresh)).status, 200);
     });
 
+    it("sends each code under a subject of its own, without the code", async (t) => {
+      t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+      const p = await newParent();
+      // As soon as the page allows it: 30 seconds
+      for (let i = 0; i < 3; i += 1) {
+        t.mock.timers.tick(30_000);
+        assert.equal((await resend(p.jwt)).status, 200);
+      }
+      const mails = outbox.filter((mail) => mail.to === p.email);
+      assert.equal(mails.length, 4);
+      assert.equal(new Set(mails.map(({ email }) => email.subject)).size, 4);
+      for (const { code, email } of mails) {
+        assert.match(email.subject, /^Verify your email address - sent at /);
+        assert.ok(!email.subject.includes(code));
+      }
+    });
+
     it("gives 5 new attempts and 10 new minutes", async () => {
       const p = await newParent();
       for (let i = 0; i < 5; i += 1) await verify(p.jwt, wrong(p.code));

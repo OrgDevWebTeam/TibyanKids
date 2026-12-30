@@ -4,7 +4,7 @@ import { CodeBoxes } from "@/shared/components/code-boxes";
 import { fill } from "@/shared/utils/auth-rules";
 import { MailIcon, ClockIcon, RotateIcon, AlertIcon } from "@/shared/components/sign-in-icons";
 import { requestPasswordReset, RESET_CODE_LENGTH } from "@/shared/session/account";
-import type { AuthText } from "./form-basics";
+import { type AuthText, CodeMessage } from "./form-basics";
 import { RESEND_MS } from "./email-code-form";
 import { ViewFrame } from "./view-frame";
 
@@ -19,7 +19,6 @@ export function ResetCodeForm({
   onEdit,
   onContinue,
   onChangeEmail,
-  onAnnounce,
 }: {
   t: AuthText;
   email: string;
@@ -32,7 +31,6 @@ export function ResetCodeForm({
   onEdit: () => void;
   onContinue: () => void;
   onChangeEmail: () => void;
-  onAnnounce: (text: string) => void;
 }) {
   // They are only checked with the new password, and a refused code comes back here
   const f = t.forgot;
@@ -43,6 +41,7 @@ export function ResetCodeForm({
   const [now, setNow] = useState(() => Date.now());
   const [resending, setResending] = useState(false);
   const [problem, setProblem] = useState<string>();
+  const [resent, setResent] = useState(false);
   const left = Math.max(0, Math.ceil((deadline - now) / 1000));
   const waiting = left > 0;
   const complete = digits.every(Boolean);
@@ -66,6 +65,7 @@ export function ResetCodeForm({
     if (waiting || resending) return;
     setResending(true);
     setProblem(undefined);
+    setResent(false);
     const sent = await requestPasswordReset(email);
     setResending(false);
     if (sent !== "sent")
@@ -74,7 +74,7 @@ export function ResetCodeForm({
     onEdit();
     setDeadline(Date.now() + RESEND_MS);
     setNow(Date.now());
-    onAnnounce(t.codeResent);
+    setResent(true);
     boxes.current[0]?.focus();
   }
 
@@ -107,6 +107,7 @@ export function ResetCodeForm({
             onEdit={() => {
               onEdit();
               setProblem(undefined);
+              setResent(false);
             }}
             boxes={boxes}
             groupLabel={f.codeAria}
@@ -114,15 +115,13 @@ export function ResetCodeForm({
             describedBy="reset-code-msg"
             invalid={refused}
           />
-          <p
+          <CodeMessage
             id="reset-code-msg"
-            className="auth-msg auth-code-msg"
-            data-tone={refused ? "error" : undefined}
-            aria-live="polite"
-          >
-            {refused && <AlertIcon />}
-            <span>{refused ? f.codeRefused : f.codeHint}</span>
-          </p>
+            hint={f.codeHint}
+            error={refused ? f.codeRefused : undefined}
+            // The API never says whether the email has an account, so these words do not either
+            resent={resent ? f.codeResent : undefined}
+          />
         </div>
         {problem && (
           <p className="auth-msg auth-form-problem" data-tone="error" role="alert">

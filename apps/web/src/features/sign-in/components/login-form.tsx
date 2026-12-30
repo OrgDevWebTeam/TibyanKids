@@ -6,6 +6,7 @@ import { AlertIcon } from "@/shared/components/sign-in-icons";
 import type { SavedAccount } from "@/shared/utils/saved-accounts";
 import { useI18n } from "@/shared/i18n/locale-data";
 import {
+  type EmailCodeResend,
   resendEmailCode,
   logIn,
   type SignedInAccount,
@@ -35,8 +36,8 @@ type LoginFormProps = PasswordHandlers & {
   planSearch: string;
   onChangeAccount: () => void;
   onSignedIn: (signedIn: SignedInAccount, email: string, button: HTMLElement | null) => void;
-  /** The password is right, but the email still waits for its code; `sent` says a new one is on its way. */
-  onUnverified: (account: SignedInAccount, email: string, sent: boolean) => void;
+  /** The password is right, but the email still waits for its code; `code` is what came of asking for a new one. */
+  onUnverified: (account: SignedInAccount, email: string, code: EmailCodeResend) => void;
   /** An admin with 2-step verification: the password is right, and a code was emailed. */
   onTwoStep: (step: TwoStep, email: string) => void;
 };
@@ -92,8 +93,7 @@ export function LoginForm({
     const unverified = unverifiedAccount(result);
     if (unverified) {
       // The code from sign-up has most likely expired (10 minutes), so ask for a new one.
-      const sent = await resendEmailCode(unverified.token);
-      return onUnverified(unverified, address, sent === "sent");
+      return onUnverified(unverified, address, await resendEmailCode(unverified.token));
     }
     if (!result.ok) {
       setState("idle");

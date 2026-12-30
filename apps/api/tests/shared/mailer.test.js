@@ -143,7 +143,9 @@ describe("the mailer with a key", () => {
     assert.match(bodies[1].text, /739104[^]*15 minutes/);
     assert.match(bodies[0].html, /4821/);
     assert.match(bodies[1].html, /739104/);
-    for (const { subject } of bodies) assert.doesNotMatch(subject, /\d/);
+    // Its only digits are the time it was sent
+    for (const { subject } of bodies)
+      assert.doesNotMatch(subject.replace(/ - sent at \d{1,2}:\d\d:\d\d [AP]M \(.+\)$/, ""), /\d/);
     assert.equal(outbox.length, 0);
   });
 

@@ -66,9 +66,12 @@ describe("toEmailCodeCheck", () => {
     ).toBe("expired");
   });
 
+  it("knows too many requests", () => {
+    expect(toEmailCodeCheck(failure({ kind: "rate-limited", status: 429 }))).toBe("rate-limited");
+  });
+
   it("lets the parent try again after anything else", () => {
     expect(toEmailCodeCheck(failure({ kind: "network" }))).toBe("failed");
-    expect(toEmailCodeCheck(failure({ kind: "rate-limited", status: 429 }))).toBe("failed");
     expect(toEmailCodeCheck(failure({ kind: "server", status: 500 }))).toBe("failed");
   });
 });
@@ -82,9 +85,14 @@ describe("toEmailCodeResend", () => {
     expect(toEmailCodeResend(failure({ kind: "conflict", status: 409 }))).toBe("verified");
   });
 
+  it("tells too many requests from an email that could not be sent", () => {
+    expect(toEmailCodeResend(failure({ kind: "rate-limited", status: 429 }))).toBe("rate-limited");
+    expect(toEmailCodeResend(failure({ kind: "server", status: 503 }))).toBe("unsent");
+  });
+
   it("treats anything else as a failure", () => {
-    expect(toEmailCodeResend(failure({ kind: "rate-limited", status: 429 }))).toBe("failed");
-    expect(toEmailCodeResend(failure({ kind: "server", status: 503 }))).toBe("failed");
+    expect(toEmailCodeResend(failure({ kind: "server", status: 500 }))).toBe("failed");
+    expect(toEmailCodeResend(failure({ kind: "network" }))).toBe("failed");
   });
 });
 
