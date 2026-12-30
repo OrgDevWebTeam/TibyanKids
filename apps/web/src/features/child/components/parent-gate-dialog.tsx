@@ -23,7 +23,7 @@ import {
 } from "@/shared/components/dashboard-icons";
 import { plural } from "@/shared/i18n/format";
 import { useI18n } from "@/shared/i18n/locale-data";
-import { clearActiveChild, getSession } from "@/shared/session/session-store";
+import { getSession, takeBack } from "@/shared/session/session-store";
 import { GateTitle, GatePassword, GateButtons, type Status } from "./parent-gate-parts";
 
 /** How long "Unlocked!" shows before the parent's dashboard opens. */
@@ -91,7 +91,7 @@ export function ParentGateDialog({ childId, ageBand, onClose }: ParentGateDialog
   useEffect(() => {
     if (!success) return;
     const timer = window.setTimeout(() => {
-      clearActiveChild();
+      takeBack();
       void navigate(childPage(locale, "", childId), { replace: true });
     }, OPENING_MS);
     return () => window.clearTimeout(timer);

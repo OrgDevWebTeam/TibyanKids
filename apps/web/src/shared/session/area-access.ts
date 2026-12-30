@@ -1,11 +1,13 @@
 import { type Session } from "./session-store";
 
 /** The app's route areas so far. The other staff areas come with their tasks. */
-export type Area = "review" | "family" | "child" | "teacher" | "admin" | "content";
+export type Area = "review" | "family" | "child-pin" | "child" | "teacher" | "admin" | "content";
+
+/** The first page of whoever holds the device. */
+type Home = "dashboard" | "teacher" | "admin" | "admin/content" | "review" | "today" | "child-pin";
 
 /** Where a page of the app sends a visitor instead of an area's pages. */
-type AreaTarget =
-  "review" | "sign-in" | "dashboard" | "teacher" | "admin" | "admin/content" | "today";
+type AreaTarget = Home | "sign-in";
 
 /** Whether someone with this role is signed in. */
 const hasRole = (
@@ -13,10 +15,10 @@ const hasRole = (
   role: "reviewer" | "teacher" | "platform_admin" | "content_admin",
 ) => session.status === "signed-in" && session.account.roles.includes(role);
 
-/** The first page after sign-in, by role. */
-export function homeOf(
-  session: Session,
-): "dashboard" | "teacher" | "admin" | "admin/content" | "review" {
+/** The first page after sign-in, by role; in a child's hands, their world or their PIN page. */
+export function homeOf(session: Session): Home {
+  if (session.status === "signed-in" && session.activeChild) return "today";
+  if (session.status === "signed-in" && session.handedTo) return "child-pin";
   if (hasRole(session, "reviewer")) return "review";
   if (hasRole(session, "platform_admin")) return "admin";
   if (hasRole(session, "content_admin")) return "admin/content";
@@ -30,6 +32,9 @@ export function areaRedirect(area: Area, session: Session): AreaTarget | null {
   // A child signed in with the parent's QR sees only their own day, never the family's pages.
   if (session.childLogin) return area === "child" ? null : "today";
   const home = homeOf(session);
+  // In a child's hands every other page sends back to them; their PIN page opens from their world too
+  if (home === "today") return area === "child" || area === "child-pin" ? null : home;
+  if (home === "child-pin") return area === "child-pin" ? null : home;
   // Staff pages are for their role; staff have no family, so theirs are the only ones.
   if (area === "review") return home === "review" ? null : home;
   if (area === "admin") return home === "admin" ? null : home;

@@ -18,6 +18,8 @@ type SignedInSession = {
   /** The email the parent signed in with, for the parent profile. */
   email?: string;
   activeChild?: ActiveChild;
+  /** The child whose PIN page was opened here: the parent's pages stay closed until the parent gate accepts. */
+  handedTo?: string;
   /** Set when a child signed in with the parent's QR: the token works for this child and the child area only. */
   childLogin?: { expiresAt: string };
 };
@@ -197,13 +199,31 @@ export function updateSession(changes: { token?: string; name?: string; email?: 
   });
 }
 
+/** Puts the device in this child's hands: only their PIN and their world open on it. */
+export function handTo(childId: string) {
+  if (current.status !== "signed-in" || current.handedTo === childId) return;
+  update({ ...current, handedTo: childId });
+}
+
+/** Puts the device back in the parent's hands. Only for the parent gate, once it accepted. */
+export function takeBack() {
+  if (current.status !== "signed-in") return;
+  update({ ...current, activeChild: undefined, handedTo: undefined });
+}
+
+/** True when another page of this browser handed the device over after this one read the session. */
+export function wasHandedMeanwhile(now = Date.now()): boolean {
+  if (current.status !== "signed-in" || current.activeChild || current.handedTo) return false;
+  return Boolean(readKept(keep, now)?.handedTo);
+}
+
 /** Starts child mode. Replacing the child drops everything held for the previous one. */
 export function setActiveChild(child: ActiveChild) {
   if (current.status !== "signed-in") return;
-  update({ ...current, activeChild: child });
+  update({ ...current, activeChild: child, handedTo: child.id });
 }
 
-/** Leaves child mode (X05). */
+/** Leaves child mode (X05). The device stays in the child's hands. */
 export function clearActiveChild() {
   // A child signed in with a QR has no parent session to go back to: leaving ends the session.
   if (current.status === "signed-in" && current.childLogin) {
@@ -211,13 +231,7 @@ export function clearActiveChild() {
     return;
   }
   if (current.status !== "signed-in" || !current.activeChild) return;
-  update({
-    status: "signed-in",
-    token: current.token,
-    account: current.account,
-    name: current.name,
-    email: current.email,
-  });
+  update({ ...current, activeChild: undefined, handedTo: current.activeChild.id });
 }
 
 /** The current session; the component re-renders when it changes. */

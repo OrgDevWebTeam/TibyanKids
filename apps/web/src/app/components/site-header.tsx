@@ -2,7 +2,7 @@ import { buttonClasses, CloseIcon, MenuIcon, MoonIcon, SunIcon } from "@tibyan/u
 import { useEffect, useId, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { useI18n } from "@/shared/i18n/locale-data";
-import { homeOf } from "@/shared/session/area-access";
+import { homePage } from "@/shared/session/entry";
 import { useSession } from "@/shared/session/session-store";
 import { type Theme } from "@/shared/utils/theme";
 import { LOGOS } from "@/shared/utils/brand-logos";
@@ -25,8 +25,7 @@ export function SiteHeader({
   const [menuOpen, setMenuOpen] = useState(false);
   const menuId = useId();
   const logo = LOGOS[theme][locale];
-  const home =
-    session.status !== "signed-in" ? "" : session.activeChild ? "/today" : `/${homeOf(session)}`;
+  const home = homePage(session);
 
   // A new page closes the phone menu.
   useEffect(() => setMenuOpen(false), [pathname]);
@@ -47,7 +46,7 @@ export function SiteHeader({
     <header className="border-b border-line bg-surface">
       <div className="mx-auto flex w-full max-w-[73.75rem] items-center justify-between gap-4 px-4 py-3 sm:px-6">
         {/* The product name is the logo's text for screen readers. */}
-        <Link to={`/${locale}${home}`} className="inline-flex">
+        <Link to={home ? `/${locale}/${home}` : `/${locale}`} className="inline-flex">
           <img
             src={logo.src}
             alt={dict.meta.title}
