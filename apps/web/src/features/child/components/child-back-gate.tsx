@@ -7,10 +7,12 @@ import { getSession, takeBack, useSession } from "@/shared/session/session-store
 
 // Back in child mode (2026-12-30): the browser's Back, out of the child's pages, asks for the
 // parent's password first, as Return to Dashboard does. With it the parent's dashboard opens; without
-// it the child stays where they were. Back between the child's own pages works as usual.
+// it the child stays where they were. Back between the child's own pages, and to their PIN page,
+// works as usual.
 
 /** The child area's pages (app/router.tsx), by the first part of the address after the language. */
 const CHILD_PAGES = new Set([
+  "child-pin",
   "today",
   "placement",
   "pet",

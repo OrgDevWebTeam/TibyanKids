@@ -170,19 +170,12 @@ test("Forgot your PIN: a grown-up sets a new one, and the child's world opens", 
     body: { pin: "1357" },
   });
 
-  // Back asks for the parent's password, as Return to Dashboard does: Cancel stays on Today
+  // Back opens the child's PIN page again, and goes no further: never the parent's dashboard
   await page.goBack();
-  const back = page.getByRole("dialog", { name: "Return to Dashboard" });
-  await expect(back).toBeVisible();
-  await expect(page).toHaveURL(/\/en\/today$/);
-  await back.getByRole("button", { name: "Cancel" }).click();
-  await expect(page.getByRole("button", { name: "Layla’s menu" })).toBeVisible();
-
-  // With the password, Back opens the dashboard
+  await expect(page).toHaveURL(/\/en\/child-pin$/);
   await page.goBack();
-  await back.getByLabel("Parent password", { exact: true }).fill("synthetic-right-1");
-  await back.getByRole("button", { name: "Confirm" }).click();
-  await expect(page).toHaveURL(/\/en\/dashboard/, { timeout: 20000 });
+  await expect(page).not.toHaveURL(/\/en\/dashboard/);
+  await expect(page.getByRole("heading", { name: "Hi, Layla!" })).toBeVisible();
 });
 
 test("after signing in, Back shows neither the sign-in page nor the site before", async ({

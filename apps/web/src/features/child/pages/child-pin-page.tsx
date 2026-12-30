@@ -78,8 +78,7 @@ export function Component() {
 
   function open(chosen: ChildDetails) {
     setActiveChild({ id: chosen.id, displayName: chosen.name });
-    // In place of the PIN screen: Back never asks for the PIN again (2026-12-30)
-    void navigate(`/${locale}/today`, { replace: true });
+    void navigate(`/${locale}/today`);
   }
 
   return (
