@@ -21,6 +21,7 @@ import {
   ChildLessonStatus,
 } from "@/features/child/components/child-lesson-bubble";
 import { useChildLesson } from "@/features/child/hooks/use-child-lesson";
+import { useStepFit } from "@/features/child/hooks/use-step-fit";
 import { LessonVideo, useContentVideo } from "./lesson-video";
 import { useVideoView } from "./video-view";
 import { LeaveDialog, ResumeCard } from "./manners-planet";
@@ -131,6 +132,7 @@ export function PlanetLesson({
   const greetingId = useId();
   const questionId = useId();
   const reminder = useChildLesson();
+  const stepFit = useStepFit();
   const served = useMemo(() => serverLines(lesson.steps), [lesson.steps]);
   const { say, speaking } = usePetVoice(
     voice?.version ?? "en",
@@ -404,9 +406,9 @@ export function PlanetLesson({
       <span aria-hidden="true" className="mp-side mp-side-start" />
       <span aria-hidden="true" className="mp-side mp-side-end" />
 
+      <PlanetClock />
       <div className="mp-window">
         <SpaceBackground />
-        <PlanetClock />
         {video && (
           <>
             {watching && opening === "steps" && <h1 className="sr-only">{video.plate}</h1>}
@@ -441,7 +443,7 @@ export function PlanetLesson({
         )}
         {opening === "steps" && step && !watching && (
           // Each step starts anew: its sound plays and its answers are shuffled.
-          <div key={index} className="mp-step">
+          <div key={index} ref={stepFit} className="mp-step">
             {step.kind === "word" ? (
               <ReadWord
                 childId={childId}

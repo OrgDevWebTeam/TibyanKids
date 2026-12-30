@@ -374,6 +374,130 @@ test.describe("Faith planet", () => {
     await expect(page.locator(".mp-celebration.is-faith")).toBeVisible();
   });
 
+  /** One question with four answers, in a plan with a clock. */
+  const oneQuestion = (prompt: string, answer: string) => ({
+    content: {
+      ...LESSON,
+      questions: [
+        {
+          code: "Q-FIT",
+          prompt: { en: prompt, ar: prompt },
+          audioUrl: "/api/v1/sounds/fit",
+          choices: ["a", "b", "c", "d"].map((id) => ({
+            id,
+            en: `${answer} ${id}`,
+            ar: `${answer} ${id}`,
+          })),
+        },
+      ],
+    },
+    time: [{ limitMinutes: 30, usedSeconds: 600, over: false }],
+  });
+  const SCREENS = [
+    [1366, 650],
+    [1280, 710],
+    [1024, 768],
+    [844, 390],
+    [667, 375],
+    [390, 844],
+  ] as const;
+  /** How far the question's window and the page scroll. */
+  const scrolls = (page: Page) =>
+    page.evaluate(() => {
+      const over = (node: Element) => node.scrollHeight - node.clientHeight;
+      return {
+        window: over(document.querySelector(".mp-step")!),
+        page: over(document.documentElement),
+      };
+    });
+
+  test("shows a whole question with four answers on every screen, under the clock", async ({
+    page,
+  }) => {
+    await mockFamily(
+      page,
+      oneQuestion(
+        "Your friend dropped all of her crayons and she looks sad. What is the kindest thing to do?",
+        "Help her pick up every crayon",
+      ),
+    );
+    await prepareDevice(page, true);
+    await openSpaceHome(page, "en");
+    await openPlanet(page, "en");
+    const heading = page.getByRole("heading", { level: 1, name: /crayons/ });
+    await expect(heading).toBeVisible();
+    for (const [width, height] of SCREENS) {
+      await page.setViewportSize({ width, height });
+      const screen = `${width}x${height}`;
+      await expect.poll(() => scrolls(page), screen).toEqual({ window: 0, page: 0 });
+      await expect(page.getByRole("radio").last(), screen).toBeInViewport({ ratio: 1 });
+      const clock = (await page.locator(".mp-clock").boundingBox())!;
+      const question = (await heading.boundingBox())!;
+      expect(clock.y + clock.height, screen).toBeLessThanOrEqual(question.y);
+    }
+  });
+
+  test("never cuts a word of an answer in two", async ({ page }) => {
+    const words = ["Our hands", "Kindness", "Thankfulness"];
+    const { content, time } = oneQuestion("What comes first?", "");
+    const [question] = content.questions;
+    const choices = words.map((word, i) => ({ id: String(i), en: word, ar: word }));
+    await mockFamily(page, {
+      content: { ...content, questions: [{ ...question, choices }] },
+      time,
+    });
+    await prepareDevice(page, true);
+    await openSpaceHome(page, "en");
+    await openPlanet(page, "en");
+    await expect(page.getByRole("radio")).toHaveCount(3);
+    /** The words on more than one line, or out of their answer. */
+    const cut = () =>
+      page.getByRole("radio").evaluateAll((answers) =>
+        answers.flatMap((answer) => {
+          const text = answer.querySelector(".mp-answer-word")!.firstChild as Text;
+          const card = answer.getBoundingClientRect();
+          return [...text.data.matchAll(/\S+/g)].flatMap(({ 0: word, index }) => {
+            const range = document.createRange();
+            range.setStart(text, index);
+            range.setEnd(text, index + word.length);
+            const lines = [...range.getClientRects()];
+            const inside = lines.every(({ left, right }) => left > card.left && right < card.right);
+            return lines.length === 1 && inside ? [] : [word];
+          });
+        }),
+      );
+    for (const [width, height] of SCREENS) {
+      await page.setViewportSize({ width, height });
+      const screen = `${width}x${height}`;
+      await expect.poll(cut, screen).toEqual([]);
+      await expect.poll(() => scrolls(page), screen).toEqual({ window: 0, page: 0 });
+    }
+  });
+
+  test("scrolls the page, never the question's window, for the longest question", async ({
+    page,
+  }) => {
+    // The API's longest question: 500 letters
+    await mockFamily(
+      page,
+      oneQuestion("What do we do? ".repeat(33), "We wash our hands ".repeat(6)),
+    );
+    await prepareDevice(page, true);
+    await openSpaceHome(page, "en");
+    await openPlanet(page, "en");
+    const heading = page.getByRole("heading", { level: 1, name: /What do we do/ });
+    await expect(heading).toBeVisible();
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect.poll(async () => (await scrolls(page)).page).toBeGreaterThan(0);
+    expect((await scrolls(page)).window).toBe(0);
+    await page.mouse.wheel(0, 5000);
+    await expect(page.getByRole("button", { name: "Home" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("radio").last()).toBeInViewport({ ratio: 1 });
+    // A larger screen again: the page is one screen high again when the question fits
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await expect.poll(() => scrolls(page)).toEqual({ window: 0, page: 0 });
+  });
+
   test("says there are no lessons yet, with a way back", async ({ page }) => {
     await mockFamily(page, { lesson: false });
     await prepareDevice(page, true);

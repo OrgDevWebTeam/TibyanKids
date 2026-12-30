@@ -1,7 +1,7 @@
 import { Button } from "@tibyan/ui";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import blueUrl from "@/assets/dashboard/planet-blue.webp";
-import { ClockIcon, InfoIcon } from "@/shared/components/dashboard-icons";
+import { InfoIcon } from "@/shared/components/dashboard-icons";
 import { mutedChoice, setMutedChoice } from "@/shared/utils/saved-accounts";
 import { VolumeIcon, VolumeOffIcon } from "@/shared/components/sign-in-icons";
 import { PET_SHIP_ART, type Pet } from "@/features/child/utils/pet-choice";
@@ -18,7 +18,6 @@ import {
 import {
   type SessionScreen,
   CAN_GO_ON,
-  clock,
   HARAKA,
   MADD,
   lastTryNext,
@@ -50,7 +49,11 @@ import type { ApiError } from "@/shared/api/client";
 import { getSession } from "@/shared/session/session-store";
 import { LeaveDialog } from "@/features/child/components/lesson/manners-planet";
 import { LessonEnd } from "@/features/child/components/lesson/planet-task";
-import { useStepDone, useTimeLeft } from "@/features/child/components/lesson/planet-time";
+import {
+  PlanetClock,
+  useStepDone,
+  useTimeLeft,
+} from "@/features/child/components/lesson/planet-time";
 import { AiNotice } from "@/features/child/components/ai-notice";
 import {
   ChildLessonBubble,
@@ -462,18 +465,11 @@ export function Session({
         <span aria-hidden="true" className="mp-side mp-side-start" />
         <span aria-hidden="true" className="mp-side mp-side-end" />
 
+        <PlanetClock />
         <div className="mp-window">
           <SpaceBackground />
 
           <div className="qp-top" inert={showNotice || undefined}>
-            {/* A plan without a limit has no clock */}
-            {typeof secondsLeft === "number" && (
-              <p className={lastMinute ? "qp-timer is-warn" : "qp-timer"}>
-                <ClockIcon className="qp-timer-glyph" />
-                <span className="sr-only">{t.timeLeft} </span>
-                {clock(secondsLeft)}
-              </p>
-            )}
             {/* The AI notice stays reachable after the first recording (gate 14). */}
             <button
               type="button"
@@ -481,7 +477,7 @@ export function Session({
               onClick={() => setAboutOpen(true)}
               aria-label={t.aboutChecker}
             >
-              <InfoIcon className="qp-timer-glyph" />
+              <InfoIcon className="qp-info-glyph" />
             </button>
             <button
               type="button"
@@ -491,9 +487,9 @@ export function Session({
               onClick={toggleMuted}
             >
               {muted ? (
-                <VolumeOffIcon className="qp-timer-glyph" />
+                <VolumeOffIcon className="qp-info-glyph" />
               ) : (
-                <VolumeIcon className="qp-timer-glyph" />
+                <VolumeIcon className="qp-info-glyph" />
               )}
             </button>
           </div>
@@ -562,7 +558,9 @@ export function Session({
         {lessonSaid && <ChildLessonBubble reminder={reminder} className="cw-lesson-cockpit" />}
         <div
           role="status"
-          className={`qp-say${lessonSaid ? "invisible" : ""}${showNotice ? "is-noted" : ""}`}
+          className={["qp-say", lessonSaid && "invisible", showNotice && "is-noted"]
+            .filter(Boolean)
+            .join(" ")}
         >
           <PetMessage
             version={version}

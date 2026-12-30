@@ -196,8 +196,9 @@ export function SpaceHome({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trip]);
 
-  // The planets are drawn at the "Revised home" desktop size (a 156px box) and scaled to the map.
-  const planetScale = String(0.8 * map.k);
+  // The planets are drawn at the "Revised home" desktop size (a 156px box) and scaled to the map: a little
+  // larger in their orbits than the frames' 0.8, and still clear of the parked rocket.
+  const planetScale = String(0.9 * map.k);
 
   const bar = (
     <HomeBottom

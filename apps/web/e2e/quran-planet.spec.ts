@@ -636,7 +636,7 @@ test("the clock is the plan's time on this planet, and follows an admin's change
   await mockFamily(page, { time });
   await prepareDevice(page, true);
   await openQuranPlanet(page);
-  const clock = page.locator(".qp-timer");
+  const clock = page.locator(".mp-clock");
   await expect(clock).toContainText(/30:00|29:5\d/);
   // Back on the tab asks again, as every 20 seconds does
   const askAgain = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
@@ -651,6 +651,34 @@ test("the clock is the plan's time on this planet, and follows an admin's change
   Object.assign(time, { limitMinutes: 10, usedSeconds: 600 });
   await askAgain();
   await expect(page.getByRole("button", { name: "Record the Ayah" })).toHaveCount(0);
+});
+
+test("keeps the clock over the window, with the notice and the sound in its two corners", async ({
+  page,
+}) => {
+  await mockFamily(page);
+  await prepareDevice(page);
+  await openQuranPlanet(page);
+  const middle = page.viewportSize()!.width / 2;
+  for (const locale of ["en", "ar"]) {
+    if (locale === "ar") await page.goto("/ar/quran");
+    const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
+    await expect(page.locator(".mp-clock")).toBeVisible();
+    const [clock, frame] = [await box(".mp-clock"), await box(".mp-window")];
+    const [notice, sound] = [await box(".qp-info >> nth=0"), await box(".qp-info >> nth=1")];
+    expect(clock.y).toBeLessThan(frame.y);
+    // The pet's welcome stays by the pet, also beside the first notice
+    await expect(page.getByRole("dialog")).toBeVisible();
+    expect((await box(".qp-say")).y).toBeGreaterThan(frame.y + frame.height / 2);
+    // Arabic mirrors the cockpit
+    const start = (x: number) => (locale === "ar" ? x > middle : x < middle);
+    expect([clock, notice, sound].map(({ x }) => start(x))).toEqual([true, true, false]);
+    for (const button of [notice, sound]) {
+      expect(button.y).toBeGreaterThan(frame.y);
+      expect(button.x).toBeGreaterThan(frame.x);
+      expect(button.x + button.width).toBeLessThan(frame.x + frame.width);
+    }
+  }
 });
 
 /** Like a browser that blocks sound until the first tap on the page. */

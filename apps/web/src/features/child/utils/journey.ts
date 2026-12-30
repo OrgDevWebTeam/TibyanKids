@@ -16,7 +16,7 @@ export type JourneyMap = {
   /** The centre of the high planets' art (1st, 3rd and 5th) and of the low ones. */
   high: number;
   low: number;
-  /** The planets against the desktop frame's (124.8px). */
+  /** The planets against the desktop frame's (124.8px): 1.4 times the frames, and 1.3 on phones. */
   k: number;
   /** The rocket against the desktop frame's (39.38 × 76.8). */
   rocket: number;
@@ -35,8 +35,8 @@ export const MAPS: Record<MapSize, JourneyMap> = {
     dx: 310,
     high: 389.2,
     low: 589.2,
-    k: 1,
-    rocket: 1,
+    k: 1.4,
+    rocket: 1.2,
     stroke: 2.5,
     dash: [8, 12],
   },
@@ -48,8 +48,8 @@ export const MAPS: Record<MapSize, JourneyMap> = {
     dx: 248,
     high: 311.36,
     low: 471.36,
-    k: 0.8,
-    rocket: 0.8,
+    k: 1.12,
+    rocket: 0.96,
     stroke: 2,
     dash: [6.4, 9.6],
   },
@@ -61,7 +61,7 @@ export const MAPS: Record<MapSize, JourneyMap> = {
     dx: 180,
     high: 144.12,
     low: 204.12,
-    k: 0.5167,
+    k: 0.67,
     rocket: 0.5833,
     stroke: 2,
     dash: [8, 12],

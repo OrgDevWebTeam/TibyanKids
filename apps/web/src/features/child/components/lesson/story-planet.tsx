@@ -188,9 +188,9 @@ export function StoryPlanet({ childId, childName, girl, pet, story }: StoryPlane
       <span aria-hidden="true" className="mp-side mp-side-start" />
       <span aria-hidden="true" className="mp-side mp-side-end" />
 
+      <PlanetClock />
       <div className="mp-window">
         <SpaceBackground />
-        <PlanetClock />
         {!greeting && <h1 className="sr-only">{story.title}</h1>}
         {/* There under the hello too, so Play works from the start. */}
         <div className={greeting ? "sp-player is-waiting" : "sp-player"}>

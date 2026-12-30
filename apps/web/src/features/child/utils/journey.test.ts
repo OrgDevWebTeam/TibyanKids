@@ -27,27 +27,36 @@ describe("the journey map", () => {
     ]);
   });
 
-  it("draws each orbit line round its planet, 248 × 257.28, and parks on its bottom point", () => {
+  it("draws each orbit line round its planet, 1.4 times the frame's 248 × 257.28, and parks on its bottom point", () => {
     const orbit = orbitOf(desktop, 0);
-    expect([orbit.cx, orbit.rx, orbit.ry]).toEqual([210, 124, 128.64]);
-    expect(orbit.cy).toBeCloseTo(400, 6);
-    // The frames' rocket: on Arabic and on Faith.
+    expect(orbit.cx).toBe(210);
+    expect(orbit.rx).toBeCloseTo(124 * 1.4, 6);
+    expect(orbit.ry).toBeCloseTo(128.64 * 1.4, 6);
+    expect(orbit.cy).toBeCloseTo(404.32, 6);
+    // The rocket: on Arabic and on Faith.
     expect(parkPoint(desktop, 0).x).toBe(210);
-    expect(parkPoint(desktop, 0).y).toBeCloseTo(528.64, 6);
+    expect(parkPoint(desktop, 0).y).toBeCloseTo(584.416, 6);
     expect(parkPoint(desktop, 3).x).toBe(1140);
-    expect(parkPoint(desktop, 3).y).toBeCloseTo(728.64, 6);
+    expect(parkPoint(desktop, 3).y).toBeCloseTo(784.416, 6);
+  });
+
+  it("keeps the larger orbits clear of one another on every screen", () => {
+    for (const [size, map] of Object.entries(MAPS)) {
+      const [a, b] = [orbitOf(map, 0), orbitOf(map, 1)];
+      expect(Math.hypot(b.cx - a.cx, b.cy - a.cy), size).toBeGreaterThan(a.ry + b.ry);
+    }
   });
 
   it("draws the main line through the bottom points, level at each", () => {
     expect(mainLine(desktop)).toBe(
-      "M 210 528.64 C 365 528.64 365 728.64 520 728.64 C 675 728.64 675 528.64 830 528.64" +
-        " C 985 528.64 985 728.64 1140 728.64 C 1295 728.64 1295 528.64 1450 528.64",
+      "M 210 584.42 C 365 584.42 365 784.42 520 784.42 C 675 784.42 675 584.42 830 584.42" +
+        " C 985 584.42 985 784.42 1140 784.42 C 1295 784.42 1295 584.42 1450 584.42",
     );
   });
 
   it("scales the tablet frame from the desktop one", () => {
     expect(planetPoint(MAPS.tablet, 1)).toEqual({ x: 416, y: 471.36 });
-    expect(parkPoint(MAPS.tablet, 0).y).toBeCloseTo(528.64 * 0.8, 6);
+    expect(parkPoint(MAPS.tablet, 0).y).toBeCloseTo(584.416 * 0.8, 6);
   });
 
   it("draws a shorter screen smaller", () => {
@@ -64,20 +73,20 @@ describe("a trip", () => {
   it("goes on the main line, then once round the new planet the way it came", () => {
     // Arabic → Quran: to the right, so up the right side (anticlockwise, sweep 0).
     expect(tripPath(desktop, 0, 1)).toBe(
-      "M 210 528.64 C 365 528.64 365 728.64 520 728.64" +
-        " A 124 128.64 0 0 0 520 471.36 A 124 128.64 0 0 0 520 728.64",
+      "M 210 584.42 C 365 584.42 365 784.42 520 784.42" +
+        " A 173.6 180.1 0 0 0 520 424.22 A 173.6 180.1 0 0 0 520 784.42",
     );
     // Faith → Manners: to the left, so up the left side (sweep 1).
     expect(tripPath(desktop, 3, 2)).toBe(
-      "M 1140 728.64 C 985 728.64 985 528.64 830 528.64" +
-        " A 124 128.64 0 0 1 830 271.36 A 124 128.64 0 0 1 830 528.64",
+      "M 1140 784.42 C 985 784.42 985 584.42 830 584.42" +
+        " A 173.6 180.1 0 0 1 830 224.22 A 173.6 180.1 0 0 1 830 584.42",
     );
   });
 
   it("passes every planet on the way", () => {
     const path = tripPath(desktop, 4, 0);
     expect(path.match(/C /g)).toHaveLength(4);
-    expect(path.endsWith("A 124 128.64 0 0 1 210 528.64")).toBe(true);
+    expect(path.endsWith("A 173.6 180.1 0 0 1 210 584.42")).toBe(true);
   });
 
   it("takes as long as the prototype's trips", () => {
@@ -107,7 +116,7 @@ describe("the rocket's way along a trip", () => {
   });
 
   it("ends with once round the orbit", () => {
-    expect(loopLength(desktop, 1)).toBeCloseTo(793.7, 0);
+    expect(loopLength(desktop, 1)).toBeCloseTo(793.7 * 1.4, 0);
   });
 });
 

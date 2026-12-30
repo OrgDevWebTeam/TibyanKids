@@ -1,7 +1,7 @@
 /* The Manners planet. The cockpit keeps its distances from the edges, so the window grows with the screen. */
 .mp-cockpit {
   /* Cockpit window. */
-  --mp-window-top: 34px;
+  --mp-window-top: 36px;
   --mp-window-x: 68px;
   --mp-window-radius: 44px;
   --mp-window-border: 8px;
@@ -14,11 +14,11 @@
   --mp-side-radius: 36px;
   --mp-side-border: 6px;
   /* Cockpit console: how much is under the screen's bottom, and its gaps to Home, the progress and the window. */
-  --mp-console-height: 96px;
+  --mp-console-height: 76px;
   --mp-console-drop: 4px;
-  --mp-console-lift: 9px;
-  --mp-console-radius: 56px;
-  --mp-console-gap: 20px;
+  --mp-console-lift: 2px;
+  --mp-console-radius: 40px;
+  --mp-console-gap: 14px;
   /* The console's part on the screen, with the gap: where the window ends. */
   --mp-window-bottom: calc(
     var(--mp-console-height) - var(--mp-console-drop) + var(--mp-console-gap)
@@ -27,10 +27,12 @@
   --mp-home-x: 48px;
   --mp-home-height: 44px;
   --mp-home-radius: 18px;
+  /* Home's width and the gap after it: the progress stays between it and the pet. */
+  --mp-home-room: 112px;
   /* Pet in ship, docked in the console, and in the middle while it says hi. */
-  --mp-pet: 88px;
+  --mp-pet: 64px;
   --mp-pet-end: 42px;
-  --mp-pet-bottom: 10px;
+  --mp-pet-bottom: 4px;
   --mp-pet-centre: 104px;
   /* How far under the screen's middle the pet's centre is while it says hi. */
   --mp-pet-drop: 24px;
@@ -38,13 +40,15 @@
   --mp-step: 36px;
   --mp-step-current: 48px;
   --mp-step-gap: 4px;
-  /* The clock of the plan's time: the Quran planet's pill, at 64%, 95% and 115%. */
-  --mp-clock-scale: 0.64;
-  --mp-clock-y: 12px;
-  --mp-clock-x: 14px;
+  /* The clock of the plan's time: outside the window's top corner, so it never covers a question. */
+  --mp-clock-height: 24px;
+  --mp-clock-font: 0.8125rem;
+  --mp-clock-y: 14px;
+  --mp-clock-x: 8px;
 
   position: relative;
-  min-height: 100dvh;
+  /* Taller for a question too long for the screen (use-step-fit.ts): the page scrolls, not the window. */
+  min-height: calc(100dvh + var(--mp-grow, 0px));
   overflow: hidden;
   /* Not even a focused heading can scroll the cockpit sideways (it moved Home off a phone). */
   overflow: clip;
@@ -54,10 +58,17 @@
 /* A phone held upright (Mohammad, 2026-12-26): the window takes the width, so a video is not a strip. */
 @media (max-width: 599px) and (orientation: portrait) {
   .mp-cockpit {
+    --mp-home-room: 100px;
     --mp-window-x: 16px;
     --mp-window-radius: 32px;
     --mp-home-x: 24px;
     --mp-pet-end: 20px;
+  }
+
+  /* The clock has a row of its own, under the plate. */
+  .mp-cockpit:has(> .mp-clock):not(.is-cinema, .is-full) {
+    --mp-window-top: 88px;
+    --mp-clock-y: 51px;
   }
 
   .mp-side {
@@ -78,25 +89,27 @@
     --mp-side-bottom: 37.8px;
     --mp-side-radius: 50px;
     --mp-side-border: 8px;
-    --mp-console-height: 148px;
+    --mp-console-height: 104px;
     --mp-console-drop: 8px;
-    --mp-console-lift: 0px;
-    --mp-console-radius: 72px;
-    --mp-console-gap: 28px;
+    --mp-console-lift: 4px;
+    --mp-console-radius: 52px;
+    --mp-console-gap: 20px;
     --mp-home-x: 40px;
-    --mp-home-height: 56px;
-    --mp-home-radius: 20px;
-    --mp-pet: 118px;
+    --mp-home-height: 48px;
+    --mp-home-radius: 18px;
+    --mp-home-room: 144px;
+    --mp-pet: 88px;
     --mp-pet-end: 40px;
-    --mp-pet-bottom: 7px;
+    --mp-pet-bottom: 4px;
     --mp-pet-centre: 160px;
     --mp-pet-drop: 11px;
-    --mp-step: 45px;
-    --mp-step-current: 60px;
+    --mp-step: 36px;
+    --mp-step-current: 48px;
     --mp-step-gap: 8px;
-    --mp-clock-scale: 0.95;
-    --mp-clock-y: 24px;
-    --mp-clock-x: 32px;
+    --mp-clock-height: 38px;
+    --mp-clock-font: 1rem;
+    --mp-clock-y: 23px;
+    --mp-clock-x: 12px;
   }
 }
 
@@ -110,17 +123,18 @@
     --mp-side-top: 60.16px;
     --mp-side-bottom: 52.64px;
     --mp-side-radius: 60px;
-    --mp-console-height: 180px;
+    --mp-console-height: 116px;
     --mp-home-x: 64px;
-    --mp-home-height: 64px;
-    --mp-pet: 150px;
+    --mp-home-height: 52px;
+    --mp-pet: 100px;
     --mp-pet-end: 64px;
     --mp-pet-centre: 200px;
-    --mp-step: 54px;
-    --mp-step-current: 72px;
-    --mp-clock-scale: 1.15;
-    --mp-clock-y: 28px;
-    --mp-clock-x: 63px;
+    --mp-step: 40px;
+    --mp-step-current: 54px;
+    --mp-clock-height: 46px;
+    --mp-clock-font: 1.125rem;
+    --mp-clock-y: 38px;
+    --mp-clock-x: 20px;
   }
 }
 
@@ -144,9 +158,9 @@
   box-shadow: 0 0 calc(var(--mp-window-glow) + var(--mp-window-border)) rgb(124 92 255 / 0.45);
 }
 
-/* The time left on the planet today, at the window's top start. */
+/* The time left on the planet today, outside the window's top start corner. */
 .mp-clock {
-  --mp-clock-size: var(--mp-clock-scale, 0.8);
+  --mp-clock-size: var(--mp-clock-height, 45px);
 
   position: absolute;
   top: var(--mp-clock-y);
@@ -154,14 +168,14 @@
   z-index: 2;
   display: flex;
   align-items: center;
-  gap: calc(8px * var(--mp-clock-size));
-  height: calc(56px * var(--mp-clock-size));
-  padding-inline: calc(18px * var(--mp-clock-size));
+  gap: calc(0.14 * var(--mp-clock-size));
+  height: var(--mp-clock-size);
+  padding-inline: calc(0.32 * var(--mp-clock-size));
   border: 1px solid rgb(255 255 255 / 0.16);
   border-radius: 9999px;
   background: rgb(20 11 58 / 0.6);
   color: #f3f0ff;
-  font-size: calc(1rem * var(--mp-clock-size));
+  font-size: var(--mp-clock-font, 0.8125rem);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   backdrop-filter: blur(12px);
@@ -178,8 +192,8 @@
 
 .mp-clock-glyph {
   flex: none;
-  width: calc(24px * var(--mp-clock-size));
-  height: calc(24px * var(--mp-clock-size));
+  width: calc(0.45 * var(--mp-clock-size));
+  height: calc(0.45 * var(--mp-clock-size));
 }
 
 .mp-window .cw-space {
@@ -296,12 +310,20 @@
   height: 20px;
 }
 
-/* CW/Mission progress: the label over four circles, two dots between them. */
+/* CW/Mission progress: the label over the circles, two dots between them. */
 .mp-progress {
+  /* From one circle to the next: closer in a long lesson, so all fit between Home and the pet. */
+  --mp-pitch: min(
+    var(--mp-step) + 18px + 2 * var(--mp-step-gap),
+    (100vw - 2 * (var(--mp-home-x) + var(--mp-home-room))) / var(--mp-count)
+  );
+  --mp-circle: min(var(--mp-step), 0.7 * var(--mp-pitch));
+  --mp-dot: min(2px, 0.1 * (var(--mp-pitch) - var(--mp-circle)));
+
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .mp-progress-label {
@@ -320,41 +342,49 @@
 .mp-progress-step {
   position: relative;
   display: grid;
+  flex: none;
   place-items: center;
-  width: var(--mp-step);
-  height: var(--mp-step);
+  width: var(--mp-circle);
+  height: var(--mp-circle);
   border: 2px solid #5a43c8;
   border-radius: 9999px;
   background: #2a1580;
   color: #f3f0ff;
-  font-size: 0.875rem;
+  font-size: min(0.875rem, 0.5 * var(--mp-circle));
   font-weight: 700;
-  line-height: 1.25rem;
+  line-height: 1;
 }
 
 .mp-progress-step + .mp-progress-step {
-  margin-inline-start: calc(18px + 2 * var(--mp-step-gap));
+  margin-inline-start: calc(var(--mp-pitch) - var(--mp-circle));
 }
 
 .mp-progress-step + .mp-progress-step::before {
   position: absolute;
   top: 50%;
-  inset-inline-end: calc(100% + var(--mp-step-gap));
-  width: 18px;
-  height: 5px;
+  inset-inline-end: 100%;
+  width: calc(var(--mp-pitch) - var(--mp-circle));
+  height: 4px;
   background:
-    radial-gradient(circle at 2.5px 50%, #5a43c8 2.5px, transparent 2.6px),
-    radial-gradient(circle at 15.5px 50%, #5a43c8 2.5px, transparent 2.6px);
+    radial-gradient(
+      circle at 36% 50%,
+      #5a43c8 var(--mp-dot),
+      transparent calc(var(--mp-dot) + 0.1px)
+    ),
+    radial-gradient(
+      circle at 64% 50%,
+      #5a43c8 var(--mp-dot),
+      transparent calc(var(--mp-dot) + 0.1px)
+    );
   content: "";
   translate: 0 -50%;
 }
 
 .mp-progress-step.is-current {
-  width: var(--mp-step-current);
-  height: var(--mp-step-current);
-  border: 4px solid #ff7a59;
-  font-size: 1rem;
-  line-height: 1.5rem;
+  width: min(var(--mp-step-current), 0.95 * var(--mp-pitch));
+  height: min(var(--mp-step-current), 0.95 * var(--mp-pitch));
+  border: min(4px, 0.1 * var(--mp-pitch)) solid #ff7a59;
+  font-size: min(1rem, 0.5 * var(--mp-circle));
 }
 
 .mp-progress-step.is-done {
@@ -371,13 +401,13 @@
 /* On phones the console's progress is the component's Phone size at 90%. */
 @media (max-width: 767.98px), (max-height: 500.98px) {
   .mp-console {
-    --mp-step: 32.4px;
-    --mp-step-current: 43.2px;
-    --mp-step-gap: 5.4px;
+    --mp-step: 26px;
+    --mp-step-current: 36px;
+    --mp-step-gap: 4px;
   }
 
   .mp-console .mp-progress {
-    gap: 5.4px;
+    gap: 2px;
   }
 
   .mp-console .mp-progress-label {
@@ -388,26 +418,13 @@
 
   .mp-console .mp-progress-step {
     border-width: 1.8px;
-    font-size: 0.73125rem;
-    line-height: 1.0125rem;
   }
+}
 
-  .mp-console .mp-progress-step.is-current {
-    border-width: 3.6px;
-    font-size: 0.95625rem;
-    line-height: 1.35rem;
-  }
-
-  .mp-console .mp-progress-step + .mp-progress-step {
-    margin-inline-start: calc(12.6px + 2 * var(--mp-step-gap));
-  }
-
-  .mp-console .mp-progress-step + .mp-progress-step::before {
-    width: 12.6px;
-    height: 3.6px;
-    background:
-      radial-gradient(circle at 1.8px 50%, #5a43c8 1.8px, transparent 1.9px),
-      radial-gradient(circle at 10.8px 50%, #5a43c8 1.8px, transparent 1.9px);
+/* A long lesson on an upright phone: circles too small for a number are plain. */
+@media (max-width: 599px) and (orientation: portrait) {
+  .mp-progress[data-long] .mp-progress-step > :not(.sr-only) {
+    display: none;
   }
 }
 
@@ -510,12 +527,19 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* Safe: a step taller than its window starts at the top, so its whole height can be measured. */
+  justify-content: safe center;
   width: 100%;
   height: 100%;
   padding: 12px 24px;
-  overflow-y: auto;
+  /* Never a scroll bar here. Hidden, not visible, so the space under the step counts in its height. */
+  overflow: hidden;
   animation: tibyan-fade-in 300ms ease-out;
+}
+
+/* Smaller where it would not fit (use-step-fit.ts). */
+.mp-step > * {
+  zoom: var(--mp-fit, 1);
 }
 
 .mp-question {
@@ -541,29 +565,20 @@
   outline: none;
 }
 
+/* A word is never cut in two: an answer without room for its longest word goes to a row of its own. */
 .mp-answers {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
   width: 100%;
 }
 
 /* Four answers: two rows of two, so a long answer has room. */
-.mp-answers.has-four {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
 .mp-answers.has-four .mp-answer {
-  max-width: none;
+  flex-basis: 40%;
+  max-width: 100%;
   min-height: 60px;
-}
-
-/* An upright phone is too narrow for two: one under the other. */
-@media (max-width: 559.98px) {
-  .mp-answers.has-four {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* Learning/Word tile in the dark scene: a 6px edge under the face. */
@@ -572,7 +587,6 @@
   flex: 1 1 0;
   align-items: center;
   justify-content: center;
-  min-width: 0;
   max-width: 186px;
   min-height: 76px;
   margin-bottom: 6px;
@@ -583,6 +597,17 @@
   box-shadow: 0 6px 0 #050313;
   color: #f3f0ff;
   cursor: pointer;
+}
+
+/* An upright phone: three short answers beside one another, four one under the other. */
+@media (max-width: 559.98px) {
+  .mp-answer {
+    padding-inline: 8px;
+  }
+
+  .mp-answers.has-four .mp-answer {
+    flex-basis: 100%;
+  }
 }
 
 .mp-answer:hover:not(:disabled) {
@@ -602,11 +627,13 @@
   opacity: 0.6;
 }
 
+/* Only a word longer than the whole row is cut. */
 .mp-answer-word {
+  min-width: 0;
   font-size: 1.5rem;
   font-weight: 700;
   line-height: 2.25rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mp-actions {
@@ -776,19 +803,12 @@
     height: 26px;
   }
 
-  .mp-progress {
-    gap: 8px;
-  }
-
   .mp-progress-step {
-    font-size: 1rem;
-    line-height: 1.5rem;
+    font-size: min(1rem, 0.5 * var(--mp-circle));
   }
 
   .mp-progress-step.is-current {
-    border-width: 5px;
-    font-size: 1.25rem;
-    line-height: 1.75rem;
+    font-size: min(1.125rem, 0.6 * var(--mp-circle));
   }
 
   .mp-bubble {
