@@ -49,3 +49,7 @@ e810317fdb07ada9a4c8e4ff5e3fddb3c2032475:apps/web/src/features/subscription/plan
 # The made-up parent password of an e2e test of feat/required-child-pin (#300), not a credential. It
 # is renamed in a later commit, so the squashed commit on main does not match the rule.
 adc068ff53ba12928ea81f8aa94cf83448fcfe41:apps/web/e2e/child-pin-required.spec.ts:generic-api-key:145
+
+# localStorage key name for the plan offer ("tibyan.planOffer.v1") in feat/web-plan-offer, not a
+# credential. The scan reads every branch, so it is listed here too.
+3d0cb255f45e462ddeba0dba97e0fd94c7bf8988:apps/web/src/features/parent/hooks/use-plan-offer.ts:generic-api-key:6
