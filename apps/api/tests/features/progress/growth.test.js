@@ -215,6 +215,11 @@ describe("growth map endpoint (API-004, FR-GRW-001, FR-GRW-003)", () => {
   });
 
   it("returns the months since the child was added for the monthly view", async () => {
+    // 100 days always touch the three months a monthly line needs; 60 can touch only two
+    await Child.collection.updateOne(
+      { _id: (await Child.findById(child._id))._id },
+      { $set: { createdAt: new Date(Date.now() - 100 * 24 * 60 * 60 * 1000) } },
+    );
     const res = await api(`/children/${child._id}/growth?period=month`, { token: owner.token });
 
     assert.equal(res.status, 200);
