@@ -417,7 +417,6 @@
 /* "Story complete · celebration": the Faith planet's, with white trails and a green glow. */
 .mp-celebration.is-story {
   --mp-cel-gap: 24px;
-  --mp-cel-bottom: 12px;
   --mp-cel-centre: 50%;
   --cw-reveal-halo: #71e3ab;
   --mp-cel-glow: 190px;
@@ -505,7 +504,6 @@
 
   .mp-celebration.is-story {
     --mp-cel-gap: 32px;
-    --mp-cel-bottom: 82px;
     --mp-cel-glow: 272px;
     --mp-cel-glow-blur: 38px;
     --mp-cel-flash: 96px;
@@ -541,7 +539,6 @@
   }
 
   .mp-celebration.is-story {
-    --mp-cel-bottom: 175px;
     --mp-cel-glow: 340px;
     --mp-cel-glow-blur: 47.5px;
     --mp-cel-flash: 120px;

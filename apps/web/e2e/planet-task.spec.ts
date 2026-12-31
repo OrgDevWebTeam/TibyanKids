@@ -167,6 +167,34 @@ for (const [size, viewport] of Object.entries({
   }
 }
 
+for (const [width, height] of [
+  [1280, 710],
+  [1440, 1024],
+  [768, 1024],
+  [390, 844],
+  [844, 390],
+] as const) {
+  test(`the celebration is in the middle of the screen · ${width}x${height}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await mockFamily(page, "en", { task: false });
+    await finishLesson(page, "en", { width, height });
+    await expect(page.locator(".mp-celebration.is-faith")).toBeVisible({ timeout: 15000 });
+    const box = (await page.locator(".mp-cel-group").boundingBox())!;
+    expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThanOrEqual(1);
+    expect(Math.abs(box.y + box.height / 2 - height / 2)).toBeLessThanOrEqual(1);
+  });
+}
+
+test("on a small phone the pet does not cover the celebration's buttons", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await mockFamily(page, "en", { task: false });
+  await finishLesson(page, "en", { width: 320, height: 568 });
+  await expect(page.locator(".mp-celebration.is-faith")).toBeVisible({ timeout: 15000 });
+  const buttons = (await page.locator(".mp-cel-actions").boundingBox())!;
+  const bubble = (await page.locator(".mp-cel-bubble").boundingBox())!;
+  expect(bubble.y).toBeGreaterThanOrEqual(buttons.y + buttons.height);
+});
+
 test("opens the celebration by itself after a minute", async ({ page }) => {
   await page.clock.install();
   await mockFamily(page, "en");

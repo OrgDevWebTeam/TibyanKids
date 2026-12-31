@@ -317,7 +317,6 @@
 /* Section 8: white trails with a pink glow. The XP sits closer to the art than the words do. */
 .mp-celebration.is-faith {
   --mp-cel-gap: 24px;
-  --mp-cel-bottom: 12px;
   --mp-cel-centre: 50%;
   --cw-reveal-halo: #ff8ad8;
   --mp-cel-glow: 190px;
@@ -413,7 +412,6 @@
 
   .mp-celebration.is-faith {
     --mp-cel-gap: 32px;
-    --mp-cel-bottom: 82px;
     --mp-cel-glow: 272px;
     --mp-cel-glow-blur: 38px;
     --mp-cel-flash: 96px;
@@ -470,7 +468,6 @@
   }
 
   .mp-celebration.is-faith {
-    --mp-cel-bottom: 175px;
     --mp-cel-glow: 340px;
     --mp-cel-glow-blur: 47.5px;
     --mp-cel-flash: 120px;

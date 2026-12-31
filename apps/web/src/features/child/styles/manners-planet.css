@@ -929,12 +929,12 @@
   }
 }
 
-/* The celebration: the planet grows in and floats over "Lesson complete!", and the pet cheers. */
+/* The celebration, in the middle of every screen (Osama, 31/12): the planet grows in and floats over
+   "Lesson complete!", and the pet cheers. */
 /* The level screen's reveal (level-reveal.css) around the planet's art, then the pet, the XP and the buttons. */
 .mp-celebration {
   --mp-cel-gap: 24px;
   --mp-cel-copy-gap: 12px;
-  --mp-cel-bottom: 8px;
   --mp-cel-pet: 84px;
   --mp-cel-pet-x: 33px;
   --mp-cel-pet-bottom: 18px;
@@ -943,10 +943,23 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: center;
   min-height: 100dvh;
-  padding: 16px 16px var(--mp-cel-bottom);
+  padding: 8px 16px;
   overflow: hidden;
+}
+
+/* An upright phone: the pet keeps its room under the buttons, and never covers one. */
+@media (max-width: 479.98px) {
+  .mp-celebration::before,
+  .mp-celebration::after {
+    flex: 1;
+    content: "";
+  }
+
+  .mp-celebration::after {
+    min-height: 148px;
+  }
 }
 
 /* The reveal in the planet's own colour. The trails meet above its middle, and the XP sits over its words. */
@@ -1021,8 +1034,9 @@
   top: var(--mp-cel-centre);
 }
 
-/* The whole screen, with the trails' meeting point on the planet. */
+/* The whole screen, with the trails' meeting point on the planet. Past the drawing's edge, they still show. */
 .mp-cel-trails {
+  overflow: visible;
   left: 50%;
   width: max(100vw, 140.625dvh);
   max-width: none;
@@ -1153,7 +1167,6 @@
   .mp-celebration {
     --mp-cel-gap: 32px;
     --mp-cel-copy-gap: 16px;
-    --mp-cel-bottom: 76px;
     --mp-cel-pet: 136px;
     --mp-cel-pet-x: 54px;
     --mp-cel-pet-bottom: 29px;
@@ -1171,7 +1184,6 @@
 
   .mp-celebration.is-manners {
     --mp-cel-gap: 25px;
-    --mp-cel-bottom: 81px;
     --mp-cel-centre: 35%;
     --mp-cel-xp: -6px;
   }
@@ -1218,7 +1230,6 @@
 @media (min-width: 1280px) and (min-height: 501px) {
   .mp-celebration {
     --mp-cel-copy-gap: 24px;
-    --mp-cel-bottom: 167px;
     --mp-cel-pet: 180px;
     --mp-cel-pet-x: 71px;
     --mp-cel-pet-bottom: 38px;
@@ -1235,7 +1246,6 @@
 
   .mp-celebration.is-manners {
     --mp-cel-gap: 22px;
-    --mp-cel-bottom: 179px;
     --mp-cel-centre: 36%;
     --mp-cel-xp: -9px;
   }

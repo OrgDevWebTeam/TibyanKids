@@ -540,7 +540,6 @@ button.qp-practise {
 .mp-celebration.is-quran {
   --cw-reveal-light: #7c5cff;
   --mp-cel-gap: 13px;
-  --mp-cel-bottom: 14px;
   --mp-cel-centre: 30%;
   --mp-cel-xp: 18px;
 }
@@ -559,7 +558,6 @@ button.qp-practise {
 @media (min-width: 768px) and (min-height: 501px) {
   .mp-celebration.is-quran {
     --mp-cel-gap: 16px;
-    --mp-cel-bottom: 82px;
     --mp-cel-xp: 28px;
   }
 
@@ -574,7 +572,6 @@ button.qp-practise {
 @media (min-width: 1280px) and (min-height: 501px) {
   .mp-celebration.is-quran {
     --mp-cel-gap: 12px;
-    --mp-cel-bottom: 180px;
     --mp-cel-xp: 37px;
   }
 
