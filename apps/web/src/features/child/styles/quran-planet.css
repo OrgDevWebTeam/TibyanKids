@@ -1,7 +1,7 @@
 /* What the Quran planet adds to the Manners planet's cockpit (manners-planet.css), in the same sizes. */
 .qp-cockpit {
-  /* The session timer: the design's pill at 64%, 95% and 115%. */
-  --qp-timer-scale: 0.64;
+  /* The window's two top buttons: the design's at 64%, 95% and 115%. */
+  --qp-top-scale: 0.64;
   --qp-top-y: 12px;
   --qp-top-x: 14px;
   /* The Ayah card's distance from the window's sides, and how far under the middle the content sits. */
@@ -12,19 +12,31 @@
   /* The stars of a right ayah: their size beside the desktop's, and how far over the card. */
   --qp-stars-scale: 0.54;
   --qp-stars-gap: 21px;
-  --qp-control: 44px;
+  --qp-control: 40px;
   --qp-control-edge: 4px;
   --qp-control-glyph: 20px;
   --qp-controls-gap: 32px;
   /* The pet's bubble: from the screen's end, and its body's bottom from the pet's top. */
   --qp-say-end: 43px;
-  --qp-say-lift: -10px;
-  --qp-say-width: 260px;
+  --qp-say-lift: 0px;
+  /* On a narrow screen, no further than Next ayah in the middle. */
+  --qp-say-width: min(260px, 50vw - 108px);
+}
+
+/* An upright phone: the two controls fit between Home and the pet, with their words on two lines. */
+@media (max-width: 599px) and (orientation: portrait) {
+  .mp-cockpit.qp-cockpit {
+    --mp-console-height: 88px;
+    --mp-pet-bottom: 10px;
+    --qp-controls-gap: 6px;
+    --qp-say-lift: 12px;
+    --qp-say-width: 260px;
+  }
 }
 
 @media (min-width: 768px) and (min-height: 501px) {
   .qp-cockpit {
-    --qp-timer-scale: 0.95;
+    --qp-top-scale: 0.95;
     --qp-top-y: 24px;
     --qp-top-x: 32px;
     --qp-content-x: 64px;
@@ -32,19 +44,19 @@
     --qp-content-gap: 16px;
     --qp-stars-scale: 0.8;
     --qp-stars-gap: 30px;
-    --qp-control: 80px;
-    --qp-control-edge: 4.44px;
-    --qp-control-glyph: 32px;
+    --qp-control: 56px;
+    --qp-control-edge: 4px;
+    --qp-control-glyph: 26px;
     --qp-controls-gap: 56px;
     --qp-say-end: 46px;
     --qp-say-lift: 2px;
-    --qp-say-width: 400px;
+    --qp-say-width: min(400px, 50vw - 122px);
   }
 }
 
 @media (min-width: 1280px) and (min-height: 501px) {
   .qp-cockpit {
-    --qp-timer-scale: 1.15;
+    --qp-top-scale: 1.15;
     --qp-top-y: 28px;
     --qp-top-x: 63px;
     --qp-content-x: 96px;
@@ -52,56 +64,43 @@
     --qp-content-gap: 32px;
     --qp-stars-scale: 1;
     --qp-stars-gap: 38px;
+    --qp-control: 64px;
+    --qp-control-glyph: 28px;
     --qp-say-end: 86px;
   }
 }
 
-/* Session timer (the plan's time left today), at the window's top start, and the AI notice's button beside it. */
+/* In the window's top corners: the AI notice's button at the start, the sound's at the end. */
 .qp-top {
   position: absolute;
   top: var(--qp-top-y);
-  inset-inline-start: var(--qp-top-x);
+  inset-inline: var(--qp-top-x);
   z-index: 1;
   display: flex;
-  gap: calc(8px * var(--qp-timer-scale));
+  justify-content: space-between;
+  /* The row lies over the window: only its buttons take a tap. */
+  pointer-events: none;
 }
 
-.qp-timer,
 .qp-info {
   display: flex;
   align-items: center;
-  height: calc(56px * var(--qp-timer-scale));
-  border: calc(1px * var(--qp-timer-scale)) solid rgb(255 255 255 / 0.16);
+  justify-content: center;
+  width: calc(56px * var(--qp-top-scale));
+  height: calc(56px * var(--qp-top-scale));
+  border: calc(1px * var(--qp-top-scale)) solid rgb(255 255 255 / 0.16);
   border-radius: 9999px;
   background: rgb(255 255 255 / 0.03);
   color: #f3f0ff;
   backdrop-filter: blur(12px);
-}
-
-.qp-timer {
-  gap: calc(8px * var(--qp-timer-scale));
-  padding-inline: calc(18px * var(--qp-timer-scale));
-  font-size: calc(1rem * var(--qp-timer-scale));
-  font-weight: 700;
-  line-height: calc(1.5rem * var(--qp-timer-scale));
-  font-variant-numeric: tabular-nums;
-}
-
-/* State 10: one minute left, a yellow edge only. */
-.qp-timer.is-warn {
-  border: 2px solid #ffd44f;
-}
-
-.qp-info {
-  justify-content: center;
-  width: calc(56px * var(--qp-timer-scale));
   cursor: pointer;
+  pointer-events: auto;
 }
 
-.qp-timer-glyph {
+.qp-info-glyph {
   flex: none;
-  width: calc(24px * var(--qp-timer-scale));
-  height: calc(24px * var(--qp-timer-scale));
+  width: calc(24px * var(--qp-top-scale));
+  height: calc(24px * var(--qp-top-scale));
 }
 
 /* Quran session content: the Ayah card across the window, Next ayah under it. */
@@ -160,7 +159,7 @@
   text-align: start;
 }
 
-/* On a phone the card takes the window: beside it there is room for the timer only. */
+/* On a phone the card takes the window: there is no room beside it. */
 .qp-say.is-noted,
 .qp-top[inert] .qp-info {
   visibility: hidden;
@@ -337,6 +336,14 @@ button.qp-practise {
   font-weight: 700;
   line-height: 0.75rem;
   white-space: nowrap;
+}
+
+@media (max-width: 599px) and (orientation: portrait) {
+  .qp-control-caption {
+    width: 58px;
+    text-align: center;
+    white-space: normal;
+  }
 }
 
 /* The loader spins (duration/800); with reduced motion it stays still. */
@@ -533,7 +540,6 @@ button.qp-practise {
 .mp-celebration.is-quran {
   --cw-reveal-light: #7c5cff;
   --mp-cel-gap: 13px;
-  --mp-cel-bottom: 14px;
   --mp-cel-centre: 30%;
   --mp-cel-xp: 18px;
 }
@@ -552,7 +558,6 @@ button.qp-practise {
 @media (min-width: 768px) and (min-height: 501px) {
   .mp-celebration.is-quran {
     --mp-cel-gap: 16px;
-    --mp-cel-bottom: 82px;
     --mp-cel-xp: 28px;
   }
 
@@ -567,7 +572,6 @@ button.qp-practise {
 @media (min-width: 1280px) and (min-height: 501px) {
   .mp-celebration.is-quran {
     --mp-cel-gap: 12px;
-    --mp-cel-bottom: 180px;
     --mp-cel-xp: 37px;
   }
 

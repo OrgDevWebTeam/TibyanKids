@@ -31,7 +31,8 @@
   display: flex;
   flex-direction: column;
   gap: 28px;
-  width: min(578px, 100%);
+  /* Drawn smaller, it takes more of the window's width: the words need fewer lines. */
+  width: min(578px / var(--mp-fit, 1), 100%);
 }
 
 .ap-heading {
@@ -101,7 +102,7 @@
 /* The tiles fill the row: two of them are wider than three. */
 .ap-answer {
   position: relative;
-  max-width: none;
+  max-width: 100%;
 }
 
 .ap-answer[aria-disabled="true"] {
@@ -176,6 +177,15 @@
   max-width: 240px;
 }
 
+/* Only the words are zoomed: the panel changes its own size, so the finger stays on the letter. */
+.mp-step > .is-trace {
+  zoom: 1;
+}
+
+.mp-step .is-trace > .ap-heading {
+  zoom: var(--mp-fit, 1);
+}
+
 .ap-trace {
   position: relative;
   flex: none;
@@ -183,8 +193,8 @@
 
 .ap-trace-panel {
   display: block;
-  width: 210px;
-  height: 168px;
+  width: calc(210px * var(--mp-fit, 1));
+  height: calc(168px * var(--mp-fit, 1));
   border: 2px solid #6c639c;
   border-radius: 24px;
   background: #1e1645;
@@ -272,11 +282,11 @@
   inset-inline-end: calc(var(--mp-pet-end) + var(--mp-pet) * 0.25);
   bottom: calc(var(--mp-pet-bottom) + var(--mp-pet) - 4px);
   max-width: calc(100% - 2 * var(--mp-pet-end) - 32px);
-  padding: 6px 14px;
-  border-radius: 16px;
-  font-size: 1.125rem;
+  padding: 4px 12px;
+  border-radius: 14px;
+  font-size: 1rem;
   font-weight: 700;
-  line-height: 1.5rem;
+  line-height: 1.375rem;
   transform-origin: 85% 100%;
 }
 
@@ -307,7 +317,6 @@
 /* Section 8: white trails with a pink glow. The XP sits closer to the art than the words do. */
 .mp-celebration.is-faith {
   --mp-cel-gap: 24px;
-  --mp-cel-bottom: 12px;
   --mp-cel-centre: 50%;
   --cw-reveal-halo: #ff8ad8;
   --mp-cel-glow: 190px;
@@ -338,7 +347,7 @@
     --ap-audio: 86px;
 
     gap: 32px;
-    width: min(720px, 100%);
+    width: min(720px / var(--mp-fit, 1), 100%);
   }
 
   .ap-prompt {
@@ -369,17 +378,17 @@
   }
 
   .ap-trace-panel {
-    width: 380px;
-    height: 304px;
+    width: calc(380px * var(--mp-fit, 1));
+    height: calc(304px * var(--mp-fit, 1));
     border-radius: 28px;
   }
 
   .ap-say {
-    bottom: calc(var(--mp-pet-bottom) + var(--mp-pet) + 6px);
-    padding: 10px 20px;
-    border-radius: 20px;
-    font-size: 1.5rem;
-    line-height: 2rem;
+    bottom: calc(var(--mp-pet-bottom) + var(--mp-pet) - 2px);
+    padding: 8px 18px;
+    border-radius: 18px;
+    font-size: 1.25rem;
+    line-height: 1.75rem;
   }
 
   .ap-say .mp-bubble-tail {
@@ -403,7 +412,6 @@
 
   .mp-celebration.is-faith {
     --mp-cel-gap: 32px;
-    --mp-cel-bottom: 82px;
     --mp-cel-glow: 272px;
     --mp-cel-glow-blur: 38px;
     --mp-cel-flash: 96px;
@@ -427,7 +435,7 @@
     --ap-audio: 100px;
 
     gap: 28px;
-    width: min(980px, 100%);
+    width: min(980px / var(--mp-fit, 1), 100%);
   }
 
   .ap-prompt {
@@ -441,8 +449,8 @@
   }
 
   .ap-trace-panel {
-    width: 480px;
-    height: 384px;
+    width: calc(480px * var(--mp-fit, 1));
+    height: calc(384px * var(--mp-fit, 1));
     border-radius: 32px;
   }
 
@@ -460,7 +468,6 @@
   }
 
   .mp-celebration.is-faith {
-    --mp-cel-bottom: 175px;
     --mp-cel-glow: 340px;
     --mp-cel-glow-blur: 47.5px;
     --mp-cel-flash: 120px;

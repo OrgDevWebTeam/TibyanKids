@@ -1,5 +1,5 @@
 import { Button, buttonClasses } from "@tibyan/ui";
-import { type Ref, type RefObject, useId } from "react";
+import { type CSSProperties, type Ref, type RefObject, useId } from "react";
 import { Link, useNavigate } from "react-router";
 import { PET_SHIP_ART, type Pet } from "@/features/child/utils/pet-choice";
 import {
@@ -32,7 +32,12 @@ export function MissionProgress({ states, labels, quiet = false }: ProgressProps
   const t = dict.story;
   const labelId = useId();
   return (
-    <div className="mp-progress" aria-hidden={quiet || undefined}>
+    <div
+      className="mp-progress"
+      style={{ "--mp-count": labels.length } as CSSProperties}
+      data-long={labels.length > 5 || undefined}
+      aria-hidden={quiet || undefined}
+    >
       <p id={labelId} className="mp-progress-label">
         {t.manners.progress}
       </p>
