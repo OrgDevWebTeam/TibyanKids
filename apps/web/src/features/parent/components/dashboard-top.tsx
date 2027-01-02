@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from "react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
 import type { Theme } from "@/shared/utils/theme";
 import type { LiveLesson } from "@/features/parent/utils/live-lesson";
 import type { ChildDetails } from "@/shared/api/children-api";
@@ -25,6 +25,8 @@ type DashboardTopProps = {
   changeTheme: (theme: Theme) => void;
   setMenuOpen: Dispatch<SetStateAction<boolean>>;
   menuId: string;
+  /** The way to a bigger plan. */
+  offer: ReactNode;
 };
 
 /** The bar on top, with the notifications and the menu. */
@@ -38,10 +40,12 @@ export function DashboardTop({
   changeTheme,
   setMenuOpen,
   menuId,
+  offer,
 }: DashboardTopProps) {
   return (
     <ParentTopBar
       parentName={parentName}
+      offer={offer}
       bell={
         <NotificationsMenu
           unread={data.unread}

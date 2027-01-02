@@ -5,6 +5,7 @@ import { formatMoney } from "./money";
 import {
   MINUTES_STEP,
   PLANETS,
+  type Catalog,
   type CustomRates,
   type Cycle,
   type Picked,
@@ -335,6 +336,34 @@ export const priceParts = (locale: Locale, t: Words, plan: Plan) => ({
 /** How much a whole year costs less than twelve months. */
 export const yearlySaving = (plan: { monthlyCents: number }, yearlyCents: number) =>
   plan.monthlyCents * 12 - yearlyCents;
+
+/** The most a year saves on any plan, in percent of twelve months at its full price. */
+export const bestSaving = (
+  plans: { monthlyCents: number; fullMonthlyCents?: number; yearlyCents: number }[],
+) =>
+  Math.max(
+    0,
+    ...plans.map(({ monthlyCents, fullMonthlyCents = monthlyCents, yearlyCents }) =>
+      fullMonthlyCents > 0 ? Math.round(100 - (100 * yearlyCents) / (12 * fullMonthlyCents)) : 0,
+    ),
+  );
+
+/** The same for the plans bigger than the family's. undefined: there is none, or its plan is about to stop. */
+export function upgradeSaving(
+  plans: Catalog["plans"],
+  subscription: Subscription | null,
+): number | undefined {
+  if (!subscription || isStopping(subscription)) return undefined;
+  const { key, cycle, monthlyCents } = subscription.plan;
+  // By the full prices of now: a sale, or what the family paid once, makes no plan bigger or smaller
+  const full = (offer: Catalog["plans"][number]) => offer.fullMonthlyCents ?? offer.monthlyCents;
+  const own = plans.find((offer) => offer.key === key);
+  const size = own ? full(own) : monthlyCents;
+  const bigger = plans.filter((offer) => full(offer) > size);
+  if (bigger.length === 0) return undefined;
+  // A family that pays for a year saves it already
+  return cycle === "yearly" ? 0 : bestSaving(bigger);
+}
 
 /** A number in the page's language. */
 export const count = (locale: Locale, value: number) => formatNumber(locale, value);

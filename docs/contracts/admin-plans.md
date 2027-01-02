@@ -131,7 +131,11 @@ is saved (`apps/api/src/features/billing/services/planLimits.js`). null is no li
   the plan has no place for: the sidebar shows them with a lock, and they cannot be opened). Each group session in
   `GET /children/:id/group-sessions` has `inPlan`. Where nothing is left, Add child and Book become a way to the plans:
   "Subscribe" on the free plan, "Upgrade plan" on another. Teachers and sessions can still be looked at. The pages
-  read it on every page, back on the tab and every minute, so an admin's change shows without a reload.
+  read it on every page, back on the tab and every minute, so an admin's change shows without a reload. The address of
+  the Add child page opens the dashboard when the plan has no place left.
+- **The offer above the parent's pages.** A family with a child sees a bar and a button to the plans while there is a
+  bigger plan on sale, by full monthly price: "Subscribe" on the free plan, "Upgrade" on another. The saving in them is
+  the most a year saves in `GET /families/me/subscription/plans`. A closed bar stays closed for a week on that device.
 - **The Quran session** lasts as long as the time left on the Quran planet, and its clock shows that time. It has
   no limit of its own (it was 10 minutes until 2026-12-26). It ends when the time is used up, or 10 minutes after
   the child was last on the planet; the next one goes on from the same ayah.

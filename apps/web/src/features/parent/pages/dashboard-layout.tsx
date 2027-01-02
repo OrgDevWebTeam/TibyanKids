@@ -20,7 +20,7 @@ import { syncFamilyZone } from "@/shared/utils/family-account";
 import { useFamilyConsent } from "@/features/parent/hooks/use-family-consent";
 import { type ParentNotification, listNotifications } from "@/shared/api/notifications-api";
 import { childAge, sortByAge } from "@/features/parent/utils/child-profile";
-import { CHILD_PARAM, onlyChildChanged } from "@/shared/utils/child-address";
+import { CHILD_PARAM, childPage, onlyChildChanged } from "@/shared/utils/child-address";
 import {
   DashboardPlanets,
   type PlanetPage,
@@ -43,12 +43,16 @@ import { useLessonNotices } from "@/features/parent/hooks/use-lesson-notices";
 import { ChildQrDialog } from "@/features/parent/components/child-qr-dialog";
 import type { DashboardContext } from "@/features/parent/utils/dashboard-context";
 import { DashboardTop, type LayoutData } from "@/features/parent/components/dashboard-top";
+import { OfferBar, OfferButton } from "@/features/parent/components/plan-offer";
+import { usePlanOffer } from "@/features/parent/hooks/use-plan-offer";
 
 // The parent dashboard's frame: top bar, the children in the sidebar, then the page.
 
+const ADD_CHILD = "/dashboard/add-child";
+
 /** The frame's pages that are about the family, not a child. */
 const FAMILY_PAGES = [
-  "/dashboard/add-child",
+  ADD_CHILD,
   "/dashboard/notifications",
   "/dashboard/parent-profile",
   "/dashboard/privacy",
@@ -78,12 +82,17 @@ export async function loader({ params }: LoaderFunctionArgs): Promise<LayoutData
   return { children: { ok: true, data: sortByAge(result.data) }, ...rest };
 }
 
+/** Whether the address is the page that adds a child. */
+const isAddChild = ({ pathname }: URL) => pathname.replace(/\/$/, "").endsWith(ADD_CHILD);
+
 /** Choosing another child changes only `?child=`: the children and the bell are not read again. */
 export function shouldRevalidate({
   currentUrl,
   nextUrl,
   defaultShouldRevalidate,
 }: ShouldRevalidateFunctionArgs) {
+  // Leaving that page, the family can have a new child
+  if (isAddChild(currentUrl) && !isAddChild(nextUrl)) return true;
   return onlyChildChanged(currentUrl, nextUrl) ? false : defaultShouldRevalidate;
 }
 
@@ -138,10 +147,18 @@ export function Component() {
   // The terms are a reading page: no sidebar, and it lays out its own column.
   const reading = path.endsWith("/dashboard/privacy");
 
+  const navigate = useNavigate();
+  // The plan has no place for another child: the dashboard has the way to a bigger one.
+  const noPlace = plan?.canAddChild === false && path.endsWith(ADD_CHILD);
+
   // The address always names the chosen child, so a reload or a copied link opens on them.
   const childrenRead = data.children.ok;
+  const home = child ? childPage(locale, "", child.id) : `/${locale}/dashboard`;
   useEffect(() => {
-    if (!childrenRead || (child?.id ?? null) === named) return;
+    if (!childrenRead) return;
+    // Here and not on that page: two changes of the address at once, and only the last one counts
+    if (noPlace) return void navigate(home, { replace: true });
+    if ((child?.id ?? null) === named) return;
     setParams(
       (current) => {
         if (child) current.set(CHILD_PARAM, child.id);
@@ -150,7 +167,7 @@ export function Component() {
       },
       { replace: true, state, preventScrollReset: true },
     );
-  }, [childrenRead, child, named, setParams, state]);
+  }, [childrenRead, child, named, setParams, state, noPlace, home, navigate]);
 
   // A new page, or another child on the same page, closes the phone menu.
   useEffect(() => setMenuOpen(false), [pathname, named]);
@@ -162,7 +179,10 @@ export function Component() {
     setQrChild(kid);
   }
 
-  const navigate = useNavigate();
+  // For a family that knows the app: it has a child. The plans' own pages need no way to them.
+  const offer = usePlanOffer(plan, kids.length > 0 && !path.includes("/dashboard/subscription"));
+  const { saving } = offer;
+
   const lessonNotices = useLessonNotices(kids);
 
   // A notice opens its page for that child, as on the history page.
@@ -208,74 +228,81 @@ export function Component() {
     // Every dashboard screen has a light and a dark version in the design.
     <div
       data-theme={theme === "dark" ? "dark" : undefined}
-      className="relative flex min-h-dvh flex-col overflow-clip bg-background text-ink"
+      className="flex min-h-dvh flex-col bg-background text-ink"
     >
-      {planetPage && <DashboardPlanets page={planetPage} />}
-      <DashboardTop
-        parentName={parentName}
-        data={data}
-        lessonNotices={lessonNotices}
-        openNotice={openNotice}
-        kids={kids}
-        theme={theme}
-        changeTheme={changeTheme}
-        setMenuOpen={setMenuOpen}
-        menuId={menuId}
-      />
-      <SidebarDrawer
-        id={menuId}
-        open={menuOpen}
-        onClose={() => setMenuOpen(false)}
-        theme={theme}
-        onThemeChange={changeTheme}
-      >
-        {sidebar}
-      </SidebarDrawer>
-      {/* Above the planets, so they show only between the cards (Osama, 15/12). */}
-      <div className="relative z-10 flex flex-1">
-        {/* PD/Sidebar: 264px, full height, border/subtle at its end. */}
-        {sidebar && !reading && (
-          <aside className="hidden w-66 shrink-0 border-e border-line bg-surface px-4 py-6 lg:block">
-            <div className="sticky top-24">{sidebar}</div>
-          </aside>
-        )}
-        {/* Main: 32px around (48px below), 32px between blocks. */}
-        <main
-          aria-busy={isLoading}
-          className={
-            reading
-              ? "flex min-w-0 flex-1 flex-col"
-              : "flex min-w-0 flex-1 flex-col gap-8 px-4 pt-6 pb-12 lg:px-8 lg:pt-8"
-          }
+      {saving !== undefined && !offer.closed && <OfferBar saving={saving} onClose={offer.close} />}
+      {/* The planets keep their places in the page, with or without the bar above it. */}
+      <div className="relative flex flex-1 flex-col overflow-clip">
+        {planetPage && <DashboardPlanets page={planetPage} />}
+        <DashboardTop
+          parentName={parentName}
+          data={data}
+          lessonNotices={lessonNotices}
+          openNotice={openNotice}
+          kids={kids}
+          theme={theme}
+          changeTheme={changeTheme}
+          setMenuOpen={setMenuOpen}
+          menuId={menuId}
+          offer={saving !== undefined && <OfferButton free={offer.free} saving={saving} />}
+        />
+        <SidebarDrawer
+          id={menuId}
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          theme={theme}
+          onThemeChange={changeTheme}
         >
-          {!data.children.ok && <LoadFailed />}
-          {photos.failed && <AlertBanner tone="danger">{dict.addChild.photo.notSaved}</AlertBanner>}
-          {data.children.ok &&
-            (isLoading ? (
-              <Skeleton className="h-64 w-full" />
-            ) : empty ? (
-              <EmptyDashboard />
-            ) : (
-              <Outlet
-                context={
-                  {
-                    kids,
-                    allKids,
-                    child,
-                    consent,
-                    photos,
-                    plan,
-                    openChildren: () => setMenuOpen(true),
-                    menuId,
-                    setPlanets,
-                    lessonNotices,
-                  } satisfies DashboardContext
-                }
-              />
-            ))}
-        </main>
+          {sidebar}
+        </SidebarDrawer>
+        {/* Above the planets, so they show only between the cards (Osama, 15/12). */}
+        <div className="relative z-10 flex flex-1">
+          {/* PD/Sidebar: 264px, full height, border/subtle at its end. */}
+          {sidebar && !reading && (
+            <aside className="hidden w-66 shrink-0 border-e border-line bg-surface px-4 py-6 lg:block">
+              <div className="sticky top-24">{sidebar}</div>
+            </aside>
+          )}
+          {/* Main: 32px around (48px below), 32px between blocks. */}
+          <main
+            aria-busy={isLoading}
+            className={
+              reading
+                ? "flex min-w-0 flex-1 flex-col"
+                : "flex min-w-0 flex-1 flex-col gap-8 px-4 pt-6 pb-12 lg:px-8 lg:pt-8"
+            }
+          >
+            {!data.children.ok && <LoadFailed />}
+            {photos.failed && (
+              <AlertBanner tone="danger">{dict.addChild.photo.notSaved}</AlertBanner>
+            )}
+            {data.children.ok &&
+              (isLoading || noPlace ? (
+                <Skeleton className="h-64 w-full" />
+              ) : empty ? (
+                <EmptyDashboard />
+              ) : (
+                <Outlet
+                  context={
+                    {
+                      kids,
+                      allKids,
+                      child,
+                      consent,
+                      photos,
+                      plan,
+                      openChildren: () => setMenuOpen(true),
+                      menuId,
+                      setPlanets,
+                      lessonNotices,
+                    } satisfies DashboardContext
+                  }
+                />
+              ))}
+          </main>
+        </div>
+        {qrChild && <ChildQrDialog child={qrChild} open onClose={() => setQrChild(null)} />}
       </div>
-      {qrChild && <ChildQrDialog child={qrChild} open onClose={() => setQrChild(null)} />}
     </div>
   );
 }

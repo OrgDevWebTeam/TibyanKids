@@ -164,9 +164,9 @@ test("free: subscribing takes the place of Add child, also at its own address", 
     PLANS,
   );
   await expect(page.getByRole("link", { name: "Add child" })).toHaveCount(0);
-  const main = page.getByRole("main");
-  await expect(main.getByText("Your plan has no place for another child.")).toBeVisible();
-  await expect(main.getByRole("textbox")).toHaveCount(0);
+  // There the dashboard opens instead
+  await expect(page).toHaveURL(new RegExp(`/en/dashboard\\?child=${LAYLA}$`));
+  await expect(page.getByRole("main").getByRole("textbox")).toHaveCount(0);
 });
 
 test("free: group sessions and the teacher's review lead to the plans", async ({ page }) => {

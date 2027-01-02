@@ -7595,7 +7595,15 @@
     "seatsUsed": "No group session left in your plan that month for {names}.",
     "noReview": "A teacher’s review isn’t in your plan. Our AI still checks every reading.",
     "noReviewShort": "A teacher’s review isn’t in your plan",
-    "quranSubtitle": "Listen, record, check."
+    "quranSubtitle": "Listen, record, check.",
+    "offer": {
+      "upgrade": "Upgrade",
+      "label": "Offer",
+      "text": "Open more for your children with a bigger plan.",
+      "saving": "Up to {percent}% off yearly plans",
+      "tag": "Up to {percent}% off",
+      "close": "Close the offer"
+    }
   },
   "placementAdmin": {
     "title": "Placement test",
