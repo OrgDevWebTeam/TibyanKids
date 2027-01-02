@@ -29,8 +29,13 @@ export function weeklyText(language, date, timeZone) {
 }
 
 /** "4:00 PM (Jordan Time)": the zone is named, because a family can live in another one. */
-export function timeText(language, date, timeZone) {
-  const time = format(language, timeZone, { hour: "numeric", minute: "2-digit", hour12: true });
+export function timeText(language, date, timeZone, more = {}) {
+  const time = format(language, timeZone, {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    ...more,
+  });
   const zone = format(language, timeZone, { timeZoneName: "longGeneric" })
     .formatToParts(date)
     .find((part) => part.type === "timeZoneName").value;

@@ -2,7 +2,7 @@ import { Button, buttonClasses } from "@tibyan/ui";
 import { type FocusEvent, useState } from "react";
 import { type AuthFieldError, fill, passwordStrength } from "@/shared/utils/auth-rules";
 import type { GreetingKind } from "@/features/sign-in/utils/greeting";
-import { CheckIcon } from "@/shared/components/sign-in-icons";
+import { AlertIcon, CheckIcon } from "@/shared/components/sign-in-icons";
 import type { SavedAccount } from "@/shared/utils/saved-accounts";
 import type { Dictionary } from "@/shared/i18n/locale-data";
 
@@ -136,6 +136,29 @@ export function SubmitButton({
         idle
       )}
     </Button>
+  );
+}
+
+type CodeMessageProps = {
+  id: string;
+  hint: string;
+  error?: string;
+  /** After "Resend code" worked, until the person types or asks again. */
+  resent?: string;
+};
+
+/** The line under a code's boxes: what is wrong, that a new code was sent, or the hint. */
+export function CodeMessage({ id, hint, error, resent }: CodeMessageProps) {
+  return (
+    <p
+      id={id}
+      className="auth-msg auth-code-msg"
+      data-tone={error ? "error" : resent ? "ok" : undefined}
+      aria-live="polite"
+    >
+      {error ? <AlertIcon /> : resent && <CheckIcon />}
+      <span>{error ?? resent ?? hint}</span>
+    </p>
   );
 }
 

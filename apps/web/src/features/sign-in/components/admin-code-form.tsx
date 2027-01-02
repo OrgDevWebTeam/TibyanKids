@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { CodeBoxes } from "@/shared/components/code-boxes";
 import { fill } from "@/shared/utils/auth-rules";
-import { MailIcon, ClockIcon, RotateIcon, AlertIcon } from "@/shared/components/sign-in-icons";
+import { MailIcon, ClockIcon, RotateIcon } from "@/shared/components/sign-in-icons";
 import {
   ADMIN_CODE_LENGTH,
   type AdminCodeProblem,
@@ -10,7 +10,7 @@ import {
   type SignedInAccount,
   type TwoStep,
 } from "@/shared/session/account";
-import { type AuthText, type ButtonState, SubmitButton } from "./form-basics";
+import { type AuthText, type ButtonState, CodeMessage, SubmitButton } from "./form-basics";
 import { RESEND_MS } from "./email-code-form";
 import { ViewFrame } from "./view-frame";
 
@@ -20,13 +20,11 @@ export function AdminCodeForm({
   step,
   onSignedIn,
   onBack,
-  onAnnounce,
 }: {
   t: AuthText;
   step: TwoStep;
   onSignedIn: (signedIn: SignedInAccount, button: HTMLElement | null) => void;
   onBack: () => void;
-  onAnnounce: (text: string) => void;
 }) {
   const a = t.adminCode;
   const formRef = useRef<HTMLFormElement>(null);
@@ -35,6 +33,7 @@ export function AdminCodeForm({
   const [digits, setDigits] = useState(empty);
   const [state, setState] = useState<ButtonState>("idle");
   const [problem, setProblem] = useState<AdminCodeProblem>();
+  const [resent, setResent] = useState(false);
   const [resending, setResending] = useState(false);
   const [deadline, setDeadline] = useState(() => Date.now() + RESEND_MS);
   const [now, setNow] = useState(() => Date.now());
@@ -74,13 +73,14 @@ export function AdminCodeForm({
     if (waiting || resending || state !== "idle") return;
     setResending(true);
     setProblem(undefined);
+    setResent(false);
     const failed = await resendAdminCode(step.challenge);
     setResending(false);
     if (failed) return setProblem(failed);
     setDigits(empty());
     setDeadline(Date.now() + RESEND_MS);
     setNow(Date.now());
-    onAnnounce(t.codeResent);
+    setResent(true);
     boxes.current[0]?.focus();
   }
 
@@ -105,22 +105,22 @@ export function AdminCodeForm({
           <CodeBoxes
             digits={digits}
             onDigits={setDigits}
-            onEdit={() => setProblem(undefined)}
+            onEdit={() => {
+              setProblem(undefined);
+              setResent(false);
+            }}
             boxes={boxes}
             groupLabel={a.aria}
             boxLabels={boxLabels}
             describedBy="admin-code-msg"
             invalid={refused}
           />
-          <p
+          <CodeMessage
             id="admin-code-msg"
-            className="auth-msg auth-code-msg"
-            data-tone={problem ? "error" : undefined}
-            aria-live="polite"
-          >
-            {problem && <AlertIcon />}
-            <span>{problem ? a.problems[problem] : t.forgot.codeHint}</span>
-          </p>
+            hint={t.forgot.codeHint}
+            error={problem && a.problems[problem]}
+            resent={resent ? t.codeResent : undefined}
+          />
         </div>
         <SubmitButton
           state={state}

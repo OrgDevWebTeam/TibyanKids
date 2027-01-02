@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   accountRecoveredEmail,
+  adminCodeEmail,
   emailChangeEmail,
   emailChangedEmail,
   passwordResetEmail,
@@ -11,6 +12,7 @@ import {
   verificationEmail,
 } from "../../src/shared/email/codeEmails.js";
 import { escapeHtml, paragraph } from "../../src/shared/email/layout.js";
+import { settings } from "../../src/shared/settings/platformSettings.js";
 import { besidesLogo } from "../helpers/mailLogo.js";
 
 const CASES = [
@@ -51,6 +53,39 @@ describe("emails with a code", () => {
       );
     });
   }
+
+  it("each has the time in its subject, in the platform's time zone", (t) => {
+    const { timeZone } = settings;
+    t.after(() => Object.assign(settings, { timeZone }));
+    settings.timeZone = "Asia/Amman";
+    t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-30T09:05:07Z") });
+    const code = "073910";
+    const url = () => "https://app.test";
+    const subjects = () =>
+      [
+        verificationEmail({ code: "0042", minutes: 10 }),
+        passwordResetEmail({ code, minutes: 15 }),
+        adminCodeEmail({ code, minutes: 10 }),
+        staffInviteEmail({ code, hours: 24, role: "teacher", url }),
+        accountRecoveredEmail({ code, minutes: 15, url }),
+        emailChangeEmail({ code, minutes: 15 }),
+      ].map(({ subject }) => subject);
+
+    const first = subjects();
+    assert.deepEqual(
+      first,
+      [
+        "Verify your email address",
+        "Reset your password",
+        "Your sign-in code",
+        "Welcome to the Tibyan Kids team",
+        "Your account has been recovered",
+        "Confirm your new email address",
+      ].map((title) => `${title} - sent at 12:05:07 PM (Jordan Time)`),
+    );
+    t.mock.timers.tick(30_000);
+    for (const [i, subject] of subjects().entries()) assert.notEqual(subject, first[i]);
+  });
 
   it("the invitation has the code, the role and the English page", () => {
     const email = staffInviteEmail({

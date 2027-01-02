@@ -12,7 +12,8 @@ import {
   section,
   signOff,
 } from "./layout.js";
-import { hoursText, minutesText } from "./words.js";
+import { hoursText, minutesText, timeText } from "./words.js";
+import { settings } from "../settings/platformSettings.js";
 
 const NEVER_SHARE = {
   ar: "لا تشارك هذا الرمز مع أحد. فريق تبيان لن يطلبه منك أبدًا.",
@@ -20,7 +21,15 @@ const NEVER_SHARE = {
 };
 
 // `url(language)` and the words' `action`, together, add a button to the page that takes the code
-function codeEmail({ code, minutes, hours, subject, url, ...words }) {
+function codeEmail({ code, minutes, hours, url, ...words }) {
+  // Mail apps join emails with one subject, and the older code is easier to see there. The seconds
+  // are in it because a new code can be asked for after 30 of them.
+  const sentAt = (language) =>
+    timeText(language, new Date(), settings.timeZone, { second: "2-digit" });
+  const subject = inMail({
+    ar: `${words.ar.title} - أُرسل الساعة ${sentAt("ar")}`,
+    en: `${words.en.title} - sent at ${sentAt("en")}`,
+  });
   const time = (language) => (hours ? hoursText(language, hours) : minutesText(language, minutes));
   const lasts = {
     ar: `يعمل هذا الرمز لمدة ${time("ar")}، ومرة واحدة فقط.`,
@@ -81,7 +90,6 @@ export const verificationEmail = ({ code, minutes }) =>
   codeEmail({
     code,
     minutes,
-    subject: inMail({ ar: "تأكيد بريدك الإلكتروني", en: "Verify your email address" }),
     ar: {
       title: "تأكيد بريدك الإلكتروني",
       intro: "أدخل هذا الرمز في تبيان كيدز لتأكيد بريدك الإلكتروني:",
@@ -102,7 +110,6 @@ export const passwordResetEmail = ({ code, minutes }) =>
   codeEmail({
     code,
     minutes,
-    subject: inMail({ ar: "تعيين كلمة مرور جديدة", en: "Reset your password" }),
     ar: {
       title: "تعيين كلمة مرور جديدة",
       intro: "أدخل هذا الرمز في تبيان كيدز لتعيين كلمة مرور جديدة:",
@@ -124,7 +131,6 @@ export const adminCodeEmail = ({ code, minutes, check }) =>
   codeEmail({
     code,
     minutes,
-    subject: inMail({ ar: "رمز تسجيل الدخول", en: "Your sign-in code" }),
     ar: {
       title: "رمز تسجيل الدخول",
       intro: check
@@ -157,7 +163,6 @@ export const staffInviteEmail = ({ code, hours, role, url }) =>
     code,
     hours,
     url,
-    subject: inMail({ ar: "مرحبًا بك في فريق تبيان كيدز", en: "Welcome to the Tibyan Kids team" }),
     ar: {
       title: "مرحبًا بك في فريق تبيان كيدز",
       intro: `أُنشئ لك حساب في تبيان كيدز بدور: ${STAFF_ROLES[role].ar}. افتح الصفحة التالية، وأدخل هذا الرمز، ثم اختر كلمة مرورك:`,
@@ -180,7 +185,6 @@ export const accountRecoveredEmail = ({ code, minutes, url }) =>
     code,
     minutes,
     url,
-    subject: inMail({ ar: "تمت استعادة حسابك", en: "Your account has been recovered" }),
     ar: {
       title: "تمت استعادة حسابك",
       intro:
@@ -205,7 +209,6 @@ export const emailChangeEmail = ({ code, minutes }) =>
   codeEmail({
     code,
     minutes,
-    subject: inMail({ ar: "تأكيد بريدك الإلكتروني الجديد", en: "Confirm your new email address" }),
     ar: {
       title: "تأكيد بريدك الإلكتروني الجديد",
       intro: "أدخل هذا الرمز في تبيان كيدز لاستخدام هذا البريد في حسابك:",

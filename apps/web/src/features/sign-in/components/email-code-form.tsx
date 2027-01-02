@@ -2,8 +2,14 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { CodeBoxes } from "@/shared/components/code-boxes";
 import { fill } from "@/shared/utils/auth-rules";
 import { ClockIcon, MailCheckIcon, RotateIcon, AlertIcon } from "@/shared/components/sign-in-icons";
-import { EMAIL_CODE_LENGTH, resendEmailCode, verifyEmailCode } from "@/shared/session/account";
-import { type AuthText, type ButtonState, shake, SubmitButton } from "./form-basics";
+import {
+  EMAIL_CODE_LENGTH,
+  type EmailCodeProblem,
+  type EmailCodeResend,
+  resendEmailCode,
+  verifyEmailCode,
+} from "@/shared/session/account";
+import { type AuthText, type ButtonState, CodeMessage, shake, SubmitButton } from "./form-basics";
 import { ViewFrame } from "./view-frame";
 
 /** How long before a new code may be asked for, as in the design (30 s). */
@@ -14,8 +20,9 @@ type EmailCodeProps = {
   /** The address the code went to, and the new account's token to check it with. */
   email: string;
   token: string;
-  /** The code could not be emailed: a new one can be asked for at once. */
-  resendNow?: boolean;
+  /** What came of the last code. If it was not sent, the screen says why and offers a new one at once. */
+  lastCode: EmailCodeResend;
+  onResent: () => void;
   onVerified: (button: HTMLElement | null) => void;
   onChangeEmail: () => void;
   onAnnounce: (text: string) => void;
@@ -26,7 +33,8 @@ export function EmailCodeForm({
   t,
   email,
   token,
-  resendNow,
+  lastCode,
+  onResent,
   onVerified,
   onChangeEmail,
   onAnnounce,
@@ -41,8 +49,13 @@ export function EmailCodeForm({
   const wrong = codeError !== undefined;
   // A refused code cannot be tried again; a new one is needed.
   const refused = codeError === "locked" || codeError === "expired";
-  const [problem, setProblem] = useState<string>();
-  const [deadline, setDeadline] = useState(() => Date.now() + (resendNow ? 0 : RESEND_MS));
+  const [problem, setProblem] = useState<EmailCodeProblem | undefined>(
+    lastCode === "sent" || lastCode === "verified" ? undefined : lastCode,
+  );
+  const [resent, setResent] = useState(false);
+  const [deadline, setDeadline] = useState(
+    () => Date.now() + (lastCode === "sent" ? RESEND_MS : 0),
+  );
   const [now, setNow] = useState(() => Date.now());
   const [resending, setResending] = useState(false);
   const left = Math.max(0, Math.ceil((deadline - now) / 1000));
@@ -64,10 +77,11 @@ export function EmailCodeForm({
     waited.current = waiting;
   }, [waiting, t.codeAvailable]);
 
-  // Typing again drops a "wrong code" message; a refused code stays refused until a new one comes.
+  // Typing again drops the line under the boxes; a refused code stays refused until a new one comes.
   function edited() {
     setCodeError((current) => (current === "wrong" ? undefined : current));
     setProblem(undefined);
+    setResent(false);
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -82,7 +96,7 @@ export function EmailCodeForm({
       return;
     }
     setState("idle");
-    if (result === "failed") return setProblem(t.serverError);
+    if (result === "failed" || result === "rate-limited") return setProblem(result);
     setCodeError(result);
     shake(formRef.current);
     if (result === "wrong") {
@@ -98,17 +112,30 @@ export function EmailCodeForm({
     if (waiting || resending) return;
     setResending(true);
     setProblem(undefined);
+    setResent(false);
     const result = await resendEmailCode(token);
     setResending(false);
     if (result === "verified") return onVerified(null);
-    if (result === "failed") return setProblem(t.serverError);
+    if (result !== "sent") return setProblem(result);
     setDigits(Array<string>(EMAIL_CODE_LENGTH).fill(""));
     setCodeError(undefined);
     setDeadline(Date.now() + RESEND_MS);
     setNow(Date.now());
-    onAnnounce(t.codeResent);
+    setResent(true);
+    onResent();
     boxes.current[0]?.focus();
   }
+
+  const codeErrors = {
+    wrong: t.codeIncorrect,
+    locked: t.codeLocked,
+    expired: t.codeExpired,
+  };
+  const problems: Record<EmailCodeProblem, string> = {
+    "rate-limited": t.tooManyTries,
+    unsent: t.codeUnsent,
+    failed: t.serverError,
+  };
 
   return (
     <ViewFrame
@@ -140,28 +167,17 @@ export function EmailCodeForm({
             describedBy="code-msg"
             invalid={wrong}
           />
-          <p
+          <CodeMessage
             id="code-msg"
-            className="auth-msg auth-code-msg"
-            data-tone={wrong ? "error" : undefined}
-            aria-live="polite"
-          >
-            {wrong && <AlertIcon />}
-            <span>
-              {codeError === "locked"
-                ? t.codeLocked
-                : codeError === "expired"
-                  ? t.codeExpired
-                  : wrong
-                    ? t.codeIncorrect
-                    : t.codeHint}
-            </span>
-          </p>
+            hint={t.codeHint}
+            error={codeError && codeErrors[codeError]}
+            resent={resent ? t.codeResent : undefined}
+          />
         </div>
         {problem && (
           <p className="auth-msg auth-form-problem" data-tone="error" role="alert">
             <AlertIcon />
-            <span>{problem}</span>
+            <span>{problems[problem]}</span>
           </p>
         )}
         <SubmitButton
