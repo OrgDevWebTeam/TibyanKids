@@ -2,14 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearActiveChild,
   getSession,
+  handTo,
   isReturningDevice,
   restoreSession,
   setActiveChild,
   signIn,
   signInAsChild,
   signOut,
+  takeBack,
   tokenExpiry,
   updateSession,
+  wasHandedMeanwhile,
 } from "./session-store";
 
 const account = { userId: "u1", roles: ["parent" as const], familyId: "f1" };
@@ -33,11 +36,48 @@ describe("session store", () => {
     expect(getSession()).toMatchObject({ activeChild: { id: "c2" } });
   });
 
-  it("leaves child mode without signing out (X05)", () => {
+  it("leaves child mode without signing out (X05), still in the child's hands", () => {
     signIn("token", account);
     setActiveChild({ id: "c1", displayName: "Child One" });
     clearActiveChild();
+    expect(getSession()).toEqual({
+      status: "signed-in",
+      token: "token",
+      account,
+      handedTo: "c1",
+    });
+  });
+
+  it("is in the child's hands from the PIN page until the parent gate accepts", () => {
+    signIn("token", account, "Amina", "amina@example.com");
+    const parents = getSession();
+    handTo("c1");
+    expect(getSession()).toEqual({ ...parents, handedTo: "c1" });
+    setActiveChild({ id: "c1", displayName: "Child One" });
+    updateSession({ name: "Amina H" });
+    expect(getSession()).toMatchObject({ activeChild: { id: "c1" }, handedTo: "c1" });
+    takeBack();
+    expect(getSession()).toEqual({ ...parents, name: "Amina H" });
+  });
+
+  it("follows the child whose PIN page was opened last", () => {
+    signIn("token", account);
+    handTo("c1");
+    handTo("c2");
+    expect(getSession()).toMatchObject({ handedTo: "c2" });
+  });
+
+  it("is the parent's again after signing in", () => {
+    signIn("token", account);
+    handTo("c1");
+    signIn("token", account);
     expect(getSession()).toEqual({ status: "signed-in", token: "token", account });
+  });
+
+  it("stays signed out when the device changes hands", () => {
+    handTo("c1");
+    takeBack();
+    expect(getSession()).toEqual({ status: "signed-out" });
   });
 
   it("ignores a child while signed out", () => {
@@ -124,6 +164,25 @@ describe("a session kept after a reload", () => {
     signIn(jwt(LATER), account);
     setActiveChild({ id: "c1", displayName: "Child One" });
     expect(restoreSession(NOW)).toMatchObject({ activeChild: { id: "c1" } });
+  });
+
+  it("keeps whose hands the device is in after Log Out, and after the parent gate", () => {
+    signIn(jwt(LATER), account);
+    setActiveChild({ id: "c1", displayName: "Child One" });
+    clearActiveChild();
+    expect(restoreSession(NOW)).toMatchObject({ handedTo: "c1" });
+    takeBack();
+    expect(restoreSession(NOW)).not.toHaveProperty("handedTo");
+  });
+
+  it.each([true, false])("notices that another page handed it over (remember: %s)", (remember) => {
+    signIn(jwt(LATER), account, undefined, undefined, { remember });
+    expect(wasHandedMeanwhile(NOW)).toBe(false);
+    const store = remember ? localStorage : sessionStorage;
+    store.setItem("tibyan.session.v1", JSON.stringify({ ...getSession(), handedTo: "c1" }));
+    expect(wasHandedMeanwhile(NOW)).toBe(true);
+    restoreSession(NOW);
+    expect(wasHandedMeanwhile(NOW)).toBe(false);
   });
 
   it("drops a token that ran out", () => {

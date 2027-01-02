@@ -725,6 +725,18 @@ test.describe("Placement test first", () => {
       await fitsPhones(page, notice, notice.getByRole("button"));
     });
 
+  test("leaving the test opens the PIN page, and the dashboard stays closed", async ({ page }) => {
+    await mockFamily(page);
+    await enterWorld(page);
+    await expect(page).toHaveURL(/\/en\/placement$/, { timeout: 20000 });
+    await page.getByRole("button", { name: "Start", exact: true }).click();
+    await page.getByRole("button", { name: "Exit child mode" }).click();
+    await expect(page).toHaveURL(/\/en\/child-pin$/);
+    await page.goto("/en/dashboard");
+    await expect(page).toHaveURL(/\/en\/child-pin$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Hi, Layla!" })).toBeVisible();
+  });
+
   test("a placed child goes straight to the planets", async ({ page }) => {
     const calls = await mockFamily(page, { placed: true });
     await enterWorld(page);

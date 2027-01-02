@@ -101,13 +101,16 @@ export const routes: RouteObject[] = [
                 ],
               },
 
-              // The child's PIN, before the child's world. The old picker and add-child addresses forward.
-              area("family", [
+              // The child's PIN, before the child's world.
+              area("child-pin", [
                 {
                   path: "child-pin",
                   handle: { bare: true },
                   lazy: () => import("@/features/child/pages/child-pin-page"),
                 },
+              ]),
+              // The old picker and add-child addresses forward.
+              area("family", [
                 {
                   path: "profiles",
                   loader: ({ params }) => redirect(`/${params.locale}/dashboard`),

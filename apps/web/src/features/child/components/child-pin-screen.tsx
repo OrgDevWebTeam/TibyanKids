@@ -1,9 +1,8 @@
 import { type PinKey, pressPinKey } from "@tibyan/ui";
 import { useEffect, useRef, useState } from "react";
-import { ENTRY_BAR, EntryPlanets, LanguagePill } from "@/shared/components/child-entry-scene";
-import { ParentGateDialog } from "./parent-gate-dialog";
+import { EntryPlanets } from "@/shared/components/child-entry-scene";
+import { ParentGateBar } from "./parent-gate-bar";
 import rocketUrl from "@/assets/home/rocket.webp";
-import { LOGOS } from "@/shared/utils/brand-logos";
 import { childPicture } from "@/shared/utils/avatars";
 import { CHILD_PIN_LENGTH } from "@/shared/utils/child-form";
 import { useChildPhotos } from "@/shared/utils/child-photos";
@@ -40,7 +39,7 @@ type ChildPinScreenProps = {
 
 /** Asks for the child's PIN. */
 export function ChildPinScreen({ child, onAccepted }: ChildPinScreenProps) {
-  const { dict, locale } = useI18n();
+  const { dict } = useI18n();
   const t = dict.profiles;
   const [digits, setDigits] = useState("");
   // A profile without a PIN cannot be opened, so say so before any digit is typed.
@@ -53,7 +52,6 @@ export function ChildPinScreen({ child, onAccepted }: ChildPinScreenProps) {
   const name = child.name;
   const photos = useChildPhotos([child]);
   const picture = childPicture(photos.urls.get(child.id), child.avatarId);
-  const logo = LOGOS.dark[locale];
 
   useEffect(() => heading.current?.focus(), []);
 
@@ -126,26 +124,7 @@ export function ChildPinScreen({ child, onAccepted }: ChildPinScreenProps) {
       <SpaceBackground />
       <EntryPlanets />
 
-      <header className={ENTRY_BAR}>
-        {/* Back to the dashboard, through the parent gate. */}
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          aria-label={dict.parentGate.title}
-          onClick={() => setGate(true)}
-          className="inline-flex min-h-11 items-center rounded-control focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        >
-          <img src={logo.src} alt="" className="h-[26px] w-auto tablet:h-8" />
-        </button>
-        <LanguagePill />
-      </header>
-      {gate && (
-        <ParentGateDialog
-          childId={child.id}
-          ageBand={child.ageBand}
-          onClose={() => setGate(false)}
-        />
-      )}
+      <ParentGateBar childId={child.id} ageBand={child.ageBand} open={gate} onOpen={setGate} />
 
       {/* The frame's Content starts 112px down (88px on phones). Relative, so it stays over the planets. */}
       <main

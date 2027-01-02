@@ -294,3 +294,137 @@ test.describe("Return to Dashboard on a phone", () => {
     });
   }
 });
+
+// The parent's pages stay closed from the moment the PIN page opens until the parent gate accepts.
+for (const [locale, start, menu, logOutText, gateName, field] of [
+  ["en", "Start session", "Layla’s menu", "Log Out", "Return to Dashboard", "Parent password"],
+  [
+    "ar",
+    "ابدأ الجلسة",
+    "قائمة Layla",
+    "تسجيل الخروج",
+    "العودة إلى لوحة التحكم",
+    "كلمة مرور ولي الأمر",
+  ],
+] as const) {
+  test.describe(`${locale}: a device in a child's hands`, () => {
+    const at = (path: string) => new RegExp(`/${locale}${path}$`);
+    const greeting = (page: Page) => page.getByRole("heading", { level: 1, name: /Layla/ });
+
+    /** Logs the child out, which ends on their PIN page. */
+    async function logOut(page: Page) {
+      await page.getByRole("button", { name: menu }).click();
+      await page.getByRole("button", { name: logOutText }).click();
+      await page.getByRole("dialog").getByRole("button", { name: logOutText }).click();
+      await expect(page).toHaveURL(at("/child-pin"));
+    }
+
+    test("a typed address stays in the child's world", async ({ page }) => {
+      await mockFamily(page);
+      await openSpaceHome(page, locale, start);
+      for (const path of ["", "/dashboard", "/dashboard/subscription/plans", "/profiles"]) {
+        await page.goto(`/${locale}${path}`);
+        await expect(page).toHaveURL(at("/today"));
+        await expect(page.getByRole("button", { name: menu })).toBeVisible();
+      }
+    });
+
+    test("Back never opens the dashboard", async ({ page }) => {
+      await mockFamily(page);
+      await openSpaceHome(page, locale, start);
+      await page.goBack();
+      await expect(page).toHaveURL(at("/child-pin"));
+      await expect(greeting(page)).toBeVisible();
+      await page.goBack();
+      await expect(page).toHaveURL(at("/child-pin"));
+      await expect(greeting(page)).toBeVisible();
+    });
+
+    test("after Log Out only the parent's password opens the dashboard", async ({ page }) => {
+      await mockFamily(page);
+      await openSpaceHome(page, locale, start);
+      await takeOnly(page, "synthetic-right-1");
+      await logOut(page);
+
+      for (const path of ["", "/dashboard", "/today", "/child-pin"]) {
+        await page.goto(`/${locale}${path}`);
+        await expect(page).toHaveURL(at("/child-pin"));
+        await expect(greeting(page)).toBeVisible();
+      }
+      await page.reload();
+      await expect(greeting(page)).toBeVisible();
+      const tab = await page.context().newPage();
+      await mockFamily(tab);
+      await tab.goto(`/${locale}/dashboard`);
+      await expect(tab).toHaveURL(at("/child-pin"));
+      await expect(greeting(tab)).toBeVisible();
+      await tab.close();
+
+      await page.getByRole("button", { name: gateName }).click();
+      await page.getByRole("dialog").getByLabel(field, { exact: true }).fill("synthetic-right-1");
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(at(`/dashboard\\?child=${LAYLA}`));
+      // The device is the parent's again, also at a typed address
+      await page.goto(`/${locale}`);
+      await expect(page).toHaveURL(at(`/dashboard\\?child=${LAYLA}`));
+    });
+
+    test("the PIN page closes the dashboard before any PIN is typed", async ({ page }) => {
+      await mockFamily(page);
+      await page.goto(`/${locale}/dev/session`);
+      await page.getByRole("textbox").fill("e2e-parent");
+      await page.getByRole("button", { name: start }).click();
+      await page
+        .getByRole("link", { name: /Enter child interface|الدخول لواجهة الطفل/ })
+        .first()
+        .click();
+      await expect(greeting(page)).toBeVisible();
+      await page.goto(`/${locale}/dashboard`);
+      await expect(page).toHaveURL(at("/child-pin"));
+      await page.goBack();
+      await expect(page).toHaveURL(at("/child-pin"));
+      await expect(greeting(page)).toBeVisible();
+    });
+
+    test("a child the plan locks meanwhile meets the parent gate", async ({ page }) => {
+      await mockFamily(page);
+      await openSpaceHome(page, locale, start);
+      await takeOnly(page, "synthetic-right-1");
+      await page.route(`**/api/v1/children/${LAYLA}/placement`, (route) =>
+        route.fulfill({ status: 409, json: { message: "Locked", error: "child_locked" } }),
+      );
+      await page.route("**/api/v1/families/me/plan", (route) =>
+        route.fulfill({
+          json: {
+            status: "success",
+            plan: { key: "free", name: { en: "Free", ar: "مجانية" } },
+            limits: {
+              children: 0,
+              oneToOne: 0,
+              groupSessions: 0,
+              levelUp: false,
+              teacherReview: false,
+              placementTest: true,
+            },
+            canAddChild: false,
+            canBookFor: [],
+            lockedChildren: [LAYLA],
+          },
+        }),
+      );
+      await page.goto(`/${locale}/today`);
+      await expect(page).toHaveURL(at("/child-pin"));
+
+      // Closing the pop-up is no way out, and it opens again
+      const gate = page.getByRole("dialog", { name: gateName });
+      await expect(gate).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(gate).toBeHidden();
+      await expect(page).toHaveURL(at("/child-pin"));
+      await page.getByRole("main").getByRole("button", { name: gateName }).click();
+      await gate.getByLabel(field, { exact: true }).fill("synthetic-right-1");
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`/${locale}/dashboard`));
+    });
+  });
+}
